@@ -10,6 +10,7 @@ import { ni18nConfig } from 'ni18n.config.ts';
 
 // Perfect Scrollbar
 import 'react-perfect-scrollbar/dist/css/styles.css';
+import 'react-datepicker/dist/react-datepicker.css';
 
 import '../styles/tailwind.css';
 import '../styles/common.css';

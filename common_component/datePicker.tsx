@@ -3,13 +3,15 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 
 const CustomeDatePicker = (props: any) => {
-    const { value, onChange, title, name, required, className, error, placeholder, minDate, ...rest } = props;
+    const { value, onChange, title, name, required, className, error, placeholder, minDate, showTimeSelect = true, dateFormat, ...rest } = props;
 
     const CustomInput = ({ value: inputValue, onClick }: any) => (
         <input
-            className={`form-input w-full ${className} ${error ? 'border-red-500' : ''}`}
+            className={`w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-normal text-gray-800 placeholder:text-gray-400 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white ${
+                error ? 'border-red-500' : ''
+            } ${className ?? ''}`}
             onClick={onClick}
-            value={inputValue || ""}
+            value={inputValue || ''}
             readOnly
             style={{ width: '100%' }}
             placeholder={placeholder ? placeholder : 'Follow Up Date'}
@@ -60,31 +62,32 @@ const CustomeDatePicker = (props: any) => {
     return (
         <div className="w-full">
             {title && (
-                <label className="block text-sm font-bold text-gray-700">
+                <label className="field-label">
                     {title} {required && <span className="text-red-500">*</span>}
                 </label>
             )}
-            <div className="w-full">
+            <div className="w-full [&_.react-datepicker-wrapper]:!w-full [&_.react-datepicker__input-container]:!w-full">
                 <DatePicker
                     selected={getValidDate(value)}
                     onChange={handleChange}
-                    showTimeSelect
-                    dateFormat="Pp"
+                    showTimeSelect={showTimeSelect}
+                    dateFormat={dateFormat || (showTimeSelect ? 'Pp' : 'dd/MM/yyyy')}
                     timeFormat="HH:mm"
                     timeIntervals={15}
                     timeCaption="Time"
                     name={name}
-                    isClearable={true}
-                    shouldCloseOnSelect={true}
+                    isClearable
+                    shouldCloseOnSelect
                     customInput={<CustomInput />}
                     required={required}
                     minDate={minDate || null}
                     popperClassName="z-9999"
                     portalId="root-portal"
+                    wrapperClassName="!w-full"
                     {...rest}
                 />
                 {error && (
-                    <p className="mt-2 text-sm text-red-600" id={`${name}-error`}>
+                    <p className="mt-1.5 text-xs text-red-600" id={`${name}-error`}>
                         {error}
                     </p>
                 )}

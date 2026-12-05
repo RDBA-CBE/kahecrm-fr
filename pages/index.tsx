@@ -279,46 +279,11 @@ export default function DashboardCustomTabs() {
                 </div>
                 <div className="flex flex-col lg:col-span-5">
                     <RecentActivity
-                        className="h-[380px]"
-                        title="Recent Activity"
-                        subtitle="Live audit log"
-                        activities={[
-                            {
-                                id: '1',
-                                title: 'Bulk Imported',
-                                time: '06:07',
-                                targetName: 'M. Naveen Kumar',
-                                performedBy: 'Prof. R. Natarajan',
-                            },
-                            {
-                                id: '2',
-                                title: 'Bulk Imported',
-                                time: '06:07',
-                                targetName: 'G. Gokulraj',
-                                performedBy: 'Prof. R. Natarajan',
-                            },
-                            {
-                                id: '3',
-                                title: 'Morning Call Attempt',
-                                time: '11:00',
-                                targetName: 'G. Harini',
-                                performedBy: 'P. Malathi',
-                            },
-                            {
-                                id: '4',
-                                title: 'Enquiry Added via Bulk Import',
-                                time: '10:30',
-                                targetName: 'G. Arvind',
-                                performedBy: 'Admin',
-                            },
-                            {
-                                id: '5',
-                                title: 'Morning Call Attempt',
-                                time: '10:15',
-                                targetName: 'A. Dinesh',
-                                performedBy: 'P. Malathi',
-                            },
-                        ]}
+                        className="h-full"
+                        title="Today's Work"
+                        subtitle="Immediate outreach & assignment tasks"
+                        actionText="View Follow-ups"
+                        actionUrl="/my_tasks"
                     />
                 </div>
             </div>

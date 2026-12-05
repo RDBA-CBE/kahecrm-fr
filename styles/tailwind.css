@@ -51,7 +51,7 @@
     }
 
     body {
-        @apply bg-[#fafafa] font-nunito;
+        @apply bg-[#fafafa] font-inter;
     }
 
     body.dark {
@@ -85,9 +85,13 @@
         @apply w-auto;
     }
 
+    .sidebar {
+        @apply font-inter;
+    }
+
     .sidebar .nav-item > button,
     .sidebar .nav-item > a {
-        @apply mb-1 flex w-full items-center justify-between overflow-hidden whitespace-nowrap rounded-md p-2.5 text-[#506690] hover:bg-[#39854a]/10 hover:text-[#39854a] dark:hover:bg-[#181f32] dark:hover:text-[#39854a];
+        @apply mb-1 flex w-full items-center justify-between overflow-hidden whitespace-nowrap rounded-md p-2.5 font-medium !text-[#374151] hover:bg-[#39854a]/10 hover:!text-[#39854a] dark:hover:bg-[#181f32] dark:hover:!text-[#39854a];
     }
     .sidebar .nav-item > button:hover:not(.active),
     .sidebar .nav-item > a:hover:not(.active) {
@@ -99,28 +103,28 @@
     .sidebar .nav-item > a:hover:not(.active) svg {
         @apply !text-[#39854a];
     }
-    /* Only leaf page links (a.active) get solid green background with white text & shadow */
+    /* Active leaf link — light green pill (matches design), same font-medium weight */
     .sidebar .nav-item > a.active {
-        @apply !bg-[#39854a] !text-white shadow-[0_4px_12px_rgba(57,133,74,0.35)];
+        @apply !bg-[#e8f5eb] !font-medium !text-[#2f6b3c] shadow-none;
     }
 
     .sidebar .nav-item > a.active > div > span,
     .sidebar .nav-item > a.active span {
-        @apply !text-white;
+        @apply !font-medium !text-[#2f6b3c];
     }
 
     .sidebar .nav-item a.active div:first-child svg,
     .sidebar .nav-item a.active svg {
-        @apply !text-white;
+        @apply !text-[#2f6b3c];
     }
 
-    /* Dropdown toggle button (button.active) when open: transparent bg, green text and icon, NO green solid bg */
+    /* Dropdown toggle button when open: transparent bg, same medium weight */
     .sidebar .nav-item > button.active {
-        @apply !bg-transparent text-[#39854a] shadow-none hover:!bg-[#39854a]/10;
+        @apply !bg-transparent font-medium text-[#39854a] shadow-none hover:!bg-[#39854a]/10;
     }
     .sidebar .nav-item > button.active span,
     .sidebar .nav-item > button.active div span {
-        @apply !text-[#39854a] font-semibold;
+        @apply !font-medium !text-[#39854a];
     }
     .sidebar .nav-item > button.active svg,
     .sidebar .nav-item > button.active div svg {
@@ -129,17 +133,17 @@
 
     .sidebar ul.sub-menu li button,
     .sidebar ul.sub-menu li a {
-        @apply flex w-full items-center px-9 py-2.5 before:h-0.5 before:w-2 before:rounded before:bg-gray-300 hover:bg-gray-100
+        @apply flex w-full items-center px-9 py-2.5 font-medium before:h-0.5 before:w-2 before:rounded before:bg-gray-300 hover:bg-gray-100
 hover:text-[#39854a] hover:before:!bg-[#39854a] ltr:before:mr-2 rtl:before:ml-2 dark:before:bg-gray-500 dark:hover:bg-gray-900 dark:hover:text-[#39854a];
     }
     .sidebar ul.sub-menu li button.active,
     .sidebar ul.sub-menu li a.active {
-        @apply !text-[#39854a] font-bold before:!bg-[#39854a];
+        @apply !font-medium !text-[#39854a] before:!bg-[#39854a];
     }
 
     .sidebar .nav-item a div:first-child svg,
     .sidebar .nav-item button div:first-child svg {
-        @apply h-5 w-5 text-black/50 dark:text-white/50;
+        @apply h-5 w-5 stroke-[1.5] !text-[#6B7280] dark:text-white/50;
     }
 
     .main-container .main-content {
@@ -312,16 +316,22 @@ hover:text-[#39854a] hover:before:!bg-[#39854a] ltr:before:mr-2 rtl:before:ml-2 
     }
 
     .btn-brand {
-        @apply border-[#39854a] bg-[#39854a] text-white shadow-[#39854a]/40 hover:bg-[#2f6f3e] hover:border-[#2f6f3e];
+        @apply border-[#246B45] bg-[#246B45] text-white shadow-[#246B45]/40 hover:bg-[#1d5637] hover:border-[#1d5637];
     }
     .btn-outline-brand {
-        @apply border-[#39854a] text-[#39854a] shadow-none hover:bg-[#39854a] hover:text-white;
+        @apply border-[#246B45] text-[#246B45] shadow-none hover:bg-[#246B45] hover:text-white;
     }
     .btn-action-outline {
-        @apply inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs !font-bold text-gray-800 shadow-sm transition hover:bg-gray-50 sm:text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700/60;
+        @apply inline-flex items-center justify-center gap-2 rounded-md border border-gray-200 bg-white px-4 py-2.5 font-inter !text-sm !font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700/60;
+    }
+    .btn-action-outline svg {
+        @apply !h-4 !w-4 shrink-0 !text-[#246B45];
     }
     .btn-action-solid {
-        @apply inline-flex items-center gap-2 rounded-xl bg-[#39854a] px-4 py-2.5 text-xs !font-bold text-white shadow-sm transition hover:bg-[#2f6f3e] sm:text-sm;
+        @apply inline-flex items-center justify-center gap-2 rounded-md border border-[#246B45] bg-[#246B45] px-4 py-2.5 font-inter !text-sm !font-semibold text-white shadow-sm transition hover:border-[#1d5637] hover:bg-[#1d5637];
+    }
+    .btn-action-solid svg {
+        @apply !h-4 !w-4 shrink-0 !text-white;
     }
 
     .btn-secondary {

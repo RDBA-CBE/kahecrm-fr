@@ -490,7 +490,7 @@ const Reports = () => {
                     chart: {
                         height: 325,
                         type: 'line',
-                        fontFamily: 'Nunito, sans-serif',
+                        fontFamily: 'Inter, system-ui, sans-serif',
                         zoom: { enabled: false },
                         toolbar: { show: false },
                     },
@@ -597,7 +597,7 @@ const Reports = () => {
                     chart: {
                         height: 325,
                         type: 'line',
-                        fontFamily: 'Nunito, sans-serif',
+                        fontFamily: 'Inter, system-ui, sans-serif',
                         zoom: { enabled: false },
                         toolbar: { show: false },
                     },

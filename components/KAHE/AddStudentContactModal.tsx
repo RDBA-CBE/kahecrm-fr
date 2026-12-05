@@ -1,0 +1,562 @@
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, Plus, Upload, UserPlus } from 'lucide-react';
+import Modal from '@/common_component/modal';
+import TextInput from '@/components/TextInput';
+import TextArea from '@/components/TextArea';
+import CustomSelect from '@/components/Select';
+import CheckboxInput from '@/components/Checkbox';
+
+type Option = { value: string | number; label: string };
+
+const LEAD_SOURCE_OPTIONS: Option[] = [
+    { value: 'digital', label: 'Digital Marketing' },
+    { value: 'walkin', label: 'Walk-in' },
+    { value: 'referral', label: 'Referral' },
+    { value: 'school', label: 'School Visit' },
+];
+
+const RELATION_OPTIONS: Option[] = [
+    { value: 'father', label: 'Father' },
+    { value: 'mother', label: 'Mother' },
+    { value: 'guardian', label: 'Guardian' },
+];
+
+const INSTITUTION_OPTIONS: Option[] = [
+    { value: 'none', label: 'Not decided yet' },
+    { value: 'kahe', label: 'KAHE' },
+    { value: 'kce', label: 'KCE' },
+    { value: 'kit', label: 'KIT' },
+];
+
+const COURSE_OPTIONS: Option[] = [
+    { value: 'none', label: 'Not decided yet' },
+    { value: 'cse', label: 'B.E. CSE' },
+    { value: 'ece', label: 'B.E. ECE' },
+    { value: 'mech', label: 'B.E. Mechanical' },
+    { value: 'bpharm', label: 'B.Pharm' },
+];
+
+const SPECIALIZATION_OPTIONS: Option[] = [
+    { value: 'general', label: 'General / No preference' },
+    { value: 'ai', label: 'AI & ML' },
+    { value: 'cyber', label: 'Cyber Security' },
+];
+
+const REFERENCE_OPTIONS: Option[] = [
+    { value: 'direct', label: 'Direct / None' },
+    { value: 'alumni', label: 'Alumni' },
+    { value: 'staff', label: 'Staff Referral' },
+    { value: 'agent', label: 'Agent' },
+];
+
+const DOCUMENT_OPTIONS: Option[] = [
+    { value: '10th', label: '10th Marksheet' },
+    { value: '12th', label: '12th Marksheet' },
+    { value: 'diploma', label: 'Diploma Certificate' },
+    { value: 'ug', label: 'UG Marksheet / Degree' },
+    { value: 'aadhaar', label: 'Aadhaar Card' },
+    { value: 'tc', label: 'Transfer Certificate' },
+    { value: 'other', label: 'Other Documents' },
+];
+
+const TELECALLER_OPTIONS: Option[] = [
+    { value: 'priya', label: 'Priya Nair' },
+    { value: 'arun', label: 'Arunachalam S.' },
+    { value: 'deepika', label: 'Deepika M.' },
+];
+
+const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
+
+interface AddStudentContactModalProps {
+    open: boolean;
+    onClose: () => void;
+    onSave?: (payload: Record<string, any>) => void;
+}
+
+const CollapsibleSection: React.FC<{
+    title: string;
+    badge?: string;
+    open: boolean;
+    onToggle: () => void;
+    children: React.ReactNode;
+}> = ({ title, badge = 'Optional', open, onToggle, children }) => (
+    <div className="overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
+        <button
+            type="button"
+            onClick={onToggle}
+            className="flex w-full items-center justify-between gap-3 bg-[#F8FAF9] px-4 py-3 text-left dark:bg-gray-800/60"
+        >
+            <span className="text-[14px] font-semibold text-gray-900 dark:text-white">{title}</span>
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-normal text-gray-500">
+                {badge}
+                {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
+        </button>
+        {open && <div className="space-y-4 border-t border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-[#0e1726]">{children}</div>}
+    </div>
+);
+
+const emptyForm = () => ({
+    studentName: '',
+    mobile: '',
+    leadSource: LEAD_SOURCE_OPTIONS[0],
+    email: '',
+    city: '',
+    parentName: '',
+    relation: RELATION_OPTIONS[0],
+    parentMobile: '',
+    academicTrack: ACADEMIC_TRACKS[0] as (typeof ACADEMIC_TRACKS)[number],
+    resultPending: true,
+    qualifyingBoard: '12th / HSC',
+    schoolName: '',
+    board: '',
+    stream: '',
+    tenthMarks: '',
+    passingYear: '2026',
+    institution: INSTITUTION_OPTIONS[0],
+    course: COURSE_OPTIONS[0],
+    specialization: SPECIALIZATION_OPTIONS[0],
+    reference: REFERENCE_OPTIONS[0],
+    documentType: DOCUMENT_OPTIONS[0],
+    documentFile: null as File | null,
+    notes: '',
+    assignment: 'telecaller' as 'telecaller' | 'unassigned',
+    telecaller: TELECALLER_OPTIONS[0],
+    errors: {} as Record<string, string>,
+});
+
+const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({ open, onClose, onSave }) => {
+    const [form, setForm] = useState(emptyForm);
+    const [leadSourceOptions, setLeadSourceOptions] = useState<Option[]>(LEAD_SOURCE_OPTIONS);
+    const [isOpenAddLeadSource, setIsOpenAddLeadSource] = useState(false);
+    const [newLeadSourceName, setNewLeadSourceName] = useState('');
+    const [newLeadSourceError, setNewLeadSourceError] = useState('');
+    const [sections, setSections] = useState({
+        emailCity: false,
+        parent: false,
+        academic: false,
+        interest: false,
+        reference: false,
+        documents: false,
+    });
+
+    const setField = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((prev) => ({ ...prev, ...patch }));
+
+    const toggleSection = (key: keyof typeof sections) => setSections((prev) => ({ ...prev, [key]: !prev[key] }));
+
+    const resetAndClose = () => {
+        setForm(emptyForm());
+        setLeadSourceOptions(LEAD_SOURCE_OPTIONS);
+        setIsOpenAddLeadSource(false);
+        setNewLeadSourceName('');
+        setNewLeadSourceError('');
+        onClose();
+    };
+
+    const handleSaveLeadSource = (e: React.FormEvent) => {
+        e.preventDefault();
+        const name = newLeadSourceName.trim();
+        if (!name) {
+            setNewLeadSourceError('Lead source category name is required');
+            return;
+        }
+        const exists = leadSourceOptions.some((o) => o.label.toLowerCase() === name.toLowerCase());
+        if (exists) {
+            setNewLeadSourceError('This lead source already exists');
+            return;
+        }
+        const option: Option = { value: name.toLowerCase().replace(/\s+/g, '_'), label: name };
+        setLeadSourceOptions((prev) => [...prev, option]);
+        setField({ leadSource: option });
+        setNewLeadSourceName('');
+        setNewLeadSourceError('');
+        setIsOpenAddLeadSource(false);
+    };
+
+    const handleSave = (e: React.FormEvent) => {
+        e.preventDefault();
+        const errors: Record<string, string> = {};
+        if (!form.studentName.trim()) errors.studentName = 'Student name is required';
+        if (!form.mobile.trim()) errors.mobile = 'Mobile number is required';
+        else if (!/^\d{10}$/.test(form.mobile.replace(/\D/g, '').slice(-10))) errors.mobile = 'Enter a valid 10-digit mobile';
+
+        if (Object.keys(errors).length) {
+            setField({ errors });
+            return;
+        }
+
+        onSave?.(form);
+        resetAndClose();
+    };
+
+    return (
+        <>
+        <Modal
+            open={open}
+            close={() => {
+                // Keep parent modal open while lead-source modal is showing
+                if (isOpenAddLeadSource) return;
+                resetAndClose();
+            }}
+            maxWidth="max-w-3xl"
+            addHeader={
+                <div className="flex items-start gap-3 py-1">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#EAF5ED] text-[#246B45]">
+                        <UserPlus className="h-4.5 w-4.5 h-5 w-5" />
+                    </div>
+                    <div>
+                        <div className="section-title !text-[16px] sm:!text-[18px]">Add Student Contact</div>
+                        <p className="page-subtitle !mt-0.5">AY 2026–27 · A unique Record Number will be generated automatically</p>
+                    </div>
+                </div>
+            }
+            renderComponent={() => (
+                <>
+                <form onSubmit={handleSave} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1" noValidate>
+                    {/* Student Name + Mobile */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <TextInput
+                            title="Student Name"
+                            required
+                            value={form.studentName}
+                            onChange={(v: string) => setField({ studentName: v, errors: { ...form.errors, studentName: '' } })}
+                            placeholder="e.g. Karthik Subramanian"
+                            error={form.errors.studentName}
+                        />
+                        <TextInput
+                            title="Mobile Number"
+                            required
+                            value={form.mobile}
+                            onChange={(v: string) => setField({ mobile: v, errors: { ...form.errors, mobile: '' } })}
+                            placeholder="10-digit mobile number"
+                            error={form.errors.mobile}
+                        />
+                    </div>
+
+                    {/* Lead Source */}
+                    <div className="rounded-md border border-gray-200 bg-[#F8F9F8] p-4 dark:border-gray-700 dark:bg-gray-800/50">
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                            <span className="field-label !mb-0">Lead Source Category</span>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setNewLeadSourceName('');
+                                    setNewLeadSourceError('');
+                                    setIsOpenAddLeadSource(true);
+                                }}
+                                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#246B45] hover:text-[#1a5234]"
+                            >
+                                <Plus className="h-3.5 w-3.5" />
+                                Add New Source
+                            </button>
+                        </div>
+                        <CustomSelect
+                            options={leadSourceOptions}
+                            value={form.leadSource}
+                            onChange={(opt) => setField({ leadSource: opt || leadSourceOptions[0] })}
+                            placeholder="Select lead source"
+                            isClearable={false}
+                        />
+                    </div>
+
+                    {/* Email & City */}
+                    <CollapsibleSection title="Email & City / District" open={sections.emailCity} onToggle={() => toggleSection('emailCity')}>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <TextInput
+                                title="Email Address"
+                                value={form.email}
+                                onChange={(v: string) => setField({ email: v })}
+                                placeholder="student@email.com"
+                            />
+                            <TextInput
+                                title="City / District"
+                                value={form.city}
+                                onChange={(v: string) => setField({ city: v })}
+                                placeholder="Select or type city"
+                            />
+                        </div>
+                    </CollapsibleSection>
+
+                    {/* Parent / Guardian */}
+                    <CollapsibleSection title="Parent / Guardian Details" open={sections.parent} onToggle={() => toggleSection('parent')}>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <TextInput
+                                title="Parent Name"
+                                value={form.parentName}
+                                onChange={(v: string) => setField({ parentName: v })}
+                                placeholder="Father / Mother / Guardian"
+                            />
+                            <CustomSelect
+                                title="Relation"
+                                options={RELATION_OPTIONS}
+                                value={form.relation}
+                                onChange={(opt) => setField({ relation: opt || RELATION_OPTIONS[0] })}
+                            />
+                            <TextInput
+                                title="Parent Mobile"
+                                value={form.parentMobile}
+                                onChange={(v: string) => setField({ parentMobile: v })}
+                                placeholder="10-digit mobile"
+                            />
+                        </div>
+                    </CollapsibleSection>
+
+                    {/* Academic Details */}
+                    <CollapsibleSection
+                        title="Academic Details"
+                        badge="Optional · Editable later"
+                        open={sections.academic}
+                        onToggle={() => toggleSection('academic')}
+                    >
+                        <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-[#F1F5F3] p-1 dark:bg-gray-800">
+                            {ACADEMIC_TRACKS.map((track) => {
+                                const active = form.academicTrack === track;
+                                return (
+                                    <button
+                                        key={track}
+                                        type="button"
+                                        onClick={() => setField({ academicTrack: track })}
+                                        className={`rounded-md px-3 py-1.5 text-[12px] transition sm:text-[13px] ${
+                                            active
+                                                ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
+                                                : 'font-semibold text-gray-500 hover:text-gray-800'
+                                        }`}
+                                    >
+                                        {track}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <CheckboxInput
+                            checked={form.resultPending}
+                            onChange={(checked) => setField({ resultPending: checked })}
+                            label="12th Result Pending"
+                        />
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <TextInput
+                                title="Qualifying Board / Exam"
+                                value={form.qualifyingBoard}
+                                onChange={(v: string) => setField({ qualifyingBoard: v })}
+                            />
+                            <TextInput
+                                title="School Name"
+                                value={form.schoolName}
+                                onChange={(v: string) => setField({ schoolName: v })}
+                                placeholder="Optional school name"
+                            />
+                            <TextInput
+                                title="Board"
+                                value={form.board}
+                                onChange={(v: string) => setField({ board: v })}
+                                placeholder="e.g. Tamil Nadu State Board / CBSE"
+                            />
+                            <TextInput
+                                title="Stream / Subjects"
+                                value={form.stream}
+                                onChange={(v: string) => setField({ stream: v })}
+                                placeholder="e.g. Maths, Physics, Chemistry, CS"
+                            />
+                            <TextInput
+                                title="10th Marks / Percentage"
+                                value={form.tenthMarks}
+                                onChange={(v: string) => setField({ tenthMarks: v })}
+                                placeholder="e.g. 91.4% (optional)"
+                            />
+                            <TextInput
+                                title="Passing / Appearing Year"
+                                value={form.passingYear}
+                                onChange={(v: string) => setField({ passingYear: v })}
+                            />
+                        </div>
+                    </CollapsibleSection>
+
+                    {/* Institution & Course */}
+                    <CollapsibleSection
+                        title="Interested Institution & Course"
+                        open={sections.interest}
+                        onToggle={() => toggleSection('interest')}
+                    >
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <CustomSelect
+                                title="Institution / College"
+                                options={INSTITUTION_OPTIONS}
+                                value={form.institution}
+                                onChange={(opt) => setField({ institution: opt || INSTITUTION_OPTIONS[0] })}
+                            />
+                            <CustomSelect
+                                title="Course"
+                                options={COURSE_OPTIONS}
+                                value={form.course}
+                                onChange={(opt) => setField({ course: opt || COURSE_OPTIONS[0] })}
+                            />
+                        </div>
+                        <CustomSelect
+                            title="Specialization"
+                            options={SPECIALIZATION_OPTIONS}
+                            value={form.specialization}
+                            onChange={(opt) => setField({ specialization: opt || SPECIALIZATION_OPTIONS[0] })}
+                        />
+                    </CollapsibleSection>
+
+                    {/* Reference */}
+                    <CollapsibleSection title="Reference Details" open={sections.reference} onToggle={() => toggleSection('reference')}>
+                        <CustomSelect
+                            title="Reference Source"
+                            options={REFERENCE_OPTIONS}
+                            value={form.reference}
+                            onChange={(opt) => setField({ reference: opt || REFERENCE_OPTIONS[0] })}
+                        />
+                    </CollapsibleSection>
+
+                    {/* Documents */}
+                    <CollapsibleSection
+                        title="Documents"
+                        badge="Optional · Can upload later"
+                        open={sections.documents}
+                        onToggle={() => toggleSection('documents')}
+                    >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                            <div className="min-w-0 flex-1">
+                                <CustomSelect
+                                    options={DOCUMENT_OPTIONS}
+                                    value={form.documentType}
+                                    onChange={(opt) => setField({ documentType: opt || DOCUMENT_OPTIONS[0] })}
+                                />
+                            </div>
+                            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 text-[13px] font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200">
+                                <Upload className="h-4 w-4 text-[#246B45]" />
+                                Attach File
+                                <input
+                                    type="file"
+                                    className="hidden"
+                                    onChange={(e) => setField({ documentFile: e.target.files?.[0] || null })}
+                                />
+                            </label>
+                        </div>
+                        {form.documentFile && (
+                            <p className="text-[12px] font-medium text-gray-600 dark:text-gray-300">{form.documentFile.name}</p>
+                        )}
+                        <p className="text-[12px] font-normal leading-snug text-gray-500">
+                            Supports 10th/12th Marksheet, Diploma Certificate, UG Marksheet/Degree, Aadhaar Card, Transfer Certificate, and Other
+                            Documents. Not required to create the record.
+                        </p>
+                    </CollapsibleSection>
+
+                    {/* Notes */}
+                    <TextArea
+                        title="Notes (Optional)"
+                        value={form.notes}
+                        onChange={(v: string) => setField({ notes: v })}
+                        placeholder="Initial enquiry remark..."
+                        rows={2}
+                    />
+
+                    {/* Assignment */}
+                    <div className="rounded-md border border-gray-200 p-4 dark:border-gray-700">
+                        <div className="mb-3 text-[14px] font-semibold text-gray-900 dark:text-white">Assignment Option</div>
+                        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <button
+                                type="button"
+                                onClick={() => setField({ assignment: 'telecaller' })}
+                                className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                    form.assignment === 'telecaller'
+                                        ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
+                                        : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                }`}
+                            >
+                                Assign to Telecaller
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setField({ assignment: 'unassigned' })}
+                                className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                    form.assignment === 'unassigned'
+                                        ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
+                                        : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                }`}
+                            >
+                                Keep Unassigned
+                            </button>
+                        </div>
+                        {form.assignment === 'telecaller' && (
+                            <CustomSelect
+                                title="Select Telecaller"
+                                options={TELECALLER_OPTIONS}
+                                value={form.telecaller}
+                                onChange={(opt) => setField({ telecaller: opt || TELECALLER_OPTIONS[0] })}
+                            />
+                        )}
+                    </div>
+
+                    {/* Footer actions */}
+                    <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                        <button type="button" onClick={resetAndClose} className="btn-modal-outline">
+                            Cancel
+                        </button>
+                        <button type="submit" className="btn-modal-solid">
+                            Save Contact
+                        </button>
+                    </div>
+                </form>
+
+                    {/* Nested Dialog inside parent Dialog — parent stays open */}
+                    <Modal
+                        open={isOpenAddLeadSource}
+                        close={() => {
+                            setIsOpenAddLeadSource(false);
+                            setNewLeadSourceName('');
+                            setNewLeadSourceError('');
+                        }}
+                        maxWidth="max-w-md"
+                        zClass="z-[60]"
+                        addHeader={
+                            <div className="py-1">
+                                <div className="section-title !text-[16px]">Add New Lead Source Category</div>
+                                <p className="page-subtitle !mt-0.5">Saves to Lead Source Masters and selects it immediately.</p>
+                            </div>
+                        }
+                        renderComponent={() => (
+                            <form onSubmit={handleSaveLeadSource} className="space-y-5" noValidate>
+                                <TextInput
+                                    title="Lead Source Category Name"
+                                    required
+                                    value={newLeadSourceName}
+                                    onChange={(v: string) => {
+                                        setNewLeadSourceName(v);
+                                        setNewLeadSourceError('');
+                                    }}
+                                    placeholder="e.g. Digital Marketing, School Campaign, Instagram Ads"
+                                    error={newLeadSourceError}
+                                    className="!border-[#246B45] focus:!border-[#246B45]"
+                                    autoFocus
+                                />
+                                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIsOpenAddLeadSource(false);
+                                            setNewLeadSourceName('');
+                                            setNewLeadSourceError('');
+                                        }}
+                                        className="btn-modal-outline"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button type="submit" className="btn-modal-solid">
+                                        <Plus />
+                                        <span>Save &amp; Select</span>
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    />
+                </>
+            )}
+        />
+        </>
+    );
+};
+
+export default AddStudentContactModal;

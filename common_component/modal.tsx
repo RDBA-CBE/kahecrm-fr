@@ -17,10 +17,12 @@ interface ModalProps {
     isFullWidth?: boolean;
     maxWidth?: string;
     height?: string | number;
+    /** Tailwind z-index class for nested modals (default z-50) */
+    zClass?: string;
 }
 
 export default function Modal(props: ModalProps) {
-    const { edit, addHeader, updateHeader, title, subTitle, isFullWidth, maxWidth, height } = props;
+    const { edit, addHeader, updateHeader, title, subTitle, isFullWidth, maxWidth, height, zClass = 'z-50' } = props;
     const isOpen = props.open !== undefined ? props.open : Boolean(props.show);
     const handleClose = () => {
         if (props.close) props.close();
@@ -30,7 +32,7 @@ export default function Modal(props: ModalProps) {
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
-            <Dialog as="div" open={isOpen} onClose={handleClose} className="relative z-50">
+            <Dialog as="div" open={isOpen} onClose={handleClose} className={`relative ${zClass}`}>
                 <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
                     <div className="fixed inset-0 bg-[black]/60" />
                 </Transition.Child>

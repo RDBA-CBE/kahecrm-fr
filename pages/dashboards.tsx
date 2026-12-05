@@ -164,7 +164,7 @@ export default function DashboardCustomTabs() {
                 chart: {
                     type: 'donut',
                     height: 460,
-                    fontFamily: 'Nunito, sans-serif',
+                    fontFamily: 'Inter, system-ui, sans-serif',
                 },
                 labels, // always array
                 dataLabels: {
