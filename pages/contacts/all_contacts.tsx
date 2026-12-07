@@ -166,11 +166,11 @@ const OUTREACH_OPTIONS = ['All Outreach Statuses', 'Not Contacted', 'Contacted',
 
 const statusBadgeClasses: Record<string, string> = {
     contacted: 'bg-gray-100 text-secondary dark:bg-gray-800',
-    interested: 'bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-[#2563eb] dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-[#dc2626] dark:bg-red-950/40 dark:text-red-400',
+    interested: 'bg-[#dcfce7] text-green dark:bg-green-950/40 dark:text-green-400',
+    applied: 'bg-[#dbeafe] text-blue-600 dark:bg-blue-950/40 dark:text-blue-400',
+    admitted: 'bg-[#d1fae5] text-green dark:bg-emerald-950/40 dark:text-emerald-400',
+    new: 'bg-[#fef3c7] text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
+    'not interested': 'bg-[#fee2e2] text-red-600 dark:bg-red-950/40 dark:text-red-400',
     'no response': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
     'no answer': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
     busy: 'bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400',
@@ -527,7 +527,7 @@ const AllContactsPage = () => {
         }
     };
 
-    
+
     // ── 6. Filter Body Builder (Same pattern as /leads bodyData) ────────────
     const bodyData = () => {
         const body: any = {};
@@ -1014,8 +1014,8 @@ const AllContactsPage = () => {
             const parsedFollow = followDateRaw && moment(followDateRaw).isValid()
                 ? moment(followDateRaw).format('YYYY-MM-DD')
                 : followDateRaw
-                  ? String(followDateRaw)
-                  : '';
+                    ? String(followDateRaw)
+                    : '';
             let followupBadge: PipelineKanbanCardItem['followup_badge'];
             if (parsedFollow) {
                 const today = moment().format('YYYY-MM-DD');
@@ -1026,9 +1026,9 @@ const AllContactsPage = () => {
             const stage = normalizePipelineStage(row.status);
             const callsCount = Number(
                 (row as any).calls_count ??
-                    (row as any).call_attempts ??
-                    (row as any).attempts ??
-                    (stage === 'New' ? 0 : 1)
+                (row as any).call_attempts ??
+                (row as any).attempts ??
+                (stage === 'New' ? 0 : 1)
             );
 
             return {
@@ -1067,7 +1067,7 @@ const AllContactsPage = () => {
                             selectCurrentPageRows();
                         }
                     }}
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-[#246B45] focus:ring-[#246B45]"
+                    className="h-3.5 w-3.5 rounded border-gray-300"
                     aria-label="Select all rows on page"
                 />
             ),
@@ -1079,7 +1079,7 @@ const AllContactsPage = () => {
                         type="checkbox"
                         checked={state.selectedIds.includes(id)}
                         onChange={() => toggleRowSelection(id)}
-                        className="h-3.5 w-3.5 rounded border-gray-300 text-[#246B45] focus:ring-[#246B45]"
+                        className="h-3.5 w-3.5 rounded border-gray-300"
                         aria-label={`Select ${row.student_name}`}
                     />
                 );
@@ -1112,7 +1112,7 @@ const AllContactsPage = () => {
                 <button
                     type="button"
                     onClick={() => handleViewContact(row)}
-                    className="text-left text-[13px] font-semibold text-primary hover:text-[#246B45]"
+                    className="body-text text-left font-semibold text-primary hover:text-green"
                 >
                     {row.student_name}
                 </button>
@@ -1128,11 +1128,11 @@ const AllContactsPage = () => {
                         : '';
                 return (
                     <div className="flex flex-col">
-                        <span className="text-[13px] font-semibold text-primary">
+                        <span className="body-text font-semibold text-primary">
                             {row.phone_number || '—'}
                         </span>
                         {parentPhone && (
-                            <span className="mt-0.5 text-[12px] font-normal text-muted">
+                            <span className="body-sub-text mt-0.5 font-normal text-muted">
                                 P: {parentPhone}
                             </span>
                         )}
@@ -1150,7 +1150,7 @@ const AllContactsPage = () => {
                         ? (row.city as any).city_name || (row.city as any).name
                         : row.city;
                 return (
-                    <span className="text-[13px] font-medium text-primary">
+                    <span className="body-text font-medium text-primary">
                         {cityStr || '—'}
                     </span>
                 );
@@ -1177,22 +1177,21 @@ const AllContactsPage = () => {
                 const level =
                     detail ||
                     (String(row.qualification || '').toLowerCase().includes('ug') ||
-                    String(row.qualification || '').toLowerCase().includes('graduate')
+                        String(row.qualification || '').toLowerCase().includes('graduate')
                         ? 'PG - Result Pending'
                         : String(row.qualification || '').includes('12')
-                        ? 'UG - 12th / HSC'
-                        : row.qualification);
+                            ? 'UG - 12th / HSC'
+                            : row.qualification);
                 return (
                     <div className="flex max-w-[200px] flex-col">
-                        <span className="truncate text-[13px] font-semibold text-primary">
+                        <span className="body-text truncate font-semibold text-primary">
                             {main}
                         </span>
                         <span
-                            className={`mt-0.5 truncate text-[12px] ${
-                                String(level).toLowerCase().includes('pending')
+                            className={`body-sub-text mt-0.5 truncate ${String(level).toLowerCase().includes('pending')
                                     ? 'italic text-muted'
                                     : 'font-normal text-muted'
-                            }`}
+                                }`}
                         >
                             {level}
                         </span>
@@ -1210,13 +1209,12 @@ const AllContactsPage = () => {
                 const isPending = String(course).toLowerCase() === 'pending';
                 return (
                     <div className="flex max-w-[200px] flex-col">
-                        <span className="truncate text-[13px] font-semibold text-primary">
+                        <span className="body-text truncate font-semibold text-primary">
                             {inst}
                         </span>
                         <span
-                            className={`mt-0.5 truncate text-[12px] ${
-                                isPending ? 'italic text-muted' : 'font-normal text-muted'
-                            }`}
+                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-muted' : 'font-normal text-muted'
+                                }`}
                         >
                             {course}
                         </span>
@@ -1240,9 +1238,8 @@ const AllContactsPage = () => {
                 const isUnassigned = !nameStr || String(nameStr).toLowerCase() === 'unassigned';
                 return (
                     <span
-                        className={`text-[13px] font-semibold ${
-                            isUnassigned ? 'text-[#C2410C]' : 'text-primary'
-                        }`}
+                        className={`body-text font-semibold ${isUnassigned ? 'detail-field-value--warning' : 'text-primary'
+                            }`}
                     >
                         {isUnassigned ? 'Unassigned' : nameStr}
                     </span>
@@ -1266,12 +1263,12 @@ const AllContactsPage = () => {
                 const key = String(statusStr).toLowerCase();
                 const cls =
                     key === 'interested'
-                        ? 'bg-[#dcfce7] text-[#166534]'
+                        ? 'badge-soft-green'
                         : key === 'new'
-                        ? 'bg-gray-100 text-secondary'
-                        : statusBadgeClasses[key] || 'bg-gray-100 text-secondary';
+                            ? 'bg-gray-100 text-secondary'
+                            : statusBadgeClasses[key] || 'bg-gray-100 text-secondary';
                 return (
-                    <span className={`inline-flex rounded-md px-2 py-0.5 text-[12px] font-semibold ${cls}`}>
+                    <span className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${cls}`}>
                         {statusStr}
                     </span>
                 );
@@ -1292,14 +1289,14 @@ const AllContactsPage = () => {
                     (row as any).callback_date ||
                     '';
                 if (!followDate) {
-                    return <span className="text-[13px] font-medium text-muted">Not scheduled</span>;
+                    return <span className="body-text font-medium text-muted">Not scheduled</span>;
                 }
                 return (
                     <div className="flex flex-col">
-                        <span className="inline-flex w-fit rounded-md bg-[#dcfce7] px-2 py-0.5 text-[12px] font-semibold text-[#166534]">
+                        <span className="badge-soft-green body-sub-text w-fit">
                             Scheduled
                         </span>
-                        <span className="mt-0.5 text-[12px] font-medium text-muted">
+                        <span className="body-sub-text mt-0.5 font-medium text-muted">
                             {moment(followDate).isValid()
                                 ? moment(followDate).format('YYYY-MM-DD')
                                 : String(followDate)}
@@ -1582,9 +1579,9 @@ const AllContactsPage = () => {
                                 state.cityFilter === 'All Cities'
                                     ? { value: 'All Cities', label: 'All Cities / Districts' }
                                     : citySelectOptions.find((o) => o.value === state.cityFilter) ?? {
-                                          value: 'All Cities',
-                                          label: 'All Cities / Districts',
-                                      }
+                                        value: 'All Cities',
+                                        label: 'All Cities / Districts',
+                                    }
                             }
                             placeholder="All Cities / Districts"
                             isClearable={false}
@@ -1607,9 +1604,9 @@ const AllContactsPage = () => {
                                 state.institutionFilter === 'All Institutions'
                                     ? { value: 'All Institutions', label: 'All Karpagam Institutions' }
                                     : institutionSelectOptions.find((o) => o.value === state.institutionFilter) ?? {
-                                          value: 'All Institutions',
-                                          label: 'All Karpagam Institutions',
-                                      }
+                                        value: 'All Institutions',
+                                        label: 'All Karpagam Institutions',
+                                    }
                             }
                             placeholder="All Karpagam Institutions"
                             isClearable={false}
@@ -1632,9 +1629,9 @@ const AllContactsPage = () => {
                                 state.qualificationFilter === 'All Qualifications'
                                     ? { value: 'All Qualifications', label: 'All Qualifications (UG / PG)' }
                                     : qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ?? {
-                                          value: 'All Qualifications',
-                                          label: 'All Qualifications (UG / PG)',
-                                      }
+                                        value: 'All Qualifications',
+                                        label: 'All Qualifications (UG / PG)',
+                                    }
                             }
                             placeholder="All Qualifications (UG / PG)"
                             isClearable={false}
@@ -1660,9 +1657,9 @@ const AllContactsPage = () => {
                                 state.stageFilter === 'All Stages'
                                     ? { value: 'All Stages', label: 'All Admission Stages' }
                                     : stageSelectOptions.find((o) => o.value === state.stageFilter) ?? {
-                                          value: 'All Stages',
-                                          label: 'All Admission Stages',
-                                      }
+                                        value: 'All Stages',
+                                        label: 'All Admission Stages',
+                                    }
                             }
                             placeholder="All Admission Stages"
                             isClearable={false}
@@ -1684,9 +1681,9 @@ const AllContactsPage = () => {
                                 state.telecallerFilter === 'All Telecallers'
                                     ? { value: 'All Telecallers', label: 'All Assigned Staff' }
                                     : telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ?? {
-                                          value: 'All Telecallers',
-                                          label: 'All Assigned Staff',
-                                      }
+                                        value: 'All Telecallers',
+                                        label: 'All Assigned Staff',
+                                    }
                             }
                             placeholder="All Assigned Staff"
                             isClearable={false}
@@ -1779,7 +1776,7 @@ const AllContactsPage = () => {
                                     portalId="root-portal"
                                     popperClassName="z-[9999]"
                                 />
-                                <span className="contacts-custom-range__sep">to</span>
+                                <span className="body-text font-inter font-medium text-muted">to</span>
                                 <DatePicker
                                     selected={state.to_date}
                                     onChange={(date: Date | null) => setState({ to_date: date, currentPage: 1 })}
@@ -2108,7 +2105,7 @@ const renderStudentDetailsModal = ({
     const assignedStaff =
         typeof c.assigned_to === 'object' && c.assigned_to
             ? `${c.assigned_to.first_name || ''} ${c.assigned_to.last_name || ''}`.trim() ||
-              c.assigned_to.username
+            c.assigned_to.username
             : c.assigned_to || 'Unassigned';
 
     const initials = studentName
@@ -2135,7 +2132,7 @@ const renderStudentDetailsModal = ({
                 <div className="flex flex-col gap-4 border-b border-gray-200 p-5 pr-14 dark:border-gray-800 sm:p-6 sm:pr-16">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3.5">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#f0f4f1] text-sm font-bold tracking-wider text-[#39854a] dark:bg-green-950/40">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#f0f4f1] body-text font-bold tracking-wider text-green dark:bg-green-950/40">
                                 {initials}
                             </div>
                             <div className="min-w-0 flex-1">
@@ -2143,19 +2140,19 @@ const renderStudentDetailsModal = ({
                                     <h2 className="truncate text-xl font-black text-primary sm:text-2xl">
                                         {studentName}
                                     </h2>
-                                    <span className="rounded-md border border-gray-300 bg-gray-100 px-2.5 py-1 font-mono text-xs font-bold text-primary dark:border-gray-600 dark:bg-gray-800">
+                                    <span className="body-sub-text rounded-md border border-gray-300 bg-gray-100 px-2.5 py-1 font-mono font-bold text-primary dark:border-gray-600 dark:bg-gray-800">
                                         {enquiryId}
                                     </span>
                                     {loadingDetails && (
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#39854a]" /> Loading details...
+                                        <span className="body-sub-text inline-flex items-center gap-1.5 font-medium text-muted">
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-green" /> Loading details...
                                         </span>
                                     )}
                                 </div>
-                                <p className="mt-1 text-sm font-medium text-secondary">
+                                <p className="body-text mt-1 font-medium text-secondary">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-green">{targetCourse}</span> · AY 2026–27
                                 </p>
                             </div>
                         </div>
@@ -2164,7 +2161,7 @@ const renderStudentDetailsModal = ({
                             <button
                                 type="button"
                                 onClick={() => onLogCall(contact)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#39854a] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#2e6d3c]"
+                                className="btn-action-solid body-sub-text rounded-xl px-3.5 py-2"
                             >
                                 <Phone className="h-3.5 w-3.5" />
                                 <span>Log Call</span>
@@ -2172,7 +2169,7 @@ const renderStudentDetailsModal = ({
                             <button
                                 type="button"
                                 onClick={() => onWhatsApp(phone)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#39854a]/30 bg-white px-3.5 py-2 text-xs font-bold text-[#39854a] shadow-sm transition hover:bg-[#39854a]/10 dark:bg-gray-800"
+                                className="btn-soft-green body-sub-text rounded-xl px-3.5 py-2"
                             >
                                 <MessageCircle className="h-3.5 w-3.5" />
                                 <span>WhatsApp</span>
@@ -2183,15 +2180,15 @@ const renderStudentDetailsModal = ({
                     {/* Status & Staff Banner */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-3.5 dark:border-gray-800">
                         <div className="flex items-center gap-2.5">
-                            <span className="text-sm font-bold text-secondary">Admission Stage:</span>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7] px-3.5 py-1 text-xs font-bold text-[#15803d] dark:bg-green-950/60 dark:text-green-300">
+                            <span className="body-text font-bold text-secondary">Admission Stage:</span>
+                            <span className="badge-soft-green body-sub-text inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-bold">
                                 <span className="h-2 w-2 rounded-full bg-[#16a34a]" />
                                 {currentStage}
                             </span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-secondary">Assigned Staff:</span>
-                            <span className="rounded-lg border border-gray-300 bg-white px-3.5 py-1 text-xs font-bold text-primary shadow-sm dark:border-gray-600 dark:bg-gray-800 sm:text-sm">
+                            <span className="body-text font-bold text-secondary">Assigned Staff:</span>
+                            <span className="body-text rounded-lg border border-gray-300 bg-white px-3.5 py-1 font-bold text-primary shadow-sm dark:border-gray-600 dark:bg-gray-800">
                                 {assignedStaff}
                             </span>
                         </div>
@@ -2199,36 +2196,36 @@ const renderStudentDetailsModal = ({
 
                     {/* Summary Strip */}
                     <div className="rounded-2xl border border-gray-200 bg-[#f3f7f4] p-4 dark:border-gray-700 dark:bg-[#132238]">
-                        <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
+                        <div className="body-sub-text grid grid-cols-2 gap-4 sm:grid-cols-4">
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-secondary">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     PHONE NUMBER
                                 </span>
-                                <span className="mt-1 inline-block text-sm font-bold text-primary">
+                                <span className="body-text mt-1 inline-block font-bold text-primary">
                                     {phone || '—'}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-secondary">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     EMAIL ID
                                 </span>
-                                <span className="mt-1 inline-block truncate text-sm font-bold text-primary">
+                                <span className="body-text mt-1 inline-block truncate font-bold text-primary">
                                     {contact.email || '—'}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-secondary">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     QUALIFICATION
                                 </span>
-                                <span className="mt-1 inline-block text-sm font-bold text-primary">
+                                <span className="body-text mt-1 inline-block font-bold text-primary">
                                     {contact.qualification || '12th Standard'}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-secondary">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     INTEREST LEVEL
                                 </span>
-                                <span className="mt-1 inline-block text-sm font-bold text-[#16a34a] dark:text-emerald-400">
+                                <span className="body-text mt-1 inline-block font-bold text-green">
                                     {contact.student_interest_level || 'High'}
                                 </span>
                             </div>
@@ -2322,14 +2319,14 @@ const renderStudentDetailsModal = ({
 
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
-                    <span className="text-xs font-semibold text-secondary sm:text-sm">
+                    <span className="body-text font-semibold text-secondary">
                         Contact Record · Academic Year 2026–27
                     </span>
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
                             onClick={() => onEditContact(contact.id || contact.enquiry_id)}
-                            className="inline-flex items-center gap-2 rounded-xl border border-[#39854a]/40 bg-white px-4 py-2 text-xs font-bold text-[#2e743e] shadow-sm transition hover:bg-[#39854a]/10 dark:border-[#39854a]/60 dark:bg-gray-800 dark:text-emerald-400 sm:text-sm"
+                            className="btn-soft-green body-text rounded-xl px-4 py-2 font-bold"
                         >
                             <Pencil className="h-4 w-4" />
                             <span>Edit Contact</span>
@@ -2404,14 +2401,14 @@ const renderLogCallModal = ({
                 {/* Header */}
                 <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-800">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-[#39854a] dark:bg-green-950/40">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green dark:bg-green-950/40">
                             <Phone className="h-5 w-5" />
                         </div>
                         <div>
                             <h3 className="text-base font-bold text-primary">
                                 Call Update: {contact.student_name}
                             </h3>
-                            <p className="mt-0.5 text-xs text-muted">
+                            <p className="body-sub-text mt-0.5 text-muted">
                                 {contact.phone_number} · {contact.city} · {contact.target_course}
                             </p>
                         </div>
@@ -2429,7 +2426,7 @@ const renderLogCallModal = ({
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
                     {/* Call Outcome */}
                     <div>
-                        <label className="mb-2 block text-xs font-bold text-primary">
+                        <label className="body-sub-text mb-2 block font-bold text-primary">
                             Call Outcome <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -2450,16 +2447,16 @@ const renderLogCallModal = ({
                     </div>
 
                     {/* Next Action Banner */}
-                    <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-xs dark:bg-gray-800/50">
+                    <div className="body-sub-text flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 dark:bg-gray-800/50">
                         <span className="font-semibold text-secondary">Next Action:</span>
-                        <span className="font-bold text-[#39854a]">
+                        <span className="font-bold text-green">
                             {outcomeActions[outcome] || 'Follow-up as required'}
                         </span>
                     </div>
 
                     {/* Call Notes */}
                     <div>
-                        <label className="mb-1.5 block text-xs font-bold text-primary">
+                        <label className="body-sub-text mb-1.5 block font-bold text-primary">
                             Call Notes / Student Feedback <span className="text-red-500">*</span>
                         </label>
                         <textarea
@@ -2467,24 +2464,24 @@ const renderLogCallModal = ({
                             value={notes}
                             onChange={(e) => onNotesChange(e.target.value)}
                             placeholder="e.g. Student enquired about B.Tech CSE fee concessions and hostel facilities."
-                            className="w-full rounded-xl border border-gray-200 p-3 text-xs text-primary placeholder-gray-400 focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800 sm:text-sm"
+                            className="body-text w-full rounded-xl border border-gray-200 p-3 text-primary placeholder:text-muted focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800"
                         />
                     </div>
 
                     {/* Follow-up Section */}
                     <div className="space-y-3 rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
                         <div className="flex items-center justify-between">
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-primary">
+                            <label className="body-sub-text flex cursor-pointer items-center gap-2 font-bold text-primary">
                                 <input
                                     type="checkbox"
                                     checked={scheduleFollowUp}
                                     onChange={(e) => onScheduleFollowUpChange(e.target.checked)}
-                                    className="h-4 w-4 cursor-pointer rounded border-gray-300 text-[#39854a] accent-[#39854a] focus:ring-[#39854a]"
+                                    className="h-4 w-4 cursor-pointer rounded border-gray-300"
                                 />
                                 <span>Schedule Next Follow-up Callback</span>
                             </label>
                             {scheduleFollowUp && (
-                                <span className="rounded-md bg-green-50 px-2 py-0.5 text-[10px] font-bold text-[#39854a] dark:bg-green-950/40">
+                                <span className="badge-soft-green body-sub-text font-bold">
                                     Callback Required
                                 </span>
                             )}
@@ -2492,7 +2489,7 @@ const renderLogCallModal = ({
                         {scheduleFollowUp && (
                             <div className="grid grid-cols-2 gap-3 pt-1">
                                 <div>
-                                    <label className="mb-1 block text-[11px] font-medium text-muted">
+                                    <label className="body-sub-text mb-1 block font-medium text-muted">
                                         Callback Date
                                     </label>
                                     <div className="relative">
@@ -2501,13 +2498,13 @@ const renderLogCallModal = ({
                                             value={callbackDate}
                                             onChange={(e) => onCallbackDateChange(e.target.value)}
                                             placeholder="DD/MM/YYYY"
-                                            className="w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 text-xs font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
+                                            className="body-sub-text w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
                                         />
                                         <Calendar className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-[11px] font-medium text-muted">
+                                    <label className="body-sub-text mb-1 block font-medium text-muted">
                                         Callback Time
                                     </label>
                                     <div className="relative">
@@ -2516,7 +2513,7 @@ const renderLogCallModal = ({
                                             value={callbackTime}
                                             onChange={(e) => onCallbackTimeChange(e.target.value)}
                                             placeholder="HH:MM AM/PM"
-                                            className="w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 text-xs font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
+                                            className="body-sub-text w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
                                         />
                                         <Clock className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
                                     </div>
@@ -2528,20 +2525,20 @@ const renderLogCallModal = ({
                     {/* Refer to Senior Counsellor Section */}
                     <div className="space-y-3 rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
                         <div className="flex items-center justify-between">
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-primary">
+                            <label className="body-sub-text flex cursor-pointer items-center gap-2 font-bold text-primary">
                                 <input
                                     type="checkbox"
                                     checked={referCounsellor}
                                     onChange={(e) => onReferCounsellorChange(e.target.checked)}
-                                    className="h-4 w-4 cursor-pointer rounded border-gray-300 text-[#39854a] accent-[#39854a] focus:ring-[#39854a]"
+                                    className="h-4 w-4 cursor-pointer rounded border-gray-300"
                                 />
                                 <span className="flex items-center gap-1.5">
-                                    <GraduationCap className="h-4 w-4 text-[#39854a]" />
+                                    <GraduationCap className="h-4 w-4 text-green" />
                                     Refer to Senior Academic Counsellor
                                 </span>
                             </label>
                             {referCounsellor && (
-                                <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/40">
+                                <span className="badge-soft-warning body-sub-text font-bold">
                                     Escalation
                                 </span>
                             )}
@@ -2549,7 +2546,7 @@ const renderLogCallModal = ({
                         {referCounsellor && (
                             <div className="space-y-3 pt-1">
                                 <div>
-                                    <label className="mb-1.5 block text-[11px] font-medium text-muted">
+                                    <label className="body-sub-text mb-1.5 block font-medium text-muted">
                                         Referral Priority
                                     </label>
                                     <div className="flex items-center gap-2">
@@ -2569,7 +2566,7 @@ const renderLogCallModal = ({
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-[11px] font-medium text-muted">
+                                    <label className="body-sub-text mb-1 block font-medium text-muted">
                                         Specific Reason for Referral
                                     </label>
                                     <input
@@ -2577,7 +2574,7 @@ const renderLogCallModal = ({
                                         value={referralReason}
                                         onChange={(e) => onReferralReasonChange(e.target.value)}
                                         placeholder="e.g. Student enquired about merit scholarship cutoff..."
-                                        className="w-full rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
+                                        className="body-sub-text w-full rounded-xl border border-gray-200 px-3 py-1.5 font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
                                     />
                                 </div>
                             </div>
@@ -2597,7 +2594,7 @@ const renderLogCallModal = ({
                     <button
                         type="button"
                         onClick={onSave}
-                        className="btn-action-solid flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
+                        className="btn-action-solid body-sub-text flex items-center gap-1.5 px-4 py-2 font-bold"
                     >
                         <Send className="h-3.5 w-3.5" />
                         <span>Save Call & Update CRM</span>
@@ -2639,17 +2636,17 @@ interface InfoItemProps {
 const InfoItem: React.FC<InfoItemProps> = ({ label, value, icon: Icon, badge }) => (
     <div className="rounded-xl border border-gray-200/90 bg-[#f8faf9] p-3.5 transition dark:border-gray-700/80 dark:bg-[#152033]">
         <div className="mb-1.5 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-secondary">
-                {Icon && <Icon className="h-3.5 w-3.5 text-[#39854a]" />}
+            <span className="body-sub-text flex items-center gap-1.5 font-bold uppercase tracking-wide text-secondary">
+                {Icon && <Icon className="h-3.5 w-3.5 text-green" />}
                 {label}
             </span>
             {badge}
         </div>
-        <div className="break-words text-sm font-bold text-primary">
+        <div className="body-text break-words font-bold text-primary">
             {value != null && value !== '' ? (
                 value
             ) : (
-                <span className="font-medium text-muted dark:text-muted">Not specified</span>
+                <span className="font-medium text-muted">Not specified</span>
             )}
         </div>
     </div>

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import Models from '@/imports/models.import';
 import moment from 'moment';
-import { useSetState } from '@/utils/functions.utils';
+import { useModalScrollLock, useSetState } from '@/utils/functions.utils';
 import { AdmissionContact } from './AdmissionsContactsTable';
 
 export interface StudentDetailsModalProps {
@@ -105,12 +105,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [contact]);
 
-    useEffect(() => {
-        document.body.style.overflow = isOpen ? 'hidden' : '';
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [isOpen]);
+    useModalScrollLock(Boolean(isOpen && fullContact));
 
     if (!isOpen || !fullContact) return null;
 
@@ -155,7 +150,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
     };
 
     const modal = (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-6">
+        <div className="fixed inset-0 !m-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-6">
             <div className="relative my-6 w-full max-w-4xl rounded-3xl border border-gray-200 bg-white shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
                 {/* PINNED CLOSE BUTTON (ALWAYS TOP-RIGHT ON ALL SCREEN SIZES) */}
                 <button
@@ -664,7 +659,8 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
         </div>
     );
 
-    return typeof window !== 'undefined' ? ReactDOM.createPortal(modal, document.getElementById('modal-portal')!) : null;
+    const portalTarget = typeof window !== 'undefined' ? document.getElementById('modal-portal') || document.body : null;
+    return portalTarget ? ReactDOM.createPortal(modal, portalTarget) : modal;
 };
 
 export default StudentDetailsModal;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import XLSX from 'sheetjs-style';
 import * as FileSaver from 'file-saver';
@@ -636,4 +636,27 @@ export const leadSourceColor = (source) => {
         case 'whatsapp': return 'bg-emerald-100 text-emerald-800';
         default: return 'bg-gray-100 text-gray-800';
     }
+};
+
+let activeModalScrollLocks = 0;
+
+/** Reference-counted scroll lock across nested/concurrent modals and drawers. */
+export const useModalScrollLock = (isOpen: boolean) => {
+    useEffect(() => {
+        if (!isOpen || typeof document === 'undefined') return;
+
+        activeModalScrollLocks += 1;
+        if (activeModalScrollLocks === 1) {
+            document.documentElement.classList.add('modal-scroll-lock');
+            document.body.classList.add('modal-scroll-lock');
+        }
+
+        return () => {
+            activeModalScrollLocks = Math.max(0, activeModalScrollLocks - 1);
+            if (activeModalScrollLocks === 0) {
+                document.documentElement.classList.remove('modal-scroll-lock');
+                document.body.classList.remove('modal-scroll-lock');
+            }
+        };
+    }, [isOpen]);
 };

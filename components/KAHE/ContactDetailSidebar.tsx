@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ReactDOM from 'react-dom';
 import {
     CalendarClock,
     FileText,
@@ -22,6 +23,7 @@ import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import { useModalScrollLock } from '@/utils/functions.utils';
 
 type Option = { value: string | number; label: string };
 
@@ -479,9 +481,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         batch: data.batch || '',
     });
 
+    useModalScrollLock(open);
+
     useEffect(() => {
         if (!open) return;
-        document.body.style.overflow = 'hidden';
         setActiveTab(initialTab);
         setEditPersonal(false);
         setEditAcademic(false);
@@ -502,9 +505,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         setComposeBody('');
         setShowVerifyAdmission(false);
         setVerifyReceiptId('');
-        return () => {
-            document.body.style.overflow = '';
-        };
     }, [open, initialTab]);
 
     if (!open) return null;
@@ -516,8 +516,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
               ? 'UG Final Result Pending'
               : 'Diploma Result Pending';
 
-    return (
-        <div className="fixed inset-0 z-[70] flex justify-end bg-black/40" onClick={onClose}>
+    const drawerContent = (
+        <div className="modal-drawer-backdrop" onClick={onClose}>
             <div
                 className="flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl dark:bg-[#0b1220]"
                 onClick={(e) => e.stopPropagation()}
@@ -1527,6 +1527,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             />
         </div>
     );
+
+    const portalTarget = typeof document !== 'undefined' ? document.getElementById('modal-portal') || document.body : null;
+    return portalTarget ? ReactDOM.createPortal(drawerContent, portalTarget) : drawerContent;
 };
 
 export default ContactDetailSidebar;
