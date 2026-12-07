@@ -2227,6 +2227,18 @@ table thead tr th,
     padding: 0 !important;
 }
 
+/* Allow row action menus to escape the table clip */
+.contacts-data-table-wrap.is-menu-open {
+    overflow: visible;
+}
+
+.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-root,
+.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-viewport,
+.contacts-data-table-wrap.is-menu-open .mantine-datatable,
+.contacts-data-table-wrap.is-menu-open .mantine-datatable-scroll-area {
+    overflow: visible !important;
+}
+
 .dark .contacts-data-table-wrap {
     background-color: #0e1726;
 }
