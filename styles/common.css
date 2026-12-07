@@ -1215,20 +1215,24 @@ body {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.125rem;
-    align-self: flex-start;
+    align-self: center;
+    height: 2.25rem; /* 36px — match custom range */
     border-radius: 0.375rem;
     background-color: #f1f5f3;
-    padding: 0.25rem;
+    padding: 0.2rem;
+    box-sizing: border-box;
 }
 
 .contacts-period__btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.375rem;
-    border-radius: 0.375rem;
-    padding: 0.375rem 0.75rem;
+    height: 100%;
+    border-radius: 0.25rem;
+    padding: 0 0.75rem;
     font-size: 0.8125rem;
-    line-height: 1.25rem;
+    line-height: 1;
     font-weight: 500;
     @apply text-secondary;
     cursor: pointer;
@@ -1243,9 +1247,51 @@ body {
 }
 
 .contacts-period__btn svg {
-    width: 0.875rem;
-    height: 0.875rem;
+    width: 0.875rem !important;
+    height: 0.875rem !important;
+    flex-shrink: 0;
     @apply text-green;
+}
+
+/* Custom date range next to period pills */
+.contacts-custom-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 2.25rem; /* same as .contacts-period */
+    box-sizing: border-box;
+    border-radius: 0.5rem;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    padding: 0 0.875rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.contacts-custom-range .react-datepicker-wrapper {
+    width: auto !important;
+    display: inline-flex !important;
+    align-items: center;
+    height: 100%;
+}
+
+.contacts-custom-range .react-datepicker__input-container {
+    display: flex !important;
+    align-items: center;
+    height: 100%;
+}
+
+.contacts-custom-range .btn-date {
+    height: 100%;
+    font-size: 0.8125rem;
+    line-height: 1;
+}
+
+.contacts-custom-range__sep {
+    font-family: "Inter", sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    @apply text-muted;
 }
 
 .dark .contacts-period {
@@ -2183,4 +2229,28 @@ table thead tr th,
 
 .dark .contacts-data-table-wrap {
     background-color: #0e1726;
+}
+
+/* Assign contacts — bulk select + Assign Selected (same height) */
+.assign-bulk-select [class*="-control"] {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.assign-bulk-select [class*="-ValueContainer"],
+.assign-bulk-select [class*="-IndicatorsContainer"] {
+    height: 36px;
+    min-height: 36px;
+}
+
+.assign-bulk-assign-btn {
+    height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+    border-radius: 0.375rem !important;
+    font-size: 0.8125rem !important;
 }

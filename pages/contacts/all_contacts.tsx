@@ -1657,7 +1657,7 @@ const AllContactsPage = () => {
                         </div>
 
                         {state.datePeriod === 'Custom' && (
-                            <div className="inline-flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-2 shadow-sm">
+                            <div className="contacts-custom-range">
                                 <DatePicker
                                     selected={state.from_date}
                                     onChange={(date: Date | null) =>
@@ -1680,7 +1680,7 @@ const AllContactsPage = () => {
                                     portalId="root-portal"
                                     popperClassName="z-[9999]"
                                 />
-                                <span className="font-inter text-sm font-medium text-muted">to</span>
+                                <span className="contacts-custom-range__sep">to</span>
                                 <DatePicker
                                     selected={state.to_date}
                                     onChange={(date: Date | null) => setState({ to_date: date, currentPage: 1 })}
@@ -1698,7 +1698,7 @@ const AllContactsPage = () => {
                                 <button
                                     type="button"
                                     onClick={clearCustomDates}
-                                    className="btn-icon-ghost ml-1"
+                                    className="btn-icon-ghost"
                                     aria-label="Clear custom dates"
                                 >
                                     <X className="h-4 w-4" />
