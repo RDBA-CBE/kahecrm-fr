@@ -542,7 +542,7 @@ const Sidebar = () => {
                                         <AnimateHeight duration={300} height={isMenuOpen('management') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
                                                 <NavItem href="/reports" label={t('Reports & Analytics')} icon={<IconOpenBook />} />
-                                                <NavItem href="/masters/admission_stage" label={t('Masters')} icon={<IconSettings />} match="/masters" />
+                                                <NavItem href="/masters" label={t('Masters')} icon={<IconSettings />} match="/masters" />
                                                 <NavItem href="/crm_users" label={t('Users')} icon={<IconMenuUsers />} />
                                                 <NavItem href="/notifications" label={t('Activity & Audit Log')} icon={<IconClipboardText />} />
                                             </ul>
