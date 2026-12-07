@@ -6,7 +6,7 @@ import {
     Plus,
     Search,
     Calendar,
-    Phone,
+    PhoneCall,
     MoreHorizontal,
     MessageCircle,
     Mail,
@@ -661,8 +661,8 @@ const FollowUpsPage = () => {
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
-                            <Phone className="h-3.5 w-3.5" />
+                        <button type="button" className="btn-sm-solid" onClick={() => openCallUpdate(row)}>
+                            <PhoneCall className="h-3.5 w-3.5" />
                             <span>Call &amp; Update</span>
                         </button>
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>

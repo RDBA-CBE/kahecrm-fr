@@ -80,10 +80,13 @@ export interface ContactDetailData {
     }>;
 }
 
+export type ContactDetailTab = (typeof TABS)[number]['id'];
+
 export interface ContactDetailSidebarProps {
     open: boolean;
     onClose: () => void;
     contact?: ContactDetailData | null;
+    initialTab?: ContactDetailTab;
 }
 
 const GENDER_OPTIONS: Option[] = [
@@ -390,10 +393,15 @@ const SectionCard: React.FC<{
     </div>
 );
 
-const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({ open, onClose, contact }) => {
+const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
+    open,
+    onClose,
+    contact,
+    initialTab = 'overview',
+}) => {
     // Merge so sample record fields always show when partial contact is passed
     const data: ContactDetailData = { ...defaultContact, ...(contact || {}) };
-    const [activeTab, setActiveTab] = useState<(typeof TABS)[number]['id']>('overview');
+    const [activeTab, setActiveTab] = useState<ContactDetailTab>(initialTab);
     const [editPersonal, setEditPersonal] = useState(false);
     const [editAcademic, setEditAcademic] = useState(false);
     const [editAdmission, setEditAdmission] = useState(false);
@@ -474,7 +482,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({ open, onClo
     useEffect(() => {
         if (!open) return;
         document.body.style.overflow = 'hidden';
-        setActiveTab('overview');
+        setActiveTab(initialTab);
         setEditPersonal(false);
         setEditAcademic(false);
         setEditAdmission(false);
@@ -497,7 +505,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({ open, onClo
         return () => {
             document.body.style.overflow = '';
         };
-    }, [open]);
+    }, [open, initialTab]);
 
     if (!open) return null;
 
