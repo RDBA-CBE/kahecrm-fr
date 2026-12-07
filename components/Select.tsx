@@ -68,7 +68,7 @@ const CustomSelect = (props: SelectProps) => {
             boxShadow: 'none',
             fontSize: compact ? '0.75rem' : '0.8125rem', // 12px / 13px
             fontWeight: 500,
-            color: '#374151',
+            color: '#26332c',
             minHeight: compact ? '30px' : 'unset',
             height: compact ? '30px' : 'auto',
             paddingTop: compact ? '0.2rem' : '0.55rem',
@@ -94,7 +94,7 @@ const CustomSelect = (props: SelectProps) => {
             ...provided,
             fontSize: '0.8125rem',
             fontWeight: 500,
-            color: '#374151',
+            color: '#26332c',
         }),
         placeholder: (provided: any) => ({
             ...provided,

@@ -118,7 +118,7 @@ const Sidebar = () => {
         `group flex items-center justify-between rounded-lg px-3 py-2.5 font-inter text-sm font-medium transition ${
             active
                 ? 'bg-[#e8f5eb] !text-[#2f6b3c]'
-                : '!text-[#374151] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
+                : '!text-[#26332c] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
         }`;
 
     const navIconClass = (active: boolean) =>
@@ -422,14 +422,14 @@ const Sidebar = () => {
 
                         <button
                             type="button"
-                            className="collapse-icon flex h-8 w-8 shrink-0 items-center rounded-full !text-[#6B7280] transition duration-300 hover:bg-gray-500/10 hover:!text-[#374151] dark:text-white-light dark:hover:bg-dark-light/10 rtl:rotate-180"
+                            className="collapse-icon flex h-8 w-8 shrink-0 items-center rounded-full !text-[#6B7280] transition duration-300 hover:bg-gray-500/10 hover:!text-[#26332c] dark:text-white-light dark:hover:bg-dark-light/10 rtl:rotate-180"
                             onClick={() => dispatch(toggleSidebar())}
                         >
                             <IconCaretsDown className="m-auto h-5 w-5 rotate-90" />
                         </button>
                     </div>
                     <PerfectScrollbar className="relative h-[calc(100vh-80px)]">
-                        <ul className="relative space-y-0.5 p-3 py-1 font-inter text-sm font-medium !text-[#374151]" suppressHydrationWarning>
+                        <ul className="relative space-y-0.5 p-3 py-1 font-inter text-sm font-medium !text-[#26332c]" suppressHydrationWarning>
                             {isCounsellor ? (
                                 // =========================================================================
                                 // COUNSELLOR — screenshot 4

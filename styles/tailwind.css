@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 /* Animate css */
 @import './animate.css';
 /* tippy css */
@@ -52,6 +53,9 @@
 
     body {
         @apply bg-[#fafafa] font-inter;
+        font-family: "Inter", sans-serif;
+        font-optical-sizing: auto;
+        font-style: normal;
     }
 
     body.dark {
@@ -91,7 +95,7 @@
 
     .sidebar .nav-item > button,
     .sidebar .nav-item > a {
-        @apply mb-1 flex w-full items-center justify-between overflow-hidden whitespace-nowrap rounded-md p-2.5 font-medium !text-[#374151] hover:bg-[#39854a]/10 hover:!text-[#39854a] dark:hover:bg-[#181f32] dark:hover:!text-[#39854a];
+        @apply mb-1 flex w-full items-center justify-between overflow-hidden whitespace-nowrap rounded-md p-2.5 font-medium !text-[#26332c] hover:bg-[#39854a]/10 hover:!text-[#39854a] dark:hover:bg-[#181f32] dark:hover:!text-[#39854a];
     }
     .sidebar .nav-item > button:hover:not(.active),
     .sidebar .nav-item > a:hover:not(.active) {

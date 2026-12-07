@@ -70,8 +70,9 @@ module.exports = {
                 },
             },
             fontFamily: {
+                sans: ['Inter', 'sans-serif'],
                 nunito: ['Nunito', 'sans-serif'],
-                inter: ['Inter', 'system-ui', 'sans-serif'],
+                inter: ['Inter', 'sans-serif'],
             },
             spacing: {
                 4.5: '18px',

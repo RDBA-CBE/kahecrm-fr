@@ -878,9 +878,9 @@ const AssignContactPage = () => {
             </div>
 
             {/* Table */}
-            <div className="overview-panel !rounded-md overflow-hidden !p-0 !bg-white">
+            <div className="overview-panel contacts-data-table-wrap">
                 <DataTable
-                    className="contacts-data-table table-responsive bg-white"
+                    className="contacts-data-table table-responsive"
                     records={paginatedRecords}
                     columns={columns}
                     minHeight={280}
@@ -890,22 +890,9 @@ const AssignContactPage = () => {
                     onRowClick={(row: any) =>
                         handleViewContact((row?.record || row) as AssignmentContact)
                     }
-                    styles={
-                        {
-                            root: { backgroundColor: '#ffffff' },
-                            header: {
-                                background: '#f7f9f7',
-                                borderBottom: '1px solid #e5e7eb',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                color: '#374151',
-                            },
-                            pagination: { display: 'none' },
-                        } as any
-                    }
                 />
 
-                <div className="border-t border-gray-100 bg-white px-4 py-3">
+                <div className="contacts-data-table-footer">
                     <Pagination
                         totalPage={totalFiltered || CATEGORY_TABS[0].count}
                         pageSize={state.recordsPerPage}
@@ -914,9 +901,9 @@ const AssignContactPage = () => {
                         infoLabel="contacts"
                         showInfo
                         leftExtra={
-                            <div className="flex items-center gap-1.5">
-                                <span className="shrink-0 text-[13px] font-normal text-[#6b7280]">Rows:</span>
-                                <div className="w-[68px]">
+                            <div className="pagination__rows">
+                                <span className="pagination__rows-label">Rows:</span>
+                                <div className="pagination__rows-select">
                                     <CustomSelect
                                         options={[10, 20, 50, 100].map((n) => ({
                                             value: String(n),

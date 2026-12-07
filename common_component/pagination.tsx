@@ -71,47 +71,36 @@ const Pagination = (props) => {
     const safeTotalPages = Math.max(totalPages, 1);
     const startRecord = totalPage === 0 ? 0 : (currentPage - 1) * pageSize + 1;
     const endRecord = Math.min(currentPage * pageSize, totalPage || 0);
-
-    const btnBase =
-        'inline-flex items-center justify-center gap-1 rounded-md border text-[12px] font-medium transition';
-    const btnIdle =
-        'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-300';
-    const btnDisabled =
-        'cursor-not-allowed border-gray-200 bg-white text-gray-400 opacity-70 dark:border-gray-700 dark:bg-[#121e32]';
+    const isPrevDisabled = currentPage === 1;
+    const isNextDisabled = currentPage >= safeTotalPages;
 
     return (
-        <div className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${className}`}>
-            <div className="flex flex-wrap items-center gap-3">
+        <div className={`pagination ${className}`.trim()}>
+            <div className="pagination__left">
                 {showInfo && (
-                    <p className="m-0 whitespace-nowrap text-[13px] font-normal text-[#6b7280]">
-                        Showing{' '}
-                        <span className="font-bold text-[#111827]">
-                            {startRecord}–{endRecord}
-                        </span>{' '}
-                        of <span className="font-bold text-[#111827]">{totalPage || 0}</span> {infoLabel}
+                    <p className="pagination__info">
+                        Showing <span className="pagination__count">{startRecord}–{endRecord}</span> of{' '}
+                        <span className="pagination__count">{totalPage || 0}</span> {infoLabel}
                     </p>
                 )}
                 {leftExtra}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="pagination__nav">
                 <button
                     type="button"
                     onClick={handlePrevClick}
-                    disabled={currentPage === 1}
-                    className={`${btnBase} px-2.5 py-1.5 ${currentPage === 1 ? btnDisabled : btnIdle}`}
+                    disabled={isPrevDisabled}
+                    className="pagination__btn"
                 >
-                    <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
+                    <ChevronLeft strokeWidth={2} />
                     <span>Prev</span>
                 </button>
 
                 {renderPageNumbers().map((pageNumber, index) => {
                     if (pageNumber === '...') {
                         return (
-                            <span
-                                key={`dots-${index}`}
-                                className="inline-flex h-8 min-w-[2rem] items-center justify-center text-[12px] text-gray-400"
-                            >
+                            <span key={`dots-${index}`} className="pagination__ellipsis">
                                 …
                             </span>
                         );
@@ -123,11 +112,8 @@ const Pagination = (props) => {
                             key={index}
                             type="button"
                             onClick={() => handlePageClick(pageNumber)}
-                            className={`${btnBase} h-8 min-w-[2rem] px-2 ${
-                                isActive
-                                    ? 'border-[#246B45] bg-[#246B45] font-semibold text-white'
-                                    : btnIdle
-                            }`}
+                            className={`pagination-box${isActive ? ' active' : ''}`}
+                            aria-current={isActive ? 'page' : undefined}
                         >
                             {pageNumber}
                         </button>
@@ -137,11 +123,11 @@ const Pagination = (props) => {
                 <button
                     type="button"
                     onClick={handleNextClick}
-                    disabled={currentPage >= safeTotalPages}
-                    className={`${btnBase} px-2.5 py-1.5 ${currentPage >= safeTotalPages ? btnDisabled : btnIdle}`}
+                    disabled={isNextDisabled}
+                    className="pagination__btn"
                 >
                     <span>Next</span>
-                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
+                    <ChevronRight strokeWidth={2} />
                 </button>
             </div>
         </div>

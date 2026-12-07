@@ -849,7 +849,7 @@ const CRMUsersPage = () => {
                             borderBottom: '1px solid #f3f4f6',
                             fontSize: '0.875rem',
                             fontWeight: 600,
-                            color: '#374151',
+                            color: '#26332c',
                         },
                         pagination: { display: 'none' },
                     }}

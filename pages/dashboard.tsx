@@ -54,7 +54,7 @@ const Index = () => {
             chart: {
                 height: 325,
                 type: 'area',
-                fontFamily: 'Inter, system-ui, sans-serif',
+                fontFamily: '"Inter", sans-serif',
                 zoom: {
                     enabled: false,
                 },
@@ -195,7 +195,7 @@ const Index = () => {
             chart: {
                 type: 'donut',
                 height: 460,
-                fontFamily: 'Inter, system-ui, sans-serif',
+                fontFamily: '"Inter", sans-serif',
             },
             dataLabels: {
                 enabled: false,
@@ -288,7 +288,7 @@ const Index = () => {
             chart: {
                 height: 160,
                 type: 'bar',
-                fontFamily: 'Inter, system-ui, sans-serif',
+                fontFamily: '"Inter", sans-serif',
                 toolbar: {
                     show: false,
                 },
@@ -365,7 +365,7 @@ const Index = () => {
             chart: {
                 height: 290,
                 type: 'area',
-                fontFamily: 'Inter, system-ui, sans-serif',
+                fontFamily: '"Inter", sans-serif',
                 sparkline: {
                     enabled: true,
                 },
