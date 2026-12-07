@@ -23,13 +23,16 @@ import {
     AlertCircle,
     Search,
     Loader2,
+    Download,
+    UserPlus,
 } from 'lucide-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
-import Pagination from '@/components/Pagination';
+import Pagination from '@/common_component/pagination';
+import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Dropdown, Failure, Success, useModalScrollLock, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -63,6 +66,7 @@ export interface ValidationRecord {
     existing_match_name?: string;
     existing_match_id?: string;
     existing_match_ay?: string;
+    lead_source?: string;
     review_id?: string;
     [key: string]: any;
 }
@@ -138,136 +142,199 @@ const DECISION_SELECT_OPTIONS = [
     { value: 'Keep Pending', label: 'Keep Pending for Review' },
 ];
 
+const WIZARD_STEPS = [
+    { step: 1 as WizardStep, label: 'Upload & Source' },
+    { step: 2 as WizardStep, label: 'Preview' },
+    { step: 3 as WizardStep, label: 'Validate & Assign' },
+    { step: 4 as WizardStep, label: 'Import Summary' },
+];
+
+const LEAD_SOURCE_OPTIONS = [
+    'Digital Marketing',
+    'Education Fair',
+    'School Outreach',
+    'Referral',
+    'Walk-in',
+    'Website',
+].map(toOpt);
+
+const SAMPLE_ROW_OPTIONS = [6, 10, 20, 50].map((n) => ({ value: String(n), label: `${n} rows` }));
+
+const IMPORT_TELECALLERS = [
+    { id: 'priya', name: 'Priya Nair' },
+    { id: 'arun', name: 'Arunachalam S.' },
+    { id: 'deepika', name: 'Deepika M.' },
+];
+
+const ASSIGNMENT_MODES: { key: 'auto' | 'manual' | 'import_only'; title: string; desc: string }[] = [
+    {
+        key: 'auto',
+        title: 'Auto Assign Equally',
+        desc: 'Split evenly across selected Telecallers',
+    },
+    {
+        key: 'manual',
+        title: 'Manual Assignment',
+        desc: 'Set exact contact counts per Telecaller',
+    },
+    {
+        key: 'import_only',
+        title: 'Import Only',
+        desc: 'Save as Unassigned to assign later',
+    },
+];
+
 const initialValidationRows: ValidationRecord[] = [
     {
         id: 'ROW-1',
         row_number: 'Row 1',
-        field: 'Batch',
-        student_name: 'M. Naveen Kumar',
-        student_email: 'naveen.kumar@example.com',
-        city: 'Coimbatore',
-        course: 'Computer Science & Engineering',
+        field: 'Clean',
+        student_name: 'Kavya Shanmugam',
+        student_email: 'kavya.shanmugam@example.com',
+        city: 'Trichy',
+        course: '',
         college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '+91 98425 61122',
-        parent_name: 'M. Mohan',
-        parent_phone: '+91 98425 00911',
+        student_phone: '94431 56655',
+        parent_name: 'S. Shanmugam',
+        parent_phone: '',
         academic_year: '2026–27',
-        issue_type: 'Exact Duplicate',
-        issue_desc: "Batch '2022 - 2025' not found in database",
-        suggested_correction: 'Select a Batch associated with this organization',
-        status: 'Excluded',
-        existing_match_name: 'M. Naveen Kumar',
-        existing_match_id: 'ENQ-2026-0094',
-        existing_match_ay: '2026-27',
-        review_id: 'REV-004',
+        lead_source: 'Digital Marketing',
+        issue_type: 'Clean Lead',
+        issue_desc: '',
+        status: 'Ready',
     },
     {
         id: 'ROW-2',
         row_number: 'Row 2',
-        field: 'Batch',
-        student_name: 'K. Vignesh',
-        student_email: 'vignesh.k@example.com',
-        city: 'Coimbatore',
-        course: 'Computer Science & Engineering',
+        field: 'Mobile',
+        student_name: 'Ranjith Manickam',
+        student_email: 'ranjith.m@example.com',
+        city: 'Karur',
+        course: '',
         college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '+91 98421 98210',
-        parent_name: 'R. Krishnan',
-        parent_phone: '+91 98420 11990',
+        student_phone: '97891 56302',
+        parent_name: 'M. Manickam',
+        parent_phone: '',
         academic_year: '2026–27',
+        lead_source: 'Website',
         issue_type: 'Exact Duplicate',
-        issue_desc: "Batch '2022 - 2025' not found in database",
-        suggested_correction: 'Select a Batch associated with this organization',
+        issue_desc: 'Student mobile number already exists in Record No. REC-2026-00129 (Ranjith Manickam).',
+        suggested_correction: 'Duplicate student mobile number — blocked automatically',
         status: 'Excluded',
-        existing_match_name: 'K. Vignesh',
-        existing_match_id: 'ENQ-2026-0101',
+        existing_match_name: 'Ranjith Manickam',
+        existing_match_id: 'REC-2026-00129',
         existing_match_ay: '2026-27',
         review_id: 'REV-001',
     },
     {
         id: 'ROW-3',
         row_number: 'Row 3',
-        field: 'Department',
-        student_name: 'S. Nithya Devi',
-        student_email: 'nithya.devi@example.com',
-        city: 'Tiruppur',
-        course: 'B.Sc Nursing',
-        college: 'Karpagam College of Nursing (KCN)',
-        student_phone: '+91 97890 55123',
-        parent_name: 'S. Subramaniam',
-        parent_phone: '+91 98421 44552',
+        field: 'Parent Mobile',
+        student_name: 'Praveen Balasubramanian',
+        student_email: 'praveen.b@example.com',
+        city: 'Coimbatore',
+        course: '',
+        college: 'Karpagam Academy of Higher Education (KAHE)',
+        student_phone: '96551 56674',
+        parent_name: 'Harishankar Balasubramanian',
+        parent_phone: '94430 11820',
         academic_year: '2026–27',
+        lead_source: 'Education Fair',
         issue_type: 'Possible Sibling',
-        issue_desc: "Department 'Computer Science and Engineering' not found in database",
-        suggested_correction: 'Select a Department associated with this organization',
+        issue_desc: 'Parent mobile number already exists in Record No. REC-2026-00101 (Harishankar Balasubramanian).',
+        suggested_correction: 'Confirm sibling relationship or skip as duplicate',
         status: 'Under Review',
-        existing_match_name: 'S. Priya (Sibling)',
-        existing_match_id: 'ENQ-2026-0102',
+        existing_match_name: 'Harishankar Balasubramanian',
+        existing_match_id: 'REC-2026-00101',
         existing_match_ay: '2026-27',
         review_id: 'REV-002',
     },
     {
         id: 'ROW-4',
         row_number: 'Row 4',
-        field: 'Department',
-        student_name: 'S. Karthi',
-        student_email: 'karthi.s@example.com',
-        city: 'Tiruppur',
-        course: 'B.Tech Artificial Intelligence & Data Science',
-        college: 'Karpagam Institute of Technology (KIT)',
-        student_phone: '+91 98428 33410',
-        parent_name: 'S. Sundaram',
-        parent_phone: '+91 98428 11099',
+        field: 'Clean',
+        student_name: 'Sanjay Subramanian',
+        student_email: 'sanjay.s@example.com',
+        city: 'Dindigul',
+        course: 'B.Arch. Bachelor of Architecture',
+        college: 'Karpagam Academy of Higher Education (KAHE)',
+        student_phone: '98941 56693',
+        parent_name: 'S. Subramanian',
+        parent_phone: '',
         academic_year: '2026–27',
-        issue_type: 'Previous Year Record Found',
-        issue_desc: "Department 'Computer Science and Engineering' not found in database",
-        suggested_correction: 'Select a Department associated with this organization',
-        status: 'Under Review',
-        existing_match_name: 'S. Karthi (AY 2025–26 Applicant)',
-        existing_match_id: 'ENQ-2025-0842',
-        existing_match_ay: '2025-26 (Archived)',
-        review_id: 'REV-003',
+        lead_source: 'Digital Marketing',
+        issue_type: 'Clean Lead',
+        issue_desc: '',
+        status: 'Ready',
     },
     {
         id: 'ROW-5',
         row_number: 'Row 5',
-        field: 'Batch',
-        student_name: 'A. Subhashini',
-        student_email: 'subhashini.a@example.com',
-        city: 'Pollachi',
-        course: 'Biomedical Engineering',
-        college: 'Karpagam College of Engineering (KCE)',
-        student_phone: 'Invalid Number',
-        parent_name: 'A. Anandan',
-        parent_phone: 'Not provided',
+        field: 'Clean',
+        student_name: 'Sneha Krishnamurthy',
+        student_email: 'sneha.k@example.com',
+        city: 'Hosur',
+        course: '',
+        college: 'Karpagam Academy of Higher Education (KAHE)',
+        student_phone: '97511 56712',
+        parent_name: 'K. Krishnamurthy',
+        parent_phone: '',
         academic_year: '2026–27',
-        issue_type: 'Error',
-        issue_desc: "Batch 'Batch 2025-2029' not found in database",
-        suggested_correction: 'Select a Batch associated with this organization',
-        status: 'Excluded',
+        lead_source: 'Digital Marketing',
+        issue_type: 'Clean Lead',
+        issue_desc: '',
+        status: 'Ready',
     },
     {
         id: 'ROW-6',
         row_number: 'Row 6',
-        field: 'Batch',
-        student_name: 'G. Gokulraj',
-        student_email: 'gokulraj.g@example.com',
-        city: 'Erode',
-        course: 'Master of Business Administration (MBA)',
+        field: 'Clean',
+        student_name: 'Vaishnavi Rajagopal',
+        student_email: 'vaishnavi.r@example.com',
+        city: 'Palakkad',
+        course: 'B.Sc. Computer Science',
         college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '+91 99432 77011',
-        parent_name: 'G. Gunasekaran',
-        parent_phone: '+91 99432 00114',
+        student_phone: '99401 56731',
+        parent_name: 'R. Rajagopal',
+        parent_phone: '',
         academic_year: '2026–27',
-        issue_type: 'Duplicate Found',
-        issue_desc: "Batch '2022 - 2025' not found in database",
-        suggested_correction: 'Select a Batch associated with this organization',
-        status: 'Excluded',
-        existing_match_name: 'G. Gokulraj',
-        existing_match_id: 'ENQ-2026-0105',
-        existing_match_ay: '2026-27',
-        review_id: 'REV-005',
+        lead_source: 'School Campaign',
+        issue_type: 'Clean Lead',
+        issue_desc: '',
+        status: 'Ready',
     },
 ];
+
+const buildSampleValidationRows = (count: number): ValidationRecord[] => {
+    if (count <= initialValidationRows.length) {
+        return initialValidationRows.slice(0, count);
+    }
+    const extraCities = ['Salem', 'Madurai', 'Erode', 'Pollachi', 'Namakkal', 'Tiruppur'];
+    const extraCourses = ['B.Tech CSE', 'B.Com (PA)', 'BBA', 'B.Sc AI & DS', ''];
+    const result = [...initialValidationRows];
+    for (let i = initialValidationRows.length; i < count; i++) {
+        const idx = i + 1;
+        result.push({
+            id: `ROW-${idx}`,
+            row_number: `Row ${idx}`,
+            field: 'Clean',
+            student_name: `Student Sample ${idx}`,
+            student_email: `student.${idx}@example.com`,
+            city: extraCities[i % extraCities.length],
+            course: extraCourses[i % extraCourses.length],
+            college: 'Karpagam Academy of Higher Education (KAHE)',
+            student_phone: `98${String(40000000 + idx * 12345).slice(0, 8)}`,
+            parent_name: `Parent ${idx}`,
+            parent_phone: '',
+            academic_year: '2026–27',
+            lead_source: 'Digital Marketing',
+            issue_type: 'Clean Lead',
+            issue_desc: '',
+            status: 'Ready',
+        });
+    }
+    return result;
+};
 
 const initialReviewRequests: ReviewRequest[] = [
     {
@@ -375,6 +442,11 @@ const BulkImportPage = () => {
         selectedFile: null as File | null,
         uploadedFileName: '',
         fileSize: '',
+        defaultLeadSource: { value: 'Digital Marketing', label: 'Digital Marketing' } as {
+            value: string;
+            label: string;
+        } | null,
+        sampleRowCount: { value: '6', label: '6 rows' } as { value: string; label: string } | null,
 
         // Validation Records & Filters
         validationRows: initialValidationRows as ValidationRecord[],
@@ -386,11 +458,26 @@ const BulkImportPage = () => {
         validationSortStatus: { columnAccessor: 'student_name', direction: 'asc' } as DataTableSortStatus,
 
         // Statistics
-        newContactsCount: 0,
-        duplicatesCount: 3,
+        newContactsCount: 4,
+        duplicatesCount: 1,
         siblingsCount: 1,
         needReviewCount: 1,
-        invalidCount: 1,
+        invalidCount: 0,
+
+        // Step 3 Assignment During Import State
+        assignmentMode: 'auto' as 'auto' | 'manual' | 'import_only',
+        selectedTelecallerIds: ['priya', 'arun', 'deepika'] as string[],
+        manualAllocations: { priya: 2, arun: 1, deepika: 1 } as Record<string, number>,
+        importSummary: null as null | {
+            totalRows: number;
+            validImported: number;
+            duplicateExcluded: number;
+            assignedCount: number;
+            unassignedCount: number;
+            leadSource: string;
+            allocations: { id: string; name: string; count: number }[];
+            assignmentMode: 'auto' | 'manual' | 'import_only';
+        },
 
         // Review Requests Data & Filters
         reviewRequests: initialReviewRequests as ReviewRequest[],
@@ -409,6 +496,8 @@ const BulkImportPage = () => {
         apiResponseData: null as any,
         viewStudentMode: 'existing' as 'existing' | 'matching',
         isOpenDrawer: false,
+        isOpenExistingDetail: false,
+        existingDetailContact: null as ContactDetailData | null,
         reviewerVerified: false,
         discussionNotes: '',
         decisionReason: '',
@@ -419,12 +508,7 @@ const BulkImportPage = () => {
     const debouncedReviewSearch = useDebounce(state.reviewSearch, 400);
 
     // ── Body Scroll Lock for Review Drawer ───────────────────────────────────
-    useEffect(() => {
-        document.body.style.overflow = state.isOpenDrawer ? 'hidden' : '';
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [state.isOpenDrawer]);
+    useModalScrollLock(Boolean(state.isOpenDrawer));
 
     // =========================================================================
     // API FUNCTIONS & FUNCTIONALITY FUNCTIONS (GROUPED AT TOP OF MAIN COMPONENT)
@@ -581,26 +665,27 @@ const BulkImportPage = () => {
                     isValidating: false,
                     wizardStep: 2,
                     validationRows: res.data,
-                    newContactsCount: res.new_count ?? 0,
-                    duplicatesCount: res.duplicate_count ?? 3,
-                    siblingsCount: res.sibling_count ?? 1,
-                    needReviewCount: res.review_count ?? 1,
-                    invalidCount: res.invalid_count ?? 1,
+                    newContactsCount: res.new_count ?? res.data.filter((r: any) => r.status === 'Ready').length,
+                    duplicatesCount: res.duplicate_count ?? res.data.filter((r: any) => r.status === 'Excluded').length,
+                    siblingsCount: res.sibling_count ?? res.data.filter((r: any) => r.status === 'Under Review').length,
+                    needReviewCount: res.review_count ?? res.data.filter((r: any) => r.status === 'Under Review').length,
+                    invalidCount: res.invalid_count ?? 0,
                     validationPage: 1,
                 });
                 Success('Spreadsheet submitted and validated successfully!');
             } else {
                 // Fallback to sample validation dataset for demonstration
                 setTimeout(() => {
+                    const sampleRows = buildSampleValidationRows(Number(state.sampleRowCount?.value || 6));
                     setState({
                         isValidating: false,
                         wizardStep: 2,
-                        validationRows: initialValidationRows,
-                        newContactsCount: 0,
-                        duplicatesCount: 3,
-                        siblingsCount: 1,
-                        needReviewCount: 1,
-                        invalidCount: 1,
+                        validationRows: sampleRows,
+                        newContactsCount: sampleRows.filter((r) => r.status === 'Ready').length,
+                        duplicatesCount: sampleRows.filter((r) => r.status === 'Excluded').length,
+                        siblingsCount: sampleRows.filter((r) => r.status === 'Under Review').length,
+                        needReviewCount: sampleRows.filter((r) => r.status === 'Under Review').length,
+                        invalidCount: 0,
                         validationPage: 1,
                     });
                     Success('Spreadsheet submitted and validated successfully!');
@@ -613,23 +698,63 @@ const BulkImportPage = () => {
     };
 
     // ── 5. Load Sample Batch Function ────────────────────────────────────────
-    const handleLoadSampleBatch = () => {
-        setState({ isValidating: true, uploadedFileName: 'Coimbatore_Mega_Education_Fair_Leads_2026.xlsx' });
+    const handleLoadSampleBatch = (stayOnCurrentStep: boolean | React.MouseEvent = false) => {
+        const rows = Number(state.sampleRowCount?.value || 6);
+        const fileName = `Sample_Outreach_Batch_2_${rows}rows.csv`;
+        const nextStep: WizardStep = stayOnCurrentStep === true && state.wizardStep === 3 ? 3 : 2;
+        setState({ isValidating: true, uploadedFileName: fileName });
         setTimeout(() => {
+            const sampleRows = buildSampleValidationRows(rows);
+            const ready = sampleRows.filter((r) => String(r.status).toLowerCase() === 'ready').length;
+            const dupes = sampleRows.filter((r) => String(r.status).toLowerCase() === 'excluded').length;
+            const siblings = sampleRows.filter((r) => String(r.status).toLowerCase() === 'under review').length;
             setState({
                 isValidating: false,
-                wizardStep: 2,
-                uploadedFileName: 'Coimbatore_Mega_Education_Fair_Leads_2026.xlsx',
-                validationRows: initialValidationRows,
-                newContactsCount: 0,
-                duplicatesCount: 3,
-                siblingsCount: 1,
-                needReviewCount: 1,
-                invalidCount: 1,
+                wizardStep: nextStep,
+                selectedFile: null,
+                uploadedFileName: fileName,
+                fileSize: `${rows} rows`,
+                validationRows: sampleRows,
+                newContactsCount: ready,
+                duplicatesCount: dupes,
+                siblingsCount: siblings,
+                needReviewCount: siblings,
+                invalidCount: 0,
                 validationPage: 1,
+                importSummary: null,
             });
-            Success('Sample lead batch loaded and validated (6 Tamil Nadu candidates).');
-        }, 600);
+            Success(`Sample outreach batch loaded (${sampleRows.length} rows).`);
+        }, 500);
+    };
+
+    const handleDownloadTemplate = () => {
+        const headers = [
+            'Student Name',
+            'Mobile Number',
+            'City / District',
+            'Lead Source',
+            'Academic Year',
+            'Course / Qualification',
+            'Parent Mobile',
+        ];
+        const sample = [
+            'A. Priya',
+            '9876543210',
+            'Coimbatore',
+            state.defaultLeadSource?.value || 'Digital Marketing',
+            '2026–27',
+            'B.Tech CSE',
+            '9876501234',
+        ];
+        const csv = `${headers.join(',')}\n${sample.map((c) => `"${c}"`).join(',')}\n`;
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'KAHE_Enquiry_Import_Template.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        Success('CSV template downloaded.');
     };
 
     // ── 4. Send Duplicate / Sibling for Internal Review ──────────────────────
@@ -789,6 +914,45 @@ const BulkImportPage = () => {
             setState({ isFetchingStudent: false });
             Failure('Failed to load student details from API.');
         }
+    };
+
+    // ── 4b-ii. Open Existing Record in Shared ContactDetailSidebar ──────────
+    const handleViewExistingRecord = async (row: ValidationRecord) => {
+        const recordNo = row.existing_match_id || row.id || 'REC-2026-00101';
+        const res: any = await Models.bulkimport
+            .get_existing_student(recordNo, {
+                student_phone: row.student_phone,
+                student_name: row.student_name,
+            })
+            .catch(() => null);
+
+        const existing = res?.data || res?.results || res || {};
+        const matchedName = existing.student_name || row.existing_match_name || row.student_name;
+        const defaultSource = state.defaultLeadSource?.label || 'Digital Marketing';
+
+        const detailData: ContactDetailData = {
+            id: existing.id || recordNo,
+            studentName: matchedName,
+            statusBadge: existing.stage || existing.status || 'Interested',
+            recordNumber: existing.record_number || recordNo,
+            academicYear: existing.academic_year || row.existing_match_ay || 'AY 2026–27',
+            leadSource: existing.lead_source || row.lead_source || defaultSource,
+            owner: existing.assigned_telecaller || existing.owner || 'Priya Nair',
+            assignedOwner: existing.assigned_telecaller || existing.assigned_owner || 'Priya Nair',
+            followUpOwner: existing.assigned_telecaller || existing.follow_up_owner || 'Priya Nair',
+            mobile: existing.student_phone || existing.phone_number || row.student_phone,
+            email: existing.student_email || existing.email || row.student_email,
+            city: existing.city || row.city || '—',
+            parentName: existing.parent_name || row.parent_name,
+            parentMobile: existing.parent_phone || row.parent_phone || undefined,
+            institution: existing.college || existing.institution || row.college || 'KAHE',
+            course: existing.course || existing.target_course || row.course || 'Pending',
+        };
+
+        setState({
+            existingDetailContact: detailData,
+            isOpenExistingDetail: true,
+        });
     };
 
     // ── 4c. Re-import Corrected Excel Sheet Handler ───────────────────────────
@@ -967,8 +1131,20 @@ const BulkImportPage = () => {
                 return r;
             });
 
+            const updatedValidationRows = state.validationRows.map((row) => {
+                const matchesRow =
+                    row.review_id === targetId ||
+                    (row.student_name === target.student_name && row.student_phone === target.student_phone);
+                if (!matchesRow) return row;
+                if (action === 'Approved' || action === 'Linked Sibling') {
+                    return { ...row, status: 'Ready' as const, issue_type: 'Clean Lead' as const };
+                }
+                return { ...row, status: 'Excluded' as const };
+            });
+
             setState({
                 reviewRequests: updatedRequests,
+                validationRows: updatedValidationRows,
                 isOpenDrawer: false,
                 activeReview: null,
                 selectedDecisionOption: null,
@@ -993,32 +1169,118 @@ const BulkImportPage = () => {
         }
     };
 
-    // ── 6. Import Valid Contacts Function ────────────────────────────────────
-    const handleImportValidContacts = async () => {
+    // ── 6. Step 3 Sibling / Duplicate Review & Telecaller Assignment Handlers ─
+    const handleApproveSiblingRow = (rowId: string) => {
+        setState({
+            validationRows: state.validationRows.map((r) =>
+                r.id === rowId ? { ...r, status: 'Ready' as const, issue_type: 'Clean Lead' as const } : r
+            ),
+        });
+        Success('Sibling approved and added to valid contacts for import.');
+    };
+
+    const handleApproveAllPendingSiblings = () => {
+        const pendingCount = state.validationRows.filter(
+            (r) => String(r.status || '').toLowerCase() === 'under review'
+        ).length;
+        if (pendingCount === 0) return;
+
+        setState({
+            validationRows: state.validationRows.map((r) =>
+                String(r.status || '').toLowerCase() === 'under review'
+                    ? { ...r, status: 'Ready' as const, issue_type: 'Clean Lead' as const }
+                    : r
+            ),
+        });
+        Success(`Approved ${pendingCount} pending sibling record(s).`);
+    };
+
+    const handleSkipDuplicateRow = (rowId: string) => {
+        setState({
+            validationRows: state.validationRows.map((r) =>
+                r.id === rowId ? { ...r, status: 'Excluded' as const, issue_type: 'Exact Duplicate' as const } : r
+            ),
+        });
+        Success('Record marked as duplicate and excluded from import.');
+    };
+
+    const handleToggleTelecaller = (telecallerId: string) => {
+        const exists = state.selectedTelecallerIds.includes(telecallerId);
+        const nextIds = exists
+            ? state.selectedTelecallerIds.filter((id) => id !== telecallerId)
+            : [...state.selectedTelecallerIds, telecallerId];
+        setState({ selectedTelecallerIds: nextIds });
+    };
+
+    const handleSelectAllTelecallers = () => {
+        setState({ selectedTelecallerIds: IMPORT_TELECALLERS.map((t) => t.id) });
+    };
+
+    const handleClearTelecallers = () => {
+        setState({ selectedTelecallerIds: [] });
+    };
+
+    const handleManualAllocationChange = (telecallerId: string, rawVal: string) => {
+        const parsed = Math.max(0, parseInt(rawVal || '0', 10) || 0);
+        setState({
+            manualAllocations: {
+                ...state.manualAllocations,
+                [telecallerId]: parsed,
+            },
+        });
+    };
+
+    const handleConfirmAndCompleteImport = async () => {
+        const pendingRows = state.validationRows.filter(
+            (r) => String(r.status || '').toLowerCase() === 'under review'
+        );
+        if (pendingRows.length > 0) {
+            Failure(`Resolve ${pendingRows.length} pending sibling review item(s) before confirming.`);
+            return;
+        }
+
         const readyRows = state.validationRows.filter((r) => {
             const s = String(r.status || '').toLowerCase().trim();
             return s === 'ready' || s === 'ready to import' || s === 'ready_to_import';
         });
 
         if (readyRows.length === 0) {
-            Failure('No records with "Ready to import" status available for import.');
+            Failure('No valid contacts available for import.');
             return;
         }
+
+        const summarySnapshot = {
+            totalRows: totalPreviewRows,
+            validImported: validImportCount,
+            duplicateExcluded: excludedCount,
+            assignedCount: computedAssignedCount,
+            unassignedCount: computedUnassignedCount,
+            leadSource: defaultLeadSourceLabel,
+            allocations: telecallerAllocations,
+            assignmentMode: state.assignmentMode,
+        };
 
         try {
             setState({ isImporting: true });
 
-            await Models.bulkimport.import({ contacts: readyRows }).catch((err) => {
-                console.warn('API import fallback:', err);
-            });
+            await Models.bulkimport
+                .import({
+                    contacts: readyRows,
+                    assignment_mode: state.assignmentMode,
+                    allocations: telecallerAllocations,
+                })
+                .catch((err) => {
+                    console.warn('API import fallback:', err);
+                });
 
             setTimeout(() => {
                 setState({
                     isImporting: false,
+                    importSummary: summarySnapshot,
                     wizardStep: 4,
                 });
                 Success('Valid contact batch imported into Academic Year 2026–27.');
-            }, 600);
+            }, 400);
         } catch (error) {
             setState({ isImporting: false });
             Failure('Failed to import contacts.');
@@ -1036,6 +1298,7 @@ const BulkImportPage = () => {
             validationSearch: '',
             validationIssueFilter: null,
             validationStatusFilter: null,
+            importSummary: null,
         });
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
@@ -1065,14 +1328,6 @@ const BulkImportPage = () => {
     const pendingReviewCount = state.reviewRequests.filter((r) => r.status === 'Pending Decision').length;
     const approvedCount = state.reviewRequests.filter((r) => r.status === 'Approved' || r.status === 'Linked Sibling').length;
     const rejectedCount = state.reviewRequests.filter((r) => r.status === 'Rejected').length;
-
-    // ── Check if any row has "Ready" / "ready to import" status ──────────────
-    const hasReadyToImport = useMemo(() => {
-        return state.validationRows.some((r) => {
-            const s = String(r.status || '').toLowerCase().trim();
-            return s === 'ready' || s === 'ready to import' || s === 'ready_to_import';
-        });
-    }, [state.validationRows]);
 
     // ── Filtered & Sorted Validation Rows (Step 2) ───────────────────────────
     const filteredValidationRows = useMemo(() => {
@@ -1180,6 +1435,86 @@ const BulkImportPage = () => {
     // MANTINE DATATABLE COLUMN DEFINITIONS
     // =========================================================================
 
+    // ── Preview table columns (Step 2 — matches design screenshot) ───────────
+    const previewColumns = useMemo(
+        () => [
+            {
+                accessor: 'row_number',
+                title: '#',
+                width: 56,
+                render: (_row: ValidationRecord, index: number) => (
+                    <span className="body-sub-text text-secondary font-medium">
+                        {(state.validationPage - 1) * state.validationRecordsPerPage + index + 1}
+                    </span>
+                ),
+            },
+            {
+                accessor: 'student_name',
+                title: 'Student Name',
+                sortable: true,
+                render: (row: ValidationRecord) => (
+                    <span className="body-text text-primary font-semibold">{row.student_name}</span>
+                ),
+            },
+            {
+                accessor: 'student_phone',
+                title: 'Mobile Number',
+                render: (row: ValidationRecord) => (
+                    <span className="body-text text-primary font-medium">{row.student_phone || '—'}</span>
+                ),
+            },
+            {
+                accessor: 'city',
+                title: 'City / District',
+                render: (row: ValidationRecord) => (
+                    <span className="body-text text-primary font-medium">{row.city || '—'}</span>
+                ),
+            },
+            {
+                accessor: 'lead_source',
+                title: 'Lead Source',
+                render: (row: ValidationRecord) => (
+                    <span className="body-text text-primary font-medium">
+                        {row.lead_source || state.defaultLeadSource?.label || 'Digital Marketing'}
+                    </span>
+                ),
+            },
+            {
+                accessor: 'academic_year',
+                title: 'Academic Year',
+                render: (row: ValidationRecord) => (
+                    <span className="body-text text-primary font-medium">{row.academic_year || '2026–27'}</span>
+                ),
+            },
+            {
+                accessor: 'course',
+                title: 'Course / Qualification',
+                render: (row: ValidationRecord) => {
+                    const pending =
+                        !row.course ||
+                        String(row.course).toLowerCase().includes('pending') ||
+                        String(row.course).toLowerCase().includes('collect');
+                    return pending ? (
+                        <span className="preview-pending">To be collected on call</span>
+                    ) : (
+                        <span className="body-text text-primary font-medium">{row.course}</span>
+                    );
+                },
+            },
+            {
+                accessor: 'parent_phone',
+                title: 'Parent Mobile',
+                render: (row: ValidationRecord) =>
+                    row.parent_phone ? (
+                        <span className="body-text text-primary font-medium">{row.parent_phone}</span>
+                    ) : (
+                        <span className="preview-pending">To be collected on call</span>
+                    ),
+            },
+        ],
+        [state.validationPage, state.validationRecordsPerPage, state.defaultLeadSource]
+    );
+
     // ── 1. Validation Table Columns ──────────────────────────────────────────
     const validationColumns = useMemo(
         () => [
@@ -1188,7 +1523,7 @@ const BulkImportPage = () => {
                 title: 'ROW NO',
                 sortable: true,
                 render: (row: ValidationRecord, index: number) => (
-                    <span className="text-xs font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                    <span className="body-sub-text font-medium text-secondary whitespace-nowrap">
                         {row.row_number || (row.id?.startsWith('ROW-') ? `Row ${row.id.replace('ROW-', '')}` : `Row ${(state.validationPage - 1) * state.validationRecordsPerPage + index + 1}`)}
                     </span>
                 ),
@@ -1208,7 +1543,7 @@ const BulkImportPage = () => {
                             ? 'Academic Year'
                             : 'Batch');
                     return (
-                        <span className="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium bg-gray-50 text-gray-700 border border-gray-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300 whitespace-nowrap">
+                        <span className="lead-source-badge body-sub-text whitespace-nowrap">
                             {fieldName}
                         </span>
                     );
@@ -1226,10 +1561,10 @@ const BulkImportPage = () => {
                             : 'user@example.com');
                     return (
                         <div className="flex flex-col">
-                            <span className="font-bold text-gray-900 dark:text-white text-xs sm:text-sm">
+                            <span className="body-text font-bold text-primary">
                                 {row.student_name}
                             </span>
-                            <span className="text-xs text-gray-400 dark:text-gray-400">
+                            <span className="body-sub-text text-muted">
                                 {email}
                             </span>
                         </div>
@@ -1255,25 +1590,25 @@ const BulkImportPage = () => {
                         <div className="flex flex-col gap-1.5 py-0.5">
                             <div>
                                 {isError ? (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200 dark:bg-red-950/40 dark:border-red-800 dark:text-red-400 whitespace-nowrap">
+                                    <span className="status-pill status-pill--danger">
                                         <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
                                         <span>{row.issue_type || 'Error'}</span>
                                     </span>
                                 ) : isReview ? (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-400 whitespace-nowrap">
+                                    <span className="status-pill status-pill--warning ">
                                         <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                                         <span>{row.issue_type || 'Review'}</span>
                                     </span>
                                 ) : (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-400 whitespace-nowrap">
+                                    <span className="status-pill status-pill--success">
                                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                                         <span>Clean Lead</span>
                                     </span>
                                 )}
                             </div>
 
-                            <div className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400 font-medium">
-                                <XCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                            <div className="review-row__alert is-danger !mt-0">
+                                <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
                                 <span>{row.error_message || row.issue_desc}</span>
                             </div>
                         </div>
@@ -1298,7 +1633,7 @@ const BulkImportPage = () => {
                         }
                     }
                     return (
-                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                        <span className="body-sub-text text-secondary">
                             {suggestion}
                         </span>
                     );
@@ -1311,15 +1646,15 @@ const BulkImportPage = () => {
                 render: (row: ValidationRecord) => (
                     <div>
                         {row.status === 'Excluded' ? (
-                            <span className="font-bold text-xs text-rose-600 dark:text-rose-400">
+                            <span className="badge-soft-danger body-sub-text">
                                 Excluded
                             </span>
                         ) : row.status === 'Under Review' ? (
-                            <span className="inline-block px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40">
+                            <span className="badge-soft-warning body-sub-text">
                                 Under Review
                             </span>
                         ) : (
-                            <span className="font-bold text-xs text-[#39854a]">Ready</span>
+                            <span className="body-sub-text font-bold text-green">Ready</span>
                         )}
                     </div>
                 ),
@@ -1329,12 +1664,10 @@ const BulkImportPage = () => {
                 title: 'ACTION',
                 titleClassName: '!text-right',
                 render: (row: ValidationRecord) => {
-                    const matchingReq = state.reviewRequests.find((r) => r.id === row.review_id);
-
                     if (row.issue_type === 'Invalid Contact' || row.issue_type === 'Error' || row.student_phone === 'Invalid Number') {
                         return (
                             <div className="flex justify-end">
-                                <span className="text-xs text-gray-400 italic">Fix phone before upload</span>
+                                <span className="body-sub-text text-muted italic">Fix phone before upload</span>
                             </div>
                         );
                     }
@@ -1342,14 +1675,13 @@ const BulkImportPage = () => {
                     if (row.status === 'Under Review') {
                         return (
                             <div className="flex flex-col justify-end gap-3 w-fit ms-auto">
-                               
-                                <span className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-400 dark:bg-gray-800">
+                                <span className="body-sub-text rounded-lg bg-gray-100 px-3 py-1.5 font-bold text-muted dark:bg-gray-800">
                                     In Review Queue
                                 </span>
-                                 <button
+                                <button
                                     type="button"
                                     onClick={() => handleViewStudent(row, 'matching')}
-                                    className="text-xs font-bold text-[#39854a] hover:underline cursor-pointer"
+                                    className="body-sub-text font-bold text-green hover:underline cursor-pointer"
                                 >
                                     View Matching Student
                                 </button>
@@ -1362,18 +1694,17 @@ const BulkImportPage = () => {
                             <button
                                 type="button"
                                 onClick={() => handleSendForReview(row)}
-                                className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-600 transition hover:bg-amber-50 cursor-pointer shadow-2xs dark:bg-gray-900"
+                                className="btn-sm-outline"
                             >
                                 Send for Review
                             </button>
                             <button
                                 type="button"
                                 onClick={() => handleViewStudent(row, 'existing')}
-                                className="text-xs font-bold text-[#39854a] hover:underline cursor-pointer"
+                                className="body-sub-text font-bold text-green hover:underline cursor-pointer"
                             >
                                 View Existing Student
                             </button>
-                            
                         </div>
                     );
                 },
@@ -1392,8 +1723,8 @@ const BulkImportPage = () => {
                 sortable: true,
                 render: (req: ReviewRequest) => (
                     <div className="flex flex-col">
-                        <span className="font-bold text-gray-900 dark:text-white">{req.student_name}</span>
-                        <span className="text-xs text-gray-400">
+                        <span className="body-text font-bold text-primary">{req.student_name}</span>
+                        <span className="body-sub-text text-muted">
                             {req.student_phone} · {req.city}
                         </span>
                     </div>
@@ -1406,17 +1737,17 @@ const BulkImportPage = () => {
                 render: (req: ReviewRequest) => (
                     <div>
                         {req.issue_type === 'Exact Duplicate' ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-800">
+                            <span className="status-pill status-pill--danger">
                                 <Copy className="h-3 w-3" />
                                 <span>Exact Duplicate</span>
                             </span>
                         ) : req.issue_type === 'Possible Sibling' ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800">
+                            <span className="status-pill status-pill--warning">
                                 <Users className="h-3 w-3" />
                                 <span>Possible Sibling</span>
                             </span>
                         ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:border-blue-800">
+                            <span className="body-sub-text inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:border-blue-800">
                                 <FileText className="h-3 w-3" />
                                 <span>Previous Year Match</span>
                             </span>
@@ -1429,10 +1760,10 @@ const BulkImportPage = () => {
                 title: 'Existing Match',
                 render: (req: ReviewRequest) => (
                     <div className="flex flex-col">
-                        <span className="font-semibold text-gray-800 dark:text-gray-200">
+                        <span className="body-text font-semibold text-primary">
                             {req.existing_match_name}
                         </span>
-                        <span className="text-xs text-gray-400">
+                        <span className="body-sub-text text-muted">
                             {req.existing_match_id} · {req.existing_match_ay}
                         </span>
                     </div>
@@ -1443,10 +1774,10 @@ const BulkImportPage = () => {
                 title: 'Submitted By',
                 render: (req: ReviewRequest) => (
                     <div className="flex flex-col">
-                        <span className="font-medium text-gray-800 dark:text-gray-200">
+                        <span className="body-text font-medium text-primary">
                             {req.submitted_by}
                         </span>
-                        <span className="text-xs text-gray-400">{req.submitted_on}</span>
+                        <span className="body-sub-text text-muted">{req.submitted_on}</span>
                     </div>
                 ),
             },
@@ -1457,19 +1788,19 @@ const BulkImportPage = () => {
                 render: (req: ReviewRequest) => (
                     <div>
                         {req.status === 'Pending Decision' ? (
-                            <span className="inline-block px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40">
+                            <span className="badge-soft-warning body-sub-text">
                                 Pending Decision
                             </span>
                         ) : req.status === 'Approved' ? (
-                            <span className="inline-block px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-[#39854a] border border-emerald-200 dark:bg-emerald-950/40">
+                            <span className="badge-soft-green body-sub-text">
                                 Approved
                             </span>
                         ) : req.status === 'Linked Sibling' ? (
-                            <span className="inline-block px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40">
+                            <span className="body-sub-text inline-block px-2.5 py-0.5 rounded-md font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40">
                                 Linked Sibling
                             </span>
                         ) : (
-                            <span className="inline-block px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40">
+                            <span className="badge-soft-danger body-sub-text">
                                 Rejected
                             </span>
                         )}
@@ -1485,7 +1816,7 @@ const BulkImportPage = () => {
                         <button
                             type="button"
                             onClick={() => handleViewStudent(req as any, 'matching')}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white px-3.5 py-1.5 text-xs font-bold transition shadow-2xs cursor-pointer"
+                            className="btn-sm-solid"
                         >
                             <Eye className="h-3.5 w-3.5" />
                             <span>Review</span>
@@ -1501,534 +1832,832 @@ const BulkImportPage = () => {
     // =========================================================================
     // MAIN PAGE JSX DOM
     // =========================================================================
+    const totalPreviewRows = state.validationRows.length;
+    const validImportCount = useMemo(
+        () =>
+            state.validationRows.filter((r) => {
+                const s = String(r.status || '').toLowerCase().trim();
+                return s === 'ready' || s === 'ready to import' || s === 'ready_to_import';
+            }).length,
+        [state.validationRows]
+    );
+    const excludedCount = useMemo(
+        () => state.validationRows.filter((r) => String(r.status || '').toLowerCase().trim() === 'excluded').length,
+        [state.validationRows]
+    );
+    const pendingSiblingCount = useMemo(
+        () => state.validationRows.filter((r) => String(r.status || '').toLowerCase().trim() === 'under review').length,
+        [state.validationRows]
+    );
+    const duplicateReviewCount = excludedCount + pendingSiblingCount;
+    const defaultLeadSourceLabel = state.defaultLeadSource?.label || 'Digital Marketing';
+    const fileSourceOverrideCount = useMemo(
+        () =>
+            state.validationRows.filter(
+                (r) => r.lead_source && String(r.lead_source).trim() !== defaultLeadSourceLabel
+            ).length,
+        [state.validationRows, defaultLeadSourceLabel]
+    );
+
+    const telecallerAllocations = useMemo(() => {
+        if (state.assignmentMode === 'import_only') return [];
+        const activeList = IMPORT_TELECALLERS.filter((t) => state.selectedTelecallerIds.includes(t.id));
+        if (activeList.length === 0) return [];
+
+        if (state.assignmentMode === 'auto') {
+            const base = Math.floor(validImportCount / activeList.length);
+            const remainder = validImportCount % activeList.length;
+            return activeList.map((tc, index) => ({
+                id: tc.id,
+                name: tc.name,
+                count: base + (index < remainder ? 1 : 0),
+            }));
+        }
+
+        return activeList.map((tc) => ({
+            id: tc.id,
+            name: tc.name,
+            count: Math.max(0, Number(state.manualAllocations[tc.id] ?? 0)),
+        }));
+    }, [state.assignmentMode, state.selectedTelecallerIds, state.manualAllocations, validImportCount]);
+
+    const rawAssignedTotal = useMemo(
+        () => telecallerAllocations.reduce((sum, item) => sum + item.count, 0),
+        [telecallerAllocations]
+    );
+    const manualOverflow = state.assignmentMode === 'manual' && rawAssignedTotal > validImportCount;
+    const computedAssignedCount = Math.min(rawAssignedTotal, validImportCount);
+    const computedUnassignedCount = Math.max(0, validImportCount - computedAssignedCount);
+
+    const summaryData = state.importSummary || {
+        totalRows: totalPreviewRows,
+        validImported: validImportCount,
+        duplicateExcluded: excludedCount,
+        assignedCount: computedAssignedCount,
+        unassignedCount: computedUnassignedCount,
+        leadSource: defaultLeadSourceLabel,
+        allocations: telecallerAllocations,
+        assignmentMode: state.assignmentMode,
+    };
+
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen dark:bg-[#060818]">
+        <div className="bulk-import-page space-y-5">
             <Head>
-                <title>Contact Import & Duplicate Approval - KAHE Admissions CRM</title>
+                <title>Bulk Import Contacts - KAHE Admissions CRM</title>
             </Head>
 
-            {/* 1. TOP HEADER: TITLE & VIEW TOGGLES */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            {/* PAGE HEADER */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <h1 className="page-title text-2xl font-black tracking-tight text-gray-900 sm:text-3xl dark:text-white">
-                        Contact Import & Duplicate Approval
-                    </h1>
-                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 sm:text-sm dark:text-gray-400">
-                        Validate uploaded spreadsheets, automatically flag duplicates & siblings, and manage internal approval decisions.
+                    <h1 className="page-title">Bulk Import Contacts</h1>
+                    <p className="page-subtitle">
+                        Upload enquiry spreadsheets, tag Lead Source categories, and assign valid records · AY 2026–27
                     </p>
                 </div>
 
-                {/* Top Right Segmented Toggle Control */}
-                <div className="inline-flex items-center rounded-2xl bg-gray-100/90 p-1 dark:bg-[#121e32] border border-gray-200/80 dark:border-gray-800 shadow-inner">
-                    <button
-                        type="button"
-                        onClick={() => setState({ currentTab: 'upload' })}
-                        className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                            state.currentTab === 'upload'
-                                ? 'bg-[#39854a] text-white shadow-xs'
-                                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                        }`}
-                    >
-                        <UploadCloud className="h-4 w-4" />
-                        <span>Upload & Validate</span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <button type="button" className="btn-action-outline" onClick={handleDownloadTemplate}>
+                        <Download />
+                        <span>Download CSV Template</span>
                     </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setState({ currentTab: 'reviews' })}
-                        className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                            state.currentTab === 'reviews'
-                                ? 'bg-[#39854a] text-white shadow-xs'
-                                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                        }`}
-                    >
-                        <FileText className="h-4 w-4" />
-                        <span>Review Requests</span>
-                        {pendingReviewCount > 0 && (
-                            <span
-                                className={`flex h-5 min-w-[20px] px-1.5 items-center justify-center rounded-full text-[11px] font-bold shadow-xs ${
-                                    state.currentTab === 'reviews'
-                                        ? 'bg-white text-[#39854a]'
-                                        : 'bg-amber-500 text-white'
-                                }`}
-                            >
-                                {pendingReviewCount}
-                            </span>
-                        )}
-                    </button>
+                    <div className="contacts-view-toggle">
+                        <button
+                            type="button"
+                            className={`contacts-view-toggle__btn ${state.currentTab === 'upload' ? 'is-active' : ''}`}
+                            onClick={() => setState({ currentTab: 'upload' })}
+                        >
+                            <UploadCloud />
+                            <span>Import Wizard</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`contacts-view-toggle__btn ${state.currentTab === 'reviews' ? 'is-active' : ''}`}
+                            onClick={() => setState({ currentTab: 'reviews' })}
+                        >
+                            <FileText />
+                            <span>Reviews{pendingReviewCount > 0 ? ` (${pendingReviewCount})` : ''}</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* 2. TAB 1: UPLOAD & VALIDATION WIZARD */}
+            {/* UPLOAD WIZARD */}
             {state.currentTab === 'upload' && (
-                <div className="space-y-6">
-                    {/* Stepper Card */}
-                    <div className="rounded-2xl border border-gray-100 bg-white p-3 sm:p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-                            <div
-                                onClick={() => setState({ wizardStep: 1 })}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                                    state.wizardStep === 1
-                                        ? 'bg-[#39854a] text-white shadow-sm'
-                                        : state.wizardStep > 1
-                                        ? 'border border-emerald-200 bg-emerald-50 text-[#39854a] dark:bg-emerald-950/30 dark:border-emerald-800'
-                                        : 'border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 dark:border-gray-800 dark:bg-[#121e32]'
-                                }`}
-                            >
-                                {state.wizardStep > 1 && <Check className="h-4 w-4 stroke-[3]" />}
-                                <span>1. Upload File</span>
-                            </div>
-
-                            <div
-                                onClick={() => state.wizardStep >= 2 && setState({ wizardStep: 2 })}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition ${
-                                    state.wizardStep === 2
-                                        ? 'bg-[#39854a] text-white shadow-sm cursor-pointer'
-                                        : state.wizardStep > 2
-                                        ? 'border border-emerald-200 bg-emerald-50 text-[#39854a] cursor-pointer dark:bg-emerald-950/30 dark:border-emerald-800'
-                                        : 'border border-gray-200 bg-white text-gray-400 dark:border-gray-800 dark:bg-[#121e32]'
-                                }`}
-                            >
-                                {state.wizardStep > 2 && <Check className="h-4 w-4 stroke-[3]" />}
-                                <span>2. Validation Summary</span>
-                            </div>
-
-                            <div
-                                onClick={() => setState({ currentTab: 'reviews' })}
-                                className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white py-3 px-3 text-xs sm:text-sm font-bold text-gray-500 hover:bg-gray-50 cursor-pointer dark:border-gray-800 dark:bg-[#121e32]"
-                            >
-                                <span>3. Duplicate & Sibling Review</span>
-                            </div>
-
-                            <div
-                                onClick={() => state.wizardStep === 4 && setState({ wizardStep: 4 })}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition ${
-                                    state.wizardStep === 4
-                                        ? 'bg-[#39854a] text-white shadow-sm'
-                                        : 'border border-gray-200 bg-white text-gray-400 dark:border-gray-800 dark:bg-[#121e32]'
-                                }`}
-                            >
-                                <span>4. Import Summary</span>
-                            </div>
+                <div className="space-y-5">
+                    <div className="overview-panel !p-0 overflow-hidden">
+                        <div className="bulk-stepper">
+                            {WIZARD_STEPS.map(({ step, label }) => {
+                                const isActive = state.wizardStep === step;
+                                const isDone = state.wizardStep > step;
+                                return (
+                                    <button
+                                        key={step}
+                                        type="button"
+                                        disabled={step > state.wizardStep}
+                                        onClick={() => {
+                                            if (step <= state.wizardStep) setState({ wizardStep: step });
+                                        }}
+                                        className={`bulk-stepper__item ${isActive ? 'is-active' : ''} ${
+                                            isDone ? 'is-done' : ''
+                                        }`}
+                                    >
+                                        <span className="bulk-stepper__num">{step}</span>
+                                        <span>{label}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    {/* Step 1: Upload File Screen */}
+                    {/* Step 1: Upload & Source */}
                     {state.wizardStep === 1 && (
-                        <div className="rounded-2xl border border-gray-100 bg-white p-6 sm:p-10 shadow-sm dark:border-gray-800 dark:bg-[#0e1726] space-y-6">
-                            {state.selectedFile ? (
-                                <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-emerald-300 bg-emerald-50/30 p-8 sm:p-12 text-center dark:border-emerald-700 dark:bg-emerald-950/20">
-                                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-[#39854a] shadow-xs dark:bg-emerald-900/50">
-                                        <FileSpreadsheet className="h-8 w-8" />
-                                    </div>
+                        <div className="overview-panel">
+                            <div className="bulk-upload-panel">
+                                <div className="bulk-upload-panel__icon">
+                                    <FileSpreadsheet className="h-7 w-7" />
+                                </div>
+                                <h2 className="bulk-upload-panel__title">Upload Student Enquiry Spreadsheet</h2>
+                                <p className="body-text text-secondary m-0 max-w-[36rem]">
+                                    Upload a CSV / Excel with at least Student Name, Mobile Number and City / District.
+                                    Optional columns: Lead Source, Academic Year, Course / Qualification, Parent Mobile.
+                                </p>
 
-                                    <div className="mt-4">
-                                        <div className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
-                                            {state.selectedFile.name}
-                                        </div>
-                                        <div className="mt-1 flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                                            <span>{state.fileSize}</span>
-                                            <span>•</span>
-                                            <span className="font-semibold text-[#39854a] flex items-center gap-1">
-                                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                                <span>Ready for validation</span>
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <p className="mt-2 max-w-md text-xs text-gray-500 dark:text-gray-400">
-                                        Click &ldquo;Submit & Validate&rdquo; below to process the file and check for duplicates, siblings, and existing applicant records.
-                                    </p>
-
-                                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                                <div className="bulk-source-box">
+                                    <div className="bulk-source-box__head">
+                                        <span className="body-text font-bold text-primary">Default Lead Source Category</span>
                                         <button
                                             type="button"
-                                            disabled={state.isValidating}
-                                            onClick={handleSubmitAndValidate}
-                                            className="flex items-center gap-2 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white px-6 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
+                                            className="bulk-source-box__link"
+                                            onClick={() => Success('Lead Source master opens from Masters → Lead Sources.')}
                                         >
-                                            {state.isValidating ? (
-                                                <>
-                                                    <RefreshCw className="h-4 w-4 animate-spin" />
-                                                    <span>Submitting & Validating...</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <CheckCircle2 className="h-4 w-4" />
-                                                    <span>Submit & Validate</span>
-                                                </>
-                                            )}
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            disabled={state.isValidating}
-                                            onClick={handleRemoveSelectedFile}
-                                            className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-gray-600 hover:bg-gray-50 transition shadow-2xs cursor-pointer dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300 disabled:opacity-50"
-                                        >
-                                            <X className="h-4 w-4 text-gray-400" />
-                                            <span>Change / Remove File</span>
+                                            + Add New Source
                                         </button>
                                     </div>
-                                </div>
-                            ) : (
-                                <div
-                                    onClick={() => fileInputRef.current?.click()}
-                                    onDragOver={(e) => e.preventDefault()}
-                                    onDrop={(e) => {
-                                        e.preventDefault();
-                                        const file = e.dataTransfer.files?.[0];
-                                        if (file) {
-                                            const sizeStr =
-                                                file.size > 1024 * 1024
-                                                    ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
-                                                    : `${(file.size / 1024).toFixed(1)} KB`;
-                                            setState({
-                                                selectedFile: file,
-                                                uploadedFileName: file.name,
-                                                fileSize: sizeStr,
-                                            });
-                                            Success(`File "${file.name}" selected. Click "Submit & Validate" to proceed.`);
-                                        }
-                                    }}
-                                    className="group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 p-10 sm:p-16 text-center transition hover:border-[#39854a] hover:bg-emerald-50/20 cursor-pointer dark:border-gray-700 dark:hover:border-emerald-500"
-                                >
-                                    <input
-                                        ref={fileInputRef}
-                                        type="file"
-                                        accept=".xlsx,.xls,.csv"
-                                        onChange={handleFileChange}
-                                        className="hidden"
+                                    <CustomSelect
+                                        options={LEAD_SOURCE_OPTIONS}
+                                        value={state.defaultLeadSource}
+                                        onChange={(opt) => setState({ defaultLeadSource: opt })}
+                                        isClearable={false}
+                                        isSearchable={false}
+                                        bgColor="#ffffff"
+                                        compact
                                     />
-
-                                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-[#39854a] transition group-hover:scale-110 dark:bg-emerald-950/40">
-                                        <UploadCloud className="h-8 w-8" />
-                                    </div>
-
-                                    <h3 className="mt-5 text-base sm:text-lg font-bold text-gray-900 dark:text-white">
-                                        Drag and drop your enquiry Excel or CSV file
-                                    </h3>
-                                    <p className="mt-1.5 max-w-xl text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                                        Select a spreadsheet to review, then submit it for cross-checking against exact duplicates, possible siblings, and previous academic year enquiries.
+                                    <p className="body-sub-text text-secondary mt-2 mb-0">
+                                        Applied to every imported row unless the sheet already has a Lead Source value.
                                     </p>
-
-                                    <button
-                                        type="button"
-                                        className="mt-4 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                                    >
-                                        Browse File
-                                    </button>
-                                </div>
-                            )}
-
-                            
-                        </div>
-                    )}
-
-                    {/* Step 2: Validation Summary Screen with DataTable & Filters */}
-                    {state.wizardStep === 2 && (
-                        <div className="space-y-6">
-                            {/* 5 Stat Cards */}
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                                <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                                    <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                        New Contacts
-                                    </div>
-                                    <div className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                                        {state.newContactsCount}
-                                    </div>
-                                    <div className="mt-1 text-[11px] text-gray-400">Ready for import</div>
                                 </div>
 
-                                <div className="rounded-2xl border border-rose-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                                    <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                        Duplicates
-                                    </div>
-                                    <div className="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400">
-                                        {state.duplicatesCount}
-                                    </div>
-                                    <div className="mt-1 text-[11px] text-gray-400">Clones prevented</div>
-                                </div>
-
-                                <div className="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                                    <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                        Possible Siblings
-                                    </div>
-                                    <div className="mt-1 text-2xl font-black text-amber-500 dark:text-amber-400">
-                                        {state.siblingsCount}
-                                    </div>
-                                    <div className="mt-1 text-[11px] text-gray-400">Family shared phone</div>
-                                </div>
-
-                                <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                                    <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                        Need Review
-                                    </div>
-                                    <div className="mt-1 text-2xl font-black text-blue-600 dark:text-blue-400">
-                                        {state.needReviewCount}
-                                    </div>
-                                    <div className="mt-1 text-[11px] text-gray-400">Prior year / uncertain</div>
-                                </div>
-
-                                <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                                    <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                        Error
-                                    </div>
-                                    <div className="mt-1 text-2xl font-black text-gray-700 dark:text-gray-300">
-                                        {state.invalidCount}
-                                    </div>
-                                    <div className="mt-1 text-[11px] text-gray-400">Missing phone</div>
-                                </div>
-                            </div>
-
-                            {/* Validation Search & Filter Toolbar with TextInput & CustomSelect */}
-                            <div className="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#0e1726] sm:flex-row sm:items-center sm:justify-between">
-                                <div className="flex-1 sm:max-w-xs">
-                                    <TextInput
-                                        placeholder="Search candidate name, phone or course..."
-                                        value={state.validationSearch}
-                                        onChange={(val: string) => setState({ validationSearch: val, validationPage: 1 })}
-                                    />
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <div className="w-44">
-                                        <CustomSelect
-                                            placeholder="All Issues"
-                                            options={VALIDATION_ISSUE_OPTIONS}
-                                            value={state.validationIssueFilter}
-                                            onChange={(opt) => setState({ validationIssueFilter: opt, validationPage: 1 })}
-                                            isClearable
-                                        />
-                                    </div>
-
-                                    <div className="w-40">
-                                        <CustomSelect
-                                            placeholder="All Statuses"
-                                            options={VALIDATION_STATUS_OPTIONS}
-                                            value={state.validationStatusFilter}
-                                            onChange={(opt) => setState({ validationStatusFilter: opt, validationPage: 1 })}
-                                            isClearable
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Mantine DataTable Container */}
-                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726] overflow-hidden">
-                                <div className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-gray-800">
-                                    <div className="flex items-center gap-2">
-                                        <FileSpreadsheet className="h-4 w-4 text-gray-500" />
-                                        <span className="text-sm font-bold text-gray-900 dark:text-white">
-                                            Validation Results
-                                        </span>
-                                        {state.uploadedFileName && (
-                                            <span className="text-xs font-semibold text-gray-400">
-                                                ({state.uploadedFileName})
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                                        Showing {filteredValidationRows.length} of {state.validationRows.length} rows
-                                    </div>
-                                </div>
-
-                                <DataTable
-                                    className="table-responsive"
-                                    records={paginatedValidationRows}
-                                    columns={validationColumns}
-                                    minHeight={240}
-                                    withBorder={false}
-                                    highlightOnHover
-                                    sortStatus={state.validationSortStatus}
-                                    onSortStatusChange={(s) => setState({ validationSortStatus: s })}
-                                    styles={{
-                                        header: {
-                                            background: '#fafafa',
-                                            borderBottom: '1px solid #f0f0f0',
-                                        },
-                                        pagination: { display: 'none' },
-                                    }}
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept=".xlsx,.xls,.csv"
+                                    onChange={handleFileChange}
+                                    className="hidden"
                                 />
 
-                                {/* Pagination Footer */}
-                                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 dark:border-gray-800">
-                                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                                        Showing{' '}
-                                        <span className="font-bold text-gray-800 dark:text-gray-200">
-                                            {filteredValidationRows.length === 0
-                                                ? 0
-                                                : (state.validationPage - 1) * state.validationRecordsPerPage + 1}
-                                        </span>{' '}
-                                        to{' '}
-                                        <span className="font-bold text-gray-800 dark:text-gray-200">
-                                            {Math.min(
-                                                state.validationPage * state.validationRecordsPerPage,
-                                                filteredValidationRows.length
-                                            )}
-                                        </span>{' '}
-                                        of{' '}
-                                        <span className="font-bold text-gray-800 dark:text-gray-200">
-                                            {filteredValidationRows.length}
-                                        </span>{' '}
-                                        entries
+                                {state.selectedFile ? (
+                                    <div className="flex w-full max-w-xl flex-col items-center gap-3 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] p-4">
+                                        <div className="body-text text-primary font-bold">{state.selectedFile.name}</div>
+                                        <div className="body-sub-text text-muted">
+                                            {state.fileSize} · Ready — click Submit &amp; Validate
+                                        </div>
+                                        <div className="bulk-upload-actions">
+                                            <button
+                                                type="button"
+                                                className="btn-action-solid"
+                                                disabled={state.isValidating}
+                                                onClick={handleSubmitAndValidate}
+                                            >
+                                                {state.isValidating ? (
+                                                    <RefreshCw className="h-4 w-4 animate-spin" />
+                                                ) : (
+                                                    <CheckCircle2 className="h-4 w-4" />
+                                                )}
+                                                <span>{state.isValidating ? 'Validating…' : 'Submit & Validate'}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-action-outline"
+                                                disabled={state.isValidating}
+                                                onClick={handleRemoveSelectedFile}
+                                            >
+                                                <X className="h-4 w-4" />
+                                                <span>Change File</span>
+                                            </button>
+                                        </div>
                                     </div>
+                                ) : (
+                                    <div className="bulk-upload-actions">
+                                        <button
+                                            type="button"
+                                            className="btn-action-solid"
+                                            onClick={() => fileInputRef.current?.click()}
+                                        >
+                                            <UploadCloud />
+                                            <span>Select CSV File</span>
+                                        </button>
+                                        <div className="bulk-upload-actions__rows">
+                                            <CustomSelect
+                                                options={SAMPLE_ROW_OPTIONS}
+                                                value={state.sampleRowCount}
+                                                onChange={(opt) => setState({ sampleRowCount: opt })}
+                                                isClearable={false}
+                                                isSearchable={false}
+                                                bgColor="#ffffff"
+                                                compact
+                                            />
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="btn-action-outline"
+                                            disabled={state.isValidating}
+                                            onClick={handleLoadSampleBatch}
+                                        >
+                                            {state.isValidating ? (
+                                                <RefreshCw className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <RefreshCw />
+                                            )}
+                                            <span>Load Sample Outreach Batch</span>
+                                        </button>
+                                    </div>
+                                )}
 
-                                    <Pagination
-                                        currentPage={state.validationPage}
-                                        totalRecords={filteredValidationRows.length}
-                                        recordsPerPage={state.validationRecordsPerPage}
-                                        onPageChange={(page) => setState({ validationPage: page })}
-                                        hasNext={
-                                            state.validationPage <
-                                            Math.ceil(filteredValidationRows.length / state.validationRecordsPerPage)
-                                        }
-                                        hasPrevious={state.validationPage > 1}
-                                    />
+                                <p className="body-text text-secondary m-0 max-w-[36rem]">
+                                    Sample Outreach Batch generates demo Tamil Nadu enquiry rows so you can preview,
+                                    validate duplicates/siblings, and walk through assignment without uploading a file.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Step 2: Preview Parsed Records */}
+                    {state.wizardStep === 2 && (
+                        <div className="space-y-4 overview-panel-2">
+                            <div className="bulk-step-toolbar overview-panel !rounded-b-none !border-0 !shadow-none !pb-0">
+                                <div className="bulk-step-toolbar__meta">
+                                    Step 2: Preview Parsed Records{' '}
+                                    <div className='section-sub-title'>
+                                        File: {state.uploadedFileName || 'Untitled'} · {totalPreviewRows} rows detected.
+                                    </div>
+                                </div>
+                                <div className="bulk-step-toolbar__actions">
+                                    <span className="body-sub-text text-secondary font-semibold">Default Lead Source</span>
+                                    <div className="w-44">
+                                        <CustomSelect
+                                            options={LEAD_SOURCE_OPTIONS}
+                                            value={state.defaultLeadSource}
+                                            onChange={(opt) => setState({ defaultLeadSource: opt })}
+                                            isClearable={false}
+                                            isSearchable={false}
+                                            bgColor="#ffffff"
+                                            compact
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn-soft-green"
+                                        onClick={() => Success('Lead Source master opens from Masters → Lead Sources.')}
+                                    >
+                                        + Add New Source
+                                    </button>
+                                    <button type="button" className="btn-action-outline" onClick={handleLoadSampleBatch}>
+                                        <RefreshCw />
+                                        <span>Reload Sample</span>
+                                    </button>
+                                    <button type="button" className="btn-action-outline" onClick={handleReset}>
+                                        <span>Change File</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-action-solid"
+                                        onClick={() => setState({ wizardStep: 3 })}
+                                    >
+                                        <span>Validate &amp; Configure Assignment</span>
+                                        <ArrowRight />
+                                    </button>
                                 </div>
                             </div>
 
-                            {/* Bottom Action Bar */}
-                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={handleReset}
-                                    className="flex items-center gap-2 text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 dark:text-gray-300 dark:hover:text-white cursor-pointer"
-                                >
-                                    <ArrowLeft className="h-4 w-4" />
-                                    <span>Reset & Upload Different File</span>
-                                </button>
-
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <input
-                                        ref={reimportFileInputRef}
-                                        type="file"
-                                        accept=".xlsx,.xls,.csv"
-                                        onChange={handleReimportFileChange}
-                                        className="hidden"
+                            <div className="">
+                                <DataTable
+                                    className="contacts-data-table table-responsive"
+                                    records={paginatedValidationRows}
+                                    columns={previewColumns}
+                                    minHeight={280}
+                                    withBorder={false}
+                                    highlightOnHover
+                                    noRecordsText="No parsed rows to preview."
+                                    sortStatus={state.validationSortStatus}
+                                    onSortStatusChange={(s) => setState({ validationSortStatus: s })}
+                                />
+                                <div className="contacts-data-table-footer">
+                                    <Pagination
+                                        totalPage={filteredValidationRows.length}
+                                        pageSize={state.validationRecordsPerPage}
+                                        currentPages={state.validationPage}
+                                        activeNumber={(page: number) => setState({ validationPage: page })}
+                                        infoLabel="rows"
+                                        showInfo
+                                        leftExtra={
+                                            <div className="pagination__rows">
+                                                <span className="pagination__rows-label">Rows:</span>
+                                                <div className="pagination__rows-select">
+                                                    <CustomSelect
+                                                        options={[10, 20, 50].map((n) => ({
+                                                            value: String(n),
+                                                            label: String(n),
+                                                        }))}
+                                                        value={{
+                                                            value: String(state.validationRecordsPerPage),
+                                                            label: String(state.validationRecordsPerPage),
+                                                        }}
+                                                        onChange={(opt) =>
+                                                            setState({
+                                                                validationRecordsPerPage: Number(opt?.value || 10),
+                                                                validationPage: 1,
+                                                            })
+                                                        }
+                                                        isClearable={false}
+                                                        isSearchable={false}
+                                                        bgColor="#ffffff"
+                                                        compact
+                                                    />
+                                                </div>
+                                            </div>
+                                        }
                                     />
-
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ currentTab: 'reviews' })}
-                                        className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-800 hover:bg-amber-100 transition shadow-xs cursor-pointer dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800"
-                                    >
-                                        <FileText className="h-4 w-4 text-amber-600" />
-                                        <span>Open Review Requests ({pendingReviewCount})</span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        disabled={state.isReimporting}
-                                        onClick={() => reimportFileInputRef.current?.click()}
-                                        className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/80 hover:bg-emerald-100 text-[#39854a] px-4 py-2.5 text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300 disabled:opacity-50"
-                                    >
-                                        {state.isReimporting ? (
-                                            <>
-                                                <RefreshCw className="h-4 w-4 animate-spin" />
-                                                <span>Re-importing Sheet...</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <UploadCloud className="h-4 w-4" />
-                                                <span>Re-import Corrected Excel Sheet</span>
-                                            </>
-                                        )}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        disabled={state.isImporting || !hasReadyToImport}
-                                        onClick={handleImportValidContacts}
-                                        className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm ${
-                                            !hasReadyToImport || state.isImporting
-                                                ? 'bg-gray-300 text-gray-500 cursor-not-allowed dark:bg-gray-800 dark:text-gray-500 opacity-60'
-                                                : 'bg-[#39854a] hover:bg-[#2f6f3e] text-white cursor-pointer shadow-sm'
-                                        }`}
-                                    >
-                                        {state.isImporting ? (
-                                            <>
-                                                <RefreshCw className="h-4 w-4 animate-spin" />
-                                                <span>Importing...</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <span>Import Valid New Contacts ({state.newContactsCount})</span>
-                                                <ArrowRight className="h-4 w-4" />
-                                            </>
-                                        )}
-                                    </button>
                                 </div>
                             </div>
                         </div>
                     )}
 
-                    {/* Step 4: Import Summary Screen */}
+                    {/* Step 3: Validate & Assign */}
+                    {state.wizardStep === 3 && (
+                        <div className="space-y-4">
+                            <div className="stat-grid">
+                                <div className="stat-card">
+                                    <span className="stat-card-title ">Total Contacts</span>
+                                    <div className="stat-card-value is-compact">{totalPreviewRows}</div>
+                                    <div className="stat-card-subtitle">
+                                        {state.uploadedFileName || 'Sample_Outreach_Batch_2_6rows.csv'}
+                                    </div>
+                                </div>
+                                <div className="stat-card">
+                                    <span className="stat-card-title">Valid Contacts</span>
+                                    <div className="stat-card-value is-compact is-success">{validImportCount}</div>
+                                    <div className="stat-card-subtitle">Eligible for import &amp; assignment</div>
+                                </div>
+                                <div className="stat-card">
+                                    <span className="stat-card-title">Duplicates / Review Required</span>
+                                    <div className="stat-card-value is-compact is-danger">{duplicateReviewCount}</div>
+                                    <div className="stat-card-subtitle">
+                                        {excludedCount} duplicate · {pendingSiblingCount} pending review
+                                    </div>
+                                </div>
+                                <div className="stat-card">
+                                    <span className="stat-card-title ">Lead Source</span>
+                                    <div className="stat-card-value is-text">{defaultLeadSourceLabel}</div>
+                                    <div className="stat-card-subtitle">
+                                        {fileSourceOverrideCount} row(s) keep file source
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="overview-panel">
+                                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                    <div>
+                                        <h2 className="section-title">Duplicate &amp; Sibling Review</h2>
+                                        <p className="page-subtitle !mt-1">
+                                            Only valid contacts ({validImportCount}) are imported and assigned. Duplicates
+                                            are blocked automatically.
+                                        </p>
+                                    </div>
+                                    <div className="bulk-step-toolbar__actions !mt-0">
+                                        <button
+                                            type="button"
+                                            className="btn-soft-green"
+                                            disabled={pendingSiblingCount === 0}
+                                            onClick={handleApproveAllPendingSiblings}
+                                        >
+                                            Approve Pending Sibling ({pendingSiblingCount})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-action-outline rounded-md"
+                                            onClick={() => handleLoadSampleBatch(true)}
+                                        >
+                                            <RefreshCw />
+                                            <span>Reload Sample</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-action-outline rounded-md"
+                                            onClick={() => setState({ wizardStep: 2 })}
+                                        >
+                                            <ArrowLeft className="h-4 w-4" />
+                                            <span>Back to Preview</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="review-list">
+                                    {state.validationRows.map((row, idx) => {
+                                        const statusLower = String(row.status || '').toLowerCase().trim();
+                                        const isPending = statusLower === 'under review';
+                                        const isBlocked = statusLower === 'excluded';
+                                        const isValid = statusLower === 'ready' || (!isPending && !isBlocked);
+
+                                        return (
+                                            <div key={row.id || idx} className="review-row">
+                                                <div className="review-row__main">
+                                                    <div className="body-text font-bold text-primary flex flex-wrap items-center gap-2">
+                                                        <span className="body-sub-text font-medium text-muted">Row {idx + 1}</span>
+                                                        <span>{row.student_name}</span>
+                                                        <span className="body-sub-text font-medium text-secondary">{row.student_phone}</span>
+                                                        {row.parent_phone && (
+                                                            <span className="body-sub-text font-medium text-secondary">
+                                                                · Parent: {row.parent_phone}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="body-sub-text text-secondary mt-1">
+                                                        {row.city} · Lead Source: {row.lead_source || defaultLeadSourceLabel}{' '}
+                                                        · AY {row.academic_year || '2026–27'} ·{' '}
+                                                        {row.course || 'Program not yet collected'}
+                                                    </div>
+                                                    {isBlocked && (
+                                                        <div className="review-row__alert is-danger">
+                                                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                                            <span>
+                                                                {row.issue_desc ||
+                                                                    `Student mobile number already exists in Record No. ${
+                                                                        row.existing_match_id || 'REC-2026-00129'
+                                                                    }${
+                                                                        row.existing_match_name
+                                                                            ? ` (${row.existing_match_name})`
+                                                                            : ''
+                                                                    }.`}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {isPending && (
+                                                        <div className="review-row__alert is-warning">
+                                                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                                            <span>
+                                                                {row.issue_desc ||
+                                                                    `Parent mobile number already exists in Record No. ${
+                                                                        row.existing_match_id || 'REC-2026-00101'
+                                                                    }${
+                                                                        row.existing_match_name
+                                                                            ? ` (${row.existing_match_name})`
+                                                                            : ''
+                                                                    }.`}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <div className="review-row__actions">
+                                                    {(isBlocked || isPending) && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn-sm-outline"
+                                                            onClick={() => handleViewExistingRecord(row)}
+                                                        >
+                                                            <Eye className="h-3.5 w-3.5" />
+                                                            <span>View Existing Record</span>
+                                                        </button>
+                                                    )}
+                                                    {isPending && (
+                                                        <>
+                                                            <span className="status-pill status-pill--warning !rounded-lg ">
+                                                                Review Pending
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                className="btn-sm-solid"
+                                                                onClick={() => handleApproveSiblingRow(row.id)}
+                                                            >
+                                                                Approve Sibling
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="btn-sm-danger-outline"
+                                                                onClick={() => handleSkipDuplicateRow(row.id)}
+                                                            >
+                                                                Skip Duplicate
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                    {isBlocked && (
+                                                        <span className="status-pill status-pill--danger">
+                                                            <XCircle className="h-3.5 w-3.5" /> Duplicate Blocked
+                                                        </span>
+                                                    )}
+                                                    {isValid && (
+                                                        <span className="status-pill status-pill--success">
+                                                            <CheckCircle2 className="h-3.5 w-3.5" /> Valid New Student
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                                {/* Assignment During Import */}
+                                <div className="overview-panel lg:col-span-7">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div>
+                                            <h2 className="section-title">Assignment During Import</h2>
+                                            <p className="page-subtitle !mt-1">
+                                                Choose how the <strong>{validImportCount}</strong> valid contacts will be
+                                                distributed to Telecallers.
+                                            </p>
+                                        </div>
+                                        <UserPlus className="h-5 w-5 shrink-0 text-green" />
+                                    </div>
+
+                                    <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+                                        {ASSIGNMENT_MODES.map((mode) => {
+                                            const isSelected = state.assignmentMode === mode.key;
+                                            return (
+                                                <button
+                                                    key={mode.key}
+                                                    type="button"
+                                                    onClick={() => setState({ assignmentMode: mode.key })}
+                                                    className={`option-card ${isSelected ? 'is-selected' : ''}`}
+                                                >
+                                                    <div className="option-card__header">
+                                                        <span className="body-text font-bold text-primary">{mode.title}</span>
+                                                        <span className="option-card__radio" />
+                                                    </div>
+                                                    <p className="body-sub-text text-secondary mt-1.5">{mode.desc}</p>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    {state.assignmentMode !== 'import_only' ? (
+                                        <div className="sub-panel mt-4">
+                                            <div className="sub-panel__head">
+                                                <span className="body-sub-text font-bold text-primary">
+                                                    Select Active Telecallers ({state.selectedTelecallerIds.length} of{' '}
+                                                    {IMPORT_TELECALLERS.length})
+                                                </span>
+                                                <div className="body-sub-text font-semibold flex items-center gap-3">
+                                                    <button
+                                                        type="button"
+                                                        className="text-green hover:underline cursor-pointer"
+                                                        onClick={handleSelectAllTelecallers}
+                                                    >
+                                                        Select All
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="text-secondary hover:underline cursor-pointer"
+                                                        onClick={handleClearTelecallers}
+                                                    >
+                                                        Clear
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                                {IMPORT_TELECALLERS.map((tc) => {
+                                                    const isChecked = state.selectedTelecallerIds.includes(tc.id);
+                                                    const alloc = telecallerAllocations.find((a) => a.id === tc.id);
+                                                    const countVal = alloc ? alloc.count : 0;
+
+                                                    return (
+                                                        <label
+                                                            key={tc.id}
+                                                            className={`check-tile ${isChecked ? 'is-selected' : ''}`}
+                                                        >
+                                                            <span className="body-text font-semibold text-primary flex items-center gap-2">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={isChecked}
+                                                                    onChange={() => handleToggleTelecaller(tc.id)}
+                                                                    className="form-checkbox h-4 w-4 rounded"
+                                                                />
+                                                                <span>{tc.name}</span>
+                                                            </span>
+                                                            {state.assignmentMode === 'manual' && isChecked ? (
+                                                                <input
+                                                                    type="number"
+                                                                    min={0}
+                                                                    max={validImportCount}
+                                                                    value={state.manualAllocations[tc.id] ?? 0}
+                                                                    onChange={(e) =>
+                                                                        handleManualAllocationChange(
+                                                                            tc.id,
+                                                                            e.target.value
+                                                                        )
+                                                                    }
+                                                                    onClick={(e) => e.stopPropagation()}
+                                                                    className="check-tile__input"
+                                                                />
+                                                            ) : (
+                                                                <span className="body-text font-bold text-green">{countVal}</span>
+                                                            )}
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                            {manualOverflow && (
+                                                <p className="review-row__alert is-danger mt-2 font-semibold">
+                                                    Total manual allocation ({rawAssignedTotal}) exceeds{' '}
+                                                    {validImportCount} valid contacts.
+                                                </p>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="sub-panel mt-4">
+                                            <p className="body-sub-text text-secondary">
+                                                All <strong>{validImportCount}</strong> valid contacts will be imported
+                                                as Unassigned so they can be allocated later from Contact Assignments.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Assignment Preview */}
+                                <div className="overview-panel flex flex-col justify-between lg:col-span-5">
+                                    <div>
+                                        <h2 className="section-title">Assignment Preview</h2>
+                                        <p className="page-subtitle !mt-1">
+                                            Confirm Telecaller allocation before completing the import.
+                                        </p>
+
+                                        <div className="summary-table-box mt-4">
+                                            <div className="summary-table-box__head">
+                                                <span>Telecaller / Bucket</span>
+                                                <span>Allocated Count</span>
+                                            </div>
+                                            {telecallerAllocations.map((item) => (
+                                                <div key={item.id} className="summary-table-box__row">
+                                                    <span>{item.name}</span>
+                                                    <span className="font-semibold">{item.count}</span>
+                                                </div>
+                                            ))}
+                                            {computedUnassignedCount > 0 && (
+                                                <div className="summary-table-box__row">
+                                                    <span className="text-secondary">Unassigned Bucket</span>
+                                                    <span className="review-row__alert is-warning !mt-0 font-semibold">
+                                                        {computedUnassignedCount}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            <div className="summary-table-box__row is-total">
+                                                <span>Total Valid Contacts</span>
+                                                <span>{validImportCount}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-4 pt-2">
+                                        {pendingSiblingCount > 0 && (
+                                            <p className="review-row__alert is-warning !mt-0 mb-2">
+                                                Resolve {pendingSiblingCount} pending sibling review item(s) above before
+                                                confirming.
+                                            </p>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="btn-action-solid w-full rounded-md"
+                                            disabled={
+                                                pendingSiblingCount > 0 ||
+                                                state.isImporting ||
+                                                validImportCount === 0 ||
+                                                manualOverflow
+                                            }
+                                            onClick={handleConfirmAndCompleteImport}
+                                        >
+                                            {state.isImporting ? (
+                                                <RefreshCw className="h-4 w-4 animate-spin" />
+                                            ) : null}
+                                            <span>
+                                                {state.isImporting
+                                                    ? 'Completing Import…'
+                                                    : 'Confirm and Complete Import'}
+                                            </span>
+                                            {!state.isImporting && <ArrowRight />}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Step 4: Import Summary */}
                     {state.wizardStep === 4 && (
-                        <div className="rounded-2xl border border-gray-100 bg-white p-8 sm:p-14 shadow-sm dark:border-gray-800 dark:bg-[#0e1726] flex flex-col items-center text-center">
-                            <div className="flex h-18 w-18 items-center justify-center rounded-full bg-emerald-100 text-[#39854a] dark:bg-emerald-950/60 shadow-xs">
-                                <CheckCircle2 className="h-10 w-10 stroke-[2.5]" />
-                            </div>
-
-                            <h2 className="mt-5 text-2xl font-black text-gray-900 dark:text-white">
-                                Import Validation Completed!
-                            </h2>
-                            <p className="mt-1.5 max-w-lg text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                                Successfully imported{' '}
-                                <span className="font-bold text-gray-900 dark:text-white">
-                                    {state.newContactsCount}
-                                </span>{' '}
-                                clean new student contact(s) into current Academic Year 2026–27. Questionable records are held in review.
-                            </p>
-
-                            <div className="mt-8 w-full max-w-md rounded-2xl border border-gray-200 bg-gray-50/50 p-5 dark:border-gray-800 dark:bg-[#121e32]/40 text-left space-y-2.5">
-                                <div className="flex items-center justify-between text-xs sm:text-sm">
-                                    <span className="text-gray-600 dark:text-gray-400">New Student Records Created:</span>
-                                    <span className="font-bold text-gray-900 dark:text-white">{state.newContactsCount}</span>
+                        <div className="overview-panel">
+                            <div className='max-w-4xl mx-auto'>
+                            <div className="summary-hero">
+                                <div className="summary-hero__icon">
+                                    <CheckCircle2 className="h-5 w-5" />
                                 </div>
-                                <div className="flex items-center justify-between text-xs sm:text-sm">
-                                    <span className="text-gray-600 dark:text-gray-400">Exact Duplicates Prevented:</span>
-                                    <span className="font-bold text-rose-600 dark:text-rose-400">{state.duplicatesCount}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-xs sm:text-sm">
-                                    <span className="text-gray-600 dark:text-gray-400">Possible Siblings Sent to Review:</span>
-                                    <span className="font-bold text-amber-500">{state.siblingsCount}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-xs sm:text-sm">
-                                    <span className="text-gray-600 dark:text-gray-400">Prior Year Matches Held for Review:</span>
-                                    <span className="font-bold text-blue-600">{state.needReviewCount}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-xs sm:text-sm border-t border-gray-200/80 pt-2 dark:border-gray-700">
-                                    <span className="text-gray-600 dark:text-gray-400">Invalid Contacts Excluded:</span>
-                                    <span className="font-bold text-gray-700 dark:text-gray-300">{state.invalidCount}</span>
+                                <div>
+                                    <h2 className="summary-hero__title">Import Complete — AY 2026–27</h2>
+                                    <p className="body-text text-secondary mt-1 mb-0">
+                                        Default Lead Source: <strong>{summaryData.leadSource}</strong> · Assigned
+                                        records are now visible in each Telecaller&apos;s Newly Assigned Contacts list.
+                                    </p>
                                 </div>
                             </div>
 
-                            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ currentTab: 'reviews' })}
-                                    className="rounded-xl border border-amber-300 bg-amber-50/60 px-5 py-2.5 text-xs sm:text-sm font-bold text-amber-800 hover:bg-amber-100 transition shadow-xs cursor-pointer dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800"
-                                >
-                                    Manage Review Requests ({pendingReviewCount})
-                                </button>
+                            <div className="stat-grid stat-grid--5 mb-5">
+                                <div className="stat-card is-muted">
+                                    <span className="stat-card-title is-muted">Total Rows</span>
+                                    <div className="stat-card-value is-compact">{summaryData.totalRows}</div>
+                                </div>
+                                <div className="stat-card is-muted">
+                                    <span className="stat-card-title is-muted">Valid Imported</span>
+                                    <div className="stat-card-value is-compact is-success">
+                                        {summaryData.validImported}
+                                    </div>
+                                </div>
+                                <div className="stat-card is-muted">
+                                    <span className="stat-card-title is-muted">Duplicate / Excluded</span>
+                                    <div className="stat-card-value is-compact is-danger">
+                                        {summaryData.duplicateExcluded}
+                                    </div>
+                                </div>
+                                <div className="stat-card is-soft-green">
+                                    <span className="stat-card-title is-success">Assigned</span>
+                                    <div className="stat-card-value is-compact is-success">
+                                        {summaryData.assignedCount}
+                                    </div>
+                                </div>
+                                <div className="stat-card is-soft-amber">
+                                    <span className="stat-card-title is-warning">Unassigned</span>
+                                    <div className="stat-card-value is-compact is-warning">
+                                        {summaryData.unassignedCount}
+                                    </div>
+                                </div>
+                            </div>
 
-                                <button
-                                    type="button"
-                                    onClick={() => router.push('/contacts/all_contacts')}
-                                    className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-50 transition shadow-xs cursor-pointer dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200"
-                                >
-                                    View All Contacts
-                                </button>
+                            <div className="summary-table-box mb-5">
+                                <div className="summary-table-box__head">
+                                    <span>Telecaller Allocation Breakdown</span>
+                                </div>
+                                {summaryData.allocations.length > 0 ? (
+                                    summaryData.allocations.map((item) => (
+                                        <div key={item.id} className="summary-table-box__row">
+                                            <span className="font-medium">{item.name}</span>
+                                            <span className="body-text font-bold text-green">
+                                                {item.count} {item.count === 1 ? 'contact' : 'contacts'} assigned
+                                            </span>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="summary-table-box__row">
+                                        <span className="font-medium">Unassigned Bucket</span>
+                                        <span className="text-secondary font-semibold">
+                                            {summaryData.unassignedCount}{' '}
+                                            {summaryData.unassignedCount === 1 ? 'contact' : 'contacts'} unassigned
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
 
+                            <div className="flex flex-wrap items-center gap-2.5">
                                 <button
                                     type="button"
+                                    className="btn-action-solid rounded-md"
                                     onClick={() => router.push('/contacts/assign_contact')}
-                                    className="flex items-center gap-2 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white px-6 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer"
                                 >
-                                    <span>Assign Imported Contacts to Telecallers</span>
-                                    <ArrowRight className="h-4 w-4" />
+                                    <span>Contact Assignments</span>
+                                    <ArrowRight />
                                 </button>
+                                <button
+                                    type="button"
+                                    className="btn-action-outline rounded-md"
+                                    onClick={() => router.push('/contacts/all_contacts')}
+                                >
+                                    View Contacts Directory
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-action-outline rounded-md"
+                                    onClick={() => handleLoadSampleBatch(false)}
+                                >
+                                    <RefreshCw />
+                                    <span>Load New Sample Batch</span>
+                                </button>
+                            </div>
+                            <div className="mt-3">
+                                <button
+                                    type="button"
+                                    className="btn-action-outline rounded-md"
+                                    onClick={handleReset}
+                                >
+                                    Import Another Batch
+                                </button>
+                            </div>
                             </div>
                         </div>
                     )}
@@ -2047,16 +2676,16 @@ const BulkImportPage = () => {
                                     setState({ reviewFilter: 'Pending Review', reviewPage: 1 });
                                     getReviewList(1, 'Pending Review');
                                 }}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
                                     state.reviewFilter === 'Pending Review'
                                         ? 'bg-amber-500 text-white shadow-xs'
-                                        : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
+                                        : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                 }`}
                             >
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 <span>Pending Review</span>
                                 <span
-                                    className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${
+                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${
                                         state.reviewFilter === 'Pending Review'
                                             ? 'bg-white text-amber-600'
                                             : 'bg-amber-100 text-amber-700'
@@ -2072,19 +2701,19 @@ const BulkImportPage = () => {
                                     setState({ reviewFilter: 'Approved Records', reviewPage: 1 });
                                     getReviewList(1, 'Approved Records');
                                 }}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
                                     state.reviewFilter === 'Approved Records'
-                                        ? 'bg-[#39854a] text-white shadow-xs'
-                                        : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
+                                        ? 'bg-[#246b45] text-white shadow-xs'
+                                        : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                 }`}
                             >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                <CheckCircle2 className="h-3.5 w-3.5 text-green" />
                                 <span>Approved Records</span>
                                 <span
-                                    className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${
+                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${
                                         state.reviewFilter === 'Approved Records'
-                                            ? 'bg-white text-[#39854a]'
-                                            : 'bg-emerald-100 text-emerald-800'
+                                            ? 'bg-white text-green'
+                                            : 'bg-emerald-100 text-green'
                                     }`}
                                 >
                                     {approvedCount}
@@ -2097,16 +2726,16 @@ const BulkImportPage = () => {
                                     setState({ reviewFilter: 'Rejected / Skipped', reviewPage: 1 });
                                     getReviewList(1, 'Rejected / Skipped');
                                 }}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
                                     state.reviewFilter === 'Rejected / Skipped'
                                         ? 'bg-rose-600 text-white shadow-xs'
-                                        : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
+                                        : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                 }`}
                             >
                                 <XCircle className="h-3.5 w-3.5 text-rose-500" />
                                 <span>Rejected / Skipped</span>
                                 <span
-                                    className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${
+                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${
                                         state.reviewFilter === 'Rejected / Skipped'
                                             ? 'bg-white text-rose-600'
                                             : 'bg-rose-100 text-rose-700'
@@ -2117,9 +2746,9 @@ const BulkImportPage = () => {
                             </button>
                         </div>
 
-                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                        <div className="body-sub-text text-secondary">
                             Showing{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
+                            <span className="font-bold text-primary">
                                 {filteredReviewRequests.length}
                             </span>{' '}
                             request(s)
@@ -2150,7 +2779,7 @@ const BulkImportPage = () => {
                     {/* Review Requests Mantine DataTable */}
                     <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726] overflow-hidden">
                         <DataTable
-                            className="table-responsive"
+                            className="contacts-data-table table-responsive"
                             records={paginatedReviewRequests}
                             columns={reviewColumns}
                             minHeight={240}
@@ -2160,53 +2789,49 @@ const BulkImportPage = () => {
                             loaderColor="#39854a"
                             sortStatus={state.reviewSortStatus}
                             onSortStatusChange={(s) => setState({ reviewSortStatus: s })}
-                            styles={{
-                                header: {
-                                    background: '#fafafa',
-                                    borderBottom: '1px solid #f0f0f0',
-                                },
-                                pagination: { display: 'none' },
-                            }}
                         />
 
                         {/* Pagination Footer */}
                         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 dark:border-gray-800">
-                            <div className="text-xs text-gray-500 dark:text-gray-400">
+                            <div className="body-sub-text text-secondary">
                                 Showing{' '}
-                                <span className="font-bold text-gray-800 dark:text-gray-200">
+                                <span className="font-bold text-primary">
                                     {filteredReviewRequests.length === 0
                                         ? 0
                                         : (state.reviewPage - 1) * state.reviewRecordsPerPage + 1}
                                 </span>{' '}
                                 to{' '}
-                                <span className="font-bold text-gray-800 dark:text-gray-200">
+                                <span className="font-bold text-primary">
                                     {Math.min(
                                         state.reviewPage * state.reviewRecordsPerPage,
                                         filteredReviewRequests.length
                                     )}
                                 </span>{' '}
                                 of{' '}
-                                <span className="font-bold text-gray-800 dark:text-gray-200">
+                                <span className="font-bold text-primary">
                                     {filteredReviewRequests.length}
                                 </span>{' '}
                                 entries
                             </div>
 
                             <Pagination
-                                currentPage={state.reviewPage}
-                                totalRecords={filteredReviewRequests.length}
-                                recordsPerPage={state.reviewRecordsPerPage}
-                                onPageChange={(page) => setState({ reviewPage: page })}
-                                hasNext={
-                                    state.reviewPage <
-                                    Math.ceil(filteredReviewRequests.length / state.reviewRecordsPerPage)
-                                }
-                                hasPrevious={state.reviewPage > 1}
+                                totalPage={filteredReviewRequests.length}
+                                pageSize={state.reviewRecordsPerPage}
+                                currentPages={state.reviewPage}
+                                activeNumber={(page: number) => setState({ reviewPage: page })}
+                                infoLabel="entries"
+                                showInfo={false}
                             />
                         </div>
                     </div>
                 </div>
             )}
+
+            <ContactDetailSidebar
+                open={state.isOpenExistingDetail}
+                onClose={() => setState({ isOpenExistingDetail: false, existingDetailContact: null })}
+                contact={state.existingDetailContact}
+            />
 
             {/* 4. SEPARATE DETAILS / DRAWER COMPONENT RENDERED AT BOTTOM */}
             {renderReviewDrawer({
@@ -2273,26 +2898,26 @@ const renderReviewDrawer = ({
     if (!isOpen || !activeReview) return null;
 
     const drawer = (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs transition">
+        <div className="modal-drawer-backdrop bg-black/50 backdrop-blur-sm transition">
             <div className="relative w-full max-w-2xl bg-white shadow-2xl dark:bg-[#0e1726] flex flex-col h-full overflow-hidden">
                 {/* Drawer Header */}
                 <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-start justify-between">
                     <div>
                         <div className="flex items-center gap-2 mb-1.5">
-                            <span className="px-2 py-0.5 text-xs font-bold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-300">
+                            <span className="body-sub-text px-2 py-0.5 font-bold bg-gray-100 text-secondary rounded dark:bg-gray-800">
                                 {activeReview.id}
                             </span>
-                            <span className="px-2 py-0.5 text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200 rounded dark:bg-rose-950/40 dark:border-rose-800">
+                            <span className="badge-soft-danger body-sub-text">
                                 {activeReview.issue_type}
                             </span>
                             {apiResponseData && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-emerald-50 text-[#39854a] border border-emerald-200 rounded-full dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-[#39854a]" />
+                                <span className="status-pill status-pill--success">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#246b45]" />
                                     <span>API Status: 200 OK</span>
                                 </span>
                             )}
                         </div>
-                        <h2 className="text-xl font-black text-gray-900 dark:text-white">
+                        <h2 className="text-xl font-black text-primary">
                             {viewStudentMode === 'matching' ? 'Matching Student' : 'Existing Student'}: {activeReview.student_name}
                         </h2>
                     </div>
@@ -2300,7 +2925,7 @@ const renderReviewDrawer = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer p-1"
+                        className="btn-icon-ghost"
                     >
                         <X className="h-5 w-5" />
                     </button>
@@ -2310,11 +2935,11 @@ const renderReviewDrawer = ({
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
                     {/* Alert Banner */}
                     <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-900 dark:bg-rose-950/20">
-                        <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wide text-rose-700 dark:text-rose-400">
+                        <div className="body-sub-text flex items-center gap-2 font-bold uppercase tracking-wide text-rose-700 dark:text-rose-400">
                             <AlertTriangle className="h-4 w-4" />
                             <span>EXACT STUDENT MATCH DETECTED</span>
                         </div>
-                        <div className="mt-1 text-xs text-rose-600 dark:text-rose-300 font-medium">
+                        <div className="body-sub-text mt-1 text-rose-600 dark:text-rose-300 font-medium">
                             Student mobile number {activeReview.student_phone} matches existing record{' '}
                             {activeReview.existing_match_id} exactly.
                         </div>
@@ -2323,139 +2948,139 @@ const renderReviewDrawer = ({
                     {/* Side-by-Side Comparison Section */}
                     <div>
                         <div className="flex items-center justify-between mb-3">
-                            <div className="text-sm font-bold text-gray-900 dark:text-white">
+                            <div className="body-text font-bold text-primary">
                                 Side-by-Side Comparison
                             </div>
-                            <div className="text-xs text-gray-400">Verify identity differences before decision</div>
+                            <div className="body-sub-text text-muted">Verify identity differences before decision</div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             {/* Card 1: Imported Candidate */}
                             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/20 p-4 space-y-3 dark:border-emerald-800 dark:bg-emerald-950/10">
                                 <div className="flex items-center justify-between border-b border-emerald-100 pb-2 dark:border-emerald-900/50">
-                                    <span className="font-bold text-xs text-emerald-800 dark:text-emerald-300">
+                                    <span className="body-sub-text font-bold text-green">
                                         Imported Candidate
                                     </span>
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                    <span className="badge-soft-green body-sub-text">
                                         New Lead
                                     </span>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">STUDENT NAME</div>
-                                    <div className="font-bold text-sm text-gray-900 dark:text-white">
+                                    <div className="body-sub-text font-bold uppercase text-muted">STUDENT NAME</div>
+                                    <div className="body-text font-bold text-primary">
                                         {activeReview.student_name}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">STUDENT MOBILE</div>
-                                    <div className="font-semibold text-xs text-gray-800 dark:text-gray-200">
+                                    <div className="body-sub-text font-bold uppercase text-muted">STUDENT MOBILE</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.student_phone}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">PARENT NAME</div>
-                                    <div className="font-semibold text-xs text-gray-800 dark:text-gray-200">
+                                    <div className="body-sub-text font-bold uppercase text-muted">PARENT NAME</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.parent_name}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">PARENT MOBILE</div>
-                                    <div className="font-semibold text-xs text-gray-800 dark:text-gray-200">
+                                    <div className="body-sub-text font-bold uppercase text-muted">PARENT MOBILE</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.parent_phone}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">CITY / LOCATION</div>
-                                    <div className="font-semibold text-xs text-gray-800 dark:text-gray-200">
+                                    <div className="body-sub-text font-bold uppercase text-muted">CITY / LOCATION</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.city}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">ACADEMIC YEAR</div>
-                                    <div className="font-bold text-xs text-[#39854a]">
+                                    <div className="body-sub-text font-bold uppercase text-muted">ACADEMIC YEAR</div>
+                                    <div className="body-sub-text font-bold text-green">
                                         {activeReview.academic_year}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">COURSE INTEREST</div>
-                                    <div className="font-semibold text-xs text-gray-900 dark:text-white">
+                                    <div className="body-sub-text font-bold uppercase text-muted">COURSE INTEREST</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.course}
                                     </div>
-                                    <div className="text-[11px] text-gray-400">{activeReview.college}</div>
+                                    <div className="body-sub-text text-muted">{activeReview.college}</div>
                                 </div>
                             </div>
 
                             {/* Card 2: Existing CRM Record */}
                             <div className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3 dark:border-gray-800 dark:bg-[#121e32]">
                                 <div className="flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
-                                    <span className="font-bold text-xs text-gray-700 dark:text-gray-300">
+                                    <span className="body-sub-text font-bold text-secondary">
                                         Existing CRM Record
                                     </span>
                                     <div className="flex items-center gap-1.5">
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                                        <span className="body-sub-text px-1.5 py-0.5 rounded font-mono bg-gray-100 text-secondary dark:bg-gray-800">
                                             {activeReview.existing_match_id}
                                         </span>
-                                        <span className="text-[10px] font-bold text-[#39854a] hover:underline cursor-pointer flex items-center gap-0.5">
+                                        <span className="body-sub-text font-bold text-green hover:underline cursor-pointer flex items-center gap-0.5">
                                             Profile →
                                         </span>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">MATCHED STUDENT</div>
-                                    <div className="font-bold text-sm text-gray-900 dark:text-white">
+                                    <div className="body-sub-text font-bold uppercase text-muted">MATCHED STUDENT</div>
+                                    <div className="body-text font-bold text-primary">
                                         {activeReview.existing_match_name}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">STUDENT MOBILE</div>
-                                    <div className="font-semibold text-xs text-gray-800 dark:text-gray-200">
+                                    <div className="body-sub-text font-bold uppercase text-muted">STUDENT MOBILE</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.student_phone}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">PARENT NAME</div>
-                                    <div className="font-semibold text-xs text-gray-500">
+                                    <div className="body-sub-text font-bold uppercase text-muted">PARENT NAME</div>
+                                    <div className="body-sub-text font-semibold text-secondary">
                                         {activeReview.existing_parent_name}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">PARENT MOBILE</div>
-                                    <div className="font-semibold text-xs text-gray-500">
+                                    <div className="body-sub-text font-bold uppercase text-muted">PARENT MOBILE</div>
+                                    <div className="body-sub-text font-semibold text-secondary">
                                         {activeReview.existing_parent_phone}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">CITY / LOCATION</div>
-                                    <div className="font-semibold text-xs text-gray-800 dark:text-gray-200">
+                                    <div className="body-sub-text font-bold uppercase text-muted">CITY / LOCATION</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.existing_city}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">ACADEMIC YEAR</div>
-                                    <div className="font-semibold text-xs text-gray-700 dark:text-gray-300">
+                                    <div className="body-sub-text font-bold uppercase text-muted">ACADEMIC YEAR</div>
+                                    <div className="body-sub-text font-semibold text-secondary">
                                         {activeReview.existing_match_ay}
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="text-[10px] font-bold uppercase text-gray-400">COURSE INTEREST</div>
-                                    <div className="font-semibold text-xs text-gray-900 dark:text-white">
+                                    <div className="body-sub-text font-bold uppercase text-muted">COURSE INTEREST</div>
+                                    <div className="body-sub-text font-semibold text-primary">
                                         {activeReview.existing_course}
                                     </div>
-                                    <div className="text-[11px] text-gray-400">{activeReview.existing_college}</div>
+                                    <div className="body-sub-text text-muted">{activeReview.existing_college}</div>
                                 </div>
                             </div>
                         </div>
@@ -2468,9 +3093,9 @@ const renderReviewDrawer = ({
                                 type="checkbox"
                                 checked={reviewerVerified}
                                 onChange={(e) => onVerifiedChange(e.target.checked)}
-                                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#39854a] focus:ring-[#39854a]"
+                                className="mt-0.5 h-4 w-4 rounded border-gray-300"
                             />
-                            <span className="text-xs font-semibold text-amber-900 dark:text-amber-200 leading-relaxed">
+                            <span className="body-sub-text font-semibold text-amber-900 dark:text-amber-200 leading-relaxed">
                                 <span className="font-bold">Reviewer Identity Verification:</span> I have investigated this contact and verified with academic records that this imported record represents a distinct person with the same phone/name, NOT a duplicate lead.
                             </span>
                         </label>
@@ -2495,14 +3120,14 @@ const renderReviewDrawer = ({
 
                     {/* Internal Discussion Notes */}
                     <div>
-                        <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 mb-1.5">
+                        <label className="body-sub-text block font-bold text-primary mb-1.5">
                             Internal Discussion Notes & Observations
                         </label>
                         <textarea
                             rows={2}
                             value={discussionNotes}
                             onChange={(e) => onNotesChange(e.target.value)}
-                            className="w-full rounded-xl border border-gray-200 bg-white p-3 text-xs text-gray-800 focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-[#121e32] dark:text-white"
+                            className="body-sub-text w-full rounded-xl border border-gray-200 bg-white p-3 text-primary focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-[#121e32]"
                             placeholder="Enter discussion notes regarding this duplicate / sibling verification..."
                         />
                     </div>
@@ -2519,17 +3144,17 @@ const renderReviewDrawer = ({
 
                     {/* Audit Info Box */}
                     <div className="space-y-2">
-                        <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
+                        <div className="body-sub-text flex items-center justify-between text-muted px-1">
                             <span>
                                 Submitted by:{' '}
-                                <strong className="text-gray-700 dark:text-gray-300">
+                                <strong className="text-secondary">
                                     {activeReview.submitted_by}
                                 </strong>
                             </span>
                             <span>Submitted on: {activeReview.submitted_on}</span>
                         </div>
 
-                        <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800">
+                        <div className="body-sub-text flex items-center justify-between rounded-xl bg-emerald-50 px-3.5 py-2 font-medium text-green dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800">
                             <span>
                                 Reviewed by:{' '}
                                 <strong>{activeReview.reviewed_by || 'Prof. R. Natarajan (ADMIN)'}</strong>
@@ -2549,7 +3174,7 @@ const renderReviewDrawer = ({
 
                 {/* Drawer Bottom Action Buttons */}
                 <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-[#121e32]/60 space-y-3">
-                    <div className="text-xs font-bold text-gray-800 dark:text-gray-200">
+                    <div className="body-sub-text font-bold text-primary">
                         Select Approval Action:
                     </div>
 
@@ -2558,12 +3183,12 @@ const renderReviewDrawer = ({
                             type="button"
                             disabled={isSubmittingDecision}
                             onClick={() => onDecisionAction('Approved')}
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white py-2.5 px-3 text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-50 transition shadow-xs cursor-pointer dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200 disabled:opacity-50"
+                            className="body-text flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white py-2.5 px-3 font-bold text-primary hover:bg-gray-50 transition shadow-xs cursor-pointer dark:bg-gray-800 dark:border-gray-700 disabled:opacity-50"
                         >
                             {isSubmittingDecision ? (
-                                <RefreshCw className="h-4 w-4 animate-spin text-emerald-600" />
+                                <RefreshCw className="h-4 w-4 animate-spin text-green" />
                             ) : (
-                                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                <CheckCircle2 className="h-4 w-4 text-green" />
                             )}
                             <span>Approve as New Student</span>
                         </button>
@@ -2572,7 +3197,7 @@ const renderReviewDrawer = ({
                             type="button"
                             disabled={isSubmittingDecision}
                             onClick={() => onDecisionAction('Linked Sibling')}
-                            className="flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-3 text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                            className="body-text flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-3 font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                         >
                             <Users className="h-4 w-4" />
                             <span>Link as Sibling</span>
@@ -2584,7 +3209,7 @@ const renderReviewDrawer = ({
                             type="button"
                             disabled={isSubmittingDecision}
                             onClick={() => onDecisionAction('Confirm Duplicate')}
-                            className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white py-2.5 px-3 text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                            className="body-text flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white py-2.5 px-3 font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                         >
                             <Copy className="h-4 w-4" />
                             <span>Confirm Duplicate</span>
@@ -2594,7 +3219,7 @@ const renderReviewDrawer = ({
                             type="button"
                             disabled={isSubmittingDecision}
                             onClick={() => onDecisionAction('Reject Import')}
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-white hover:bg-red-50 text-red-600 py-2.5 px-3 text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer dark:bg-gray-800 dark:border-red-800 disabled:opacity-50"
+                            className="body-text flex items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-white hover:bg-red-50 text-red-600 py-2.5 px-3 font-bold transition shadow-xs cursor-pointer dark:bg-gray-800 dark:border-red-800 disabled:opacity-50"
                         >
                             <XCircle className="h-4 w-4 text-red-500" />
                             <span>Reject Import</span>
@@ -2606,7 +3231,7 @@ const renderReviewDrawer = ({
                             type="button"
                             disabled={isSubmittingDecision}
                             onClick={() => onDecisionAction('Keep Pending')}
-                            className="text-xs font-bold text-gray-700 hover:text-gray-950 underline underline-offset-2 dark:text-gray-300 dark:hover:text-white cursor-pointer disabled:opacity-50"
+                            className="body-sub-text font-bold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer disabled:opacity-50"
                         >
                             Keep Pending for Further Verification
                         </button>
@@ -2614,7 +3239,7 @@ const renderReviewDrawer = ({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200 cursor-pointer"
+                            className="btn-modal-outline"
                         >
                             Close Panel
                         </button>

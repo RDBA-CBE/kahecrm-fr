@@ -4,6 +4,7 @@ import moment from 'moment';
 import {
     Plus,
     Users,
+    UserCheck,
     Search,
     Calendar,
     MoreHorizontal,
@@ -18,6 +19,7 @@ import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import { Failure, Success, useSetState } from '@/utils/functions.utils';
 import admissionsData from '@/data/admissionsSampleData.json';
@@ -131,14 +133,9 @@ const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD /
 
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(
     ({ onClick, date }, ref) => (
-        <button
-            type="button"
-            ref={ref}
-            onClick={onClick}
-            className="inline-flex items-center gap-2 font-inter text-sm font-medium text-gray-900"
-        >
+        <button type="button" ref={ref} onClick={onClick} className="btn-date">
             <span>{formatRangeDate(date ?? null)}</span>
-            <Calendar className="h-4 w-4 text-gray-700" />
+            <Calendar />
         </button>
     )
 );
@@ -290,7 +287,7 @@ const ALL_ASSIGNMENTS = buildSampleAssignments();
 
 const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailData | null => {
     if (!contact) return null;
-    return {
+            return {
         id: contact.id,
         studentName: contact.student_name,
         statusBadge: contact.stage,
@@ -323,9 +320,11 @@ const AssignContactPage = () => {
         currentPage: 1,
         recordsPerPage: 10,
         selectedIds: [] as string[],
+        bulkAssignStaff: 'Priya Nair',
         openRowMenuId: null as string | null,
         reassignByRow: {} as Record<string, string>,
         isOpenAddContact: false,
+        isOpenAssignContacts: false,
         isOpenViewDetails: false,
         detailContact: null as AssignmentContact | null,
         assignments: ALL_ASSIGNMENTS,
@@ -340,7 +339,7 @@ const AssignContactPage = () => {
             return;
         }
         const { from, to } = getPeriodDates(period);
-        setState({
+            setState({
             datePeriod: period,
             from_date: from,
             to_date: to,
@@ -354,7 +353,7 @@ const AssignContactPage = () => {
 
     const selectStaffCard = (staff: StaffSummary) => {
         const nextId = state.selectedStaffCardId === staff.id ? null : staff.id;
-        setState({
+            setState({
             selectedStaffCardId: nextId,
             staffFilter: nextId ? staff.name : 'All Staff',
             currentPage: 1,
@@ -419,7 +418,7 @@ const AssignContactPage = () => {
         paginatedRecords.length > 0 && paginatedRecords.every((r) => state.selectedIds.includes(r.id));
 
     const toggleRowSelection = (id: string) => {
-        setState({
+            setState({
             selectedIds: state.selectedIds.includes(id)
                 ? state.selectedIds.filter((x) => x !== id)
                 : [...state.selectedIds, id],
@@ -458,7 +457,7 @@ const AssignContactPage = () => {
     };
 
     const handleReassign = (rowId: string, staffName: string) => {
-        setState({
+            setState({
             assignments: state.assignments.map((row) =>
                 row.id === rowId
                     ? {
@@ -481,8 +480,55 @@ const AssignContactPage = () => {
             Failure('Select at least one contact to assign');
             return;
         }
-        Success(`Assigned ${count} contact${count === 1 ? '' : 's'} to staff queue`);
-        setState({ selectedIds: [] });
+        const staffName = state.bulkAssignStaff || STAFF_NAMES[0];
+        setState({
+            assignments: state.assignments.map((row) =>
+                state.selectedIds.includes(row.id)
+                    ? {
+                          ...row,
+                          assigned_to: staffName,
+                          assignment_status: 'Assigned' as const,
+                          assigned_by: 'You',
+                          assignment_date: moment().format('YYYY-MM-DD HH:mm'),
+                      }
+                    : row
+            ),
+            selectedIds: [],
+        });
+        Success(`Assigned ${count} contact${count === 1 ? '' : 's'} to ${staffName}`);
+    };
+
+    const clearSelection = () => setState({ selectedIds: [] });
+
+    const handleModalAssign = ({
+        staffName,
+        contactIds,
+        note,
+    }: {
+        staffName: string;
+        contactIds: string[];
+        note: string;
+    }) => {
+        const idSet = new Set(contactIds);
+        setState({
+            assignments: state.assignments.map((row) =>
+                idSet.has(row.id)
+                    ? {
+                          ...row,
+                          assigned_to: staffName,
+                          assignment_status: 'Assigned' as const,
+                          assigned_by: 'You',
+                          assignment_date: moment().format('YYYY-MM-DD HH:mm'),
+                      }
+                    : row
+            ),
+            selectedIds: [],
+            isOpenAssignContacts: false,
+        });
+        const noteSuffix = note ? ` · Note: ${note}` : '';
+        Success(
+            `Assigned ${contactIds.length} contact${contactIds.length === 1 ? '' : 's'} to ${staffName}${noteSuffix}`
+        );
     };
 
     const columns = [
@@ -510,16 +556,16 @@ const AssignContactPage = () => {
                     className="h-3.5 w-3.5 rounded border-gray-300 text-[#246B45] focus:ring-[#246B45]"
                     aria-label={`Select ${row.student_name}`}
                 />
-            ),
-        },
-        {
+                ),
+            },
+            {
             accessor: 'student_name',
             title: 'Student & Record No.',
             render: (row: AssignmentContact) => (
                 <StudentCell row={row} onView={() => handleViewContact(row)} />
-            ),
-        },
-        {
+                ),
+            },
+            {
             accessor: 'city',
             title: 'City / Course',
             render: (row: AssignmentContact) => (
@@ -529,9 +575,9 @@ const AssignContactPage = () => {
                     </span>
                     <span className="mt-0.5 truncate text-[12px] text-gray-400">{row.target_course}</span>
                 </div>
-            ),
-        },
-        {
+                ),
+            },
+            {
             accessor: 'assignment_status',
             title: 'Assignment Status',
             render: (row: AssignmentContact) =>
@@ -544,17 +590,17 @@ const AssignContactPage = () => {
                         Unassigned
                     </span>
                 ),
-        },
-        {
+            },
+            {
             accessor: 'assigned_to',
             title: 'Assigned To',
             render: (row: AssignmentContact) => (
                 <span className="text-[13px] font-semibold text-gray-900">
                     {row.assigned_to === '—' ? '—' : row.assigned_to}
-                </span>
-            ),
-        },
-        {
+                    </span>
+                ),
+            },
+            {
             accessor: 'assigned_by',
             title: 'Assigned By',
             render: (row: AssignmentContact) => (
@@ -563,7 +609,7 @@ const AssignContactPage = () => {
         },
         {
             accessor: 'assignment_date',
-            title: 'Assignment Date',
+                title: 'Assignment Date',
             render: (row: AssignmentContact) => {
                 const [datePart, timePart] = String(row.assignment_date).split(' ');
                 return (
@@ -584,13 +630,13 @@ const AssignContactPage = () => {
                     className={`inline-flex rounded-md px-2 py-0.5 text-[12px] font-semibold ${STAGE_BADGE[row.stage]}`}
                 >
                     {row.stage}
-                </span>
-            ),
-        },
-        {
-            accessor: 'actions',
+                    </span>
+                ),
+            },
+            {
+                accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
+                titleClassName: '!text-right',
             textAlignment: 'right' as const,
             width: 220,
             render: (row: AssignmentContact) => {
@@ -603,7 +649,7 @@ const AssignContactPage = () => {
                                 (row.assigned_to !== '—' ? row.assigned_to : STAFF_NAMES[0]))
                     ) ?? REASSIGN_OPTIONS[0];
 
-                return (
+    return (
                     <div
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
@@ -621,10 +667,10 @@ const AssignContactPage = () => {
                                 bgColor="#f7f9f7"
                                 compact
                             />
-                        </div>
+                </div>
                         <div className="relative">
-                            <button
-                                type="button"
+                    <button
+                        type="button"
                                 onClick={() =>
                                     setState({ openRowMenuId: menuOpen ? null : row.id })
                                 }
@@ -632,26 +678,26 @@ const AssignContactPage = () => {
                                 aria-label="More actions"
                             >
                                 <MoreHorizontal className="h-4 w-4" />
-                            </button>
+                    </button>
                             {menuOpen && (
                                 <>
-                                    <button
-                                        type="button"
+                    <button
+                        type="button"
                                         className="fixed inset-0 z-30 cursor-default"
                                         aria-label="Close row menu"
                                         onClick={() => setState({ openRowMenuId: null })}
                                     />
                                     <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                                        <button
-                                            type="button"
+                    <button
+                        type="button"
                                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-gray-800 hover:bg-gray-50"
                                             onClick={() => handleViewContact(row)}
                                         >
                                             <Eye className="h-3.5 w-3.5 text-gray-500" />
                                             <span>View Details</span>
-                                        </button>
-                                        <button
-                                            type="button"
+                    </button>
+                            <button
+                                type="button"
                                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-gray-800 hover:bg-gray-50"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
@@ -660,29 +706,29 @@ const AssignContactPage = () => {
                                         >
                                             <MessageCircle className="h-3.5 w-3.5 text-gray-500" />
                                             <span>WhatsApp Chat</span>
-                                        </button>
-                                        <button
-                                            type="button"
+                            </button>
+                            <button
+                                type="button"
                                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-gray-800 hover:bg-gray-50"
-                                            onClick={() => {
+                                    onClick={() => {
                                                 setState({ openRowMenuId: null });
                                                 handleSendEmail(row);
                                             }}
                                         >
                                             <Mail className="h-3.5 w-3.5 text-gray-500" />
                                             <span>Send Email</span>
-                                        </button>
-                                    </div>
+                                </button>
+                            </div>
                                 </>
-                            )}
-                        </div>
+                        )}
                     </div>
+                                    </div>
                 );
             },
         },
     ];
 
-    return (
+                                            return (
         <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
             <Head>
                 <title>Contact Assignments - KAHE CRM</title>
@@ -690,61 +736,87 @@ const AssignContactPage = () => {
 
             {/* Header */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div>
+                                                        <div>
                     <h1 className="page-title">Contact Assignments</h1>
                     <p className="page-subtitle">AY 2026–27</p>
-                </div>
+                                                            </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                        type="button"
+                                <button
+                                    type="button"
                         className="btn-action-outline"
                         onClick={() => setState({ isOpenAddContact: true })}
                     >
                         <Plus />
                         <span>Add &amp; Assign Contact</span>
                     </button>
-                    <button type="button" className="btn-action-solid" onClick={handleBulkAssign}>
+                    <button
+                        type="button"
+                        className="btn-action-solid"
+                        onClick={() => setState({ isOpenAssignContacts: true })}
+                    >
                         <Users />
                         <span>Assign Contacts</span>
                     </button>
-                </div>
-            </div>
+                            </div>
+                        </div>
 
             {/* Staff summary cards */}
             <div className="grid gap-4 md:grid-cols-3">
                 {SAMPLE_STAFF.map((staff) => {
                     const selected = state.selectedStaffCardId === staff.id;
+                    const overdueHot = staff.overdue > 0;
                     return (
                         <button
                             key={staff.id}
                             type="button"
                             onClick={() => selectStaffCard(staff)}
-                            className={`rounded-lg border bg-white p-4 text-left shadow-sm transition hover:shadow-md dark:bg-[#0e1726] ${
-                                selected ? 'border-[#246B45] ring-1 ring-[#246B45]' : 'border-gray-200'
+                            className={`overflow-hidden rounded-xl border  bg-white text-left shadow-sm transition hover:shadow-md dark:bg-[#0e1726] ${
+                                selected
+                                    ? 'border-[#246B45] shadow-[0_0_0_1px_#246B45]'
+                                    : 'border-gray-200'
                             }`}
                         >
-                            <div className="flex items-start justify-between gap-2">
-                                <div>
-                                    <p className="text-[15px] font-bold text-gray-900 dark:text-white">
+                            <div className="flex items-start justify-between gap-3 px-5 pb-3.5 pt-4">
+                                <div className="min-w-0">
+                                    <p className="text-[15px] font-bold leading-tight text-gray-900 dark:text-white">
                                         {staff.name}
                                     </p>
-                                    <p className="mt-0.5 text-[12px] font-medium text-gray-500">{staff.desk}</p>
+                                    <p className="mt-1 text-[12px] font-medium leading-snug text-gray-500">
+                                        {staff.desk}
+                                    </p>
                                 </div>
-                                <span className="text-[28px] font-bold leading-none text-gray-900 dark:text-white">
+                                <span
+                                    className={`shrink-0 text-[28px] font-bold leading-none tracking-tight ${
+                                        selected ? 'text-[#246B45]' : 'text-gray-900 dark:text-white'
+                                    }`}
+                                >
                                     {staff.total}
                                 </span>
                             </div>
-                            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-medium text-gray-600">
-                                <span>
-                                    Today: <span className="font-semibold text-gray-800">{staff.today}</span>
+                            <div className="flex items-center justify-between gap-3 border-t border-gray-200 px-5 py-3 text-[12px] font-medium text-gray-500">
+                                <span className="whitespace-nowrap">
+                                    Today:{' '}
+                                    <span className="font-semibold text-gray-700">{staff.today}</span>
                                 </span>
-                                <span>
+                                <span className="whitespace-nowrap">
                                     Not Contacted:{' '}
-                                    <span className="font-semibold text-gray-800">{staff.notContacted}</span>
+                                    <span className="font-semibold text-gray-700">
+                                        {staff.notContacted}
+                                    </span>
                                 </span>
-                                <span className={staff.overdue > 0 ? 'text-red-600' : undefined}>
+                                <span
+                                    className={`whitespace-nowrap ${
+                                        overdueHot ? 'font-semibold text-red-600' : ''
+                                    }`}
+                                >
                                     Overdue:{' '}
-                                    <span className="font-semibold">{staff.overdue}</span>
+                                    <span
+                                        className={
+                                            overdueHot ? 'font-bold' : 'font-semibold text-gray-700'
+                                        }
+                                    >
+                                        {staff.overdue}
+                                    </span>
                                 </span>
                             </div>
                         </button>
@@ -756,9 +828,9 @@ const AssignContactPage = () => {
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
                 <div className="contacts-category-tabs">
                     {CATEGORY_TABS.map((tab) => (
-                        <button
+                            <button
                             key={tab.key}
-                            type="button"
+                                type="button"
                             className={`contacts-category-tab ${
                                 state.activeCategory === tab.key ? 'is-active' : ''
                             }`}
@@ -766,9 +838,9 @@ const AssignContactPage = () => {
                         >
                             <span>{tab.label}</span>
                             <span className="contacts-category-tab__count">{tab.count}</span>
-                        </button>
+                            </button>
                     ))}
-                </div>
+                        </div>
 
                 <div className="contacts-filters__row contacts-filters__row--4 items-center">
                     <TextInput
@@ -798,84 +870,136 @@ const AssignContactPage = () => {
                         bgColor="#f7f9f7"
                     />
                     <FilterRowSpacer />
-                    <p className="text-right text-[13px] font-medium text-gray-500 lg:col-span-1">
+                    <FilterRowSpacer />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                            {PERIOD_OPTIONS.map((period) => (
+                                <button
+                                    key={period}
+                                    type="button"
+                                    onClick={() => handlePeriodChange(period)}
+                                    className={`contacts-period__btn ${
+                                        state.datePeriod === period ? 'is-active' : ''
+                                    }`}
+                                    style={
+                                        state.datePeriod === period
+                                            ? { backgroundColor: '#ffffff' }
+                                            : undefined
+                                    }
+                                >
+                                    {period === 'Custom' && <Calendar />}
+                                    <span>{period}</span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {state.datePeriod === 'Custom' && (
+                            <div className="contacts-custom-range">
+                                <DatePicker
+                                    selected={state.from_date}
+                                    onChange={(date: Date | null) =>
+                                        setState({
+                                            from_date: date,
+                                            to_date:
+                                                state.to_date &&
+                                                date &&
+                                                moment(state.to_date).isBefore(date)
+                                                    ? date
+                                                    : state.to_date,
+                                            currentPage: 1,
+                                        })
+                                    }
+                                    selectsStart
+                                    startDate={state.from_date}
+                                    endDate={state.to_date}
+                                    dateFormat="dd / MM / yyyy"
+                                    customInput={<RangeDateButton date={state.from_date} />}
+                                    wrapperClassName="!w-auto"
+                                    shouldCloseOnSelect
+                                    portalId="root-portal"
+                                    popperClassName="z-[9999]"
+                                />
+                                <span className="contacts-custom-range__sep">to</span>
+                                <DatePicker
+                                    selected={state.to_date}
+                                    onChange={(date: Date | null) =>
+                                        setState({ to_date: date, currentPage: 1 })
+                                    }
+                                    selectsEnd
+                                    startDate={state.from_date}
+                                    endDate={state.to_date}
+                                    minDate={state.from_date || undefined}
+                                    dateFormat="dd / MM / yyyy"
+                                    customInput={<RangeDateButton date={state.to_date} />}
+                                    wrapperClassName="!w-auto"
+                                    shouldCloseOnSelect
+                                    portalId="root-portal"
+                                    popperClassName="z-[9999]"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={clearCustomDates}
+                                    className="btn-icon-ghost"
+                                    aria-label="Clear custom dates"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    <p className="text-[13px] font-medium text-gray-500">
                         Showing {totalFiltered} of {CATEGORY_TABS[0].count} contacts
                     </p>
                 </div>
+            </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
-                        {PERIOD_OPTIONS.map((period) => (
-                            <button
-                                key={period}
-                                type="button"
-                                onClick={() => handlePeriodChange(period)}
-                                className={`contacts-period__btn ${
-                                    state.datePeriod === period ? 'is-active' : ''
-                                }`}
-                                style={
-                                    state.datePeriod === period ? { backgroundColor: '#ffffff' } : undefined
+            {/* Multi-select assign bar — above table */}
+            {state.selectedIds.length > 0 && (
+                <div className="flex flex-col gap-3 rounded-lg border border-[#d5e5db] bg-[#F0F4F2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="m-0 text-[14px] font-semibold text-[#246B45]">
+                        {state.selectedIds.length} student contact
+                        {state.selectedIds.length === 1 ? '' : 's'} selected
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="assign-bulk-select w-[168px] shrink-0">
+                            <CustomSelect
+                                options={REASSIGN_OPTIONS}
+                                value={
+                                    REASSIGN_OPTIONS.find((o) => o.value === state.bulkAssignStaff) ||
+                                    REASSIGN_OPTIONS[0]
                                 }
-                            >
-                                {period === 'Custom' && <Calendar />}
-                                <span>{period}</span>
-                            </button>
-                        ))}
-                    </div>
-
-                    {state.datePeriod === 'Custom' && (
-                        <div className="inline-flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-2 shadow-sm">
-                            <DatePicker
-                                selected={state.from_date}
-                                onChange={(date: Date | null) =>
+                                onChange={(opt) =>
                                     setState({
-                                        from_date: date,
-                                        to_date:
-                                            state.to_date && date && moment(state.to_date).isBefore(date)
-                                                ? date
-                                                : state.to_date,
-                                        currentPage: 1,
+                                        bulkAssignStaff: opt ? String(opt.value) : STAFF_NAMES[0],
                                     })
                                 }
-                                selectsStart
-                                startDate={state.from_date}
-                                endDate={state.to_date}
-                                dateFormat="dd / MM / yyyy"
-                                customInput={<RangeDateButton date={state.from_date} />}
-                                wrapperClassName="!w-auto"
-                                shouldCloseOnSelect
-                                portalId="root-portal"
-                                popperClassName="z-[9999]"
+                                placeholder="Select staff"
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#ffffff"
                             />
-                            <span className="font-inter text-sm font-medium text-gray-400">to</span>
-                            <DatePicker
-                                selected={state.to_date}
-                                onChange={(date: Date | null) =>
-                                    setState({ to_date: date, currentPage: 1 })
-                                }
-                                selectsEnd
-                                startDate={state.from_date}
-                                endDate={state.to_date}
-                                minDate={state.from_date || undefined}
-                                dateFormat="dd / MM / yyyy"
-                                customInput={<RangeDateButton date={state.to_date} />}
-                                wrapperClassName="!w-auto"
-                                shouldCloseOnSelect
-                                portalId="root-portal"
-                                popperClassName="z-[9999]"
-                            />
-                            <button
-                                type="button"
-                                onClick={clearCustomDates}
-                                className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-                                aria-label="Clear custom dates"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
                         </div>
-                    )}
+                        <button
+                            type="button"
+                            className="btn-action-solid assign-bulk-assign-btn"
+                            onClick={handleBulkAssign}
+                        >
+                            <UserCheck />
+                            <span>Assign Selected</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={clearSelection}
+                            className="text-[13px] font-medium text-gray-500 transition hover:text-gray-800"
+                        >
+                            Clear
+                        </button>
+                    </div>
                 </div>
-            </div>
+            )}
 
             {/* Table */}
             <div className="overview-panel contacts-data-table-wrap">
@@ -884,8 +1008,8 @@ const AssignContactPage = () => {
                     records={paginatedRecords}
                     columns={columns}
                     minHeight={280}
-                    withBorder={false}
-                    highlightOnHover
+                            withBorder={false}
+                            highlightOnHover
                     noRecordsText="No assignments match your filters."
                     onRowClick={(row: any) =>
                         handleViewContact((row?.record || row) as AssignmentContact)
@@ -928,8 +1052,8 @@ const AssignContactPage = () => {
                             </div>
                         }
                     />
-                </div>
-            </div>
+                                </div>
+                            </div>
 
             <AddStudentContactModal
                 open={state.isOpenAddContact}
@@ -938,6 +1062,20 @@ const AssignContactPage = () => {
                     Success('Contact added and queued for assignment');
                     setState({ isOpenAddContact: false });
                 }}
+            />
+
+            <AssignContactsModal
+                open={state.isOpenAssignContacts}
+                onClose={() => setState({ isOpenAssignContacts: false })}
+                contacts={state.assignments}
+                staff={SAMPLE_STAFF}
+                initialSelectedIds={state.selectedIds}
+                initialStaffName={
+                    state.bulkAssignStaff ||
+                    SAMPLE_STAFF.find((s) => s.id === state.selectedStaffCardId)?.name ||
+                    SAMPLE_STAFF[0]?.name
+                }
+                onAssign={handleModalAssign}
             />
 
             <ContactDetailSidebar
@@ -957,8 +1095,8 @@ const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => vo
         <span className="text-[13px] font-bold text-gray-900 hover:text-[#246B45]">{row.student_name}</span>
         <span className="mt-0.5 text-[12px] text-gray-500">
             Record No. {row.record_number} · {row.phone_number}
-        </span>
-    </button>
-);
+                        </span>
+                                                </button>
+                                            );
 
 export default AssignContactPage;

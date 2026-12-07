@@ -26,6 +26,7 @@ export interface UpdateAdmissionStageModalProps {
     recordNumber?: string;
     institutionShort?: string;
     currentStage?: string;
+    initialTargetStage?: string;
     onConfirm?: (payload: {
         stage: Option;
         applicationNo: string;
@@ -41,6 +42,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     recordNumber = 'REC-2026-00122',
     institutionShort = 'KCE',
     currentStage = 'Counselling',
+    initialTargetStage,
     onConfirm,
 }) => {
     const [moveTo, setMoveTo] = useState<Option>(STAGE_OPTIONS.find((s) => s.value === 'applied') || STAGE_OPTIONS[3]);
@@ -50,11 +52,18 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
 
     useEffect(() => {
         if (!open) return;
-        setMoveTo(STAGE_OPTIONS.find((s) => s.value === 'applied') || STAGE_OPTIONS[3]);
+        const matched = initialTargetStage
+            ? STAGE_OPTIONS.find(
+                  (s) =>
+                      s.label.toLowerCase() === initialTargetStage.toLowerCase() ||
+                      String(s.value).toLowerCase() === initialTargetStage.toLowerCase()
+              )
+            : null;
+        setMoveTo(matched || STAGE_OPTIONS.find((s) => s.value === 'applied') || STAGE_OPTIONS[3]);
         setApplicationNo('APP-2026-00122');
         setApplicationDate(new Date(2026, 11, 5));
         setNotes('');
-    }, [open]);
+    }, [open, initialTargetStage]);
 
     const handleConfirm = () => {
         onConfirm?.({
