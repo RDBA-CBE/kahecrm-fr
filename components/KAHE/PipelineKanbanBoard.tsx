@@ -148,7 +148,7 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                                 }
                                 setDraggedItem(null);
                             }}
-                            className={`flex w-[290px] shrink-0 flex-col rounded-lg border transition ${
+                            className={`flex w-[320px] shrink-0 flex-col rounded-lg border transition ${
                                 isDropTarget
                                     ? 'border-[#246B45] bg-[#eef6f1] dark:border-[#246B45] dark:bg-[#112419]'
                                     : 'border-gray-200 bg-[#f6f8f7] dark:border-gray-800 dark:bg-[#0b1322]'

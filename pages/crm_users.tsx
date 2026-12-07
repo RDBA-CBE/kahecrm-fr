@@ -1,41 +1,74 @@
 import React, { useEffect, useMemo } from 'react';
-import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import {
-    UserPlus,
-    Search,
-    X,
+    Bell,
+    Check,
+    CheckCircle2,
+    ChevronDown,
     Edit,
+    Eye,
+    MoreHorizontal,
+    Plus,
     Power,
     PowerOff,
+    Search,
+    ShieldCheck,
     Trash2,
     Users,
-    Phone,
-    Mail,
-    CheckCircle2,
-    RotateCcw,
+    X,
 } from 'lucide-react';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
-import TextInput from '@/components/TextInput';
+import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
+import Modal from '@/common_component/modal';
+import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
-import Pagination from '@/components/Pagination';
+import TextInput from '@/components/TextInput';
 import Models from '@/imports/models.import';
-import * as Validation from '@/utils/validation.utils';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
-import crmStaffData from '@/data/crmStaffSampleData.json';
+import * as Validation from '@/utils/validation.utils';
 
 export interface StaffMember {
     id: string;
     name: string;
+    isCurrentUser?: boolean;
+    designation: string;
     role: string;
     mobile: string;
     email: string;
+    permissions: string[];
+    status: 'Active' | 'Inactive';
     workload: number;
+    workloadUnit: 'contacts' | 'cases';
     calls_today: number;
-    status: string;
 }
 
-const toOpt = (v: string) => ({ value: v, label: v });
+interface WorkflowRule {
+    id: string;
+    title: string;
+    trigger: string;
+    channel: string;
+    recipients: string;
+    enabled: boolean;
+}
+
+const ALL_PERMISSIONS = [
+    { key: 'contacts_view', label: 'Create Contacts' },
+    { key: 'contacts_edit', label: 'Edit Student Details' },
+    { key: 'bulk_import', label: 'Bulk Import' },
+    { key: 'assign_leads', label: 'Assign Contacts' },
+    { key: 'followups', label: 'Verify Admissions' },
+    { key: 'counselling', label: 'Manage Masters' },
+    { key: 'users_admin', label: 'Manage Users' },
+    { key: 'whatsapp', label: 'WhatsApp Broadcasts' },
+    { key: 'reports', label: 'View Reports' },
+] as const;
+
+const TOTAL_PERMISSIONS = ALL_PERMISSIONS.length;
+
+const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
+    ADMIN: ALL_PERMISSIONS.map((p) => p.key),
+    TELECALLER: ['contacts_view', 'contacts_edit', 'followups'],
+    COUNSELLOR: ['contacts_view', 'counselling', 'whatsapp'],
+};
 
 const ROLE_OPTIONS = [
     { value: 'ADMIN', label: 'Admin' },
@@ -48,139 +81,311 @@ const STATUS_OPTIONS = [
     { value: 'Inactive', label: 'Inactive' },
 ];
 
+const DEFAULT_STAFF_LIST: StaffMember[] = [
+    {
+        id: 'KRP-ADM-001',
+        name: 'Dr. Kavitha Rajan',
+        isCurrentUser: true,
+        designation: 'Director of Admissions',
+        role: 'ADMIN',
+        email: 'kavitha.rajan@karpagam.edu.in',
+        mobile: '+91 98422 10400',
+        permissions: [...ROLE_DEFAULT_PERMISSIONS.ADMIN],
+        status: 'Active',
+        workload: 0,
+        workloadUnit: 'contacts',
+        calls_today: 0,
+    },
+    {
+        id: 'KRP-TC-014',
+        name: 'Priya Nair',
+        designation: 'Senior Admission Telecaller',
+        role: 'TELECALLER',
+        email: 'priya.nair@karpagam.edu.in',
+        mobile: '+91 98422 10411',
+        permissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
+        status: 'Active',
+        workload: 21,
+        workloadUnit: 'contacts',
+        calls_today: 8,
+    },
+    {
+        id: 'KRP-TC-019',
+        name: 'Arunachalam S.',
+        designation: 'Admission Telecaller',
+        role: 'TELECALLER',
+        email: 'arunachalam.s@karpagam.edu.in',
+        mobile: '+91 98422 10412',
+        permissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
+        status: 'Active',
+        workload: 15,
+        workloadUnit: 'contacts',
+        calls_today: 6,
+    },
+    {
+        id: 'KRP-TC-023',
+        name: 'Deepika M.',
+        designation: 'Admission Telecaller',
+        role: 'TELECALLER',
+        email: 'deepika.m@karpagam.edu.in',
+        mobile: '+91 98422 10413',
+        permissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
+        status: 'Active',
+        workload: 11,
+        workloadUnit: 'contacts',
+        calls_today: 5,
+    },
+    {
+        id: 'KRP-SC-005',
+        name: 'Prof. Rajesh Kumar',
+        designation: 'Admission Counsellor',
+        role: 'COUNSELLOR',
+        email: 'rajesh.kumar@karpagam.edu.in',
+        mobile: '+91 98422 10421',
+        permissions: [...ROLE_DEFAULT_PERMISSIONS.COUNSELLOR],
+        status: 'Active',
+        workload: 7,
+        workloadUnit: 'cases',
+        calls_today: 4,
+    },
+    {
+        id: 'KRP-SC-008',
+        name: 'Dr. Meenakshi V.',
+        designation: 'Admission Counsellor',
+        role: 'COUNSELLOR',
+        email: 'meenakshi.v@karpagam.edu.in',
+        mobile: '+91 98422 10422',
+        permissions: [...ROLE_DEFAULT_PERMISSIONS.COUNSELLOR],
+        status: 'Active',
+        workload: 4,
+        workloadUnit: 'cases',
+        calls_today: 3,
+    },
+];
+
+const DEFAULT_WORKFLOW_RULES: WorkflowRule[] = [
+    {
+        id: 'WF-01',
+        title: 'New Enquiry Assignment Alert',
+        trigger: 'When imported or manual student contacts are assigned to a telecaller',
+        channel: 'In-App Notification + Email Digest',
+        recipients: 'Assigned Telecaller',
+        enabled: true,
+    },
+    {
+        id: 'WF-02',
+        title: 'Callback Due Today Escalation',
+        trigger: 'Follow-up scheduled for today remains untouched past 4:00 PM',
+        channel: 'CRM Alert + WhatsApp Summary',
+        recipients: 'Follow-up Owner & Admissions Admin',
+        enabled: true,
+    },
+    {
+        id: 'WF-03',
+        title: 'Counselling Referral Handoff',
+        trigger: 'Telecaller marks outcome as Counselling Needed',
+        channel: 'Queue Assignment + Instant Notification',
+        recipients: 'Department Admission Counsellor',
+        enabled: true,
+    },
+    {
+        id: 'WF-04',
+        title: 'Duplicate Batch Review Notification',
+        trigger: 'Bulk CSV import detects sibling or phone conflict requiring approval',
+        channel: 'In-App Notification',
+        recipients: 'Director of Admissions',
+        enabled: false,
+    },
+];
+
+const designationForRole = (role: string) => {
+    const normalized = role.toUpperCase();
+    if (normalized === 'ADMIN') return 'Director of Admissions';
+    if (normalized === 'COUNSELLOR') return 'Admission Counsellor';
+    return 'Admission Telecaller';
+};
+
 const CRMUsersPage = () => {
-    // =========================================================================
-    // PAGE-LEVEL STATE VIA useSetState
-    // =========================================================================
     const [state, setState] = useSetState({
-        staffList: (crmStaffData as StaffMember[]) || [],
+        activeView: 'staff' as 'staff' | 'workflow',
+        staffList: DEFAULT_STAFF_LIST,
+        workflowRules: DEFAULT_WORKFLOW_RULES,
         isLoading: false,
         isOpenAddStaff: false,
         isEditMode: false,
         editingId: null as string | null,
         isSubmitting: false,
         errors: {} as Record<string, string>,
+        viewingStaff: null as StaffMember | null,
+        openMenuId: null as string | null,
 
         // Search & Filters
         searchQuery: '',
         roleFilter: 'All Roles',
-        statusFilter: 'All Status',
+        statusFilter: 'All Statuses',
 
         // Pagination & Sorting
         currentPage: 1,
         recordsPerPage: 10,
-        sortStatus: { columnAccessor: 'name', direction: 'asc' } as DataTableSortStatus,
+        sortStatus: { columnAccessor: 'id', direction: 'asc' } as DataTableSortStatus,
 
         // Modal Form Fields
         fullName: '',
+        designation: '',
         assignedRole: 'TELECALLER',
         mobileNumber: '',
         institutionalEmail: '',
+        editPermissions: [] as string[],
+        editAccountActive: true,
     });
 
-    // ── Body scroll lock when modal is open ──────────────────────────────────
     useEffect(() => {
-        document.body.style.overflow = state.isOpenAddStaff ? 'hidden' : '';
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [state.isOpenAddStaff]);
+        const closeMenu = () => setState({ openMenuId: null });
+        if (!state.openMenuId) return;
+        document.addEventListener('click', closeMenu);
+        return () => document.removeEventListener('click', closeMenu);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.openMenuId]);
 
-    // ── Load CRM Users on mount ──────────────────────────────────────────────
     useEffect(() => {
         getStaffList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // =========================================================================
-    // API FUNCTIONS — With fallback to static JSON data
-    // =========================================================================
     const getStaffList = async () => {
         try {
             setState({ isLoading: true });
-            // Attempt to fetch from backend API
             const body: any = {
                 search: state.searchQuery || undefined,
                 role: state.roleFilter !== 'All Roles' ? state.roleFilter : undefined,
-                status: state.statusFilter !== 'All Status' ? state.statusFilter : undefined,
+                status: state.statusFilter !== 'All Statuses' ? state.statusFilter : undefined,
             };
 
             const res: any = await Models.user.userList(1, body).catch(() => null);
 
             if (res && res.results && Array.isArray(res.results) && res.results.length > 0) {
-                const formattedUsers: StaffMember[] = res.results.map((u: any) => ({
-                    id: u.username || u.id || `USR-${u.id}`,
-                    name: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username,
-                    role: u.groups?.[0]?.name?.toUpperCase() || (u.is_superuser ? 'ADMIN' : 'TELECALLER'),
-                    mobile: u.phone_number || u.mobile || '—',
-                    email: u.email || '—',
-                    workload: u.workload || 0,
-                    calls_today: u.calls_today || 0,
-                    status: u.is_active ? 'Active' : 'Inactive',
-                }));
+                const formattedUsers: StaffMember[] = res.results.map((u: any) => {
+                    const role =
+                        u.groups?.[0]?.name?.toUpperCase() || (u.is_superuser ? 'ADMIN' : 'TELECALLER');
+                    return {
+                        id: u.employee_id || u.username || `KRP-${u.id}`,
+                        name: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username,
+                        designation: u.designation || designationForRole(role),
+                        role,
+                        mobile: u.phone_number || u.mobile || '—',
+                        email: u.email || '—',
+                        permissions:
+                            Array.isArray(u.permissions) && u.permissions.length > 0
+                                ? u.permissions
+                                : [...(ROLE_DEFAULT_PERMISSIONS[role] || ROLE_DEFAULT_PERMISSIONS.TELECALLER)],
+                        workload: Number(u.workload || 0),
+                        workloadUnit: role === 'COUNSELLOR' ? 'cases' : 'contacts',
+                        calls_today: Number(u.calls_today || 0),
+                        status: u.is_active === false ? 'Inactive' : 'Active',
+                    };
+                });
                 setState({ staffList: formattedUsers, isLoading: false });
             } else {
-                // Display static data for now as requested
-                setState({ staffList: crmStaffData as StaffMember[], isLoading: false });
+                setState({ staffList: DEFAULT_STAFF_LIST, isLoading: false });
             }
         } catch (error) {
             console.error('getStaffList error:', error);
-            setState({ staffList: crmStaffData as StaffMember[], isLoading: false });
+            setState({ staffList: DEFAULT_STAFF_LIST, isLoading: false });
         }
     };
 
-    // Toggle staff status (Active <-> Inactive)
-    const handleToggleStatus = async (id: string, currentStatus: string) => {
-        const nextStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
-        try {
-            // Attempt API call if available
-            await Models.user.updateUser({ is_active: nextStatus === 'Active' }, id).catch(() => null);
+    const handleRoleInlineChange = async (staffId: string, nextRole: string) => {
+        const normalized = nextRole.toUpperCase();
+        await Models.user.updateUser({ role: normalized }, staffId).catch(() => null);
 
-            // Update in-memory state
-            const updated = state.staffList.map((s: StaffMember) =>
+        const updated = (state.staffList as StaffMember[]).map((s) =>
+            s.id === staffId
+                ? {
+                      ...s,
+                      role: normalized,
+                      workloadUnit: normalized === 'COUNSELLOR' ? ('cases' as const) : ('contacts' as const),
+                      permissions: [
+                          ...(ROLE_DEFAULT_PERMISSIONS[normalized] || ROLE_DEFAULT_PERMISSIONS.TELECALLER),
+                      ],
+                  }
+                : s
+        );
+        setState({ staffList: updated });
+        Success(`Role updated to ${capitalizeFLetter(normalized.toLowerCase())}.`);
+    };
+
+    const handleToggleStatus = async (id: string, currentStatus: 'Active' | 'Inactive') => {
+        const nextStatus: 'Active' | 'Inactive' = currentStatus === 'Active' ? 'Inactive' : 'Active';
+        try {
+            await Models.user.updateUser({ is_active: nextStatus === 'Active' }, id).catch(() => null);
+            const updated = (state.staffList as StaffMember[]).map((s) =>
                 s.id === id ? { ...s, status: nextStatus } : s
             );
-            setState({ staffList: updated });
-            Success(`Staff member status changed to ${nextStatus}`);
+            setState({ staffList: updated, openMenuId: null });
+            Success(`User status updated to ${nextStatus}.`);
         } catch (error) {
             console.error('handleToggleStatus error:', error);
-            Failure('Failed to update status');
+            Failure('Failed to update status.');
         }
     };
 
-    // Delete staff member
     const handleDeleteStaff = async (id: string) => {
         try {
             await Models.user.deleteUser(id).catch(() => null);
-            const updated = state.staffList.filter((s: StaffMember) => s.id !== id);
-            setState({ staffList: updated });
-            Success('Staff member deleted successfully');
+            const updated = (state.staffList as StaffMember[]).filter((s) => s.id !== id);
+            setState({ staffList: updated, openMenuId: null });
+            Success('Staff account removed.');
         } catch (error) {
             console.error('handleDeleteStaff error:', error);
-            Failure('Failed to delete staff member');
+            Failure('Failed to delete staff member.');
         }
     };
 
-    // Open Edit Staff Modal
+    const handleOpenAddModal = () => {
+        setState({
+            isOpenAddStaff: true,
+            isEditMode: false,
+            editingId: null,
+            fullName: '',
+            designation: '',
+            assignedRole: 'TELECALLER',
+            mobileNumber: '',
+            institutionalEmail: '',
+            editPermissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
+            editAccountActive: true,
+            errors: {},
+        });
+    };
+
     const handleEditStaff = (staff: StaffMember) => {
         const roleNormalized = staff.role.toUpperCase();
-
         setState({
             isEditMode: true,
             editingId: staff.id,
             fullName: staff.name,
+            designation: staff.designation,
             assignedRole: roleNormalized,
             mobileNumber: staff.mobile.replace(/^\+91\s*/, ''),
             institutionalEmail: staff.email,
+            editPermissions: [...staff.permissions],
+            editAccountActive: staff.status === 'Active',
             errors: {},
+            openMenuId: null,
             isOpenAddStaff: true,
         });
     };
 
-    // Handle Add / Update Submit via Yup Validation
+    const handleToggleEditPermission = (permissionKey: string) => {
+        const exists = state.editPermissions.includes(permissionKey);
+        setState({
+            editPermissions: exists
+                ? state.editPermissions.filter((permission) => permission !== permissionKey)
+                : [...state.editPermissions, permissionKey],
+        });
+    };
+
     const handleAddStaffSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-
         try {
             setState({ isSubmitting: true, errors: {} });
 
@@ -197,20 +402,36 @@ const CRMUsersPage = () => {
             const formattedMobile = state.mobileNumber.trim().startsWith('+91')
                 ? state.mobileNumber.trim()
                 : `+91 ${state.mobileNumber.trim()}`;
+            const roleUpper = state.assignedRole.toUpperCase();
 
             if (state.isEditMode && state.editingId) {
-                // Update Staff Member
                 const updatedPayload = {
                     name: state.fullName.trim(),
-                    role: state.assignedRole.toUpperCase(),
+                    designation: state.designation.trim() || designationForRole(roleUpper),
+                    role: roleUpper,
                     mobile: formattedMobile,
                     email: state.institutionalEmail.trim().toLowerCase(),
+                    permissions: state.editPermissions,
+                    is_active: state.editAccountActive,
                 };
 
-                await Models.user.updateUser(updatedPayload, state.editingId).catch(() => null);
+                await Models.user.updateUser(updatedPayload, state.editingId);
 
-                const updatedList = state.staffList.map((s: StaffMember) =>
-                    s.id === state.editingId ? { ...s, ...updatedPayload } : s
+                const updatedList = (state.staffList as StaffMember[]).map((s) =>
+                    s.id === state.editingId
+                        ? {
+                              ...s,
+                              name: updatedPayload.name,
+                              designation: updatedPayload.designation,
+                              role: updatedPayload.role,
+                              mobile: updatedPayload.mobile,
+                              email: updatedPayload.email,
+                              permissions: [...updatedPayload.permissions],
+                              status: updatedPayload.is_active ? 'Active' : 'Inactive',
+                              workloadUnit:
+                                  roleUpper === 'COUNSELLOR' ? ('cases' as const) : ('contacts' as const),
+                          }
+                        : s
                 );
 
                 setState({
@@ -219,31 +440,23 @@ const CRMUsersPage = () => {
                     isSubmitting: false,
                     isEditMode: false,
                     editingId: null,
-                    fullName: '',
-                    assignedRole: 'TELECALLER',
-                    mobileNumber: '',
-                    institutionalEmail: '',
                     errors: {},
                 });
-                Success('Staff member updated successfully');
+                Success('User details updated.');
             } else {
-                // Add New Staff Member
-                const rolePrefix =
-                    state.assignedRole.toUpperCase() === 'ADMIN'
-                        ? 'USR-ADM'
-                        : state.assignedRole.toUpperCase() === 'COUNSELLOR'
-                        ? 'USR-CNS'
-                        : 'USR-TC';
-                const randomNum = Math.floor(100 + Math.random() * 900);
-                const newId = `${rolePrefix}-${randomNum}`;
-
+                const prefix =
+                    roleUpper === 'ADMIN' ? 'KRP-ADM' : roleUpper === 'COUNSELLOR' ? 'KRP-SC' : 'KRP-TC';
+                const num = String(Math.floor(10 + Math.random() * 89)).padStart(3, '0');
                 const newStaff: StaffMember = {
-                    id: newId,
+                    id: `${prefix}-${num}`,
                     name: state.fullName.trim(),
-                    role: state.assignedRole.toUpperCase(),
+                    designation: state.designation.trim() || designationForRole(roleUpper),
+                    role: roleUpper,
                     mobile: formattedMobile,
                     email: state.institutionalEmail.trim().toLowerCase(),
+                    permissions: [...(ROLE_DEFAULT_PERMISSIONS[roleUpper] || ROLE_DEFAULT_PERMISSIONS.TELECALLER)],
                     workload: 0,
+                    workloadUnit: roleUpper === 'COUNSELLOR' ? 'cases' : 'contacts',
                     calls_today: 0,
                     status: 'Active',
                 };
@@ -251,17 +464,13 @@ const CRMUsersPage = () => {
                 await Models.user.addUser(newStaff).catch(() => null);
 
                 setState({
-                    staffList: [newStaff, ...state.staffList],
+                    staffList: [newStaff, ...(state.staffList as StaffMember[])],
                     isOpenAddStaff: false,
                     isSubmitting: false,
                     currentPage: 1,
-                    fullName: '',
-                    assignedRole: 'TELECALLER',
-                    mobileNumber: '',
-                    institutionalEmail: '',
                     errors: {},
                 });
-                Success('Staff member added successfully');
+                Success('New staff user added.');
             }
         } catch (error: any) {
             if (error?.inner) {
@@ -276,636 +485,888 @@ const CRMUsersPage = () => {
             }
             console.error('handleAddStaffSubmit error:', error);
             setState({ isSubmitting: false });
-            Failure(error?.message || 'An error occurred while saving');
+            Failure(error?.message || 'An error occurred while saving.');
         }
     };
 
-    // Reset Filters
     const handleResetFilters = () => {
         setState({
             searchQuery: '',
             roleFilter: 'All Roles',
-            statusFilter: 'All Status',
+            statusFilter: 'All Statuses',
             currentPage: 1,
         });
     };
 
-    // Helper for role pill styling
-    const getRoleBadgeClass = (role: string) => {
-        const normalized = (role || '').toUpperCase();
-        if (normalized === 'ADMIN') {
-            return 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300';
+    const handleToggleWorkflowRule = (ruleId: string) => {
+        const updated = (state.workflowRules as WorkflowRule[]).map((r) =>
+            r.id === ruleId ? { ...r, enabled: !r.enabled } : r
+        );
+        const target = updated.find((r) => r.id === ruleId);
+        setState({ workflowRules: updated });
+        if (target) {
+            Success(`Rule "${target.title}" ${target.enabled ? 'enabled' : 'paused'}.`);
         }
-        if (normalized === 'COUNSELLOR') {
-            return 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300';
-        }
-        return 'bg-green-100 text-[#16a34a] dark:bg-green-950/50 dark:text-green-400';
     };
 
-    // =========================================================================
-    // FILTERING, SORTING & PAGINATION (STATIC DATA FOR NOW)
-    // =========================================================================
+    const staffList: StaffMember[] = state.staffList;
+
     const filteredRecords = useMemo(() => {
-        return state.staffList.filter((item: StaffMember) => {
-            // Search query filter
+        return staffList.filter((item) => {
             if (state.searchQuery) {
                 const q = state.searchQuery.toLowerCase().trim();
-                const matchName = String(item?.name || '').toLowerCase().includes(q);
-                const matchId = String(item?.id ?? '').toLowerCase().includes(q);
-                const matchEmail = String(item?.email || '').toLowerCase().includes(q);
-                const matchMobile = String(item?.mobile || '').toLowerCase().includes(q);
-                if (!matchName && !matchId && !matchEmail && !matchMobile) {
-                    return false;
-                }
+                const matches =
+                    item.name.toLowerCase().includes(q) ||
+                    item.id.toLowerCase().includes(q) ||
+                    item.email.toLowerCase().includes(q) ||
+                    item.mobile.toLowerCase().includes(q) ||
+                    item.designation.toLowerCase().includes(q);
+                if (!matches) return false;
             }
 
-            // Role filter
             if (state.roleFilter !== 'All Roles') {
-                if (String(item?.role || '').toUpperCase() !== state.roleFilter.toUpperCase()) {
-                    return false;
-                }
+                if (item.role.toUpperCase() !== state.roleFilter.toUpperCase()) return false;
             }
 
-            // Status filter
-            if (state.statusFilter !== 'All Status') {
-                if (String(item?.status || '').toLowerCase() !== state.statusFilter.toLowerCase()) {
-                    return false;
-                }
+            if (state.statusFilter !== 'All Statuses') {
+                if (item.status.toLowerCase() !== state.statusFilter.toLowerCase()) return false;
             }
 
             return true;
         });
-    }, [state.staffList, state.searchQuery, state.roleFilter, state.statusFilter]);
+    }, [staffList, state.searchQuery, state.roleFilter, state.statusFilter]);
 
-    // Sorting
     const sortedRecords = useMemo(() => {
         const records = [...filteredRecords];
         const { columnAccessor, direction } = state.sortStatus;
+        if (!columnAccessor) return records;
 
         return records.sort((a: any, b: any) => {
             const aVal = a[columnAccessor] ?? '';
             const bVal = b[columnAccessor] ?? '';
-
             if (typeof aVal === 'number' && typeof bVal === 'number') {
                 return direction === 'asc' ? aVal - bVal : bVal - aVal;
             }
-
             const comp = String(aVal).localeCompare(String(bVal));
             return direction === 'asc' ? comp : -comp;
         });
     }, [filteredRecords, state.sortStatus]);
 
-    // Paginated slice
     const totalRecords = sortedRecords.length;
-    const totalPages = Math.ceil(totalRecords / state.recordsPerPage) || 1;
     const startIndex = (state.currentPage - 1) * state.recordsPerPage;
     const paginatedRecords = useMemo(() => {
         return sortedRecords.slice(startIndex, startIndex + state.recordsPerPage);
     }, [sortedRecords, startIndex, state.recordsPerPage]);
 
     const hasActiveFilters =
-        state.searchQuery !== '' || state.roleFilter !== 'All Roles' || state.statusFilter !== 'All Status';
+        state.searchQuery !== '' ||
+        state.roleFilter !== 'All Roles' ||
+        state.statusFilter !== 'All Statuses';
 
-    // =========================================================================
-    // DATATABLE COLUMNS
-    // =========================================================================
-    const columns = [
+    const columns: DataTableColumn<StaffMember>[] = [
+        {
+            accessor: 'id',
+            title: 'Employee ID',
+            width: 140,
+            render: (row) => <span className="font-bold body-text text-primary">{row.id}</span>,
+        },
         {
             accessor: 'name',
-            title: 'Staff Member',
-            sortable: true,
-            render: (row: StaffMember) => {
-                const initial =
-                    row.name.replace(/^(Dr\.|Prof\.|Mr\.|Mrs\.|Ms\.)\s*/i, '').charAt(0) || 'U';
-                return (
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold text-[#39854a] border border-emerald-100 dark:bg-emerald-950/40 dark:border-emerald-800">
-                            {initial}
-                        </div>
-                        <div>
-                            <div className="font-semibold text-gray-900 dark:text-white">
-                                {row.name}
-                            </div>
-                            <div className="text-xs font-semibold text-gray-400">
-                                {row.id}
-                            </div>
-                        </div>
+            title: 'Employee Name',
+            width: 220,
+            render: (row) => (
+                <div>
+                    <div className="font-bold body-text text-primary">
+                        {row.name}
+                        {row.isCurrentUser && (
+                            <span className="ml-1.5 font-normal body-sub-text text-secondary">(You)</span>
+                        )}
                     </div>
-                );
-            },
+                    <div className="body-sub-text text-secondary mt-0.5">{row.designation}</div>
+                </div>
+            ),
         },
         {
             accessor: 'role',
             title: 'Role',
-            sortable: true,
-            render: (row: StaffMember) => (
-                <span
-                    className={`inline-block px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase ${getRoleBadgeClass(
-                        row.role
-                    )}`}
-                >
-                    {capitalizeFLetter(String(row?.role || '').toLowerCase())}
-                </span>
+            width: 150,
+            render: (row) => (
+                <div className="role-select-pill" onClick={(e) => e.stopPropagation()}>
+                    <select
+                        value={row.role.toUpperCase()}
+                        onChange={(e) => handleRoleInlineChange(row.id, e.target.value)}
+                        aria-label={`Role for ${row.name}`}
+                        className="role-select-pill__select"
+                    >
+                        {ROLE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                    <ChevronDown className="role-select-pill__icon" />
+                </div>
             ),
         },
         {
-            accessor: 'contact',
-            title: 'Contact Details',
-            render: (row: StaffMember) => (
+            accessor: 'email',
+            title: 'Contact Information',
+            width: 240,
+            render: (row) => (
                 <div>
-                    <div className="flex items-center gap-1.5 font-semibold text-gray-800 dark:text-gray-200">
-                        <Phone className="h-3 w-3 text-gray-400" />
-                        <span>{row.mobile}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
-                        <Mail className="h-3 w-3 text-gray-400" />
-                        <span>{row.email}</span>
-                    </div>
+                    <div className="body-text text-primary">{row.email}</div>
+                    <div className="body-sub-text text-secondary mt-0.5">{row.mobile}</div>
                 </div>
             ),
         },
         {
-            accessor: 'workload',
-            title: 'Active Workload',
-            sortable: true,
-            titleClassName: '!text-center',
-            render: (row: StaffMember) => (
-                <div className="text-center">
-                    <span className="font-semibold text-gray-900 dark:text-white">{row.workload}</span>{' '}
-                    <span className="text-xs text-gray-400">contacts</span>
-                </div>
-            ),
-        },
-        {
-            accessor: 'calls_today',
-            title: 'Calls Today',
-            sortable: true,
-            titleClassName: '!text-center',
-            render: (row: StaffMember) => (
-                <div className="text-center">
-                    <span className="font-bold text-[#39854a]">{row.calls_today}</span>
-                </div>
+            accessor: 'permissions',
+            title: 'Permissions',
+            width: 130,
+            render: (row) => (
+                <button
+                    type="button"
+                    onClick={() => setState({ viewingStaff: row })}
+                    className="border-0 bg-transparent p-0 text-left cursor-pointer body-sub-text text-secondary hover:underline"
+                >
+                    <span className="font-bold text-primary">{row.permissions.length}</span> /{' '}
+                    {TOTAL_PERMISSIONS} enabled
+                </button>
             ),
         },
         {
             accessor: 'status',
             title: 'Status',
-            sortable: true,
-            titleClassName: '!text-center',
-            render: (row: StaffMember) => (
-                <div className="flex justify-center">
-                    <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                            row.status === 'Active'
-                                ? 'bg-emerald-50 text-[#39854a] border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800'
-                                : 'bg-gray-100 text-gray-500 border border-gray-200 dark:bg-gray-800 dark:border-gray-700'
-                        }`}
-                    >
-                        {row.status}
-                    </span>
-                </div>
+            width: 100,
+            render: (row) => (
+                <span
+                    className={
+                        row.status === 'Active' ? 'badge-soft-green' : 'status-pill status-pill--danger'
+                    }
+                >
+                    {row.status}
+                </span>
             ),
+        },
+        {
+            accessor: 'workload',
+            title: 'Assigned (AY 2026–27)',
+            textAlignment: 'right',
+            width: 170,
+            render: (row) =>
+                row.role.toUpperCase() === 'ADMIN' && row.workload === 0 ? (
+                    <span className="body-text text-muted">—</span>
+                ) : (
+                    <span className="body-text text-primary font-bold">
+                        {row.workload} <span className="font-semibold">{row.workloadUnit}</span>
+                    </span>
+                ),
         },
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-center',
-            render: (row: StaffMember) => (
-                <div className="flex items-center justify-center gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => handleEditStaff(row)}
-                        title="Edit Staff Member"
-                        className="rounded-lg border border-gray-200 p-1.5 text-gray-500 transition hover:border-gray-300 hover:bg-emerald-50 hover:text-[#39854a] dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-green-400 cursor-pointer"
+            textAlignment: 'right',
+            width: 205,
+            render: (row) => {
+                const isMenuOpen = state.openMenuId === row.id;
+                return (
+                    <div
+                        className="relative flex items-center justify-end gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        <Edit className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleToggleStatus(row.id, row.status)}
-                        title={row.status === 'Active' ? 'Deactivate Staff' : 'Activate Staff'}
-                        className={`rounded-lg border p-1.5 transition cursor-pointer ${
-                            row.status === 'Active'
-                                ? 'border-gray-200 text-emerald-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-gray-700 dark:text-emerald-400 dark:hover:border-red-800 dark:hover:bg-gray-800 dark:hover:text-red-400'
-                                : 'border-gray-200 text-gray-400 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600 dark:border-gray-700 dark:text-gray-500 dark:hover:border-emerald-800 dark:hover:bg-gray-800 dark:hover:text-emerald-400'
-                        }`}
-                    >
-                        {row.status === 'Active' ? (
-                            <Power className="h-3.5 w-3.5" />
-                        ) : (
-                            <PowerOff className="h-3.5 w-3.5" />
+                        <button
+                            type="button"
+                            onClick={() => setState({ viewingStaff: row })}
+                            className="btn-sm-outline"
+                        >
+                            <Eye />
+                            <span>View</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleEditStaff(row)}
+                            className="btn-sm-outline"
+                        >
+                            <Edit />
+                            <span>Edit</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setState({ openMenuId: isMenuOpen ? null : row.id });
+                            }}
+                            className="btn-icon"
+                            aria-label={`More actions for ${row.name}`}
+                        >
+                            <MoreHorizontal className="w-4 h-4" />
+                        </button>
+
+                        {isMenuOpen && (
+                            <div className="row-actions-menu">
+                                <button
+                                    type="button"
+                                    onClick={() => handleToggleStatus(row.id, row.status)}
+                                    className="btn-menu-item"
+                                >
+                                    {row.status === 'Active' ? <PowerOff /> : <Power />}
+                                    <span>
+                                        {row.status === 'Active' ? 'Mark Inactive' : 'Mark Active'}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setState({ viewingStaff: row, openMenuId: null });
+                                    }}
+                                    className="btn-menu-item"
+                                >
+                                    <ShieldCheck />
+                                    <span>Manage Permissions</span>
+                                </button>
+                                {!row.isCurrentUser && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDeleteStaff(row.id)}
+                                        className="btn-menu-item text-[#dc2626]"
+                                    >
+                                        <Trash2 />
+                                        <span>Delete User</span>
+                                    </button>
+                                )}
+                            </div>
                         )}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleDeleteStaff(row.id)}
-                        title="Delete Staff Member"
-                        className="rounded-lg border border-gray-200 p-1.5 text-gray-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-gray-700 dark:hover:border-red-800 dark:hover:bg-gray-800 dark:hover:text-red-400 cursor-pointer"
-                    >
-                        <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                </div>
-            ),
+                    </div>
+                );
+            },
         },
     ];
 
-    // =========================================================================
-    // ADD / EDIT STAFF MODAL (WITH TextInput & CustomSelect)
-    // =========================================================================
-    const modalContent = state.isOpenAddStaff && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-            <div className="relative w-full max-w-lg rounded-2xl border border-gray-100 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
-                {/* Close Button */}
-                <button
-                    type="button"
-                    onClick={() => setState({ isOpenAddStaff: false, errors: {} })}
-                    className="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-white"
-                >
-                    <X className="h-5 w-5" />
-                </button>
+    const workflowRules: WorkflowRule[] = state.workflowRules;
 
-                {/* Modal Header */}
-                <div className="mb-5 flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-[#39854a] dark:bg-green-950/40">
-                        <UserPlus className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                            {state.isEditMode ? 'Edit Staff Member' : 'Add New CRM Staff Member'}
-                        </h3>
-                        <p className="text-xs text-gray-500">
-                            Academic Year 2026–27 · Karpagam Group Admissions
-                        </p>
-                    </div>
+    return (
+        <div className="crm-page space-y-5">
+            <Head>
+                <title>Users &amp; Workflow Automation - KAHE Admissions</title>
+            </Head>
+
+            {/* ── PAGE HEADER ───────────────────────────────────────────────── */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="page-title m-0">Users &amp; Workflow Automation</h1>
+                    <p className="page-subtitle m-0">
+                        Staff accounts, access permissions, and admission notification rules · AY 2026–27
+                    </p>
                 </div>
 
-                {/* Modal Form */}
-                <form onSubmit={handleAddStaffSubmit} className="space-y-4 text-xs" noValidate>
-                    {/* Full Name via TextInput */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="contacts-view-toggle" role="tablist" aria-label="Users workspace tabs">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={state.activeView === 'staff'}
+                            onClick={() => setState({ activeView: 'staff' })}
+                            className={`contacts-view-toggle__btn ${
+                                state.activeView === 'staff' ? 'is-active' : ''
+                            }`}
+                        >
+                            <Users />
+                            <span>Staff &amp; Permissions</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={state.activeView === 'workflow'}
+                            onClick={() => setState({ activeView: 'workflow' })}
+                            className={`contacts-view-toggle__btn ${
+                                state.activeView === 'workflow' ? 'is-active' : ''
+                            }`}
+                        >
+                            <Bell />
+                            <span>Workflow Automation</span>
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleOpenAddModal}
+                        className="btn-action-solid rounded-md"
+                    >
+                        <Plus />
+                        <span>Add User</span>
+                    </button>
+                </div>
+            </div>
+
+            {state.activeView === 'staff' ? (
+                <>
+                    {/* ── FILTER BAR (Reusing contacts-filters) ─────────────── */}
+                    <div className="contacts-filters">
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                                <div className="w-full sm:w-64">
+                                    <TextInput
+                                        value={state.searchQuery}
+                                        onChange={(val: string) =>
+                                            setState({ searchQuery: val, currentPage: 1 })
+                                        }
+                                        placeholder="Search name, Employee ID, email..."
+                                        bgColor="#ffffff"
+                                        icon={<Search />}
+                                    />
+                                </div>
+
+                                <div className="w-36">
+                                    <CustomSelect
+                                        options={[{ value: 'All Roles', label: 'All Roles' }, ...ROLE_OPTIONS]}
+                                        value={
+                                            state.roleFilter === 'All Roles'
+                                                ? { value: 'All Roles', label: 'All Roles' }
+                                                : ROLE_OPTIONS.find((r) => r.value === state.roleFilter) || null
+                                        }
+                                        onChange={(opt) =>
+                                            setState({
+                                                roleFilter: opt?.value ? String(opt.value) : 'All Roles',
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        isSearchable={false}
+                                        isClearable={false}
+                                    />
+                                </div>
+
+                                <div className="w-40">
+                                    <CustomSelect
+                                        options={[
+                                            { value: 'All Statuses', label: 'All Statuses' },
+                                            ...STATUS_OPTIONS,
+                                        ]}
+                                        value={
+                                            state.statusFilter === 'All Statuses'
+                                                ? { value: 'All Statuses', label: 'All Statuses' }
+                                                : STATUS_OPTIONS.find((s) => s.value === state.statusFilter) ||
+                                                  null
+                                        }
+                                        onChange={(opt) =>
+                                            setState({
+                                                statusFilter: opt?.value ? String(opt.value) : 'All Statuses',
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        isSearchable={false}
+                                        isClearable={false}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="body-sub-text text-secondary whitespace-nowrap">
+                                {totalRecords} of {staffList.length} users
+                            </div>
+                        </div>
+
+                        {hasActiveFilters && (
+                            <div className="contacts-filters__active">
+                                <span className="contacts-filters__active-label">Active filters:</span>
+                                {state.searchQuery && (
+                                    <span className="filter-chip">
+                                        Search: &ldquo;{state.searchQuery}&rdquo;
+                                        <button
+                                            type="button"
+                                            onClick={() => setState({ searchQuery: '', currentPage: 1 })}
+                                            aria-label="Clear search"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    </span>
+                                )}
+                                {state.roleFilter !== 'All Roles' && (
+                                    <span className="filter-chip">
+                                        Role: {capitalizeFLetter(state.roleFilter.toLowerCase())}
+                                        <button
+                                            type="button"
+                                            onClick={() => setState({ roleFilter: 'All Roles', currentPage: 1 })}
+                                            aria-label="Clear role filter"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    </span>
+                                )}
+                                {state.statusFilter !== 'All Statuses' && (
+                                    <span className="filter-chip">
+                                        Status: {state.statusFilter}
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setState({ statusFilter: 'All Statuses', currentPage: 1 })
+                                            }
+                                            aria-label="Clear status filter"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={handleResetFilters}
+                                    className="contacts-filters__clear ml-auto"
+                                >
+                                    Clear all
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ── STAFF TABLE (Reusing contacts-data-table) ─────────── */}
+                    <div
+                        className={`overview-panel contacts-data-table-wrap ${
+                            state.openMenuId ? 'is-menu-open' : ''
+                        }`}
+                    >
+                        <DataTable
+                            className="contacts-data-table table-responsive"
+                            records={paginatedRecords}
+                            columns={columns}
+                            fetching={state.isLoading}
+                            minHeight={220}
+                            withBorder={false}
+                            highlightOnHover
+                            noRecordsText="No staff users found matching criteria."
+                            sortStatus={state.sortStatus}
+                            onSortStatusChange={(s) => setState({ sortStatus: s })}
+                            totalRecords={totalRecords}
+                            recordsPerPage={state.recordsPerPage}
+                            page={state.currentPage}
+                            onPageChange={(page) => setState({ currentPage: page })}
+                        />
+
+                        <div className="contacts-data-table-footer">
+                            <Pagination
+                                totalPage={totalRecords}
+                                pageSize={state.recordsPerPage}
+                                currentPages={state.currentPage}
+                                activeNumber={(page: number) => setState({ currentPage: page })}
+                                infoLabel="users"
+                                showInfo
+                                leftExtra={
+                                    <div className="pagination__rows">
+                                        <span className="pagination__rows-label">Rows:</span>
+                                        <div className="pagination__rows-select">
+                                            <CustomSelect
+                                                options={[5, 10, 20, 50].map((n) => ({
+                                                    value: String(n),
+                                                    label: String(n),
+                                                }))}
+                                                value={{
+                                                    value: String(state.recordsPerPage),
+                                                    label: String(state.recordsPerPage),
+                                                }}
+                                                onChange={(opt) =>
+                                                    setState({
+                                                        recordsPerPage: Number(opt?.value || 10),
+                                                        currentPage: 1,
+                                                    })
+                                                }
+                                                isClearable={false}
+                                                isSearchable={false}
+                                                bgColor="#ffffff"
+                                                compact
+                                            />
+                                        </div>
+                                    </div>
+                                }
+                            />
+                        </div>
+                    </div>
+                </>
+            ) : (
+                /* ── WORKFLOW AUTOMATION TAB ───────────────────────────────── */
+                <div className="space-y-5">
+                    <div className="stat-grid">
+                        <div className="stat-card">
+                            <span className="stat-card-title is-muted">Configured Rules</span>
+                            <div className="stat-card-value is-compact">{workflowRules.length}</div>
+                            <p className="stat-card-subtitle m-0">Admission &amp; follow-up triggers</p>
+                        </div>
+                        <div className="stat-card is-soft-green">
+                            <span className="stat-card-title is-success">Active Automations</span>
+                            <div className="stat-card-value is-compact is-success">
+                                {workflowRules.filter((r) => r.enabled).length}
+                            </div>
+                            <p className="stat-card-subtitle m-0">Running for AY 2026–27</p>
+                        </div>
+                        <div className="stat-card is-soft-amber">
+                            <span className="stat-card-title is-warning">Paused Rules</span>
+                            <div className="stat-card-value is-compact is-warning">
+                                {workflowRules.filter((r) => !r.enabled).length}
+                            </div>
+                            <p className="stat-card-subtitle m-0">Awaiting activation</p>
+                        </div>
+                        <div className="stat-card">
+                            <span className="stat-card-title is-muted">Staff Covered</span>
+                            <div className="stat-card-value is-compact">
+                                {staffList.filter((s) => s.status === 'Active').length}
+                            </div>
+                            <p className="stat-card-subtitle m-0">Active CRM user accounts</p>
+                        </div>
+                    </div>
+
+                    <div className="overview-panel space-y-4">
+                        <div>
+                            <h2 className="section-title m-0">Admission Notification Rules</h2>
+                            <p className="section-sub-title m-0">
+                                Automated alerts for enquiries, callbacks, counselling handoffs, and duplicate reviews.
+                            </p>
+                        </div>
+
+                        <div className="review-list">
+                            {workflowRules.map((rule) => (
+                                <div key={rule.id} className="review-row">
+                                    <div className="review-row__main">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="record-number">{rule.id}</span>
+                                            <span className="font-bold body-text text-primary">{rule.title}</span>
+                                        </div>
+                                        <div className="mt-1 body-sub-text text-secondary">
+                                            Trigger: {rule.trigger} · Channel: {rule.channel} · Recipients:{' '}
+                                            {rule.recipients}
+                                        </div>
+                                    </div>
+
+                                    <div className="review-row__actions">
+                                        <span
+                                            className={`status-pill ${
+                                                rule.enabled ? 'status-pill--success' : 'status-pill--warning'
+                                            }`}
+                                        >
+                                            {rule.enabled ? 'Active' : 'Paused'}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleToggleWorkflowRule(rule.id)}
+                                            className="btn-sm-outline"
+                                        >
+                                            <span>{rule.enabled ? 'Pause Rule' : 'Enable Rule'}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── ADD / EDIT STAFF MODAL (Common Modal) ─────────────────────── */}
+            <Modal
+                open={state.isOpenAddStaff}
+                close={() => setState({ isOpenAddStaff: false, errors: {} })}
+                title={state.isEditMode ? 'Edit User Account' : 'Add New Staff User'}
+                subTitle={state.isEditMode ? undefined : 'Academic Year 2026–27 · Karpagam Admissions CRM'}
+                maxWidth="max-w-lg"
+                zClass="z-[80]"
+            >
+                <form onSubmit={handleAddStaffSubmit} className="space-y-4" noValidate>
+                    {state.isEditMode && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <TextInput
+                                title="Employee ID"
+                                required
+                                value={state.editingId || ''}
+                                readOnly
+                                className="bg-gray-50"
+                            />
+                            <CustomSelect
+                                title="Role Assignment"
+                                required
+                                options={ROLE_OPTIONS}
+                                value={ROLE_OPTIONS.find((r) => r.value === state.assignedRole) || null}
+                                onChange={(opt) => {
+                                    const updated = { ...state.errors };
+                                    delete updated.assignedRole;
+                                    const nextRole = opt?.value ? String(opt.value) : 'TELECALLER';
+                                    setState({
+                                        assignedRole: nextRole,
+                                        designation: designationForRole(nextRole),
+                                        errors: updated,
+                                    });
+                                }}
+                                placeholder="Select Role"
+                                isSearchable={false}
+                                isClearable={false}
+                                error={state.errors?.assignedRole}
+                            />
+                        </div>
+                    )}
+
                     <TextInput
-                        title="Full Name"
+                        title={state.isEditMode ? 'Employee Name' : 'Full Name'}
                         required
                         type="text"
                         value={state.fullName}
                         onChange={(val: string) => {
-                            setState({ fullName: val });
-                            if (state.errors?.fullName) {
-                                const updated = { ...state.errors };
-                                delete updated.fullName;
-                                setState({ errors: updated });
-                            }
+                            const updated = { ...state.errors };
+                            delete updated.fullName;
+                            setState({ fullName: val, errors: updated });
                         }}
-                        placeholder="e.g. S. Saravanan"
+                        placeholder="e.g. Priya Nair"
                         error={state.errors?.fullName}
                     />
 
-                    {/* Assigned Role via CustomSelect */}
-                    <CustomSelect
-                        title="Assigned Role"
-                        required
-                        options={ROLE_OPTIONS}
-                        value={ROLE_OPTIONS.find((r) => r.value === state.assignedRole) || null}
-                        onChange={(opt) => {
-                            setState({ assignedRole: opt?.value ? String(opt.value) : 'TELECALLER' });
-                            if (state.errors?.assignedRole) {
-                                const updated = { ...state.errors };
-                                delete updated.assignedRole;
-                                setState({ errors: updated });
-                            }
-                        }}
-                        placeholder="Select Role"
-                        isSearchable={false}
-                        isClearable={false}
-                        error={state.errors?.assignedRole}
-                    />
+                    {!state.isEditMode && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <TextInput
+                                title="Designation"
+                                type="text"
+                                value={state.designation}
+                                onChange={(val: string) => setState({ designation: val })}
+                                placeholder="e.g. Admission Telecaller"
+                            />
 
-                    {/* Mobile Number via TextInput */}
-                    <TextInput
-                        title="Mobile Number"
-                        required
-                        type="tel"
-                        value={state.mobileNumber}
-                        onChange={(val: string) => {
-                            setState({ mobileNumber: val });
-                            if (state.errors?.mobileNumber) {
-                                const updated = { ...state.errors };
-                                delete updated.mobileNumber;
-                                setState({ errors: updated });
-                            }
-                        }}
-                        placeholder="+91 9842X XXXXX"
-                        error={state.errors?.mobileNumber}
-                    />
+                            <CustomSelect
+                                title="Role"
+                                required
+                                options={ROLE_OPTIONS}
+                                value={ROLE_OPTIONS.find((r) => r.value === state.assignedRole) || null}
+                                onChange={(opt) => {
+                                    const updated = { ...state.errors };
+                                    delete updated.assignedRole;
+                                    setState({
+                                        assignedRole: opt?.value ? String(opt.value) : 'TELECALLER',
+                                        errors: updated,
+                                    });
+                                }}
+                                placeholder="Select Role"
+                                isSearchable={false}
+                                isClearable={false}
+                                error={state.errors?.assignedRole}
+                            />
+                        </div>
+                    )}
 
-                    {/* Institutional Email via TextInput */}
-                    <TextInput
-                        title="Institutional Email"
-                        required
-                        type="email"
-                        value={state.institutionalEmail}
-                        onChange={(val: string) => {
-                            setState({ institutionalEmail: val });
-                            if (state.errors?.institutionalEmail) {
-                                const updated = { ...state.errors };
-                                delete updated.institutionalEmail;
-                                setState({ errors: updated });
-                            }
-                        }}
-                        placeholder="saravanan.s@karpagam.edu.in"
-                        error={state.errors?.institutionalEmail}
-                    />
+                    {state.isEditMode ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <TextInput
+                                title="Email Address"
+                                required
+                                type="email"
+                                value={state.institutionalEmail}
+                                onChange={(val: string) => {
+                                    const updated = { ...state.errors };
+                                    delete updated.institutionalEmail;
+                                    setState({ institutionalEmail: val, errors: updated });
+                                }}
+                                placeholder="name@karpagam.edu.in"
+                                error={state.errors?.institutionalEmail}
+                            />
+                            <TextInput
+                                title="Mobile Number"
+                                required
+                                type="tel"
+                                value={state.mobileNumber}
+                                onChange={(val: string) => {
+                                    const updated = { ...state.errors };
+                                    delete updated.mobileNumber;
+                                    setState({ mobileNumber: val, errors: updated });
+                                }}
+                                placeholder="+91 98422 XXXXX"
+                                error={state.errors?.mobileNumber}
+                            />
+                        </div>
+                    ) : (
+                        <>
+                            <TextInput
+                                title="Mobile Number"
+                                required
+                                type="tel"
+                                value={state.mobileNumber}
+                                onChange={(val: string) => {
+                                    const updated = { ...state.errors };
+                                    delete updated.mobileNumber;
+                                    setState({ mobileNumber: val, errors: updated });
+                                }}
+                                placeholder="+91 98422 XXXXX"
+                                error={state.errors?.mobileNumber}
+                            />
 
-                    {/* Modal Footer */}
-                    <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                            <TextInput
+                                title="Institutional Email"
+                                required
+                                type="email"
+                                value={state.institutionalEmail}
+                                onChange={(val: string) => {
+                                    const updated = { ...state.errors };
+                                    delete updated.institutionalEmail;
+                                    setState({ institutionalEmail: val, errors: updated });
+                                }}
+                                placeholder="name@karpagam.edu.in"
+                                error={state.errors?.institutionalEmail}
+                            />
+                        </>
+                    )}
+
+                    {state.isEditMode && (
+                        <>
+                            <div className="border-t border-[#e5e7eb] pt-3">
+                                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                    <span className="field-label m-0">Access Permissions</span>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                editPermissions: [
+                                                    ...(ROLE_DEFAULT_PERMISSIONS[state.assignedRole.toUpperCase()] ||
+                                                        ROLE_DEFAULT_PERMISSIONS.TELECALLER),
+                                                ],
+                                            })
+                                        }
+                                        className="border-0 bg-transparent p-0 text-sm font-medium text-[#246b45] hover:underline"
+                                    >
+                                        Reset to{' '}
+                                        {ROLE_OPTIONS.find((role) => role.value === state.assignedRole)?.label ||
+                                            'role'}{' '}
+                                        defaults
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-md border border-[#e5e7eb] bg-[#f8faf9] p-3 sm:grid-cols-2">
+                                    {ALL_PERMISSIONS.map((permission) => (
+                                        <label
+                                            key={permission.key}
+                                            className="flex cursor-pointer items-center gap-2 text-sm text-primary"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={state.editPermissions.includes(permission.key)}
+                                                onChange={() => handleToggleEditPermission(permission.key)}
+                                                className="h-4 w-4 accent-[#246b45]"
+                                            />
+                                            <span>{permission.label}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <label className="flex cursor-pointer items-center gap-2 text-sm text-primary">
+                                <input
+                                    type="checkbox"
+                                    checked={state.editAccountActive}
+                                    onChange={(event) => setState({ editAccountActive: event.target.checked })}
+                                    className="h-4 w-4 accent-[#246b45]"
+                                />
+                                <span>Account Active</span>
+                            </label>
+                        </>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#f3f4f6] dark:border-[#1f2937]">
                         <button
                             type="button"
                             onClick={() => setState({ isOpenAddStaff: false, errors: {} })}
-                            className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300"
+                            className="btn-modal-outline"
                         >
                             Cancel
                         </button>
-                        <button
-                            type="submit"
-                            disabled={state.isSubmitting}
-                            className="btn-action-solid flex items-center gap-2 px-4 py-2 text-xs font-bold disabled:opacity-60"
-                        >
-                            {state.isSubmitting ? (
-                                <>
-                                    <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
-                                        <circle
-                                            className="opacity-25"
-                                            cx="12"
-                                            cy="12"
-                                            r="10"
-                                            stroke="currentColor"
-                                            strokeWidth="4"
-                                        />
-                                        <path
-                                            className="opacity-75"
-                                            fill="currentColor"
-                                            d="M4 12a8 8 0 018-8v8z"
-                                        />
-                                    </svg>
-                                    <span>Saving...</span>
-                                </>
-                            ) : (
-                                <span>{state.isEditMode ? 'Update Staff Member' : 'Add Staff Member'}</span>
-                            )}
+                        <button type="submit" disabled={state.isSubmitting} className="btn-modal-solid">
+                            {state.isEditMode && !state.isSubmitting && <CheckCircle2 />}
+                            <span>
+                                {state.isSubmitting
+                                    ? 'Saving...'
+                                    : state.isEditMode
+                                    ? 'Save User'
+                                    : 'Add User'}
+                            </span>
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
-    );
+            </Modal>
 
-    // =========================================================================
-    // PAGE RENDER
-    // =========================================================================
-    return (
-        <div className="min-h-screen space-y-6 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
-            <Head>
-                <title>CRM Staff & User Roles - KAHE Admissions</title>
-            </Head>
+            {/* ── VIEW USER & PERMISSIONS MODAL (Common Modal) ──────────────── */}
+            <Modal
+                open={Boolean(state.viewingStaff)}
+                close={() => setState({ viewingStaff: null })}
+                title="Staff Profile & Access Permissions"
+                maxWidth="max-w-lg"
+                zClass="z-[80]"
+            >
+                {state.viewingStaff && (
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                            <div>
+                                <div className="detail-field-label">Employee ID</div>
+                                <div className="detail-field-value">{state.viewingStaff.id}</div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Employee Name</div>
+                                <div className="detail-field-value">{state.viewingStaff.name}</div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Role</div>
+                                <div className="detail-field-value font-semibold text-[#246b45]">
+                                    {capitalizeFLetter(state.viewingStaff.role.toLowerCase())}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Status</div>
+                                <div className="detail-field-value">{state.viewingStaff.status}</div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Email</div>
+                                <div className="detail-field-value break-all">{state.viewingStaff.email}</div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Mobile</div>
+                                <div className="detail-field-value">{state.viewingStaff.mobile}</div>
+                            </div>
+                        </div>
 
-            {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="page-title text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-3xl">
-                        CRM Staff & User Roles
-                    </h1>
-                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">
-                        Manage authorized admission staff across Admin, Inbound Telecalling, and Senior Counselling desks.
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setState({
-                                isOpenAddStaff: true,
-                                isEditMode: false,
-                                editingId: null,
-                                fullName: '',
-                                assignedRole: 'TELECALLER',
-                                mobileNumber: '',
-                                institutionalEmail: '',
-                                errors: {},
-                            })
-                        }
-                        className="btn-action-solid flex items-center gap-2 cursor-pointer"
-                    >
-                        <UserPlus className="h-4 w-4 text-white" />
-                        <span>Add Staff Member</span>
-                    </button>
-                </div>
-            </div>
-
-            {/* SEARCH & FILTERS BAR */}
-            <div className="overview-panel space-y-4">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-                    {/* Search Input */}
-                    <div className="md:col-span-6">
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            Search Staff
-                        </label>
-                        <div className="relative flex items-center">
-                            <Search className="absolute left-3.5 h-4 w-4 text-gray-400" />
-                            <input
-                                type="text"
-                                value={state.searchQuery}
-                                onChange={(e) =>
-                                    setState({ searchQuery: e.target.value, currentPage: 1 })
-                                }
-                                placeholder="Search staff name, ID, email, or mobile..."
-                                className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-10 pr-9 text-xs font-semibold text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
-                            />
-                            {state.searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ searchQuery: '', currentPage: 1 })}
-                                    className="absolute right-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
+                        <div className="border-t border-[#e5e7eb] pt-3">
+                            <div className="mb-2 flex items-center gap-2">
+                                <ShieldCheck className="h-4 w-4 text-[#246b45]" />
+                                <span className="detail-section-title">Access Permissions</span>
+                            </div>
+                            {state.viewingStaff.permissions.length ? (
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    {ALL_PERMISSIONS.filter((permission) =>
+                                        state.viewingStaff!.permissions.includes(permission.key)
+                                    ).map((permission) => (
+                                        <div
+                                            key={permission.key}
+                                            className="flex items-center gap-2 rounded border border-[#c6e0d1] bg-[#eff6f2] px-3 py-2 text-sm text-primary"
+                                        >
+                                            <Check className="h-4 w-4 shrink-0 text-[#246b45]" />
+                                            <span>{permission.label}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="m-0 body-sub-text text-secondary">No access permissions enabled.</p>
                             )}
                         </div>
-                    </div>
 
-                    {/* Role Filter via CustomSelect */}
-                    <div className="md:col-span-3">
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            Role
-                        </label>
-                        <CustomSelect
-                            options={[{ value: 'All Roles', label: 'All Roles' }, ...ROLE_OPTIONS]}
-                            value={
-                                state.roleFilter !== 'All Roles'
-                                    ? ROLE_OPTIONS.find((r) => r.value === state.roleFilter) || null
-                                    : toOpt('All Roles')
-                            }
-                            onChange={(opt) => {
-                                setState({ roleFilter: opt?.value ? String(opt.value) : 'All Roles', currentPage: 1 });
-                            }}
-                            placeholder="All Roles"
-                            isSearchable={false}
-                            // isClearable={false}
-                        />
-                    </div>
-
-                    {/* Status Filter via CustomSelect */}
-                    <div className="md:col-span-3">
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            Status
-                        </label>
-                        <CustomSelect
-                            options={[{ value: 'All Status', label: 'All Status' }, ...STATUS_OPTIONS]}
-                            value={
-                                state.statusFilter !== 'All Status'
-                                    ? STATUS_OPTIONS.find((s) => s.value === state.statusFilter) || null
-                                    : toOpt('All Status')
-                            }
-                            onChange={(opt) => {
-                                setState({ statusFilter: opt?.value ? String(opt.value) : 'All Status', currentPage: 1 });
-                            }}
-                            placeholder="All Status"
-                            isSearchable={false}
-                            // isClearable={false}
-                        />
-                    </div>
-                </div>
-
-                {/* Active Filter Chips */}
-                {hasActiveFilters && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 text-xs dark:border-gray-800">
-                        <span className="font-semibold text-gray-500 dark:text-gray-400">Filtered By:</span>
-                        {state.searchQuery && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                Search: &ldquo;{state.searchQuery}&rdquo;
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ searchQuery: '', currentPage: 1 })}
-                                    className="hover:text-red-500"
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.roleFilter !== 'All Roles' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                Role: {capitalizeFLetter(String(state?.roleFilter || '').toLowerCase())}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ roleFilter: 'All Roles', currentPage: 1 })}
-                                    className="hover:text-red-500"
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.statusFilter !== 'All Status' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                Status: {state.statusFilter}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ statusFilter: 'All Status', currentPage: 1 })}
-                                    className="hover:text-red-500"
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            onClick={handleResetFilters}
-                            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400"
-                        >
-                            <RotateCcw className="h-3 w-3" />
-                            <span>Reset Filters</span>
-                        </button>
-                    </div>
-                )}
-            </div>
-
-            {/* MANTINE DATATABLE CONTAINER */}
-            <div className="overview-panel overflow-hidden p-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                <DataTable
-                    className="table-responsive"
-                    records={paginatedRecords}
-                    columns={columns}
-                    fetching={state.isLoading}
-                    minHeight={240}
-                    withBorder={false}
-                    highlightOnHover
-                    noRecordsText="No staff members found matching criteria."
-                    sortStatus={state.sortStatus}
-                    onSortStatusChange={(s) => setState({ sortStatus: s })}
-                    totalRecords={totalRecords}
-                    recordsPerPage={state.recordsPerPage}
-                    page={null}
-                    onPageChange={() => {}}
-                    styles={{
-                        header: {
-                            background: '#fafafa',
-                            borderBottom: '1px solid #f3f4f6',
-                            fontSize: '0.875rem',
-                            fontWeight: 600,
-                            color: '#26332c',
-                        },
-                        pagination: { display: 'none' },
-                    }}
-                />
-
-                {/* TABLE FOOTER & PAGINATION */}
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        <span>
-                            Showing{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {totalRecords === 0 ? 0 : startIndex + 1}
-                            </span>{' '}
-                            to{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {Math.min(startIndex + state.recordsPerPage, totalRecords)}
-                            </span>{' '}
-                            of{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {totalRecords}
-                            </span>{' '}
-                            staff members
-                        </span>
-
-                        {/* Records per page selector */}
-                        <div className="flex items-center gap-1.5 ml-2">
-                            <span className="text-[11px] text-gray-400">Rows:</span>
-                            <select
-                                value={state.recordsPerPage}
-                                onChange={(e) => {
-                                    setState({ recordsPerPage: Number(e.target.value), currentPage: 1 });
+                        <div className="flex items-center justify-end gap-2 border-t border-[#f3f4f6] pt-3 dark:border-[#1f2937]">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const target = state.viewingStaff!;
+                                    setState({ viewingStaff: null });
+                                    handleEditStaff(target);
                                 }}
-                                className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-700 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                                className="btn-modal-solid"
                             >
-                                <option value={5}>5</option>
-                                <option value={10}>10</option>
-                                <option value={20}>20</option>
-                                <option value={50}>50</option>
-                            </select>
+                                <Edit />
+                                <span>Edit User</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setState({ viewingStaff: null })}
+                                className="btn-modal-outline"
+                            >
+                                Close
+                            </button>
                         </div>
                     </div>
-
-                    <Pagination
-                        currentPage={state.currentPage}
-                        totalRecords={totalRecords}
-                        recordsPerPage={state.recordsPerPage}
-                        onPageChange={(page) => setState({ currentPage: page })}
-                        hasNext={state.currentPage < totalPages}
-                        hasPrevious={state.currentPage > 1}
-                    />
-                </div>
-            </div>
-
-            {/* ADD / EDIT STAFF MODAL PORTAL */}
-            {typeof window !== 'undefined' &&
-                ReactDOM.createPortal(modalContent, document.getElementById('modal-portal') || document.body)}
+                )}
+            </Modal>
         </div>
     );
 };

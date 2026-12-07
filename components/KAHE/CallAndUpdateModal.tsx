@@ -27,7 +27,7 @@ const NEXT_ACTIONS = [
 
 const nextActionForOutcome = (outcomeId: (typeof OUTCOMES)[number]['id']): (typeof NEXT_ACTIONS)[number]['id'] => {
     if (outcomeId === 'counselling') return 'refer';
-    if (outcomeId === 'callback') return 'schedule';
+    if (outcomeId === 'interested' || outcomeId === 'callback') return 'schedule';
     return 'complete';
 };
 
@@ -83,6 +83,11 @@ export interface CallAndUpdateModalProps {
     studentName?: string;
     recordNumber?: string;
     mobile?: string;
+    email?: string;
+    parentName?: string;
+    parentRelation?: string;
+    parentMobile?: string;
+    qualification?: string;
     statusBadge?: string;
     institutionShort?: string;
     course?: string;
@@ -90,32 +95,58 @@ export interface CallAndUpdateModalProps {
     callsAttempted?: number;
     callsConnected?: number;
     scheduledAt?: string;
+    onSave?: (payload: {
+        outcome: string;
+        outcomeLabel: string;
+        remarks: string;
+        nextAction: string;
+        followUpDate: Date | null;
+        followUpTime: string;
+        countsConnected: boolean;
+    }) => void;
 }
+
+const parseScheduledDateAndTime = (scheduledAtStr: string): { date: Date; time: string } => {
+    const trimmed = String(scheduledAtStr || '').trim();
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})\s+(.+)$/);
+    if (match) {
+        const [, y, m, d, t] = match;
+        return { date: new Date(Number(y), Number(m) - 1, Number(d)), time: t };
+    }
+    return { date: new Date(2026, 11, 7), time: '11:00 AM' };
+};
 
 const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     open,
     onClose,
-    studentName = 'Sabarish Narasimhan',
-    recordNumber = 'REC-2026-00122',
-    mobile = '94432 88519',
+    studentName = 'Harishankar Balasubramanian',
+    recordNumber = 'REC-2026-00101',
+    mobile = '98431 55210',
+    email = 'harishankar.b@gmail.com',
+    parentName = 'Balasubramanian S.',
+    parentRelation = 'Father',
+    parentMobile = '94430 11820',
+    qualification = '12th / HSC',
     statusBadge = 'Counselling',
     institutionShort = 'KCE',
     course = 'B.E. Computer Science & Engineering',
-    city = 'Tiruppur',
-    callsAttempted = 1,
-    callsConnected = 1,
-    scheduledAt = '2026-12-06 11:30 AM',
+    city = 'Coimbatore',
+    callsAttempted = 3,
+    callsConnected = 3,
+    scheduledAt = '2026-12-07 11:00 AM',
+    onSave,
 }) => {
+    const initialSchedule = parseScheduledDateAndTime(scheduledAt);
     const [infoOpen, setInfoOpen] = useState(false);
     const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]['id']>('interested');
     const [remarks, setRemarks] = useState('');
-    const [nextAction, setNextAction] = useState<(typeof NEXT_ACTIONS)[number]['id']>('complete');
+    const [nextAction, setNextAction] = useState<(typeof NEXT_ACTIONS)[number]['id']>('schedule');
     const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th / UG Admission');
     const [resultPending, setResultPending] = useState(true);
     const [entryType, setEntryType] = useState<'regular' | 'lateral'>('regular');
-    const [followUpDate, setFollowUpDate] = useState<Date | null>(new Date(2026, 11, 6));
-    const [followUpTime, setFollowUpTime] = useState('11:30 AM');
-    const [apptDate, setApptDate] = useState<Date | null>(new Date(2026, 11, 5));
+    const [followUpDate, setFollowUpDate] = useState<Date | null>(initialSchedule.date);
+    const [followUpTime, setFollowUpTime] = useState(initialSchedule.time);
+    const [apptDate, setApptDate] = useState<Date | null>(initialSchedule.date);
     const [apptTime, setApptTime] = useState('03:00 PM');
     const [referralReason, setReferralReason] = useState('');
     const [counsellor, setCounsellor] = useState(COUNSELLOR_OPTIONS[0]);
@@ -124,14 +155,14 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     const [form, setForm] = useState({
         studentName,
         mobile,
-        email: 'sabarish.n2026@gmail.com',
+        email,
         dob: null as Date | null,
         gender: GENDER_OPTIONS[0],
         city,
-        parentName: 'Narasimhan K.',
-        relation: RELATION_OPTIONS[0],
-        parentMobile: '98422 33190',
-        qualification: '12th / HSC',
+        parentName,
+        relation: RELATION_OPTIONS.find((r) => r.label.toLowerCase() === parentRelation.toLowerCase()) || RELATION_OPTIONS[0],
+        parentMobile,
+        qualification,
         school: 'Kongu Vellalar Matric Hr. Sec. School',
         board: 'Tamil Nadu State Board',
         stream: 'Maths, Physics, Chemistry, Computer Science',
@@ -152,6 +183,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
 
     useEffect(() => {
         if (!open) return;
+        const parsed = parseScheduledDateAndTime(scheduledAt);
         setInfoOpen(false);
         setOutcome('interested');
         setRemarks('');
@@ -159,9 +191,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         setAcademicTrack('12th / UG Admission');
         setResultPending(true);
         setEntryType('regular');
-        setFollowUpDate(new Date(2026, 11, 6));
-        setFollowUpTime('11:30 AM');
-        setApptDate(new Date(2026, 11, 5));
+        setFollowUpDate(parsed.date);
+        setFollowUpTime(parsed.time);
+        setApptDate(parsed.date);
         setApptTime('03:00 PM');
         setReferralReason('');
         setCounsellor(COUNSELLOR_OPTIONS[0]);
@@ -170,9 +202,14 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             ...p,
             studentName,
             mobile,
+            email,
             city,
+            parentName,
+            relation: RELATION_OPTIONS.find((r) => r.label.toLowerCase() === parentRelation.toLowerCase()) || RELATION_OPTIONS[0],
+            parentMobile,
+            qualification,
         }));
-    }, [open, studentName, mobile, city]);
+    }, [open, studentName, mobile, email, city, parentName, parentRelation, parentMobile, qualification, scheduledAt]);
 
     const selectedOutcome = OUTCOMES.find((o) => o.id === outcome);
 
@@ -214,11 +251,12 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         <p className="detail-field-label mt-1">
                             {institutionShort} · {course} · {city}
                         </p>
-                        <p className="detail-field-label mt-0.5">
-                            {callsAttempted} attempts · {callsConnected} connected
-                            <span className="detail-meta-sep">·</span>
-                            Scheduled: {scheduledAt}
+                        <p className="detail-field-label mt-1">
+                            <span className="font-bold text-primary">
+                                {callsAttempted} attempts · {callsConnected} connected
+                            </span>
                         </p>
+                        <p className="detail-field-label mt-0.5">Scheduled: {scheduledAt}</p>
                     </div>
 
                     {/* Student Information Collection */}
@@ -241,7 +279,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     <TextInput title="Student Name" value={form.studentName} onChange={(v: string) => setForm((p) => ({ ...p, studentName: v }))} />
                                     <TextInput title="Mobile Number" value={form.mobile} onChange={(v: string) => setForm((p) => ({ ...p, mobile: v }))} />
                                     <TextInput title="Email Address" value={form.email} onChange={(v: string) => setForm((p) => ({ ...p, email: v }))} />
-                                    <CustomeDatePicker title="Date of Birth" value={form.dob} onChange={(d: Date | null) => setForm((p) => ({ ...p, dob: d }))} placeholder="dd/mm/yyyy" showTimeSelect={false} dateFormat="dd/MM/yyyy" />
+                                    <CustomeDatePicker title="Date of Birth" value={form.dob} onChange={(d: Date | null) => setForm((p) => ({ ...p, dob: d }))} placeholder="dd-mm-yyyy" showTimeSelect={false} dateFormat="dd-MM-yyyy" showCalendarIcon />
                                     <CustomSelect title="Gender" options={GENDER_OPTIONS} value={form.gender} onChange={(o) => setForm((p) => ({ ...p, gender: o || GENDER_OPTIONS[0] }))} isClearable={false} />
                                     <TextInput title="City / District" value={form.city} onChange={(v: string) => setForm((p) => ({ ...p, city: v }))} />
                                 </div>
@@ -437,7 +475,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                         onClick={() => setNextAction(action.id)}
                                         className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                             active
-                                                ? 'border-[#246B45] bg-[#e8f3ee] text-[#246B45]'
+                                                ? 'border-[#246B45] bg-[#246B45] text-white'
                                                 : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                                         }`}
                                     >
@@ -454,11 +492,12 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     required
                                     value={followUpDate}
                                     onChange={setFollowUpDate}
-                                    placeholder="dd/mm/yyyy"
+                                    placeholder="07-12-2026"
                                     showTimeSelect={false}
-                                    dateFormat="dd/MM/yyyy"
+                                    dateFormat="dd-MM-yyyy"
+                                    showCalendarIcon
                                 />
-                                <TextInput title="Preferred Time" required value={followUpTime} onChange={setFollowUpTime} placeholder="11:30 AM" />
+                                <TextInput title="Preferred Time" required value={followUpTime} onChange={setFollowUpTime} placeholder="11:00 AM" />
                             </div>
                         )}
 
@@ -468,7 +507,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <CustomSelect title="Counsellor" options={COUNSELLOR_OPTIONS} value={counsellor} onChange={(o) => setCounsellor(o || COUNSELLOR_OPTIONS[0])} isClearable={false} />
                                     <CustomSelect title="Session Mode" options={SESSION_OPTIONS} value={sessionMode} onChange={(o) => setSessionMode(o || SESSION_OPTIONS[0])} isClearable={false} />
-                                    <CustomeDatePicker title="Appointment Date" value={apptDate} onChange={setApptDate} placeholder="dd/mm/yyyy" showTimeSelect={false} dateFormat="dd/MM/yyyy" />
+                                    <CustomeDatePicker title="Appointment Date" value={apptDate} onChange={setApptDate} placeholder="dd-mm-yyyy" showTimeSelect={false} dateFormat="dd-MM-yyyy" showCalendarIcon />
                                     <TextInput title="Time" value={apptTime} onChange={setApptTime} />
                                 </div>
                                 <TextInput
@@ -485,7 +524,23 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         <button type="button" onClick={onClose} className="btn-modal-outline">
                             Cancel
                         </button>
-                        <button type="button" onClick={onClose} className="btn-modal-solid">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const countsConnected = ['interested', 'counselling', 'not_interested'].includes(outcome);
+                                onSave?.({
+                                    outcome,
+                                    outcomeLabel: selectedOutcome?.label || 'Interested',
+                                    remarks,
+                                    nextAction,
+                                    followUpDate,
+                                    followUpTime,
+                                    countsConnected,
+                                });
+                                onClose();
+                            }}
+                            className="btn-modal-solid"
+                        >
                             Save Activity &amp; Update
                         </button>
                     </div>

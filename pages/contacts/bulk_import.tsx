@@ -1920,7 +1920,7 @@ const BulkImportPage = () => {
                         <Download />
                         <span>Download CSV Template</span>
                     </button>
-                    <div className="contacts-view-toggle">
+                    {/* <div className="contacts-view-toggle">
                         <button
                             type="button"
                             className={`contacts-view-toggle__btn ${state.currentTab === 'upload' ? 'is-active' : ''}`}
@@ -1937,7 +1937,7 @@ const BulkImportPage = () => {
                             <FileText />
                             <span>Reviews{pendingReviewCount > 0 ? ` (${pendingReviewCount})` : ''}</span>
                         </button>
-                    </div>
+                    </div> */}
                 </div>
             </div>
 
@@ -2527,7 +2527,7 @@ const BulkImportPage = () => {
                                         )}
                                         <button
                                             type="button"
-                                            className="btn-action-solid w-full rounded-md"
+                                            className="btn-action-solid !w-full rounded-md"
                                             disabled={
                                                 pendingSiblingCount > 0 ||
                                                 state.isImporting ||

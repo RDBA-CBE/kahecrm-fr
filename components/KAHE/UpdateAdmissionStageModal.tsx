@@ -35,19 +35,22 @@ export interface UpdateAdmissionStageModalProps {
     }) => void;
 }
 
+const deriveApplicationNumber = (recordNumber: string) =>
+    recordNumber ? recordNumber.replace(/^REC-/i, 'APP-') : 'APP-2026-00101';
+
 const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     open,
     onClose,
-    studentName = 'Sabarish Narasimhan',
-    recordNumber = 'REC-2026-00122',
+    studentName = 'Harishankar Balasubramanian',
+    recordNumber = 'REC-2026-00101',
     institutionShort = 'KCE',
     currentStage = 'Counselling',
     initialTargetStage,
     onConfirm,
 }) => {
     const [moveTo, setMoveTo] = useState<Option>(STAGE_OPTIONS.find((s) => s.value === 'applied') || STAGE_OPTIONS[3]);
-    const [applicationNo, setApplicationNo] = useState('APP-2026-00122');
-    const [applicationDate, setApplicationDate] = useState<Date | null>(new Date(2026, 11, 5));
+    const [applicationNo, setApplicationNo] = useState(() => deriveApplicationNumber(recordNumber));
+    const [applicationDate, setApplicationDate] = useState<Date | null>(new Date(2026, 11, 7));
     const [notes, setNotes] = useState('');
 
     useEffect(() => {
@@ -60,10 +63,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
               )
             : null;
         setMoveTo(matched || STAGE_OPTIONS.find((s) => s.value === 'applied') || STAGE_OPTIONS[3]);
-        setApplicationNo('APP-2026-00122');
-        setApplicationDate(new Date(2026, 11, 5));
+        setApplicationNo(deriveApplicationNumber(recordNumber));
+        setApplicationDate(new Date(2026, 11, 7));
         setNotes('');
-    }, [open, initialTargetStage]);
+    }, [open, initialTargetStage, recordNumber]);
 
     const handleConfirm = () => {
         onConfirm?.({
@@ -127,15 +130,16 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             required
                             value={applicationNo}
                             onChange={setApplicationNo}
-                            placeholder="APP-2026-00122"
+                            placeholder={deriveApplicationNumber(recordNumber)}
                         />
                         <CustomeDatePicker
                             title="Application Date"
                             value={applicationDate}
                             onChange={setApplicationDate}
-                            placeholder="dd/mm/yyyy"
+                            placeholder="07-12-2026"
                             showTimeSelect={false}
-                            dateFormat="dd/MM/yyyy"
+                            dateFormat="dd-MM-yyyy"
+                            showCalendarIcon
                         />
                     </div>
 

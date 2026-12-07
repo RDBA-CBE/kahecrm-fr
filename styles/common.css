@@ -308,6 +308,10 @@ body {
     @apply text-lg leading-[1.375rem] font-semibold text-primary;
 }
 
+.section-title-2 {
+    @apply text-[16px] leading-[1.375rem] font-semibold text-primary;
+}
+
 .section-sub-title {
     @apply text-secondary body-sub-text font-normal pt-1;
 }
@@ -486,7 +490,7 @@ body {
 /* Shared action buttons — brand green #246B45, Inter, fixed 14px */
 .btn-action-outline,
 .btn-action-solid {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 font-inter !text-sm !leading-5 !font-medium shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] transition-all duration-200 ease-in-out cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 font-inter !text-sm !leading-5 !font-medium shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] transition-all duration-200 ease-in-out cursor-pointer w-fit;
 }
 
 .btn-action-outline span,
@@ -496,7 +500,7 @@ body {
     font-family: inherit;
     font-size: inherit !important;
     line-height: inherit;
-    @apply !font-medium;
+    @apply !font-medium whitespace-nowrap;
 }
 
 .btn-action-outline svg,
@@ -546,7 +550,7 @@ body {
 
 /* Compact outline — table row actions (View Details, secondary CTAs) */
 .btn-sm-outline {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-2.5 py-2 font-inter body-sub-text font-semibold text-primary transition-colors duration-150 ease-in-out cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-2.5 py-2 font-inter body-sub-text font-semibold text-primary transition-colors duration-150 ease-in-out cursor-pointer !w-fit;
 }
 
 .btn-sm-outline svg {
@@ -582,7 +586,7 @@ body {
 
 /* Compact solid green button (Approve Sibling, inline primary actions) */
 .btn-sm-solid {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#246b45] bg-[#246b45] px-3 py-1.5 font-inter body-sub-text font-semibold text-white transition-colors duration-150 ease-in-out cursor-pointer;
+    @apply flex items-center gap-1.5 rounded-md border border-[#246b45] bg-[#246b45] px-3 py-2 font-inter body-sub-text font-semibold text-white transition-colors duration-150 ease-in-out cursor-pointer !w-fit;
 }
 
 .btn-sm-solid:hover:not(:disabled) {
@@ -593,9 +597,20 @@ body {
     @apply opacity-60 cursor-not-allowed;
 }
 
+.btn-sm-solid span,
+.btn-sm-outline span{
+    @apply whitespace-nowrap
+}
+
+.btn-sm-solid svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
 /* Compact danger outline button (Skip Duplicate, inline remove actions) */
 .btn-sm-danger-outline {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#fecaca] bg-white px-3 py-1.5 font-inter body-sub-text font-semibold text-[#b91c1c] transition-colors duration-150 ease-in-out cursor-pointer;
+    @apply flex items-center  gap-1.5 rounded-md border border-[#fecaca] bg-white px-3 py-1.5 font-inter body-sub-text font-semibold text-[#b91c1c] transition-colors duration-150 ease-in-out cursor-pointer;
 }
 
 .btn-sm-danger-outline:hover:not(:disabled) {
@@ -834,6 +849,10 @@ body {
     @apply inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-[#f1f5f3] p-1;
 }
 
+.contacts-category-tabs span{
+    @apply font-semibold
+}
+
 .contacts-category-tab {
     @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 body-text font-semibold text-secondary transition-all duration-150 ease-in-out cursor-pointer;
 }
@@ -883,7 +902,7 @@ body {
 
 /* Period pills inside contacts filters */
 .contacts-period {
-    @apply inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-md bg-[#f1f5f3] p-1;
+    @apply inline-flex max-w-full flex-wrap items-center gap-0.5 self-center rounded-md bg-[#f1f5f3] p-[0.4rem] h-[2.25rem];
 }
 
 .contacts-period__btn {
@@ -2206,7 +2225,7 @@ body.modal-scroll-lock {
 }
 
 .chat-title {
-    @apply font-bold body-text text-primary;
+    @apply font-bold section-title-2 text-primary;
 }
 
 .chat-body {
@@ -2218,7 +2237,7 @@ body.modal-scroll-lock {
 }
 
 .chat-sub-text {
-    @apply text-secondary body-sub-text;
+    @apply text-secondary body-sub-text !leading-5;
 }
 
 .chat-meta {
@@ -2235,4 +2254,75 @@ body.modal-scroll-lock {
 
 .chat-accent {
     @apply font-semibold body-sub-text text-green;
+}
+
+/* ==========================================================================
+   Table Inline Role Pill Select & Row Overflow Menu
+   ========================================================================== */
+.role-select-pill {
+    @apply relative inline-flex items-center;
+}
+
+.role-select-pill__select {
+    @apply appearance-none rounded-md border border-[#cce5d5] bg-[#f7faf8] pl-3 pr-7 py-1 body-sub-text font-semibold text-green cursor-pointer transition-colors duration-150 focus:outline-none focus:border-[#246b45];
+}
+
+.role-select-pill__select:hover {
+    @apply bg-[#eaf5ed];
+}
+
+.role-select-pill__icon {
+    @apply pointer-events-none absolute right-2 w-3.5 h-3.5 text-green;
+}
+
+.dark .role-select-pill__select {
+    @apply border-[#2c4a39] bg-[#14281c] text-[#4ade80];
+}
+
+.row-actions-menu {
+    @apply absolute right-0 top-[calc(100%+0.35rem)] z-40 w-48 overflow-hidden rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)];
+}
+
+.dark .row-actions-menu {
+    @apply border-[#26332c] bg-[#0e1726];
+}
+
+/* Soft green live preview box & amber notice banner */
+.preview-callout {
+    @apply rounded-lg border border-[#cce5d5] bg-[#f2f8f4] p-3.5;
+}
+
+.dark .preview-callout {
+    @apply border-[#2c4a39] bg-[#14281c];
+}
+
+.notice-banner-amber {
+    @apply rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-4 py-2.5 body-sub-text font-medium text-[#b45309];
+}
+
+.dark .notice-banner-amber {
+    @apply border-[#9a3412] bg-[#7c2d12]/25 text-[#fbbf24];
+}
+
+/* ==========================================================================
+   Reports & Analytics Shared Components
+   ========================================================================== */
+.report-period-bar {
+    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5e7eb]/90 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.02)];
+}
+
+.dark .report-period-bar {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.report-progress-track {
+    @apply w-full h-3.5 rounded bg-[#edf2ee] overflow-hidden;
+}
+
+.dark .report-progress-track {
+    @apply bg-[#1f2937];
+}
+
+.report-progress-track--sm {
+    @apply h-2.5;
 }

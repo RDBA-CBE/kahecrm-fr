@@ -527,7 +527,7 @@ const AllContactsPage = () => {
         }
     };
 
-    
+
     // ── 6. Filter Body Builder (Same pattern as /leads bodyData) ────────────
     const bodyData = () => {
         const body: any = {};
@@ -1014,8 +1014,8 @@ const AllContactsPage = () => {
             const parsedFollow = followDateRaw && moment(followDateRaw).isValid()
                 ? moment(followDateRaw).format('YYYY-MM-DD')
                 : followDateRaw
-                  ? String(followDateRaw)
-                  : '';
+                    ? String(followDateRaw)
+                    : '';
             let followupBadge: PipelineKanbanCardItem['followup_badge'];
             if (parsedFollow) {
                 const today = moment().format('YYYY-MM-DD');
@@ -1026,9 +1026,9 @@ const AllContactsPage = () => {
             const stage = normalizePipelineStage(row.status);
             const callsCount = Number(
                 (row as any).calls_count ??
-                    (row as any).call_attempts ??
-                    (row as any).attempts ??
-                    (stage === 'New' ? 0 : 1)
+                (row as any).call_attempts ??
+                (row as any).attempts ??
+                (stage === 'New' ? 0 : 1)
             );
 
             return {
@@ -1177,22 +1177,21 @@ const AllContactsPage = () => {
                 const level =
                     detail ||
                     (String(row.qualification || '').toLowerCase().includes('ug') ||
-                    String(row.qualification || '').toLowerCase().includes('graduate')
+                        String(row.qualification || '').toLowerCase().includes('graduate')
                         ? 'PG - Result Pending'
                         : String(row.qualification || '').includes('12')
-                        ? 'UG - 12th / HSC'
-                        : row.qualification);
+                            ? 'UG - 12th / HSC'
+                            : row.qualification);
                 return (
                     <div className="flex max-w-[200px] flex-col">
                         <span className="body-text truncate font-semibold text-primary">
                             {main}
                         </span>
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${
-                                String(level).toLowerCase().includes('pending')
+                            className={`body-sub-text mt-0.5 truncate ${String(level).toLowerCase().includes('pending')
                                     ? 'italic text-muted'
                                     : 'font-normal text-muted'
-                            }`}
+                                }`}
                         >
                             {level}
                         </span>
@@ -1214,9 +1213,8 @@ const AllContactsPage = () => {
                             {inst}
                         </span>
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${
-                                isPending ? 'italic text-muted' : 'font-normal text-muted'
-                            }`}
+                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-muted' : 'font-normal text-muted'
+                                }`}
                         >
                             {course}
                         </span>
@@ -1240,9 +1238,8 @@ const AllContactsPage = () => {
                 const isUnassigned = !nameStr || String(nameStr).toLowerCase() === 'unassigned';
                 return (
                     <span
-                        className={`body-text font-semibold ${
-                            isUnassigned ? 'detail-field-value--warning' : 'text-primary'
-                        }`}
+                        className={`body-text font-semibold ${isUnassigned ? 'detail-field-value--warning' : 'text-primary'
+                            }`}
                     >
                         {isUnassigned ? 'Unassigned' : nameStr}
                     </span>
@@ -1268,8 +1265,8 @@ const AllContactsPage = () => {
                     key === 'interested'
                         ? 'badge-soft-green'
                         : key === 'new'
-                        ? 'bg-gray-100 text-secondary'
-                        : statusBadgeClasses[key] || 'bg-gray-100 text-secondary';
+                            ? 'bg-gray-100 text-secondary'
+                            : statusBadgeClasses[key] || 'bg-gray-100 text-secondary';
                 return (
                     <span className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${cls}`}>
                         {statusStr}
@@ -1582,9 +1579,9 @@ const AllContactsPage = () => {
                                 state.cityFilter === 'All Cities'
                                     ? { value: 'All Cities', label: 'All Cities / Districts' }
                                     : citySelectOptions.find((o) => o.value === state.cityFilter) ?? {
-                                          value: 'All Cities',
-                                          label: 'All Cities / Districts',
-                                      }
+                                        value: 'All Cities',
+                                        label: 'All Cities / Districts',
+                                    }
                             }
                             placeholder="All Cities / Districts"
                             isClearable={false}
@@ -1607,9 +1604,9 @@ const AllContactsPage = () => {
                                 state.institutionFilter === 'All Institutions'
                                     ? { value: 'All Institutions', label: 'All Karpagam Institutions' }
                                     : institutionSelectOptions.find((o) => o.value === state.institutionFilter) ?? {
-                                          value: 'All Institutions',
-                                          label: 'All Karpagam Institutions',
-                                      }
+                                        value: 'All Institutions',
+                                        label: 'All Karpagam Institutions',
+                                    }
                             }
                             placeholder="All Karpagam Institutions"
                             isClearable={false}
@@ -1632,9 +1629,9 @@ const AllContactsPage = () => {
                                 state.qualificationFilter === 'All Qualifications'
                                     ? { value: 'All Qualifications', label: 'All Qualifications (UG / PG)' }
                                     : qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ?? {
-                                          value: 'All Qualifications',
-                                          label: 'All Qualifications (UG / PG)',
-                                      }
+                                        value: 'All Qualifications',
+                                        label: 'All Qualifications (UG / PG)',
+                                    }
                             }
                             placeholder="All Qualifications (UG / PG)"
                             isClearable={false}
@@ -1660,9 +1657,9 @@ const AllContactsPage = () => {
                                 state.stageFilter === 'All Stages'
                                     ? { value: 'All Stages', label: 'All Admission Stages' }
                                     : stageSelectOptions.find((o) => o.value === state.stageFilter) ?? {
-                                          value: 'All Stages',
-                                          label: 'All Admission Stages',
-                                      }
+                                        value: 'All Stages',
+                                        label: 'All Admission Stages',
+                                    }
                             }
                             placeholder="All Admission Stages"
                             isClearable={false}
@@ -1684,9 +1681,9 @@ const AllContactsPage = () => {
                                 state.telecallerFilter === 'All Telecallers'
                                     ? { value: 'All Telecallers', label: 'All Assigned Staff' }
                                     : telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ?? {
-                                          value: 'All Telecallers',
-                                          label: 'All Assigned Staff',
-                                      }
+                                        value: 'All Telecallers',
+                                        label: 'All Assigned Staff',
+                                    }
                             }
                             placeholder="All Assigned Staff"
                             isClearable={false}
@@ -2108,7 +2105,7 @@ const renderStudentDetailsModal = ({
     const assignedStaff =
         typeof c.assigned_to === 'object' && c.assigned_to
             ? `${c.assigned_to.first_name || ''} ${c.assigned_to.last_name || ''}`.trim() ||
-              c.assigned_to.username
+            c.assigned_to.username
             : c.assigned_to || 'Unassigned';
 
     const initials = studentName

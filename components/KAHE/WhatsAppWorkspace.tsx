@@ -15,14 +15,16 @@ import {
     User,
     X,
 } from 'lucide-react';
-import Modal from '@/common_component/modal';
-import TextInput from '@/components/TextInput';
-import TextArea from '@/components/TextArea';
-import CustomSelect from '@/components/Select';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
+import WhatsAppBroadcastPanel, {
+    BroadcastTemplateItem,
+    WhatsAppBroadcastItem,
+} from '@/components/KAHE/WhatsAppBroadcastPanel';
 import { Success, useSetState } from '@/utils/functions.utils';
+
+export type { BroadcastTemplateItem, WhatsAppBroadcastItem };
 
 export type WhatsAppPeriodFilter = 'all' | 'today' | 'week' | 'month' | 'year';
 
@@ -66,24 +68,7 @@ export interface WhatsAppConversation {
     messages: WhatsAppMessageItem[];
 }
 
-export interface WhatsAppBroadcastItem {
-    id: string;
-    title: string;
-    audience: string;
-    templateName: string;
-    recipientCount: number;
-    deliveredCount: number;
-    readCount: number;
-    status: 'Sent' | 'Scheduled';
-    sentAt: string;
-    createdBy: string;
-}
-
-export interface WhatsAppTemplateOption {
-    id: string;
-    label: string;
-    body: string;
-}
+export type WhatsAppTemplateOption = BroadcastTemplateItem;
 
 export interface WhatsAppWorkspaceProps {
     title?: string;
@@ -99,24 +84,88 @@ export interface WhatsAppWorkspaceProps {
 
 export const DEFAULT_WHATSAPP_TEMPLATES: WhatsAppTemplateOption[] = [
     {
-        id: 'tpl-brochure',
-        label: 'Course Brochure & Campus Visit',
-        body: 'Vanakkam! Sharing the Karpagam Admissions course brochure. We invite you to visit our campus admissions desk for a personalized counselling session.',
+        id: 'tpl-admission',
+        label: 'College Admission Announcement',
+        category: 'Approved',
+        tag: 'Announcement',
+        description: 'Announce admission intake opening and key program tracks across Karpagam Institutions.',
+        defaultHeading: 'Admissions Open for {{academic_year}} — Karpagam Institutions',
+        defaultEventDate: 'Admissions Desk Open · Mon–Sat, 9:00 AM – 5:00 PM',
+        defaultVenue: 'Karpagam Campus, Pollachi Main Road, Coimbatore',
+        defaultCta: 'Call Central Admissions at +91 422 2980011 or reply INFO',
+        body: 'Vanakkam {{student_name}}! {{message_title}} Applications are now open across Engineering, Arts & Science, Pharmacy, Management, and Architecture for {{academic_year}}. {{venue}} · {{event_date}}. {{cta_info}}',
+    },
+    {
+        id: 'tpl-visit',
+        label: 'Campus Visit Invitation',
+        category: 'Approved',
+        tag: 'Campus Visit',
+        description: 'Invite prospective students & parents for a guided lab, hostel, and department tour.',
+        defaultHeading: 'Guided Campus & Lab Visit Invitation',
+        defaultEventDate: 'Saturday, 12 Dec 2026 · 10:00 AM',
+        defaultVenue: 'Block A Admissions Lounge, Eachanari, Coimbatore',
+        defaultCta: 'Confirm your visit slot via WhatsApp',
+        body: 'Dear {{student_name}}, we invite you and your parents for a personalized Campus Visit at {{venue}} on {{event_date}}. {{message_title}} Experience our engineering labs, innovation centres, and hostel blocks firsthand. {{cta_info}}',
+    },
+    {
+        id: 'tpl-openday',
+        label: 'Admission Open Day',
+        category: 'Approved',
+        tag: 'Open Day Event',
+        description: 'Regional & campus open day announcement for spot profile guidance and fee clarity.',
+        defaultHeading: 'Karpagam Admission Open Day & Career Expo',
+        defaultEventDate: 'Saturday, 19 Dec 2026 · 9:30 AM – 4:00 PM',
+        defaultVenue: 'Karpagam Auditorium, Coimbatore',
+        defaultCta: 'Register at desk for priority guidance',
+        body: 'Greetings from Karpagam Institutions! Join {{message_title}} on {{event_date}} at {{venue}}. Meet Deans, explore UG/PG specializations for {{academic_year}}, and check merit scholarship eligibility. {{cta_info}}',
+    },
+    {
+        id: 'tpl-course',
+        label: 'Course Information',
+        category: 'Approved',
+        tag: 'Enquiry Follow-up',
+        description: 'Share structured curriculum, specialization, and placement highlights for an enquired program.',
+        defaultHeading: 'Program Syllabus & Career Pathways',
+        defaultEventDate: 'Admissions Portal · karpagam.edu.in',
+        defaultVenue: 'Karpagam Admissions Desk',
+        defaultCta: 'Reply BROCHURE to receive the detailed prospectus PDF',
+        body: 'Dear {{student_name}}, thank you for enquiring about {{course}} at {{institution}} for {{academic_year}}. {{message_title}} Visit {{event_date}} or review our prospectus to explore curriculum, industry labs, and placement support. {{cta_info}}',
     },
     {
         id: 'tpl-counselling',
-        label: 'Counselling Slot Confirmation',
-        body: 'Hi! Your admissions counselling session at Block A Admissions Lounge is scheduled for today at 11:00 AM. Kindly carry a copy of your marksheet.',
+        label: 'Counselling Session Invitation',
+        category: 'Approved',
+        tag: 'Counselling',
+        description: 'Confirm or invite students to 1-on-1 Counsellor guidance sessions.',
+        defaultHeading: '1-on-1 Admission Counselling Session',
+        defaultEventDate: 'Flexible Morning & Afternoon Slots',
+        defaultVenue: 'On-Campus Counselling Block / Video Consultation',
+        defaultCta: 'Reply SLOT to pick your preferred time',
+        body: 'Hello {{student_name}}, your admission counselling session for {{academic_year}} is ready to schedule. {{message_title}} Session Date: {{event_date}} · Mode/Venue: {{venue}}. Our Counsellor will review eligibility, fee slabs, and seat options. {{cta_info}}',
     },
     {
         id: 'tpl-scholarship',
-        label: 'Merit Scholarship Eligibility',
-        body: 'Congratulations! Based on your academic score, you may be eligible for KAHE Merit Scholarship slabs. Reply YES to speak with our Admissions Counsellor.',
+        label: 'Scholarship Information',
+        category: 'Approved',
+        tag: 'Outreach',
+        description: 'Communicate Chancellor Merit Scholarships, sibling concessions, and fee support.',
+        defaultHeading: 'Merit Scholarship & Fee Concession Guidelines',
+        defaultEventDate: 'Early Merit Evaluation Open',
+        defaultVenue: 'Scholarship & Admissions Cell',
+        defaultCta: 'Submit marksheet for instant slab evaluation',
+        body: 'Greetings {{student_name}}! {{message_title}} Students applying for {{academic_year}} with strong 10th/12th/UG scores or Karpagam alumni/sibling ties may qualify for merit scholarship slabs. Verification Date: {{event_date}} at {{venue}}. {{cta_info}}',
     },
     {
-        id: 'tpl-documents',
-        label: 'Document Verification Reminder',
-        body: 'Gentle reminder to upload or bring your 10th/12th marksheet and Transfer Certificate to complete your application verification for AY 2026-27.',
+        id: 'tpl-deadline',
+        label: 'Application Deadline Reminder',
+        category: 'Approved',
+        tag: 'Deadline',
+        description: 'Timely reminder for priority application submission and document verification cut-offs.',
+        defaultHeading: 'Priority Application Window Closing Soon',
+        defaultEventDate: 'Mon–Sat · 9:00 AM – 5:00 PM',
+        defaultVenue: 'Central Admissions Office, Coimbatore',
+        defaultCta: 'Complete form online or visit campus before deadline',
+        body: 'Reminder {{student_name}}: {{message_title}} for {{academic_year}}. Visit {{venue}} ({{event_date}}) to submit pending documents and lock your preferred program choice. {{cta_info}}',
     },
 ];
 
@@ -397,40 +446,106 @@ export const DEFAULT_WHATSAPP_CONVERSATIONS: WhatsAppConversation[] = [
 
 export const DEFAULT_WHATSAPP_BROADCASTS: WhatsAppBroadcastItem[] = [
     {
+        id: 'BC-2026-06',
+        campaignName: 'AY 2026–27 Admission Outreach Campaign',
+        title: 'Karpagam Institutions Admissions 2026–27',
+        location: 'All',
+        audience: 'All Cities / Districts (50 eligible)',
+        templateName: 'College Admission Announcement',
+        messageBody:
+            'Vanakkam Santhosh Natarajan! Admissions Open for AY 2026–27 — Karpagam Institutions Applications are now open across Engineering, Arts & Science, Pharmacy, Management, and Architecture for AY 2026–27.',
+        recipientCount: 50,
+        deliveredCount: 50,
+        readCount: 41,
+        status: 'Sent (Demo)',
+        sentAt: '2026-12-07 · 4:22 pm',
+        period: 'today',
+        createdBy: 'Prof. Rajesh Kumar',
+    },
+    {
+        id: 'BC-2026-05',
+        campaignName: 'Coimbatore Engineering Open Day',
+        title: 'Karpagam Engineering Open Day — Coimbatore',
+        location: 'Coimbatore',
+        audience: 'Coimbatore (7 contacts)',
+        templateName: 'Admission Open Day',
+        messageBody:
+            'Greetings from Karpagam Institutions! Join Karpagam Admission Open Day & Career Expo on Saturday, 19 Dec 2026 · 9:30 AM – 4:00 PM at Karpagam Auditorium, Coimbatore.',
+        recipientCount: 7,
+        deliveredCount: 7,
+        readCount: 6,
+        status: 'Sent (Demo)',
+        sentAt: '2026-12-05 · 11:00 AM',
+        period: 'week',
+        createdBy: 'Priya Nair',
+    },
+    {
         id: 'BC-2026-04',
-        title: 'AY 2026–27 Merit Scholarship Window Open',
-        audience: 'Interested & Counselling Students (Coimbatore / Erode)',
-        templateName: 'Merit Scholarship Eligibility',
-        recipientCount: 148,
-        deliveredCount: 145,
-        readCount: 121,
-        status: 'Sent',
-        sentAt: 'Today · 9:00 AM',
+        campaignName: 'Salem & Erode Merit Scholarship Outreach',
+        title: 'Chancellor Merit Scholarship Info',
+        location: 'Salem',
+        audience: 'Salem & Erode (4 contacts)',
+        templateName: 'Scholarship Information',
+        messageBody:
+            'Greetings Priya! Merit Scholarship & Fee Concession Guidelines — Students applying for AY 2026–27 with strong 10th/12th/UG scores may qualify for merit scholarship slabs.',
+        recipientCount: 4,
+        deliveredCount: 0,
+        readCount: 0,
+        status: 'Scheduled (Demo)',
+        sentAt: '2026-12-08 · 10:00 AM',
+        period: 'today',
         createdBy: 'Priya Nair',
     },
     {
         id: 'BC-2026-03',
-        title: 'Weekend Campus Visit & Lab Open House',
-        audience: 'B.E. / B.Tech Applicants (AY 2026–27)',
-        templateName: 'Course Brochure & Campus Visit',
-        recipientCount: 92,
-        deliveredCount: 89,
-        readCount: 74,
-        status: 'Sent',
-        sentAt: 'Yesterday · 4:30 PM',
-        createdBy: 'Prof. Rajesh Kumar',
+        campaignName: 'November Early Bird Engineering & AI Counselling Invite',
+        title: 'Early Bird Counselling — Pollachi & Coimbatore',
+        location: 'Pollachi',
+        audience: 'Pollachi & Coimbatore (4 contacts)',
+        templateName: 'Counselling Session Invitation',
+        messageBody:
+            'Hello Student, your 1-on-1 admission counselling session for AY 2026–27 is ready to schedule at Block A Admissions Lounge.',
+        recipientCount: 4,
+        deliveredCount: 4,
+        readCount: 4,
+        status: 'Sent (Demo)',
+        sentAt: '2026-11-10 · 10:30 AM',
+        period: 'month',
+        createdBy: 'Arunachalam S.',
     },
     {
         id: 'BC-2026-02',
-        title: 'Applied Stage Document Verification Reminder',
-        audience: 'Applied — Pending Marksheet Upload',
-        templateName: 'Document Verification Reminder',
-        recipientCount: 36,
+        campaignName: 'November PG & Pharmacy Application Window Reminder',
+        title: 'Priority Application Window Closing Soon',
+        location: 'All',
+        audience: 'All Cities / Districts (6 contacts)',
+        templateName: 'Application Deadline Reminder',
+        messageBody:
+            'Reminder: Priority Application Window Closing Soon for AY 2026–27. Visit Central Admissions Office, Coimbatore to complete document verification.',
+        recipientCount: 6,
+        deliveredCount: 6,
+        readCount: 5,
+        status: 'Sent (Demo)',
+        sentAt: '2026-11-21 · 03:15 PM',
+        period: 'month',
+        createdBy: 'Dr. Kavitha Rajan',
+    },
+    {
+        id: 'BC-2026-01',
+        campaignName: 'Erode & Tiruppur Campus Visit Invitation',
+        title: 'Weekend Guided Campus Tour — Erode Batch',
+        location: 'Erode',
+        audience: 'Erode & Tiruppur (4 contacts)',
+        templateName: 'Campus Visit Invitation',
+        messageBody:
+            'Dear Student, we invite you and your parents for a personalized Campus Visit at Block A Admissions Lounge, Eachanari, Coimbatore.',
+        recipientCount: 4,
         deliveredCount: 0,
         readCount: 0,
-        status: 'Scheduled',
-        sentAt: 'Tomorrow · 10:00 AM',
-        createdBy: 'Arunachalam S.',
+        status: 'Draft',
+        sentAt: '2026-12-07 · 09:30 AM',
+        period: 'today',
+        createdBy: 'Deepika M.',
     },
 ];
 
@@ -440,13 +555,6 @@ const PERIOD_OPTIONS: { id: WhatsAppPeriodFilter; label: string }[] = [
     { id: 'week', label: 'This Week' },
     { id: 'month', label: 'This Month' },
     { id: 'year', label: 'This Year' },
-];
-
-const AUDIENCE_OPTIONS = [
-    { value: 'Interested Students (24)', label: 'Interested Students (24)' },
-    { value: 'Counselling Scheduled (18)', label: 'Counselling Scheduled (18)' },
-    { value: 'Applied — Docs Pending (15)', label: 'Applied — Docs Pending (15)' },
-    { value: 'All Permitted Contacts (52)', label: 'All Permitted Contacts (52)' },
 ];
 
 const stageBadgeClass = (stage: string) => {
@@ -515,11 +623,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         showCallModal: false,
         showStageModal: false,
         showDetailSidebar: false,
-        showCreateBroadcastModal: false,
-        broadcastTitle: '',
-        broadcastAudience: AUDIENCE_OPTIONS[0],
-        broadcastTemplate: templates[0] || DEFAULT_WHATSAPP_TEMPLATES[0],
-        broadcastBody: (templates[0] || DEFAULT_WHATSAPP_TEMPLATES[0])?.body || '',
+        createBroadcastSignal: 0,
     });
 
     const conversations: WhatsAppConversation[] = state.conversations;
@@ -636,47 +740,11 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         Success(`Admission stage updated to ${nextStage} for ${activeConversation.studentName}.`);
     };
 
-    const handleCreateBroadcast = (e: React.FormEvent) => {
-        e.preventDefault();
-        const campaignTitle = String(state.broadcastTitle || '').trim();
-        const bodyText = String(state.broadcastBody || '').trim();
-        if (!campaignTitle || !bodyText) return;
-
-        const audienceLabel = state.broadcastAudience?.label || 'All Permitted Contacts (52)';
-        const match = audienceLabel.match(/\((\d+)\)/);
-        const count = match ? Number(match[1]) : 24;
-
-        const newItem: WhatsAppBroadcastItem = {
-            id: `BC-2026-0${broadcasts.length + 2}`,
-            title: campaignTitle,
-            audience: audienceLabel,
-            templateName: state.broadcastTemplate?.label || 'Custom Message',
-            recipientCount: count,
-            deliveredCount: count,
-            readCount: 0,
-            status: 'Sent',
-            sentAt: 'Just now',
-            createdBy: currentSenderName,
-        };
-
-        setState({
-            broadcasts: [newItem, ...broadcasts],
-            showCreateBroadcastModal: false,
-            broadcastTitle: '',
-            activeView: 'broadcasts',
-        });
-        Success(`Broadcast "${campaignTitle}" queued for ${count} recipients.`);
-    };
-
     const getPreviewLine = (conv: WhatsAppConversation) => {
         const last = conv.messages[conv.messages.length - 1];
         if (!last) return 'No messages yet';
         return last.direction === 'outgoing' ? `You: ${last.text}` : last.text;
     };
-
-    const totalBroadcastDelivered = broadcasts.reduce((acc, b) => acc + b.deliveredCount, 0);
-    const totalBroadcastRead = broadcasts.reduce((acc, b) => acc + b.readCount, 0);
-    const readRate = totalBroadcastDelivered > 0 ? Math.round((totalBroadcastRead / totalBroadcastDelivered) * 100) : 0;
 
     return (
         <div className="crm-page space-y-5">
@@ -713,7 +781,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
 
                     <button
                         type="button"
-                        onClick={() => setState({ showCreateBroadcastModal: true })}
+                        onClick={() =>
+                            setState({
+                                activeView: 'broadcasts',
+                                createBroadcastSignal: state.createBroadcastSignal + 1,
+                            })
+                        }
                         className="btn-action-solid rounded-md"
                     >
                         <Plus />
@@ -1159,7 +1232,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => setState({ showCallModal: true })}
-                                        className="btn-action-solid w-full rounded-md"
+                                        className="btn-action-solid !w-full rounded-md"
                                     >
                                         <Phone />
                                         <span>Call &amp; Update</span>
@@ -1168,7 +1241,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => setState({ showStageModal: true })}
-                                        className="btn-action-outline w-full rounded-md"
+                                        className="btn-action-outline !w-full rounded-md"
                                     >
                                         <ArrowLeftRight />
                                         <span>Move Admission Stage</span>
@@ -1177,7 +1250,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => setState({ showDetailSidebar: true })}
-                                        className="btn-soft-green w-full"
+                                        className="btn-soft-green !w-full"
                                     >
                                         <User />
                                         <span>Open Full Profile</span>
@@ -1188,86 +1261,14 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     )}
                 </div>
             ) : (
-                /* ── Broadcasts View (Reusing stat-grid / stat-card / review-list) ── */
-                <div className="space-y-5">
-                    <div className="stat-grid">
-                        <div className="stat-card">
-                            <span className="stat-card-title is-muted">Total Broadcasts</span>
-                            <div className="stat-card-value is-compact">{broadcasts.length}</div>
-                            <p className="stat-card-subtitle m-0">Campaigns for AY 2026–27</p>
-                        </div>
-                        <div className="stat-card">
-                            <span className="stat-card-title is-success">Messages Delivered</span>
-                            <div className="stat-card-value is-compact is-success">
-                                {totalBroadcastDelivered}
-                            </div>
-                            <p className="stat-card-subtitle m-0">Approved template dispatches</p>
-                        </div>
-                        <div className="stat-card">
-                            <span className="stat-card-title is-muted">Read Engagement</span>
-                            <div className="stat-card-value is-compact">{readRate}%</div>
-                            <p className="stat-card-subtitle m-0">{totalBroadcastRead} messages opened</p>
-                        </div>
-                        <div className="stat-card is-soft-amber">
-                            <span className="stat-card-title is-warning">Scheduled Queue</span>
-                            <div className="stat-card-value is-compact is-warning">
-                                {broadcasts.filter((b) => b.status === 'Scheduled').length}
-                            </div>
-                            <p className="stat-card-subtitle m-0">Upcoming automated sends</p>
-                        </div>
-                    </div>
-
-                    <div className="overview-panel space-y-4">
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <h2 className="section-title m-0">WhatsApp Broadcast Campaigns</h2>
-                                <p className="section-sub-title m-0">
-                                    Bulk template dispatches segmented by admission stage and campus campaign.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setState({ showCreateBroadcastModal: true })}
-                                className="btn-sm-solid"
-                            >
-                                <Plus className="w-4 h-4" />
-                                <span>New Broadcast</span>
-                            </button>
-                        </div>
-
-                        <div className="review-list">
-                            {broadcasts.map((item) => (
-                                <div key={item.id} className="review-row">
-                                    <div className="review-row__main">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="record-number">{item.id}</span>
-                                            <span className="chat-title">{item.title}</span>
-                                        </div>
-                                        <div className="mt-1 chat-sub-text">
-                                            Audience: {item.audience} · Template: {item.templateName} · By{' '}
-                                            {item.createdBy} ({item.sentAt})
-                                        </div>
-                                    </div>
-
-                                    <div className="review-row__actions">
-                                        <span className="chat-sub-text mr-2">
-                                            {item.recipientCount} recipients · {item.deliveredCount} delivered
-                                        </span>
-                                        <span
-                                            className={`status-pill ${
-                                                item.status === 'Sent'
-                                                    ? 'status-pill--success'
-                                                    : 'status-pill--warning'
-                                            }`}
-                                        >
-                                            {item.status}
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+                <WhatsAppBroadcastPanel
+                    currentSenderName={currentSenderName}
+                    broadcasts={broadcasts}
+                    templates={templates}
+                    createSignal={state.createBroadcastSignal}
+                    onCreateBroadcast={(item) => setState({ broadcasts: [item, ...broadcasts] })}
+                    onUpdateBroadcasts={(nextList) => setState({ broadcasts: nextList })}
+                />
             )}
 
             {/* ── Shared Action Modals & Detail Drawer ───────────────────────── */}
@@ -1279,6 +1280,10 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         studentName={activeConversation.studentName}
                         recordNumber={activeConversation.recordNumber}
                         mobile={activeConversation.mobile}
+                        email={activeConversation.email}
+                        parentName={activeConversation.parentName}
+                        parentMobile={activeConversation.parentMobile}
+                        qualification={activeConversation.qualification}
                         statusBadge={activeConversation.stage}
                         institutionShort={activeConversation.institutionShort}
                         course={activeConversation.course}
@@ -1286,6 +1291,28 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         callsAttempted={activeConversation.callsAttempted ?? 1}
                         callsConnected={activeConversation.callsConnected ?? 1}
                         scheduledAt={`${activeConversation.followUpDate || '2026-12-07'} 11:00 AM`}
+                        onSave={(payload) => {
+                            const updated = conversations.map((c) => {
+                                if (c.id !== activeConversation.id) return c;
+                                const formattedDate = payload.followUpDate
+                                    ? payload.followUpDate.toISOString().slice(0, 10)
+                                    : c.followUpDate;
+                                return {
+                                    ...c,
+                                    callsAttempted: (c.callsAttempted ?? 0) + 1,
+                                    callsConnected:
+                                        (c.callsConnected ?? 0) + (payload.countsConnected ? 1 : 0),
+                                    lastOutcome: payload.outcomeLabel,
+                                    followUpDate: formattedDate,
+                                    followUpBadge:
+                                        payload.nextAction === 'schedule' ? 'Scheduled' : c.followUpBadge,
+                                };
+                            });
+                            setState({ conversations: updated, showCallModal: false });
+                            Success(
+                                `Call activity saved (${payload.outcomeLabel}) for ${activeConversation.studentName}.`
+                            );
+                        }}
                     />
 
                     <UpdateAdmissionStageModal
@@ -1306,95 +1333,6 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     />
                 </>
             )}
-
-            {/* ── Create Broadcast Modal (Common Modal Component) ───────────── */}
-            <Modal
-                open={state.showCreateBroadcastModal}
-                close={() => setState({ showCreateBroadcastModal: false })}
-                title="Create WhatsApp Broadcast"
-                subTitle="Send an approved WhatsApp template campaign to segmented student enquiries."
-                maxWidth="max-w-xl"
-                zClass="z-[80]"
-            >
-                <form onSubmit={handleCreateBroadcast} className="space-y-4">
-                    <div>
-                        <label className="field-label">Campaign Title</label>
-                        <TextInput
-                            name="broadcastTitle"
-                            value={state.broadcastTitle}
-                            onChange={(val: any) =>
-                                setState({
-                                    broadcastTitle: typeof val === 'string' ? val : val?.target?.value ?? '',
-                                })
-                            }
-                            placeholder="e.g. Counselling Session Reminder — Coimbatore"
-                            required
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label className="field-label">Target Audience Segment</label>
-                            <CustomSelect
-                                value={state.broadcastAudience}
-                                options={AUDIENCE_OPTIONS}
-                                onChange={(opt: any) => setState({ broadcastAudience: opt })}
-                                isSearchable={false}
-                            />
-                        </div>
-                        <div>
-                            <label className="field-label">Approved Template</label>
-                            <CustomSelect
-                                value={{
-                                    value: state.broadcastTemplate?.id || '',
-                                    label: state.broadcastTemplate?.label || '',
-                                }}
-                                options={templates.map((t) => ({ value: t.id, label: t.label }))}
-                                onChange={(opt: any) => {
-                                    const found = templates.find((t) => t.id === opt?.value);
-                                    if (found) {
-                                        setState({
-                                            broadcastTemplate: found,
-                                            broadcastBody: found.body,
-                                        });
-                                    }
-                                }}
-                                isSearchable={false}
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="field-label">Message Content</label>
-                        <TextArea
-                            name="broadcastBody"
-                            rows={4}
-                            value={state.broadcastBody}
-                            onChange={(val: any) =>
-                                setState({
-                                    broadcastBody: typeof val === 'string' ? val : val?.target?.value ?? '',
-                                })
-                            }
-                            placeholder="Write or customize your WhatsApp broadcast message..."
-                            required
-                        />
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#f3f4f6] dark:border-[#1f2937]">
-                        <button
-                            type="button"
-                            onClick={() => setState({ showCreateBroadcastModal: false })}
-                            className="btn-modal-outline"
-                        >
-                            Cancel
-                        </button>
-                        <button type="submit" className="btn-modal-solid">
-                            <Send />
-                            <span>Send Broadcast</span>
-                        </button>
-                    </div>
-                </form>
-            </Modal>
         </div>
     );
 };
