@@ -47,6 +47,8 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
+import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import DatePicker from 'react-datepicker';
 
 // =============================================================================
@@ -115,6 +117,40 @@ const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; on
     )
 );
 RangeDateButton.displayName = 'RangeDateButton';
+
+const PIPELINE_STAGES: PipelineStageConfig[] = [
+    { key: 'New', label: 'New' },
+    { key: 'Contacted', label: 'Contacted' },
+    { key: 'Interested', label: 'Interested' },
+    { key: 'Counselling', label: 'Counselling' },
+    { key: 'Applied', label: 'Applied' },
+    { key: 'Admitted', label: 'Admitted' },
+];
+
+const normalizePipelineStage = (rawStatus: any): string => {
+    const s = String(
+        typeof rawStatus === 'object' && rawStatus
+            ? rawStatus.status || rawStatus.name || 'New'
+            : rawStatus || 'New'
+    ).trim();
+    const lower = s.toLowerCase();
+    if (lower === 'new' || lower === 'new lead') return 'New';
+    if (lower === 'contacted' || lower === 'no response' || lower === 'no answer' || lower === 'busy' || lower === 'call later')
+        return 'Contacted';
+    if (lower === 'interested') return 'Interested';
+    if (lower === 'counselling' || lower === 'counselling needed') return 'Counselling';
+    if (lower === 'applied' || lower === 'documents pending' || lower === 'fee pending') return 'Applied';
+    if (lower === 'admitted') return 'Admitted';
+    return 'New';
+};
+
+const deriveLevelLabel = (qual?: string): string => {
+    const q = String(qual || '').toLowerCase();
+    if (q.includes('pg') || q.includes('graduate') || q.includes('b.sc') || q.includes('b.e') || q.includes('b.tech') || q.includes('b.com'))
+        return 'PG';
+    if (q.includes('diploma')) return 'Diploma';
+    return 'UG';
+};
 
 const CONTACT_CATEGORY_TABS = [
     { key: 'all', label: 'All Contacts', count: 32 },
@@ -208,6 +244,7 @@ const AllContactsPage = () => {
         leadSourceFilter: 'All Lead Sources',
         outreachFilter: 'All Outreach Statuses',
         selectedIds: [] as string[],
+        targetStageForModal: undefined as string | undefined,
 
         // Contacts Table Data & API Loading
         contactList: [] as AdmissionContact[],
@@ -814,10 +851,11 @@ const AllContactsPage = () => {
         setState({ isOpenCallUpdate: false, callingContact: null });
     };
 
-    const handleOpenUpdateStage = (contact: AdmissionContact) => {
+    const handleOpenUpdateStage = (contact: AdmissionContact, targetStage?: string) => {
         setState({
             actionContact: contact,
             isOpenUpdateStage: true,
+            targetStageForModal: targetStage,
             openRowMenuId: null,
         });
     };
@@ -952,6 +990,67 @@ const AllContactsPage = () => {
     const allPageSelected =
         pageRowCount > 0 &&
         state.contactList.every((r) => state.selectedIds.includes(String(r.id || r.enquiry_id)));
+
+    const kanbanItems = useMemo<PipelineKanbanCardItem[]>(() => {
+        return (state.contactList || []).map((row) => {
+            const id = String(row.id || row.enquiry_id);
+            const recordNo = (row as any).record_number || row.enquiry_id || id;
+            const cityStr =
+                typeof row.city === 'object' && row.city
+                    ? (row.city as any).city_name || (row.city as any).name || '—'
+                    : row.city || '—';
+            let assignedStr = row.assigned_to as any;
+            if (typeof assignedStr === 'object' && assignedStr) {
+                assignedStr =
+                    `${assignedStr.first_name || ''} ${assignedStr.last_name || ''}`.trim() ||
+                    assignedStr.username ||
+                    'Unassigned';
+            }
+            const followDateRaw =
+                (row as any).follow_up_date ||
+                (row as any).next_follow_up ||
+                (row as any).callback_date ||
+                '';
+            const parsedFollow = followDateRaw && moment(followDateRaw).isValid()
+                ? moment(followDateRaw).format('YYYY-MM-DD')
+                : followDateRaw
+                  ? String(followDateRaw)
+                  : '';
+            let followupBadge: PipelineKanbanCardItem['followup_badge'];
+            if (parsedFollow) {
+                const today = moment().format('YYYY-MM-DD');
+                if (parsedFollow === today) followupBadge = 'Due Today';
+                else if (moment(parsedFollow).isBefore(today, 'day')) followupBadge = 'Overdue';
+                else followupBadge = 'Scheduled';
+            }
+            const stage = normalizePipelineStage(row.status);
+            const callsCount = Number(
+                (row as any).calls_count ??
+                    (row as any).call_attempts ??
+                    (row as any).attempts ??
+                    (stage === 'New' ? 0 : 1)
+            );
+
+            return {
+                id,
+                student_name: row.student_name || 'Candidate',
+                record_number: String(recordNo),
+                city: String(cityStr),
+                target_course:
+                    row.target_course && row.target_course !== '—'
+                        ? row.target_course
+                        : row.qualification || 'Pending',
+                institution: row.institution || 'KAHE',
+                level: deriveLevelLabel(row.qualification),
+                assigned_to: assignedStr || 'Unassigned',
+                calls_count: callsCount,
+                followup_badge: followupBadge,
+                followup_date: parsedFollow || undefined,
+                stage,
+                raw: row,
+            };
+        });
+    }, [state.contactList]);
 
     // ── DataTable Columns (Student Contacts screenshot layout) ───────────────
     const columns = [
@@ -1814,10 +1913,36 @@ const AllContactsPage = () => {
 
             {/* TABLE / KANBAN */}
             {state.viewMode === 'kanban' ? (
-                <div className="overview-panel !rounded-md py-16 text-center">
-                    <p className="text-[14px] font-semibold text-primary">Pipeline Kanban</p>
-                    <p className="mt-1 text-[13px] text-muted">Kanban board view coming next — switch back to Table for now.</p>
-                </div>
+                <PipelineKanbanBoard
+                    stages={PIPELINE_STAGES}
+                    items={kanbanItems}
+                    selectedIds={state.selectedIds}
+                    totalMatchingCount={filteredCount}
+                    onToggleSelect={toggleRowSelection}
+                    onSelectAllMatching={() =>
+                        setState({ selectedIds: kanbanItems.map((i) => i.id) })
+                    }
+                    onClearSelection={() => setState({ selectedIds: [] })}
+                    onOpenChat={() => {
+                        const firstSelected = state.contactList.find((c) =>
+                            state.selectedIds.includes(String(c.id || c.enquiry_id))
+                        );
+                        if (firstSelected?.phone_number) {
+                            handleWhatsAppClick(firstSelected.phone_number);
+                        } else {
+                            router.push('/whatsapp');
+                        }
+                    }}
+                    onWhatsAppBroadcast={() => {
+                        Success(`WhatsApp broadcast queued for ${state.selectedIds.length} selected contact(s)`);
+                    }}
+                    onCall={(item) => handleOpenLogCall(item.raw)}
+                    onMoveStage={(item) => handleOpenUpdateStage(item.raw)}
+                    onDetails={(item) => handleViewContact(item.raw)}
+                    onDropStage={(item, targetStage) => {
+                        handleOpenUpdateStage(item.raw, targetStage);
+                    }}
+                />
             ) : (
                 <div className="overview-panel contacts-data-table-wrap">
                     <DataTable
@@ -1915,14 +2040,27 @@ const AllContactsPage = () => {
 
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
-                onClose={() => setState({ isOpenUpdateStage: false })}
+                onClose={() => setState({ isOpenUpdateStage: false, targetStageForModal: undefined })}
                 studentName={state.actionContact?.student_name}
                 recordNumber={
                     (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id
                 }
                 institutionShort={state.actionContact?.institution || 'KAHE'}
                 currentStage={String(state.actionContact?.status || 'New')}
-                onConfirm={() => Success('Admission stage updated')}
+                initialTargetStage={state.targetStageForModal}
+                onConfirm={({ stage }) => {
+                    const nextLabel = String(stage.label || '');
+                    const targetId = String(state.actionContact?.id || state.actionContact?.enquiry_id || '');
+                    if (targetId && nextLabel) {
+                        setState({
+                            contactList: state.contactList.map((c) =>
+                                String(c.id || c.enquiry_id) === targetId ? { ...c, status: nextLabel } : c
+                            ),
+                            targetStageForModal: undefined,
+                        });
+                    }
+                    Success('Admission stage updated');
+                }}
             />
         </div>
     );
