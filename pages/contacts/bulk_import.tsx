@@ -32,7 +32,7 @@ import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Dropdown, Failure, Success, useModalScrollLock, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -507,13 +507,8 @@ const BulkImportPage = () => {
     const debouncedValidationSearch = useDebounce(state.validationSearch, 400);
     const debouncedReviewSearch = useDebounce(state.reviewSearch, 400);
 
-    // ── Body Scroll Lock for Review Drawer / Detail Modal ────────────────────
-    useEffect(() => {
-        document.body.style.overflow = state.isOpenDrawer || state.isOpenExistingDetail ? 'hidden' : '';
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [state.isOpenDrawer, state.isOpenExistingDetail]);
+    // ── Body Scroll Lock for Review Drawer ───────────────────────────────────
+    useModalScrollLock(Boolean(state.isOpenDrawer));
 
     // =========================================================================
     // API FUNCTIONS & FUNCTIONALITY FUNCTIONS (GROUPED AT TOP OF MAIN COMPONENT)
@@ -2560,7 +2555,7 @@ const BulkImportPage = () => {
                     {/* Step 4: Import Summary */}
                     {state.wizardStep === 4 && (
                         <div className="overview-panel">
-                            <div className='max-w-3xl mx-auto'>
+                            <div className='max-w-4xl mx-auto'>
                             <div className="summary-hero">
                                 <div className="summary-hero__icon">
                                     <CheckCircle2 className="h-5 w-5" />
@@ -2903,7 +2898,7 @@ const renderReviewDrawer = ({
     if (!isOpen || !activeReview) return null;
 
     const drawer = (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs transition">
+        <div className="modal-drawer-backdrop bg-black/50 backdrop-blur-sm transition">
             <div className="relative w-full max-w-2xl bg-white shadow-2xl dark:bg-[#0e1726] flex flex-col h-full overflow-hidden">
                 {/* Drawer Header */}
                 <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-start justify-between">

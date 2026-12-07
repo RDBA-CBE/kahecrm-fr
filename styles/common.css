@@ -547,6 +547,12 @@ body {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-2.5 py-1.5 font-inter body-sub-text font-semibold text-primary transition-colors duration-150 ease-in-out cursor-pointer;
 }
 
+.btn-sm-outline svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
 .btn-sm-outline:hover {
     @apply bg-[#f9fafb];
 }
@@ -601,6 +607,40 @@ body {
 .dark .btn-sm-danger-outline:hover:not(:disabled) {
     @apply bg-[#7f1d1d]/25;
 }
+
+/* Solid green compact — table row primary CTA (Call & Update) */
+/* .btn-sm-solid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 2rem;
+    border-radius: 0.375rem;
+    border: 1px solid #246B45;
+    background-color: #246B45;
+    padding: 0 0.75rem;
+    font-family: "Inter", sans-serif;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-sm-solid:hover {
+    background-color: #1d5637;
+    border-color: #1d5637;
+}
+
+.btn-sm-solid svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: #ffffff !important;
+    stroke: #ffffff;
+} */
 
 /* Bordered square icon button (⋯ more menu) */
 .btn-icon {
@@ -846,6 +886,33 @@ body {
 
 .contacts-period__btn {
     @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 body-text font-medium text-secondary cursor-pointer transition-all duration-150 ease-in-out;
+    display: inline-flex;
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem;
+    align-self: center;
+    height: 2.25rem; /* 36px — match custom range */
+    border-radius: 0.375rem;
+    background-color: #f1f5f3;
+    padding: 0.2rem;
+    box-sizing: border-box;
+}
+
+.contacts-period__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 100%;
+    border-radius: 0.25rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1;
+    font-weight: 500;
+    @apply text-secondary;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .contacts-period__btn.is-active {
@@ -854,6 +921,47 @@ body {
 
 .contacts-period__btn svg {
     @apply w-3.5 h-3.5 text-green;
+}
+
+/* Custom date range next to period pills */
+.contacts-custom-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 2.25rem; /* same as .contacts-period */
+    box-sizing: border-box;
+    border-radius: 0.5rem;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    padding: 0 0.875rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.contacts-custom-range .react-datepicker-wrapper {
+    width: auto !important;
+    display: inline-flex !important;
+    align-items: center;
+    height: 100%;
+}
+
+.contacts-custom-range .react-datepicker__input-container {
+    display: flex !important;
+    align-items: center;
+    height: 100%;
+}
+
+.contacts-custom-range .btn-date {
+    height: 100%;
+    font-size: 0.8125rem;
+    line-height: 1;
+}
+
+.contacts-custom-range__sep {
+    font-family: "Inter", sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    @apply text-muted;
 }
 
 .dark .contacts-period {
@@ -1496,6 +1604,18 @@ table thead tr th,
     @apply overflow-hidden rounded-md bg-white !p-0;
 }
 
+/* Allow row action menus to escape the table clip */
+.contacts-data-table-wrap.is-menu-open {
+    overflow: visible;
+}
+
+.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-root,
+.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-viewport,
+.contacts-data-table-wrap.is-menu-open .mantine-datatable,
+.contacts-data-table-wrap.is-menu-open .mantine-datatable-scroll-area {
+    overflow: visible !important;
+}
+
 .dark .contacts-data-table-wrap {
     @apply bg-[#0e1726];
 }
@@ -1816,4 +1936,38 @@ table thead tr th,
 
 .preview-pending {
     @apply italic body-text text-muted;
+}
+
+/* Assign contacts — bulk select + Assign Selected (same height) */
+.assign-bulk-select [class*="-control"] {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.assign-bulk-select [class*="-ValueContainer"],
+.assign-bulk-select [class*="-IndicatorsContainer"] {
+    height: 36px;
+    min-height: 36px;
+}
+
+.assign-bulk-assign-btn {
+    height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+    border-radius: 0.375rem !important;
+    font-size: 0.8125rem !important;
+}
+
+/* Common Modal & Drawer Scroll Lock / Full-Viewport Backdrop */
+html.modal-scroll-lock,
+body.modal-scroll-lock {
+    @apply !overflow-hidden overscroll-none;
+}
+
+.modal-drawer-backdrop {
+    @apply fixed inset-0 z-[70] !m-0 flex justify-end bg-black/40;
 }

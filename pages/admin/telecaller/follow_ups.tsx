@@ -1,630 +1,650 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
-import { useRouter } from 'next/router';
 import moment from 'moment';
 import {
-    Clock,
-    Calendar,
-    Phone,
-    PhoneCall,
+    Plus,
     Search,
-    CheckCircle2,
-    User,
-    UserCheck,
-    Send,
-    Edit,
-    AlertCircle,
-    ArrowRight,
-    ArrowLeftRight,
-    X,
+    Calendar,
+    PhoneCall,
+    MoreHorizontal,
     MessageCircle,
-    RotateCcw,
-    Check,
-    Share2,
-    CalendarClock,
-    GraduationCap,
+    Mail,
+    X,
 } from 'lucide-react';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
-import Tippy from '@tippyjs/react';
-import 'tippy.js/dist/tippy.css';
+import { DataTable } from 'mantine-datatable';
+import DatePicker from 'react-datepicker';
 import TextInput from '@/components/TextInput';
-import CheckboxInput from '@/components/Checkbox';
 import CustomSelect from '@/components/Select';
-import Pagination from '@/components/Pagination';
+import TextArea from '@/components/TextArea';
+import Pagination from '@/common_component/pagination';
+import Modal from '@/common_component/modal';
+import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
-// TYPES & DATA INTERFACES
+// TYPES & CONSTANTS
 // =============================================================================
+
+type FollowUpTab = 'overdue' | 'due_today' | 'upcoming' | 'retry' | 'completed';
+type PeriodOption = 'All' | 'Today' | 'This Week' | 'This Month' | 'This Year' | 'Custom';
+
 export interface FollowUpRecord {
     id: string;
     contact_id: string;
+    record_number: string;
     student_name: string;
-    enquiry_id: string;
     city: string;
     contact_number: string;
-    last_call_notes: string;
+    email?: string;
+    institution: string;
+    target_course: string;
     outcome: string;
-    scheduled_date_time: string;
+    attempts: number;
+    connections: number;
+    next_action: string;
     scheduled_date: string;
     scheduled_time: string;
     assigned_telecaller: string;
-    status: string; // 'today' | 'upcoming' | 'overdue'
-    target_course?: string;
-    user_id?: string | number;
-    allData?: any;
+    status: FollowUpTab;
+    last_call_notes?: string;
 }
 
-type TabType = 'today' | 'upcoming' | 'overdue';
+const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
-// =============================================================================
-// CONSTANTS & SELECTION OPTIONS
-// =============================================================================
-const CALL_OUTCOMES = [
-    'Interested',
-    'Call Later',
-    'No Answer',
-    'Busy',
-    'Not Interested',
-    'Wrong Number',
-    'Counselling Needed',
+const TAB_META: { key: FollowUpTab; label: string; count: number; countClass?: string }[] = [
+    { key: 'overdue', label: 'Overdue', count: 3, countClass: 'text-red-600' },
+    { key: 'due_today', label: 'Due Today', count: 5, countClass: 'text-amber-600' },
+    { key: 'upcoming', label: 'Upcoming', count: 6, countClass: 'text-emerald-700' },
+    { key: 'retry', label: 'Retry / New Calls', count: 7 },
+    { key: 'completed', label: 'Completed', count: 11 },
 ];
 
-const OUTCOME_ACTIONS: Record<string, string> = {
-    Interested: 'Save admission interest & follow-up',
-    'Call Later': 'Schedule callback at student requested time',
-    'No Answer': 'Retry call in afternoon slot',
-    Busy: 'Schedule callback in evening slot',
-    'Not Interested': 'Archive enquiry & update pipeline',
-    'Wrong Number': 'Flag number for verification with master lead list',
-    'Counselling Needed': 'Escalate to Senior Academic Counsellor',
-};
+const INSTITUTION_OPTIONS = [
+    { value: 'All Institutions', label: 'All Institutions' },
+    { value: 'KAHE', label: 'KAHE' },
+    { value: 'KCE', label: 'KCE' },
+    { value: 'KCP', label: 'KCP' },
+    { value: 'KIT', label: 'KIT' },
+];
 
-const TRANSFER_STAFF_OPTIONS = [
-    { value: 'S. Saravanan (Senior Counsellor)', label: 'S. Saravanan (Senior Counsellor)' },
-    { value: 'K. Mohan (Telecaller)', label: 'K. Mohan (Telecaller)' },
-    { value: 'R. Natarajan (Admissions Head)', label: 'R. Natarajan (Admissions Head)' },
-    { value: 'Dr. K. Swaminathan (Dean)', label: 'Dr. K. Swaminathan (Dean)' },
-    { value: 'B. Priyadarshini (Senior Counsellor)', label: 'B. Priyadarshini (Senior Counsellor)' },
+const OUTCOME_OPTIONS = [
+    { value: 'All Outcomes', label: 'All Outcomes' },
+    { value: 'Interested', label: 'Interested' },
+    { value: 'Busy', label: 'Busy' },
+    { value: 'No Answer', label: 'No Answer' },
+    { value: 'Call Later', label: 'Call Later' },
+    { value: 'Not Interested', label: 'Not Interested' },
+];
+
+const STAFF_OPTIONS = [
+    { value: 'All Responsible Staff', label: 'All Responsible Staff' },
+    { value: 'Arunachalam S.', label: 'Arunachalam S.' },
+    { value: 'Priya Nair', label: 'Priya Nair' },
+    { value: 'P. Malathi', label: 'P. Malathi' },
+    { value: 'K. Kavitha', label: 'K. Kavitha' },
+    { value: 'S. Ramesh Kumar', label: 'S. Ramesh Kumar' },
+];
+
+const RESCHEDULE_STAFF = [
+    { value: 'Arunachalam S. (Telecaller)', label: 'Arunachalam S. (Telecaller)' },
+    { value: 'Priya Nair (Telecaller)', label: 'Priya Nair (Telecaller)' },
+    { value: 'P. Malathi (Telecaller)', label: 'P. Malathi (Telecaller)' },
     { value: 'K. Kavitha (Telecaller)', label: 'K. Kavitha (Telecaller)' },
 ];
 
+const OUTCOME_COLOR: Record<string, string> = {
+    Interested: 'text-emerald-700',
+    Busy: 'text-amber-600',
+    'No Answer': 'text-gray-500',
+    'Call Later': 'text-blue-600',
+    'Not Interested': 'text-red-600',
+};
+
+const SAMPLE_FOLLOWUPS: FollowUpRecord[] = [
+    {
+        id: 'FLW-101',
+        contact_id: 'c1',
+        record_number: 'REC-2026-00102',
+        student_name: 'Nandhini Selvaraj',
+        city: 'Pollachi',
+        contact_number: '9789422109',
+        email: 'nandhini@example.com',
+        institution: 'KCP',
+        target_course: 'Pharm.D Doctor of Pharmacy',
+        outcome: 'Interested',
+        attempts: 2,
+        connections: 2,
+        next_action: 'Overdue callback: confirm hostel allotment & fee slab',
+        scheduled_date: '2026-12-06',
+        scheduled_time: '04:00 PM',
+        assigned_telecaller: 'Arunachalam S.',
+        status: 'overdue',
+        last_call_notes: 'Parent asked about hostel fees.',
+    },
+    {
+        id: 'FLW-102',
+        contact_id: 'c2',
+        record_number: 'REC-2026-00088',
+        student_name: 'Karthik Subramanian',
+        city: 'Coimbatore',
+        contact_number: '9842198210',
+        email: 'karthik@example.com',
+        institution: 'KCE',
+        target_course: 'B.E. Computer Science & Engineering',
+        outcome: 'Busy',
+        attempts: 3,
+        connections: 1,
+        next_action: 'Overdue retry: call parent mobile after 6 PM',
+        scheduled_date: '2026-12-05',
+        scheduled_time: '06:30 PM',
+        assigned_telecaller: 'Priya Nair',
+        status: 'overdue',
+        last_call_notes: 'Line busy twice yesterday.',
+    },
+    {
+        id: 'FLW-103',
+        contact_id: 'c3',
+        record_number: 'REC-2026-00115',
+        student_name: 'Meena Ramesh',
+        city: 'Erode',
+        contact_number: '9629155020',
+        email: 'meena@example.com',
+        institution: 'KAHE',
+        target_course: 'B.Tech Information Technology',
+        outcome: 'No Answer',
+        attempts: 2,
+        connections: 0,
+        next_action: 'Overdue callback: confirm scholarship documents',
+        scheduled_date: '2026-12-06',
+        scheduled_time: '11:00 AM',
+        assigned_telecaller: 'P. Malathi',
+        status: 'overdue',
+        last_call_notes: 'No answer on primary number.',
+    },
+    {
+        id: 'FLW-201',
+        contact_id: 'c4',
+        record_number: 'REC-2026-00120',
+        student_name: 'S. Priya',
+        city: 'Tiruppur',
+        contact_number: '9789023412',
+        institution: 'KAHE',
+        target_course: 'B.Pharm',
+        outcome: 'Call Later',
+        attempts: 1,
+        connections: 1,
+        next_action: 'Due today: share hostel brochure on WhatsApp',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '11:45 AM',
+        assigned_telecaller: 'S. Ramesh Kumar',
+        status: 'due_today',
+    },
+    {
+        id: 'FLW-202',
+        contact_id: 'c5',
+        record_number: 'REC-2026-00121',
+        student_name: 'K. Vignesh',
+        city: 'Coimbatore',
+        contact_number: '9842198211',
+        institution: 'KCE',
+        target_course: 'B.E. ECE',
+        outcome: 'Interested',
+        attempts: 2,
+        connections: 2,
+        next_action: 'Due today: confirm campus visit slot',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '03:00 PM',
+        assigned_telecaller: 'Arunachalam S.',
+        status: 'due_today',
+    },
+    {
+        id: 'FLW-301',
+        contact_id: 'c6',
+        record_number: 'REC-2026-00130',
+        student_name: 'R. Keerthana',
+        city: 'Pollachi',
+        contact_number: '9843241180',
+        institution: 'KIT',
+        target_course: 'B.E. Mechanical',
+        outcome: 'Interested',
+        attempts: 1,
+        connections: 1,
+        next_action: 'Upcoming: scholarship counselling brief',
+        scheduled_date: moment().add(2, 'day').format('YYYY-MM-DD'),
+        scheduled_time: '10:00 AM',
+        assigned_telecaller: 'K. Kavitha',
+        status: 'upcoming',
+    },
+    {
+        id: 'FLW-401',
+        contact_id: 'c7',
+        record_number: 'REC-2026-00140',
+        student_name: 'M. Karthik',
+        city: 'Erode',
+        contact_number: '9789155670',
+        institution: 'KCE',
+        target_course: 'B.E. CSE',
+        outcome: 'No Answer',
+        attempts: 4,
+        connections: 0,
+        next_action: 'Retry new call from alternate number',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '05:00 PM',
+        assigned_telecaller: 'Priya Nair',
+        status: 'retry',
+    },
+    {
+        id: 'FLW-501',
+        contact_id: 'c8',
+        record_number: 'REC-2026-00150',
+        student_name: 'A. Divya',
+        city: 'Salem',
+        contact_number: '9000012345',
+        institution: 'KAHE',
+        target_course: 'MBA',
+        outcome: 'Interested',
+        attempts: 2,
+        connections: 2,
+        next_action: 'Completed — counselling booked',
+        scheduled_date: moment().subtract(1, 'day').format('YYYY-MM-DD'),
+        scheduled_time: '02:00 PM',
+        assigned_telecaller: 'P. Malathi',
+        status: 'completed',
+    },
+];
+
+const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
+    const today = moment().endOf('day');
+    switch (period) {
+        case 'Today':
+            return { from: moment().startOf('day').toDate(), to: today.toDate() };
+        case 'This Week':
+            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+        case 'This Month':
+            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+        case 'This Year':
+            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+        default:
+            return { from: null, to: null };
+    }
+};
+
+const formatPhone = (phone: string) => {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length === 10) return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+    if (digits.length > 10) return `${digits.slice(-10, -5)} ${digits.slice(-5)}`;
+    return phone || '—';
+};
+
+const apiTabFor = (tab: FollowUpTab): string => {
+    if (tab === 'due_today') return 'today';
+    if (tab === 'retry' || tab === 'completed') return 'upcoming';
+    return tab;
+};
+
+const mapApiItem = (item: any, idx: number, fallbackTab: FollowUpTab): FollowUpRecord => {
+    const rawStatus = String(item.status || fallbackTab).toLowerCase();
+    let status: FollowUpTab = fallbackTab;
+    if (rawStatus === 'today' || rawStatus === 'due_today') status = 'due_today';
+    else if (rawStatus === 'overdue') status = 'overdue';
+    else if (rawStatus === 'upcoming') status = 'upcoming';
+    else if (rawStatus === 'retry' || rawStatus.includes('retry')) status = 'retry';
+    else if (rawStatus === 'completed') status = 'completed';
+
+    return {
+        id: String(item.id || `FLW-${idx + 1}`),
+        contact_id: String(item.contact_id || item.enquiry_id || item.id || idx),
+        record_number: item.record_number || item.enquiry_id || `REC-2026-${String(idx + 1).padStart(5, '0')}`,
+        student_name: capitalizeFLetter(item.student_name) || item.student_name || 'Candidate',
+        city: capitalizeFLetter(item.city) || item.city || 'Coimbatore',
+        contact_number: item.contact_number || item.phone || item.mobile || '',
+        email: item.email,
+        institution: item.institution || item.college || 'KAHE',
+        target_course: item.target_course || item.course_interest || 'Academic Course',
+        outcome: item.outcome || item.last_outcome || 'Call Later',
+        attempts: Number(item.attempts ?? item.call_attempts ?? 1),
+        connections: Number(item.connections ?? item.successful_contacts ?? 0),
+        next_action:
+            item.next_action ||
+            item.last_call_notes ||
+            item.notes ||
+            'Follow-up callback pending',
+        scheduled_date:
+            item.scheduled_date ||
+            (item.scheduled_date_time ? String(item.scheduled_date_time).split('@')[0].trim() : moment().format('YYYY-MM-DD')),
+        scheduled_time:
+            item.scheduled_time ||
+            (item.scheduled_date_time ? String(item.scheduled_date_time).split('@')[1]?.trim() : '11:00 AM'),
+        assigned_telecaller: item.assigned_telecaller || item.assigned_to || 'Priya Nair',
+        status,
+        last_call_notes: item.last_call_notes || item.notes,
+    };
+};
+
+const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(
+    ({ onClick, date }, ref) => (
+        <button type="button" ref={ref} onClick={onClick} className="btn-date">
+            <span>{date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY'}</span>
+            <Calendar />
+        </button>
+    )
+);
+RangeDateButton.displayName = 'RangeDateButton';
+
 // =============================================================================
-// MAIN COMPONENT: FollowUpsPage
+// PAGE
 // =============================================================================
+
 const FollowUpsPage = () => {
-    const router = useRouter();
-
-    // ── Unified Reactive State (Matching contacts/my_contacts structure) ─────
     const [state, setState] = useSetState({
-        // Data & API Loading States
-        followupsList: [] as FollowUpRecord[],
-        allData: null as any,
-        totalRecords: 0,
-        isLoading: false,
-
-        // Tab & Search States
-        activeTab: 'today' as TabType,
+        activeTab: 'overdue' as FollowUpTab,
         search: '',
+        institutionFilter: 'All Institutions',
+        outcomeFilter: 'All Outcomes',
+        staffFilter: 'All Responsible Staff',
+        datePeriod: 'All' as PeriodOption,
+        from_date: null as Date | null,
+        to_date: null as Date | null,
         currentPage: 1,
         recordsPerPage: 10,
-        sortStatus: { columnAccessor: 'scheduled_date_time', direction: 'asc' } as DataTableSortStatus,
-
-        // Telecaller Filter State
-        selectedTelecaller: null as { value: string | number; label: string } | null,
-        telecallerOptions: [] as Array<{ value: string | number; label: string }>,
-        telecallerLoading: false,
-
-        // Tab Badge Counts
-        counts: {
-            today: 2,
-            upcoming: 0,
-            overdue: 2,
-        },
-
-        // Modal 1: Call & Update State
+        openRowMenuId: null as string | null,
+        rowMenuPos: null as { top: number; left: number; openUp: boolean } | null,
+        followups: SAMPLE_FOLLOWUPS as FollowUpRecord[],
+        isLoading: false,
+        isOpenAddContact: false,
         isOpenCallUpdate: false,
-        selectedFollowUp: null as FollowUpRecord | null,
-        callOutcome: 'Interested',
-        callNotes: '',
-        scheduleCallback: false,
-        callbackDate: moment().format('YYYY-MM-DD'),
-        callbackTime: '11:00 AM',
-        referToCounsellor: false,
-        isSubmittingUpdate: false,
-
-        // Modal 2: Reschedule Modal State
+        isOpenViewDetails: false,
         isOpenReschedule: false,
-        rescheduleFollowUp: null as FollowUpRecord | null,
-        newDate: moment().add(1, 'day').format('YYYY-MM-DD'),
-        newTime: '11:30 AM',
-        rescheduleReason: '',
-        isSubmittingReschedule: false,
-
-        // Modal 3: Transfer Modal State
-        isOpenTransfer: false,
-        transferFollowUp: null as FollowUpRecord | null,
-        transferToStaff: 'S. Saravanan (Senior Counsellor)',
-        transferReason: '',
-        isSubmittingTransfer: false,
-
-        // Modal 4: Complete Confirmation Modal State
-        isOpenComplete: false,
-        completeFollowUp: null as FollowUpRecord | null,
-        isSubmittingComplete: false,
+        actionRow: null as FollowUpRecord | null,
+        rescheduleDate: null as Date | null,
+        rescheduleTime: '04:00 PM',
+        rescheduleStaff: RESCHEDULE_STAFF[0].value,
+        rescheduleNote: '',
     });
 
-    const debouncedSearch = useDebounce(state.search, 400);
-    const prevDeps = useRef<string | null>(null);
-    const isInitialLoad = useRef<boolean>(true);
+    const debouncedSearch = useDebounce(state.search, 300);
 
-    // ── Reactive Dependency Bundle ───────────────────────────────────────────
-    const deps = useMemo(
-        () => ({
-            search: debouncedSearch,
-            activeTab: state.activeTab,
-            sortStatus: state.sortStatus,
-            recordsPerPage: state.recordsPerPage,
-            selectedTelecaller: state.selectedTelecaller?.value || null,
-        }),
-        [debouncedSearch, state.activeTab, state.sortStatus, state.recordsPerPage, state.selectedTelecaller]
-    );
-
-    // ── Initial Telecaller Options Fetch on Mount ─────────────────────────────
     useEffect(() => {
-        fetchTelecallers();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // ── Re-fetch Trigger on Dependency Changes ────────────────────────────────
-    useEffect(() => {
-        const currentDeps = JSON.stringify(deps);
-
-        if (isInitialLoad.current) {
-            getFollowUpsList(1);
-            isInitialLoad.current = false;
-        } else if (prevDeps.current !== currentDeps) {
-            getFollowUpsList(1);
-        }
-
-        prevDeps.current = currentDeps;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deps]);
-
-    // ── Body Scroll Lock for Modals ──────────────────────────────────────────
-    useEffect(() => {
-        const isAnyModalOpen =
-            state.isOpenCallUpdate ||
-            state.isOpenReschedule ||
-            state.isOpenTransfer ||
-            state.isOpenComplete;
-        document.body.style.overflow = isAnyModalOpen ? 'hidden' : '';
-        return () => {
-            document.body.style.overflow = '';
+        let cancelled = false;
+        const load = async () => {
+            try {
+                setState({ isLoading: true });
+                const res: any = await Models.contact.telecaller
+                    .followups({
+                        tab: apiTabFor(state.activeTab),
+                        page: 1,
+                        page_size: 50,
+                    })
+                    .catch(() => null);
+                if (cancelled) return;
+                const raw = res?.data || res?.results;
+                if (Array.isArray(raw) && raw.length > 0) {
+                    const mapped = raw.map((item: any, idx: number) =>
+                        mapApiItem(item, idx, state.activeTab)
+                    );
+                    setState({ followups: mapped, isLoading: false });
+                } else {
+                    setState({ followups: SAMPLE_FOLLOWUPS, isLoading: false });
+                }
+            } catch {
+                if (!cancelled) setState({ followups: SAMPLE_FOLLOWUPS, isLoading: false });
+            }
         };
+        load();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.activeTab]);
+
+    const tabCounts = useMemo(() => {
+        const counts = Object.fromEntries(TAB_META.map((t) => [t.key, t.count])) as Record<
+            FollowUpTab,
+            number
+        >;
+        const live = Object.fromEntries(TAB_META.map((t) => [t.key, 0])) as Record<FollowUpTab, number>;
+        state.followups.forEach((row) => {
+            live[row.status] = (live[row.status] || 0) + 1;
+        });
+        // Prefer live counts when API returned a fuller set; keep design counts for sample
+        const usingSample = state.followups.length <= SAMPLE_FOLLOWUPS.length;
+        if (!usingSample) {
+            TAB_META.forEach((t) => {
+                counts[t.key] = live[t.key];
+            });
+        }
+        return counts;
+    }, [state.followups]);
+
+    const filtered = useMemo(() => {
+        let rows = state.followups.filter((r) => r.status === state.activeTab);
+
+        const q = debouncedSearch.trim().toLowerCase();
+        if (q) {
+            rows = rows.filter(
+                (r) =>
+                    r.student_name.toLowerCase().includes(q) ||
+                    r.contact_number.replace(/\D/g, '').includes(q.replace(/\D/g, '')) ||
+                    r.record_number.toLowerCase().includes(q) ||
+                    r.city.toLowerCase().includes(q)
+            );
+        }
+        if (state.institutionFilter !== 'All Institutions') {
+            rows = rows.filter((r) => r.institution === state.institutionFilter);
+        }
+        if (state.outcomeFilter !== 'All Outcomes') {
+            rows = rows.filter((r) => r.outcome === state.outcomeFilter);
+        }
+        if (state.staffFilter !== 'All Responsible Staff') {
+            rows = rows.filter((r) => r.assigned_telecaller === state.staffFilter);
+        }
+        if (state.from_date || state.to_date) {
+            rows = rows.filter((r) => {
+                const d = moment(r.scheduled_date, 'YYYY-MM-DD', true);
+                if (!d.isValid()) return true;
+                if (state.from_date && d.isBefore(moment(state.from_date).startOf('day'))) return false;
+                if (state.to_date && d.isAfter(moment(state.to_date).endOf('day'))) return false;
+                return true;
+            });
+        }
+        return rows;
     }, [
-        state.isOpenCallUpdate,
-        state.isOpenReschedule,
-        state.isOpenTransfer,
-        state.isOpenComplete,
+        state.followups,
+        state.activeTab,
+        debouncedSearch,
+        state.institutionFilter,
+        state.outcomeFilter,
+        state.staffFilter,
+        state.from_date,
+        state.to_date,
     ]);
 
-    // =========================================================================
-    // ALL API & FUNCTIONALITY FUNCTIONS (Separately declared before DOM)
-    // =========================================================================
+    const totalFiltered = filtered.length;
+    const paginated = useMemo(() => {
+        const start = (state.currentPage - 1) * state.recordsPerPage;
+        return filtered.slice(start, start + state.recordsPerPage);
+    }, [filtered, state.currentPage, state.recordsPerPage]);
 
-    // ── 0. Staff Options & Filter Handlers ──────────────────────────────────
-    const DEFAULT_TELECALLER_OPTIONS = [
-        { value: 'P. Malathi', label: 'P. Malathi' },
-        { value: 'S. Ramesh Kumar', label: 'S. Ramesh Kumar' },
-        { value: 'K. Kavitha', label: 'K. Kavitha' },
-        { value: 'K. Mohan', label: 'K. Mohan' },
-    ];
-
-    const fetchTelecallers = async () => {
-        try {
-            setState({ telecallerLoading: true });
-            const res: any = await Models.user
-                .includeAdminuserList(1, { group: 'telecaller', exclude_admin: 'Yes' })
-                .catch(() => null);
-            const rawUsers = res?.results || (Array.isArray(res) ? res : []);
-            if (rawUsers && rawUsers.length > 0) {
-                const apiList = rawUsers.map((u: any) => {
-                    const fullName = `${capitalizeFLetter(u?.first_name || '')} ${capitalizeFLetter(u?.last_name || '')}`.trim();
-                    return {
-                        value: u?.id ? String(u.id) : fullName || u?.username || u?.email,
-                        label: fullName || u?.username || u?.email || 'Telecaller',
-                    };
-                });
-                const merged = [...apiList];
-                DEFAULT_TELECALLER_OPTIONS.forEach((def) => {
-                    if (
-                        !merged.some(
-                            (m) =>
-                                m.label.toLowerCase() === def.label.toLowerCase() ||
-                                String(m.value) === String(def.value)
-                        )
-                    ) {
-                        merged.push(def);
-                    }
-                });
-                setState({ telecallerOptions: merged, telecallerLoading: false });
-            } else {
-                setState({ telecallerOptions: DEFAULT_TELECALLER_OPTIONS, telecallerLoading: false });
-            }
-        } catch {
-            setState({ telecallerOptions: DEFAULT_TELECALLER_OPTIONS, telecallerLoading: false });
-        }
-    };
-
-    const handleClearAllFilters = () => {
-        setState({
-            selectedTelecaller: null,
-            search: '',
-            currentPage: 1,
-        });
-    };
-
-    // ── 1. Query Payload Builder ─────────────────────────────────────────────
-    const bodyData = () => {
-        const body: Record<string, any> = {
-            tab: state.activeTab,
-            page: state.currentPage,
-            page_size: state.recordsPerPage,
-        };
-
-        if (debouncedSearch && debouncedSearch.trim()) {
-            body.search = debouncedSearch.trim();
-        }
-
-        if (state.selectedTelecaller?.value) {
-            body.user_id = state.selectedTelecaller.value;
-            body.telecaller_id = state.selectedTelecaller.value;
-            body.telecaller = state.selectedTelecaller.label || state.selectedTelecaller.value;
-        }
-
-        if (state.sortStatus?.columnAccessor && state.sortStatus?.direction) {
-            const prefix = state.sortStatus.direction === 'desc' ? '-' : '';
-            body.ordering = `${prefix}${state.sortStatus.columnAccessor}`;
-        }
-
-        return body;
-    };
-
-    // ── 2. Table Data Mapper ─────────────────────────────────────────────────
-    const tableData = (res: any) => {
-        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
-        const data: FollowUpRecord[] = rawList.map((item: any, idx: number) => ({
-            id: item.id || `FLW-${String(idx + 1).padStart(3, '0')}`,
-            contact_id: item.contact_id || item.enquiry_id || item.id,
-            student_name: capitalizeFLetter(item.student_name) || item.student_name || 'Candidate',
-            enquiry_id: item.enquiry_id || item.contact_id || item.id,
-            city: capitalizeFLetter(item.city) || 'Coimbatore',
-            contact_number: item.contact_number || item.phone || item.mobile || '-',
-            last_call_notes:
-                item.last_call_notes || item.notes || item.last_note || 'Callback scheduled.',
-            outcome: item.outcome || item.last_outcome || 'Call Later',
-            scheduled_date_time:
-                item.scheduled_date_time ||
-                `${item.scheduled_date || 'Today'} @ ${item.scheduled_time || '10:00 AM'}`,
-            scheduled_date:
-                item.scheduled_date ||
-                (item.scheduled_date_time ? item.scheduled_date_time.split('@')[0].trim() : '2026-05-06'),
-            scheduled_time:
-                item.scheduled_time ||
-                (item.scheduled_date_time ? item.scheduled_date_time.split('@')[1]?.trim() : '11:00 AM'),
-            assigned_telecaller: item.assigned_telecaller || 'P. Malathi',
-            user_id: item.user_id,
-            status: item.status || state.activeTab,
-            target_course: item.target_course || item.course_interest || 'Academic Course',
-            allData: item,
-        }));
-
-        setState({ followupsList: data, allData: res });
-    };
-
-    // ── 3. Fetch Followups List API Function ─────────────────────────────────
-    const getFollowUpsList = async (page = 1) => {
-        try {
-            setState({ isLoading: true });
-            const body = bodyData();
-            body.page = page;
-
-            const res: any = await Models.contact.telecaller.followups(body).catch(() => null);
-            console.log('telecaller followups response:', res);
-            if (res) {
-                tableData(res);
-                setState({
-                    isLoading: false,
-                    totalRecords: res?.total_records ?? (res?.data?.length || 0),
-                    counts: res?.counts || state.counts,
-                    currentPage: page,
-                });
-            } else {
-                setState({ isLoading: false });
-            }
-        } catch (error) {
-            setState({ isLoading: false });
-            console.error('getFollowUpsList error:', error);
-        }
-    };
-
-    // ── 4. Save Call Update API Function ─────────────────────────────────────
-    const saveCallUpdateAPI = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!state.selectedFollowUp) return;
-
-        if (!state.callNotes || !state.callNotes.trim()) {
-            Failure('Please enter conversation notes / feedback');
+    const handlePeriodChange = (period: PeriodOption) => {
+        if (period === 'Custom') {
+            setState({ datePeriod: period, currentPage: 1 });
             return;
         }
-
-        try {
-            setState({ isSubmittingUpdate: true });
-            const payload = {
-                outcome: state.callOutcome,
-                notes: state.callNotes.trim(),
-                next_action:
-                    OUTCOME_ACTIONS[state.callOutcome] || `Follow-up commitment for ${state.callOutcome}`,
-                schedule_callback: state.scheduleCallback,
-                callback_date: state.scheduleCallback ? state.callbackDate : null,
-                callback_time: state.scheduleCallback ? state.callbackTime : null,
-                refer_to_counsellor: state.referToCounsellor,
-                student_name: state.selectedFollowUp.student_name,
-                phone: state.selectedFollowUp.contact_number,
-                city: state.selectedFollowUp.city,
-            };
-
-            const res: any = await Models.contact.telecaller.update_call(
-                state.selectedFollowUp.contact_id || state.selectedFollowUp.id,
-                payload
-            );
-            Success(res?.message || 'Call update saved & follow-up updated successfully!');
-            setState({ isOpenCallUpdate: false, isSubmittingUpdate: false, selectedFollowUp: null });
-            getFollowUpsList(state.currentPage);
-        } catch (error: any) {
-            Failure(error?.message || 'Failed to save call update');
-            setState({ isSubmittingUpdate: false });
-        }
+        const { from, to } = getPeriodDates(period);
+        setState({ datePeriod: period, from_date: from, to_date: to, currentPage: 1 });
     };
 
-    // ── 5. Reschedule Callback API Function ──────────────────────────────────
-    const rescheduleFollowUpAPI = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!state.rescheduleFollowUp) return;
-
-        if (!state.newDate) {
-            Failure('Please select a valid callback date');
-            return;
-        }
-
-        try {
-            setState({ isSubmittingReschedule: true });
-            const payload = {
-                date: state.newDate,
-                time: state.newTime || '11:00 AM',
-                reason: state.rescheduleReason.trim(),
-            };
-
-            const res: any = await Models.contact.telecaller.reschedule_call(
-                state.rescheduleFollowUp.id,
-                payload
-            );
-            Success(res?.message || 'Callback rescheduled successfully!');
-            setState({ isOpenReschedule: false, isSubmittingReschedule: false, rescheduleFollowUp: null });
-            getFollowUpsList(state.currentPage);
-        } catch (error: any) {
-            Failure(error?.message || 'Failed to reschedule callback');
-            setState({ isSubmittingReschedule: false });
-        }
+    const clearCustomDates = () => {
+        setState({ from_date: null, to_date: null, datePeriod: 'All', currentPage: 1 });
     };
 
-    // ── 6. Complete Callback API Function ────────────────────────────────────
-    const completeCallbackAPI = async () => {
-        if (!state.completeFollowUp) return;
-        try {
-            setState({ isSubmittingComplete: true });
-            const res: any = await Models.contact.telecaller.complete_callback(
-                state.completeFollowUp.id
-            );
-            Success(res?.message || 'Callback marked as completed!');
-            setState({ isOpenComplete: false, isSubmittingComplete: false, completeFollowUp: null });
-            getFollowUpsList(state.currentPage);
-        } catch (error: any) {
-            Failure(error?.message || 'Failed to complete callback');
-            setState({ isSubmittingComplete: false });
-        }
+    const handleWhatsApp = (phone?: string) => {
+        const clean = String(phone || '').replace(/\D/g, '');
+        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
+        else Failure('No valid phone number found for WhatsApp');
     };
 
-    // ── 7. Transfer Callback API Function ────────────────────────────────────
-    const transferCallbackAPI = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!state.transferFollowUp) return;
-
-        if (!state.transferToStaff) {
-            Failure('Please select a staff member or counsellor');
-            return;
-        }
-
-        try {
-            setState({ isSubmittingTransfer: true });
-            const payload = {
-                assigned_to: state.transferToStaff,
-                reason: state.transferReason.trim(),
-            };
-
-            const res: any = await Models.contact.telecaller.transfer_callback(
-                state.transferFollowUp.id,
-                payload
-            );
-            Success(res?.message || `Callback transferred to ${state.transferToStaff}!`);
-            setState({ isOpenTransfer: false, isSubmittingTransfer: false, transferFollowUp: null });
-            getFollowUpsList(state.currentPage);
-        } catch (error: any) {
-            Failure(error?.message || 'Failed to transfer callback');
-            setState({ isSubmittingTransfer: false });
-        }
+    const handleSendEmail = (row: FollowUpRecord) => {
+        if (row.email) {
+            window.open(`mailto:${row.email}`, '_blank');
+            Success('Email client opened');
+        } else Failure('No email found for this contact');
     };
 
-    // ── 8. WhatsApp Direct Action ────────────────────────────────────────────
-    const whatsappAction = (phoneNum?: string) => {
-        const cleanPhone = String(phoneNum || '').replace(/[^0-9]/g, '');
-        if (cleanPhone) {
-            window.open(`https://wa.me/${cleanPhone}`, '_blank');
-        } else {
-            Failure('No valid mobile number found for WhatsApp');
-        }
-    };
+    const openCallUpdate = (row: FollowUpRecord) =>
+        setState({ actionRow: row, isOpenCallUpdate: true, openRowMenuId: null, rowMenuPos: null });
 
-    // ── 9. Tab Change Action ─────────────────────────────────────────────────
-    const handleTabChange = (tab: TabType) => {
-        if (state.activeTab === tab) return;
-        setState({ activeTab: tab, currentPage: 1 });
-    };
+    const openViewDetails = (row: FollowUpRecord) =>
+        setState({ actionRow: row, isOpenViewDetails: true, openRowMenuId: null, rowMenuPos: null });
 
-    // ── 10. Open Action Handlers ─────────────────────────────────────────────
-    const handleOpenCallUpdate = (item: FollowUpRecord) => {
+    const openReschedule = (row: FollowUpRecord) =>
         setState({
-            selectedFollowUp: item,
-            callOutcome: item.outcome || 'Interested',
-            callNotes: item.last_call_notes || '',
-            scheduleCallback: false,
-            callbackDate: moment().format('YYYY-MM-DD'),
-            callbackTime: '11:00 AM',
-            referToCounsellor: false,
-            isOpenCallUpdate: true,
-        });
-    };
-
-    const handleOpenReschedule = (item: FollowUpRecord) => {
-        setState({
-            rescheduleFollowUp: item,
-            newDate: item.scheduled_date || moment().add(1, 'day').format('YYYY-MM-DD'),
-            newTime: item.scheduled_time || '11:30 AM',
-            rescheduleReason: item.last_call_notes || '',
+            actionRow: row,
             isOpenReschedule: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
+            rescheduleDate: row.scheduled_date ? moment(row.scheduled_date).toDate() : moment().add(1, 'day').toDate(),
+            rescheduleTime: row.scheduled_time || '04:00 PM',
+            rescheduleStaff:
+                RESCHEDULE_STAFF.find((s) => s.value.startsWith(row.assigned_telecaller))?.value ||
+                RESCHEDULE_STAFF[0].value,
+            rescheduleNote: '',
         });
-    };
 
-    const handleOpenTransfer = (item: FollowUpRecord) => {
+    const submitReschedule = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!state.actionRow) return;
+        if (!state.rescheduleDate) {
+            Failure('Please select a new date');
+            return;
+        }
+        const staffName = String(state.rescheduleStaff).split(' (')[0];
+        const dateStr = moment(state.rescheduleDate).format('YYYY-MM-DD');
         setState({
-            transferFollowUp: item,
-            transferToStaff: 'S. Saravanan (Senior Counsellor)',
-            transferReason: 'Candidate requested in-depth scholarship counselling.',
-            isOpenTransfer: true,
+            followups: state.followups.map((r) =>
+                r.id === state.actionRow?.id
+                    ? {
+                          ...r,
+                          scheduled_date: dateStr,
+                          scheduled_time: state.rescheduleTime,
+                          assigned_telecaller: staffName,
+                          next_action: state.rescheduleNote
+                              ? `Rescheduled: ${state.rescheduleNote}`
+                              : r.next_action,
+                      }
+                    : r
+            ),
+            isOpenReschedule: false,
+            actionRow: null,
         });
+        Success('Follow-up updated');
     };
 
-    const handleOpenComplete = (item: FollowUpRecord) => {
-        setState({
-            completeFollowUp: item,
-            isOpenComplete: true,
-        });
+    const mapToSidebar = (row: FollowUpRecord | null): ContactDetailData | null => {
+        if (!row) return null;
+        return {
+            id: row.contact_id,
+            studentName: row.student_name,
+            recordNumber: row.record_number,
+            statusBadge: row.outcome,
+            mobile: row.contact_number,
+            email: row.email,
+            city: row.city,
+            institution: row.institution,
+            course: row.target_course,
+            lastOutcome: row.outcome,
+            nextAction: row.next_action,
+            assignedOwner: row.assigned_telecaller,
+            followUpOwner: row.assigned_telecaller,
+            callsAttempted: row.attempts,
+            callsConnected: row.connections,
+            academicYear: 'AY 2026–27',
+        };
     };
 
-    // =========================================================================
-    // DATATABLE COLUMNS DEFINITION
-    // =========================================================================
     const columns = [
         {
-            accessor: 'student_name',
-            title: 'Student Name',
-            sortable: true,
+            accessor: 'record_number',
+            title: 'Record Number',
+            width: 140,
             render: (row: FollowUpRecord) => (
-                <div className="flex flex-col">
-                    <span className="font-semibold text-gray-900 dark:text-white text-sm">
+                <button
+                    type="button"
+                    className="record-number"
+                    onClick={() => openViewDetails(row)}
+                >
+                    {row.record_number}
+                </button>
+            ),
+        },
+        {
+            accessor: 'student_name',
+            title: 'Student',
+            render: (row: FollowUpRecord) => (
+                <button type="button" className="flex flex-col text-left" onClick={() => openViewDetails(row)}>
+                    <span className="text-[13px] font-bold text-gray-900 hover:text-[#246B45]">
                         {row.student_name}
                     </span>
-                    <span className="mt-0.5 text-xs text-gray-400">
-                        {row.enquiry_id} · {row.city}
-                    </span>
-                </div>
+                    <span className="mt-0.5 text-[12px] text-gray-500">{row.city}</span>
+                </button>
             ),
         },
         {
             accessor: 'contact_number',
-            title: 'Contact Number',
-            sortable: true,
+            title: 'Mobile',
+            width: 120,
             render: (row: FollowUpRecord) => (
-                <div className="flex items-center gap-2">
-                    <a
-                        href={`tel:${row.contact_number}`}
-                        className="font-semibold text-gray-900 dark:text-white hover:text-[#39854a] transition"
-                    >
-                        {row.contact_number}
-                    </a>
-                    <button
-                        type="button"
-                        onClick={() => whatsappAction(row.contact_number)}
-                        title="Chat on WhatsApp"
-                        className="rounded-lg p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
-                    >
-                        <MessageCircle className="h-4 w-4" />
-                    </button>
+                <span className="text-[13px] font-medium text-gray-800">{formatPhone(row.contact_number)}</span>
+            ),
+        },
+        {
+            accessor: 'target_course',
+            title: 'Interested Course',
+            render: (row: FollowUpRecord) => (
+                <div className="flex flex-col">
+                    <span className="text-[13px] font-bold text-gray-900">{row.institution}</span>
+                    <span className="mt-0.5 text-[12px] text-gray-500">{row.target_course}</span>
                 </div>
             ),
         },
         {
-            accessor: 'last_call_notes',
-            title: 'Last Call Notes',
-            width: "w-fit",
+            accessor: 'outcome',
+            title: 'Last Call Outcome',
             render: (row: FollowUpRecord) => (
-                <Tippy content={row.last_call_notes || 'No call notes recorded'}>
-                    <div className="max-w-[155px] space-y-1 cursor-pointer">
-                        <p className="truncate text-xs font-semibold text-gray-800 dark:text-gray-200 hover:text-[#39854a] transition">
-                            {row.last_call_notes}
-                        </p>
-                        <span className="inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-[#39854a] border border-emerald-200/60 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300">
-                            Outcome: {row.outcome}
-                        </span>
-                    </div>
-                </Tippy>
+                <div className="flex flex-col">
+                    <span className={`text-[13px] font-semibold ${OUTCOME_COLOR[row.outcome] || 'text-gray-700'}`}>
+                        {row.outcome}
+                    </span>
+                    <span className="mt-0.5 text-[12px] text-gray-500">
+                        {row.attempts} att · {row.connections} conn
+                    </span>
+                </div>
             ),
         },
         {
-            accessor: 'scheduled_date_time',
-            title: 'Scheduled Date & Time',
-            sortable: true,
-            render: (row: FollowUpRecord) => {
-                const datePart =
-                    row.scheduled_date ||
-                    (row.scheduled_date_time?.includes('@')
-                        ? row.scheduled_date_time.split('@')[0].trim()
-                        : row.scheduled_date_time);
-                const timePart =
-                    row.scheduled_time ||
-                    (row.scheduled_date_time?.includes('@')
-                        ? row.scheduled_date_time.split('@')[1]?.trim()
-                        : '');
-
-                return (
-                    <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-gray-100">
-                            <Calendar className="h-3.5 w-3.5 text-[#39854a] shrink-0" />
-                            <span>{datePart}</span>
-                        </div>
-                        {timePart && (
-                            <div className="flex items-center gap-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400 pl-5">
-                                <Clock className="h-3 w-3 text-gray-400 shrink-0" />
-                                <span>{timePart}</span>
-                            </div>
-                        )}
-                    </div>
-                );
-            },
+            accessor: 'next_action',
+            title: 'Next Action',
+            render: (row: FollowUpRecord) => (
+                <span className="line-clamp-2 max-w-[200px] text-[12px] font-medium text-gray-600">
+                    {row.next_action}
+                </span>
+            ),
         },
         {
-            accessor: 'assigned_telecaller',
-            title: 'Assigned Telecaller',
-            titleClassName: '!text-center',
+            accessor: 'scheduled_date',
+            title: 'Scheduled',
             render: (row: FollowUpRecord) => (
-                <div className="text-center">
-                    <span className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                        {row.assigned_telecaller}
+                <div className="flex flex-col">
+                    <span className="text-[12px] font-semibold text-gray-800">
+                        {row.scheduled_date}
+                        {row.scheduled_time ? ` · ${row.scheduled_time}` : ''}
                     </span>
+                    <span className="mt-0.5 text-[12px] text-gray-500">{row.assigned_telecaller}</span>
                 </div>
             ),
         },
@@ -632,896 +652,493 @@ const FollowUpsPage = () => {
             accessor: 'actions',
             title: 'Actions',
             titleClassName: '!text-right',
-            render: (row: FollowUpRecord) => (
-                <div className="flex items-center justify-end gap-1 flex-wrap">
-                    {/* Action 1: WhatsApp */}
-                    <Tippy content="Chat on WhatsApp">
-                        <button
-                            type="button"
-                            title="Chat on WhatsApp"
-                            onClick={() => whatsappAction(row.contact_number)}
-                            className="w-7 h-7 rounded-md flex items-center justify-center bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100 transition active:scale-95 cursor-pointer"
-                        >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                        </button>
-                    </Tippy>
-
-                    {/* Action 2: Reschedule (Clock) */}
-                    <Tippy content="Reschedule Follow-up">
-                        <button
-                            type="button"
-                            title="Reschedule Follow-up"
-                            onClick={() => handleOpenReschedule(row)}
-                            className="w-7 h-7 rounded-md flex items-center justify-center bg-blue-50 dark:bg-blue-950/40 text-blue-600 hover:bg-blue-100 transition active:scale-95 cursor-pointer"
-                        >
-                            <Clock className="w-3.5 h-3.5" />
-                        </button>
-                    </Tippy>
-
-                    {/* Action 3: Transfer (ArrowLeftRight) */}
-                    <Tippy content="Transfer Follow-up">
-                        <button
-                            type="button"
-                            title="Transfer Follow-up"
-                            onClick={() => handleOpenTransfer(row)}
-                            className="w-7 h-7 rounded-md flex items-center justify-center bg-purple-50 dark:bg-purple-950/40 text-purple-600 hover:bg-purple-100 transition active:scale-95 cursor-pointer"
-                        >
-                            <ArrowLeftRight className="w-3.5 h-3.5" />
-                        </button>
-                    </Tippy>
-
-                    {/* Action 4: Complete (CheckCircle2) */}
-                    <Tippy content="Mark as Completed">
-                        <button
-                            type="button"
-                            title="Mark Follow-up as Completed"
-                            onClick={() => handleOpenComplete(row)}
-                            className="w-7 h-7 rounded-md flex items-center justify-center bg-teal-50 dark:bg-teal-950/40 text-teal-600 hover:bg-teal-100 transition active:scale-95 cursor-pointer"
-                        >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                        </button>
-                    </Tippy>
-
-                    {/* Action 5: Call & Update -> Solid Green Button */}
-                    <button
-                        type="button"
-                        onClick={() => handleOpenCallUpdate(row)}
-                        className="btn-action-solid !py-1 !px-2.5 !text-[11px] !rounded-lg flex items-center gap-1 active:scale-95 cursor-pointer font-bold"
+            textAlignment: 'right' as const,
+            width: 300,
+            render: (row: FollowUpRecord) => {
+                const menuOpen = state.openRowMenuId === row.id;
+                return (
+                    <div
+                        className="relative flex items-center justify-end gap-2"
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        <Phone className="w-3 h-3" />
-                        <span>Call & Update</span>
-                    </button>
-                </div>
-            ),
+                        <button type="button" className="btn-sm-solid" onClick={() => openCallUpdate(row)}>
+                            <PhoneCall className="h-3.5 w-3.5" />
+                            <span>Call &amp; Update</span>
+                        </button>
+                        <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
+                            <span>View Details</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-icon"
+                            aria-label="More actions"
+                            onClick={(e) => {
+                                if (menuOpen) {
+                                    setState({ openRowMenuId: null, rowMenuPos: null });
+                                    return;
+                                }
+                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                const menuHeight = 140;
+                                const openUp = rect.bottom + menuHeight > window.innerHeight - 12;
+                                setState({
+                                    openRowMenuId: row.id,
+                                    rowMenuPos: {
+                                        top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                        left: Math.max(8, rect.right - 192),
+                                        openUp,
+                                    },
+                                });
+                            }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                    </div>
+                );
+            },
         },
     ];
 
-    const totalPages = Math.ceil(state.totalRecords / state.recordsPerPage) || 1;
-    const startIndex = (state.currentPage - 1) * state.recordsPerPage;
+    const menuRow = state.openRowMenuId
+        ? state.followups.find((r) => r.id === state.openRowMenuId) || null
+        : null;
 
-    // =========================================================================
-    // MAIN PAGE DOM (RETURN)
-    // =========================================================================
+    const rowActionsMenu =
+        typeof window !== 'undefined' && menuRow && state.rowMenuPos
+            ? ReactDOM.createPortal(
+                  <>
+                      <button
+                          type="button"
+                          className="fixed inset-0 z-[90] cursor-default"
+                          aria-label="Close row menu"
+                          onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
+                      />
+                      <div
+                          className="fixed z-[100] w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+                          style={{
+                              top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
+                              bottom: state.rowMenuPos.openUp
+                                  ? window.innerHeight - state.rowMenuPos.top
+                                  : undefined,
+                              left: state.rowMenuPos.left,
+                          }}
+                      >
+                          <button
+                              type="button"
+                              className="btn-menu-item"
+                              onClick={() => openReschedule(menuRow)}
+                          >
+                              <Calendar />
+                              <span>Schedule Follow-up</span>
+                          </button>
+                          <button
+                              type="button"
+                              className="btn-menu-item"
+                              onClick={() => {
+                                  setState({ openRowMenuId: null, rowMenuPos: null });
+                                  handleWhatsApp(menuRow.contact_number);
+                              }}
+                          >
+                              <MessageCircle />
+                              <span>WhatsApp Chat</span>
+                          </button>
+                          <button
+                              type="button"
+                              className="btn-menu-item"
+                              onClick={() => {
+                                  setState({ openRowMenuId: null, rowMenuPos: null });
+                                  handleSendEmail(menuRow);
+                              }}
+                          >
+                              <Mail />
+                              <span>Send Email</span>
+                          </button>
+                      </div>
+                  </>,
+                  document.body
+              )
+            : null;
+
     return (
-        <div className="min-h-screen space-y-6 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
             <Head>
-                <title>Follow-ups & Scheduled Callbacks - Telecaller Desk</title>
+                <title>Follow-ups - KAHE CRM</title>
             </Head>
+            {rowActionsMenu}
 
-            {/* ============================================================== */}
-            {/* 1. PAGE HEADER */}
-            {/* ============================================================== */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            {/* Header — title | stats + Add Contact */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <h1 className="page-title text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-3xl">
-                        Follow-ups & Scheduled Callbacks
-                    </h1>
-                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">
-                        Maintain callback commitments and request administrative transfers when unavailable.
-                    </p>
+                    <h1 className="page-title">Follow-ups</h1>
+                    <p className="page-subtitle">Calling &amp; callback queue · AY 2026–27</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-4 text-[13px] font-medium text-gray-700">
+                        <span>
+                            Overdue:{' '}
+                            <span className="font-bold text-red-600">{tabCounts.overdue}</span>
+                        </span>
+                        <span>
+                            Due Today:{' '}
+                            <span className="font-bold text-amber-700">{tabCounts.due_today}</span>
+                        </span>
+                        <span>
+                            Upcoming:{' '}
+                            <span className="font-bold text-emerald-700">{tabCounts.upcoming}</span>
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        className="btn-action-solid"
+                        onClick={() => setState({ isOpenAddContact: true })}
+                    >
+                        <Plus />
+                        <span>Add Contact</span>
+                    </button>
                 </div>
             </div>
 
-            {/* ============================================================== */}
-            {/* 2. FILTER TABS & SEARCH BAR (Compact and aligned) */}
-            {/* ============================================================== */}
-            <div className="overview-panel space-y-3">
-                <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3">
-                    {/* Small Compact Filter Tabs */}
-                    <div className="inline-flex shrink-0 self-start sm:self-auto rounded-xl bg-gray-100 p-0.5 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700">
+            {/* Tabs — outside filter card (3rd image layout) */}
+            <div className="contacts-category-tabs">
+                {TAB_META.map((tab) => {
+                    const isActive = state.activeTab === tab.key;
+                    const count = tabCounts[tab.key] || tab.count;
+                    return (
                         <button
+                            key={tab.key}
                             type="button"
-                            onClick={() => handleTabChange('today')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.activeTab === 'today'
-                                    ? 'bg-[#39854a] text-white shadow-xs font-bold'
-                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
-                            }`}
+                            className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
+                            onClick={() => setState({ activeTab: tab.key, currentPage: 1 })}
                         >
-                            <span>Today&apos;s Callbacks</span>
+                            <span>{tab.label}</span>
                             <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                    state.activeTab === 'today'
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+                                className={`contacts-category-tab__count ${
+                                    isActive && tab.countClass ? tab.countClass : ''
                                 }`}
                             >
-                                {state.counts.today}
+                                {count}
                             </span>
                         </button>
+                    );
+                })}
+            </div>
 
-                        <button
-                            type="button"
-                            onClick={() => handleTabChange('upcoming')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.activeTab === 'upcoming'
-                                    ? 'bg-[#39854a] text-white shadow-xs font-bold'
-                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
-                            }`}
-                        >
-                            <span>Upcoming Schedule</span>
-                            <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                    state.activeTab === 'upcoming'
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
-                                }`}
-                            >
-                                {state.counts.upcoming}
-                            </span>
-                        </button>
+            {/* Filters card */}
+            <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                    <TextInput
+                        value={state.search}
+                        onChange={(val: string) => setState({ search: val, currentPage: 1 })}
+                        placeholder="Search name or mobile..."
+                        bgColor="#f7f9f7"
+                        icon={<Search />}
+                        className="!font-medium"
+                    />
+                    <CustomSelect
+                        options={INSTITUTION_OPTIONS}
+                        value={
+                            INSTITUTION_OPTIONS.find((o) => o.value === state.institutionFilter) ||
+                            INSTITUTION_OPTIONS[0]
+                        }
+                        onChange={(opt) =>
+                            setState({
+                                institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                currentPage: 1,
+                            })
+                        }
+                        placeholder="All Institutions"
+                        isClearable={false}
+                        isSearchable
+                        bgColor="#f7f9f7"
+                    />
+                    <CustomSelect
+                        options={OUTCOME_OPTIONS}
+                        value={
+                            OUTCOME_OPTIONS.find((o) => o.value === state.outcomeFilter) ||
+                            OUTCOME_OPTIONS[0]
+                        }
+                        onChange={(opt) =>
+                            setState({
+                                outcomeFilter: opt ? String(opt.value) : 'All Outcomes',
+                                currentPage: 1,
+                            })
+                        }
+                        placeholder="All Outcomes"
+                        isClearable={false}
+                        isSearchable={false}
+                        bgColor="#f7f9f7"
+                    />
+                    <CustomSelect
+                        options={STAFF_OPTIONS}
+                        value={STAFF_OPTIONS.find((o) => o.value === state.staffFilter) || STAFF_OPTIONS[0]}
+                        onChange={(opt) =>
+                            setState({
+                                staffFilter: opt ? String(opt.value) : 'All Responsible Staff',
+                                currentPage: 1,
+                            })
+                        }
+                        placeholder="All Responsible Staff"
+                        isClearable={false}
+                        isSearchable
+                        bgColor="#f7f9f7"
+                    />
+                </div>
 
-                        <button
-                            type="button"
-                            onClick={() => handleTabChange('overdue')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.activeTab === 'overdue'
-                                    ? 'bg-rose-600 text-white shadow-xs font-bold'
-                                    : 'text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300'
-                            }`}
-                        >
-                            <AlertCircle className="h-3 w-3" />
-                            <span>Overdue Callbacks</span>
-                            <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                    state.activeTab === 'overdue'
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                        {PERIOD_OPTIONS.map((period) => (
+                            <button
+                                key={period}
+                                type="button"
+                                onClick={() => handlePeriodChange(period)}
+                                className={`contacts-period__btn ${
+                                    state.datePeriod === period ? 'is-active' : ''
                                 }`}
+                                style={
+                                    state.datePeriod === period ? { backgroundColor: '#ffffff' } : undefined
+                                }
                             >
-                                {state.counts.overdue}
-                            </span>
-                        </button>
+                                {period === 'Custom' && <Calendar />}
+                                <span>{period}</span>
+                            </button>
+                        ))}
                     </div>
 
-                    {/* Big Expanded Search Input */}
-                    <div className="relative flex-1 min-w-[220px]">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                        <input
-                            type="text"
-                            value={state.search}
-                            onChange={(e) => setState({ search: e.target.value, currentPage: 1 })}
-                            placeholder="Search candidate name, phone, enquiry ID..."
-                            className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-10 pr-9 text-xs sm:text-sm font-semibold text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-[#121e32] dark:text-white"
-                        />
-                        {state.search && (
+                    {state.datePeriod === 'Custom' && (
+                        <div className="contacts-custom-range">
+                            <DatePicker
+                                selected={state.from_date}
+                                onChange={(date: Date | null) =>
+                                    setState({
+                                        from_date: date,
+                                        to_date:
+                                            state.to_date &&
+                                            date &&
+                                            moment(state.to_date).isBefore(date)
+                                                ? date
+                                                : state.to_date,
+                                        currentPage: 1,
+                                    })
+                                }
+                                selectsStart
+                                startDate={state.from_date}
+                                endDate={state.to_date}
+                                dateFormat="dd / MM / yyyy"
+                                customInput={<RangeDateButton date={state.from_date} />}
+                                wrapperClassName="!w-auto"
+                                shouldCloseOnSelect
+                                portalId="root-portal"
+                                popperClassName="z-[9999]"
+                            />
+                            <span className="contacts-custom-range__sep">to</span>
+                            <DatePicker
+                                selected={state.to_date}
+                                onChange={(date: Date | null) =>
+                                    setState({ to_date: date, currentPage: 1 })
+                                }
+                                selectsEnd
+                                startDate={state.from_date}
+                                endDate={state.to_date}
+                                minDate={state.from_date || undefined}
+                                dateFormat="dd / MM / yyyy"
+                                customInput={<RangeDateButton date={state.to_date} />}
+                                wrapperClassName="!w-auto"
+                                shouldCloseOnSelect
+                                portalId="root-portal"
+                                popperClassName="z-[9999]"
+                            />
                             <button
                                 type="button"
-                                onClick={() => setState({ search: '', currentPage: 1 })}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                onClick={clearCustomDates}
+                                className="btn-icon-ghost"
+                                aria-label="Clear custom dates"
                             >
                                 <X className="h-4 w-4" />
                             </button>
-                        )}
-                    </div>
-
-                    {/* Telecaller Filter via CustomSelect */}
-                    <div className="flex items-center gap-2 self-start lg:self-auto shrink-0">
-                        <span className="text-xs font-bold text-gray-600 dark:text-gray-300 whitespace-nowrap">
-                            Telecaller:
-                        </span>
-                        <div className="w-48 sm:w-56">
-                            <CustomSelect
-                                options={state.telecallerOptions}
-                                value={state.selectedTelecaller}
-                                onChange={(opt: any) =>
-                                    setState({ selectedTelecaller: opt, currentPage: 1 })
-                                }
-                                isSearchable
-                                isClearable
-                                placeholder="All Telecallers"
-                                loading={state.telecallerLoading}
-                            />
                         </div>
-                    </div>
+                    )}
                 </div>
-
-                {/* Active Filters Row */}
-                {(Boolean(state.selectedTelecaller) || Boolean(state.search)) && (
-                    <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-800">
-                        <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
-                            Active Filters:
-                        </span>
-                        {state.selectedTelecaller && (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
-                                <span>Telecaller: {state.selectedTelecaller.label}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ selectedTelecaller: null, currentPage: 1 })}
-                                    className="hover:text-emerald-900 dark:hover:text-emerald-100 cursor-pointer"
-                                    title="Clear telecaller filter"
-                                >
-                                    <X className="h-3.5 w-3.5" />
-                                </button>
-                            </span>
-                        )}
-                        {state.search && (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 border border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">
-                                <span>Search: &quot;{state.search}&quot;</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ search: '', currentPage: 1 })}
-                                    className="hover:text-gray-900 dark:hover:text-white cursor-pointer"
-                                    title="Clear search"
-                                >
-                                    <X className="h-3.5 w-3.5" />
-                                </button>
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            onClick={handleClearAllFilters}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 ml-auto cursor-pointer transition hover:underline"
-                        >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Clear Filters
-                        </button>
-                    </div>
-                )}
             </div>
 
-            {/* ============================================================== */}
-            {/* 3. CALLBACKS DATATABLE (Mantine DataTable) */}
-            {/* ============================================================== */}
-            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726] overflow-hidden">
+            {/* Table */}
+            <div
+                className={`overview-panel contacts-data-table-wrap ${
+                    state.openRowMenuId ? 'is-menu-open' : ''
+                }`}
+            >
                 <DataTable
-                    highlightOnHover
-                    className="table-hover whitespace-nowrap"
-                    records={state.followupsList}
+                    className="contacts-data-table table-responsive"
+                    records={paginated}
+                    columns={columns as any}
                     fetching={state.isLoading}
-                    minHeight={240}
-                    sortStatus={state.sortStatus}
-                    onSortStatusChange={(status) => setState({ sortStatus: status, currentPage: 1 })}
-                    noRecordsText="No callbacks scheduled for this tab."
-                    columns={columns}
-                    customLoader={
-                        <div className="flex flex-col items-center justify-center gap-2 py-12">
-                            <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#39854a] border-t-transparent" />
-                            <span className="text-xs font-bold text-gray-500">Loading callback records...</span>
-                        </div>
-                    }
-                    emptyState={
-                        <div className="flex flex-col items-center justify-center py-16 text-center text-gray-400">
-                            <CheckCircle2 className="h-10 w-10 text-emerald-500/60 mb-2" />
-                            <p className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                                No callbacks scheduled
-                            </p>
-                            <p className="text-xs text-gray-400 mt-0.5">
-                                All callback commitments have been fulfilled for this filter.
-                            </p>
-                        </div>
-                    }
+                    minHeight={280}
+                    withBorder={false}
+                    highlightOnHover
+                    noRecordsText="No follow-ups match your filters."
+                    onRowClick={(row: any) => openViewDetails((row?.record || row) as FollowUpRecord)}
                 />
 
-                {/* Pagination Footer */}
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        <span>
-                            Showing{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {state.totalRecords === 0 ? 0 : startIndex + 1}
-                            </span>{' '}
-                            to{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {Math.min(startIndex + state.recordsPerPage, state.totalRecords)}
-                            </span>{' '}
-                            of{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">{state.totalRecords}</span>{' '}
-                            callbacks
-                        </span>
-
-                        <div className="flex items-center gap-1.5 ml-2">
-                            <span className="text-[11px] text-gray-400">Rows:</span>
-                            <select
-                                value={state.recordsPerPage}
-                                onChange={(e) =>
-                                    setState({ recordsPerPage: Number(e.target.value), currentPage: 1 })
-                                }
-                                className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-gray-700 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-                            >
-                                <option value={5}>5</option>
-                                <option value={10}>10</option>
-                                <option value={20}>20</option>
-                            </select>
-                        </div>
-                    </div>
-
+                <div className="contacts-data-table-footer">
                     <Pagination
-                        currentPage={state.currentPage}
-                        totalRecords={state.totalRecords}
-                        recordsPerPage={state.recordsPerPage}
-                        onPageChange={(page) => setState({ currentPage: page })}
-                        hasNext={state.currentPage < totalPages}
-                        hasPrevious={state.currentPage > 1}
+                        totalPage={totalFiltered || 1}
+                        pageSize={state.recordsPerPage}
+                        currentPages={state.currentPage}
+                        activeNumber={(page: number) => setState({ currentPage: page })}
+                        infoLabel="follow-ups"
+                        showInfo
+                        leftExtra={
+                            <div className="pagination__rows">
+                                <span className="pagination__rows-label">Rows:</span>
+                                <div className="pagination__rows-select">
+                                    <CustomSelect
+                                        options={[10, 20, 50, 100].map((n) => ({
+                                            value: String(n),
+                                            label: String(n),
+                                        }))}
+                                        value={{
+                                            value: String(state.recordsPerPage),
+                                            label: String(state.recordsPerPage),
+                                        }}
+                                        onChange={(opt) =>
+                                            setState({
+                                                recordsPerPage: Number(opt?.value || 10),
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        isClearable={false}
+                                        isSearchable={false}
+                                        bgColor="#ffffff"
+                                        compact
+                                    />
+                                </div>
+                            </div>
+                        }
                     />
                 </div>
             </div>
 
-            {/* ============================================================== */}
-            {/* 4. MODALS (Portaled for stability & z-index cleanliness) */}
-            {/* ============================================================== */}
+            <AddStudentContactModal
+                open={state.isOpenAddContact}
+                onClose={() => setState({ isOpenAddContact: false })}
+                onSave={() => {
+                    Success('Contact added');
+                    setState({ isOpenAddContact: false });
+                }}
+            />
 
-            {/* Modal 1: Call & Update Modal */}
-            {renderCallUpdateModal({
-                isOpen: state.isOpenCallUpdate,
-                followUp: state.selectedFollowUp,
-                outcome: state.callOutcome,
-                notes: state.callNotes,
-                scheduleCallback: state.scheduleCallback,
-                callbackDate: state.callbackDate,
-                callbackTime: state.callbackTime,
-                referToCounsellor: state.referToCounsellor,
-                isSubmitting: state.isSubmittingUpdate,
-                onOutcomeChange: (val) => setState({ callOutcome: val }),
-                onNotesChange: (val) => setState({ callNotes: val }),
-                onScheduleCallbackChange: (val) => setState({ scheduleCallback: val }),
-                onCallbackDateChange: (val) => setState({ callbackDate: val }),
-                onCallbackTimeChange: (val) => setState({ callbackTime: val }),
-                onReferToCounsellorChange: (val) => setState({ referToCounsellor: val }),
-                onClose: () => setState({ isOpenCallUpdate: false, selectedFollowUp: null }),
-                onSubmit: saveCallUpdateAPI,
-            })}
+            <CallAndUpdateModal
+                open={state.isOpenCallUpdate}
+                onClose={() => setState({ isOpenCallUpdate: false, actionRow: null })}
+                studentName={state.actionRow?.student_name}
+                recordNumber={state.actionRow?.record_number}
+                mobile={state.actionRow?.contact_number}
+                statusBadge={state.actionRow?.outcome || 'New'}
+                institutionShort={state.actionRow?.institution || 'KAHE'}
+                course={state.actionRow?.target_course}
+                city={state.actionRow?.city}
+            />
 
-            {/* Modal 2: Reschedule Callback Modal */}
-            {renderRescheduleModal({
-                isOpen: state.isOpenReschedule,
-                followUp: state.rescheduleFollowUp,
-                newDate: state.newDate,
-                newTime: state.newTime,
-                reason: state.rescheduleReason,
-                isSubmitting: state.isSubmittingReschedule,
-                onDateChange: (val) => setState({ newDate: val }),
-                onTimeChange: (val) => setState({ newTime: val }),
-                onReasonChange: (val) => setState({ rescheduleReason: val }),
-                onClose: () => setState({ isOpenReschedule: false, rescheduleFollowUp: null }),
-                onSubmit: rescheduleFollowUpAPI,
-            })}
+            <ContactDetailSidebar
+                open={state.isOpenViewDetails}
+                onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
+                contact={mapToSidebar(state.actionRow)}
+            />
 
-            {/* Modal 3: Transfer Callback Modal */}
-            {renderTransferModal({
-                isOpen: state.isOpenTransfer,
-                followUp: state.transferFollowUp,
-                transferToStaff: state.transferToStaff,
-                reason: state.transferReason,
-                isSubmitting: state.isSubmittingTransfer,
-                onStaffChange: (val) => setState({ transferToStaff: val }),
-                onReasonChange: (val) => setState({ transferReason: val }),
-                onClose: () => setState({ isOpenTransfer: false, transferFollowUp: null }),
-                onSubmit: transferCallbackAPI,
-            })}
+            {/* Reschedule / Reassign modal */}
+            <Modal
+                open={state.isOpenReschedule}
+                close={() => setState({ isOpenReschedule: false, actionRow: null })}
+                maxWidth="max-w-lg"
+                addHeader={
+                    <div className="py-1">
+                        <div className="section-title !text-[16px]">Reschedule / Reassign Callback Task</div>
+                        <p className="page-subtitle !mt-0.5">
+                            {state.actionRow?.student_name || 'Student'} · Updates active slot without
+                            duplicating tasks
+                        </p>
+                    </div>
+                }
+                renderComponent={() => (
+                    <form onSubmit={submitReschedule} className="space-y-4" noValidate>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label className="field-label">
+                                    New Date <span className="text-red-500">*</span>
+                                </label>
+                                <div className="contacts-custom-range !w-full !justify-between">
+                                    <DatePicker
+                                        selected={state.rescheduleDate}
+                                        onChange={(date: Date | null) => setState({ rescheduleDate: date })}
+                                        dateFormat="dd/MM/yyyy"
+                                        customInput={<RangeDateButton date={state.rescheduleDate} />}
+                                        wrapperClassName="!w-auto"
+                                        shouldCloseOnSelect
+                                        portalId="root-portal"
+                                        popperClassName="z-[9999]"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <TextInput
+                                    title="Preferred Time"
+                                    required
+                                    value={state.rescheduleTime}
+                                    onChange={(v: string) => setState({ rescheduleTime: v })}
+                                    placeholder="04:00 PM"
+                                    bgColor="#ffffff"
+                                />
+                            </div>
+                        </div>
 
-            {/* Modal 4: Complete Callback Modal */}
-            {renderCompleteModal({
-                isOpen: state.isOpenComplete,
-                followUp: state.completeFollowUp,
-                isSubmitting: state.isSubmittingComplete,
-                onClose: () => setState({ isOpenComplete: false, completeFollowUp: null }),
-                onConfirm: completeCallbackAPI,
-            })}
+                        <div>
+                            <label className="field-label">Responsible Staff for Callback Task</label>
+                            <CustomSelect
+                                options={RESCHEDULE_STAFF}
+                                value={
+                                    RESCHEDULE_STAFF.find((o) => o.value === state.rescheduleStaff) ||
+                                    RESCHEDULE_STAFF[0]
+                                }
+                                onChange={(opt) =>
+                                    setState({
+                                        rescheduleStaff: opt
+                                            ? String(opt.value)
+                                            : RESCHEDULE_STAFF[0].value,
+                                    })
+                                }
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#ffffff"
+                            />
+                            <p className="mt-1.5 text-[12px] font-medium text-gray-500">
+                                Reassigns only this callback task while keeping original contact ownership
+                                intact.
+                            </p>
+                        </div>
+
+                        <TextArea
+                            title="Reason / Note (optional)"
+                            value={state.rescheduleNote}
+                            onChange={(v: string) => setState({ rescheduleNote: v })}
+                            placeholder="e.g. Parent available after 4 PM"
+                            rows={3}
+                        />
+
+                        <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
+                            <button
+                                type="button"
+                                className="btn-action-outline !py-2 !text-[13px]"
+                                onClick={() => setState({ isOpenReschedule: false, actionRow: null })}
+                            >
+                                Cancel
+                            </button>
+                            <button type="submit" className="btn-action-solid !py-2 !text-[13px]">
+                                Update Follow-up
+                            </button>
+                        </div>
+                    </form>
+                )}
+            />
         </div>
     );
 };
 
 export default FollowUpsPage;
-
-// =============================================================================
-// MODAL RENDER FUNCTIONS (Modeled after contacts/my_contacts & all_contacts)
-// =============================================================================
-
-// ── Modal 1: Call & Update Modal ─────────────────────────────────────────────
-interface CallUpdateModalProps {
-    isOpen: boolean;
-    followUp: FollowUpRecord | null;
-    outcome: string;
-    notes: string;
-    scheduleCallback: boolean;
-    callbackDate: string;
-    callbackTime: string;
-    referToCounsellor: boolean;
-    isSubmitting: boolean;
-    onOutcomeChange: (val: string) => void;
-    onNotesChange: (val: string) => void;
-    onScheduleCallbackChange: (val: boolean) => void;
-    onCallbackDateChange: (val: string) => void;
-    onCallbackTimeChange: (val: string) => void;
-    onReferToCounsellorChange: (val: boolean) => void;
-    onClose: () => void;
-    onSubmit: (e: React.FormEvent) => void;
-}
-
-const renderCallUpdateModal = ({
-    isOpen,
-    followUp,
-    outcome,
-    notes,
-    scheduleCallback,
-    callbackDate,
-    callbackTime,
-    referToCounsellor,
-    isSubmitting,
-    onOutcomeChange,
-    onNotesChange,
-    onScheduleCallbackChange,
-    onCallbackDateChange,
-    onCallbackTimeChange,
-    onReferToCounsellorChange,
-    onClose,
-    onSubmit,
-}: CallUpdateModalProps) => {
-    if (!isOpen || !followUp) return null;
-
-    const modal = (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-            <div className="relative my-8 w-full max-w-lg rounded-2xl border border-gray-100 bg-white shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
-                {/* Header */}
-                <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-800">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-[#39854a] dark:bg-green-950/40">
-                            <Phone className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                                Call Update: {followUp.student_name}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                                {followUp.contact_number} · {followUp.city} · {followUp.enquiry_id}
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                    >
-                        <X className="h-5 w-5" />
-                    </button>
-                </div>
-
-                {/* Form Body */}
-                <form onSubmit={onSubmit} className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Outcome Pills */}
-                    <div>
-                        <label className="mb-2 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Call Outcome <span className="text-red-500">*</span>
-                        </label>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                            {CALL_OUTCOMES.map((item) => {
-                                const isSelected = outcome === item;
-                                return (
-                                    <button
-                                        key={item}
-                                        type="button"
-                                        onClick={() => onOutcomeChange(item)}
-                                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold transition cursor-pointer ${
-                                            isSelected
-                                                ? 'border-[#39854a] bg-[#39854a] font-bold text-white shadow-sm'
-                                                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-                                        }`}
-                                    >
-                                        {item}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    {/* Next Action Banner */}
-                    <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-xs dark:bg-gray-800/50">
-                        <span className="font-semibold text-gray-700 dark:text-gray-300">Next Action:</span>
-                        <span className="font-bold text-[#39854a]">
-                            {OUTCOME_ACTIONS[outcome] || 'Follow-up as required'}
-                        </span>
-                    </div>
-
-                    {/* Call Notes */}
-                    <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Call Notes / Feedback <span className="text-red-500">*</span>
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={notes}
-                            onChange={(e) => onNotesChange(e.target.value)}
-                            placeholder="Enter call outcome summary, parent requirements, campus visit schedules..."
-                            className="w-full rounded-xl border border-gray-200 p-3 text-xs text-gray-800 placeholder-gray-400 focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:text-sm"
-                        />
-                    </div>
-
-                    {/* Checkbox: Keep Callback Active */}
-                    <div className="space-y-3 rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
-                        <div className="flex items-center justify-between">
-                            <CheckboxInput
-                                checked={scheduleCallback}
-                                onChange={(val) => onScheduleCallbackChange(val)}
-                                label="Keep Callback Active for Further Follow-up"
-                            />
-                            {scheduleCallback && (
-                                <span className="rounded-md bg-green-50 px-2 py-0.5 text-[10px] font-bold text-[#39854a] dark:bg-green-950/40">
-                                    Callback Required
-                                </span>
-                            )}
-                        </div>
-
-                        {scheduleCallback && (
-                            <div className="grid grid-cols-2 gap-3 pt-1">
-                                <div>
-                                    <TextInput
-                                        type="date"
-                                        label="New Callback Date"
-                                        value={callbackDate}
-                                        onChange={(val: any) => onCallbackDateChange(typeof val === 'string' ? val : val?.target?.value ?? '')}
-                                    />
-                                </div>
-                                <div>
-                                    <TextInput
-                                        type="text"
-                                        label="New Callback Time"
-                                        value={callbackTime}
-                                        onChange={(val: any) => onCallbackTimeChange(typeof val === 'string' ? val : val?.target?.value ?? '')}
-                                        placeholder="11:00 AM"
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Checkbox: Refer to Senior Academic Counsellor */}
-                    <div className="rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
-                        <CheckboxInput
-                            checked={referToCounsellor}
-                            onChange={(val) => onReferToCounsellorChange(val)}
-                            label="Refer to Senior Academic Counsellor"
-                        />
-                    </div>
-
-                    {/* Footer Buttons */}
-                    <div className="flex items-center justify-end gap-3 rounded-b-2xl border-t border-gray-100 bg-gray-50/50 p-4 dark:border-gray-800 dark:bg-[#121e32]/50">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="btn-action-solid flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
-                        >
-                            <Send className="h-3.5 w-3.5" />
-                            <span>{isSubmitting ? 'Saving...' : 'Save & Update'}</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-
-    return typeof window !== 'undefined'
-        ? ReactDOM.createPortal(modal, document.getElementById('modal-portal') || document.body)
-        : null;
-};
-
-// ── Modal 2: Reschedule Callback Modal ────────────────────────────────────────
-interface RescheduleModalProps {
-    isOpen: boolean;
-    followUp: FollowUpRecord | null;
-    newDate: string;
-    newTime: string;
-    reason: string;
-    isSubmitting: boolean;
-    onDateChange: (val: string) => void;
-    onTimeChange: (val: string) => void;
-    onReasonChange: (val: string) => void;
-    onClose: () => void;
-    onSubmit: (e: React.FormEvent) => void;
-}
-
-const renderRescheduleModal = ({
-    isOpen,
-    followUp,
-    newDate,
-    newTime,
-    reason,
-    isSubmitting,
-    onDateChange,
-    onTimeChange,
-    onReasonChange,
-    onClose,
-    onSubmit,
-}: RescheduleModalProps) => {
-    if (!isOpen || !followUp) return null;
-
-    const modal = (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-            <div className="relative my-8 w-full max-w-lg rounded-2xl border border-gray-100 bg-white shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
-                {/* Header */}
-                <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-800">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-[#39854a] dark:bg-green-950/40">
-                            <CalendarClock className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                                Reschedule Callback: {followUp.student_name}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                                Current: {followUp.scheduled_date_time}
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                    >
-                        <X className="h-5 w-5" />
-                    </button>
-                </div>
-
-                {/* Form Body */}
-                <form onSubmit={onSubmit} className="space-y-4 p-5">
-                    <div className="grid grid-cols-2 gap-3">
-                        <TextInput
-                            type="date"
-                            label="New Date"
-                            required
-                            value={newDate}
-                            onChange={(val: any) => onDateChange(typeof val === 'string' ? val : val?.target?.value ?? '')}
-                        />
-                        <TextInput
-                            type="text"
-                            label="New Time"
-                            required
-                            value={newTime}
-                            onChange={(val: any) => onTimeChange(typeof val === 'string' ? val : val?.target?.value ?? '')}
-                            placeholder="11:30 AM"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Reason for Rescheduling
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={reason}
-                            onChange={(e) => onReasonChange(e.target.value)}
-                            placeholder="e.g. Student requested callback after 12th board exams."
-                            className="w-full rounded-xl border border-gray-200 p-3 text-xs text-gray-800 placeholder-gray-400 focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:text-sm"
-                        />
-                    </div>
-
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="btn-action-solid flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
-                        >
-                            <CalendarClock className="h-4 w-4" />
-                            <span>{isSubmitting ? 'Rescheduling...' : 'Confirm Reschedule'}</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-
-    return typeof window !== 'undefined'
-        ? ReactDOM.createPortal(modal, document.getElementById('modal-portal') || document.body)
-        : null;
-};
-
-// ── Modal 3: Transfer Callback Modal ─────────────────────────────────────────
-interface TransferModalProps {
-    isOpen: boolean;
-    followUp: FollowUpRecord | null;
-    transferToStaff: string;
-    reason: string;
-    isSubmitting: boolean;
-    onStaffChange: (val: string) => void;
-    onReasonChange: (val: string) => void;
-    onClose: () => void;
-    onSubmit: (e: React.FormEvent) => void;
-}
-
-const renderTransferModal = ({
-    isOpen,
-    followUp,
-    transferToStaff,
-    reason,
-    isSubmitting,
-    onStaffChange,
-    onReasonChange,
-    onClose,
-    onSubmit,
-}: TransferModalProps) => {
-    if (!isOpen || !followUp) return null;
-
-    const currentStaffOption =
-        TRANSFER_STAFF_OPTIONS.find((o) => o.value === transferToStaff) || {
-            value: transferToStaff,
-            label: transferToStaff,
-        };
-
-    const modal = (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-            <div className="relative my-8 w-full max-w-lg rounded-2xl border border-gray-100 bg-white shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
-                {/* Header */}
-                <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-800">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40">
-                            <Share2 className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                                Transfer Lead: {followUp.student_name}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                                Current Assigned: {followUp.assigned_telecaller}
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                    >
-                        <X className="h-5 w-5" />
-                    </button>
-                </div>
-
-                {/* Form Body */}
-                <form onSubmit={onSubmit} className="space-y-4 p-5">
-                    <div>
-                        <label className="mb-1 block text-xs font-bold text-gray-700 dark:text-gray-300">
-                            Transfer To Staff / Counsellor <span className="text-red-500">*</span>
-                        </label>
-                        <CustomSelect
-                            options={TRANSFER_STAFF_OPTIONS}
-                            value={currentStaffOption}
-                            onChange={(opt: any) => onStaffChange(opt?.value || '')}
-                            placeholder="Select active staff / counsellor"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Reason for Transfer
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={reason}
-                            onChange={(e) => onReasonChange(e.target.value)}
-                            placeholder="e.g. Candidate requested on-campus lab tour and scholarship waiver counselling."
-                            className="w-full rounded-xl border border-gray-200 p-3 text-xs text-gray-800 placeholder-gray-400 focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:text-sm"
-                        />
-                    </div>
-
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
-                        >
-                            {isSubmitting ? 'Transferring...' : 'Confirm Transfer'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-
-    return typeof window !== 'undefined'
-        ? ReactDOM.createPortal(modal, document.getElementById('modal-portal') || document.body)
-        : null;
-};
-
-// ── Modal 4: Complete Confirmation Modal ─────────────────────────────────────
-interface CompleteModalProps {
-    isOpen: boolean;
-    followUp: FollowUpRecord | null;
-    isSubmitting: boolean;
-    onClose: () => void;
-    onConfirm: () => void;
-}
-
-const renderCompleteModal = ({
-    isOpen,
-    followUp,
-    isSubmitting,
-    onClose,
-    onConfirm,
-}: CompleteModalProps) => {
-    if (!isOpen || !followUp) return null;
-
-    const modal = (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-            <div className="relative my-8 w-full max-w-md rounded-2xl border border-gray-100 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40">
-                        <CheckCircle2 className="h-6 w-6" />
-                    </div>
-                    <div>
-                        <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                            Mark Callback Completed
-                        </h3>
-                        <p className="text-xs text-gray-400">
-                            Confirm fulfillment of scheduled follow-up
-                        </p>
-                    </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-200 mb-4 leading-relaxed">
-                    Are you sure you want to mark the scheduled callback for{' '}
-                    <span className="font-bold text-gray-900 dark:text-white">
-                        {followUp.student_name}
-                    </span>{' '}
-                    ({followUp.enquiry_id}) as fulfilled and completed?
-                </p>
-
-                <div className="rounded-xl border border-gray-100 bg-gray-50/80 p-3 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-300 mb-5">
-                    <div className="font-medium">Scheduled: {followUp.scheduled_date_time}</div>
-                    <div className="mt-1 text-gray-500">Notes: {followUp.last_call_notes}</div>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 cursor-pointer"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={onConfirm}
-                        className="btn-action-solid flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
-                    >
-                        <Check className="h-3.5 w-3.5" />
-                        <span>{isSubmitting ? 'Completing...' : 'Yes, Mark Completed'}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-
-    return typeof window !== 'undefined'
-        ? ReactDOM.createPortal(modal, document.getElementById('modal-portal') || document.body)
-        : null;
-};
