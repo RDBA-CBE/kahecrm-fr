@@ -2211,6 +2211,12 @@ table thead tr th,
     @apply text-primary text-sm;
 }
 
+.email-data-table table thead tr th,
+.email-data-table .mantine-datatable-header th {
+    font-size: 0.875rem !important; /* 14px */
+    font-weight: 600 !important;
+}
+
 .dark .contacts-data-table,
 .dark .contacts-data-table .mantine-datatable,
 .dark .contacts-data-table .mantine-ScrollArea-root,
