@@ -97,7 +97,7 @@ const Sidebar = () => {
         if (window.innerWidth < 1024 && themeConfig.sidebar) {
             dispatch(toggleSidebar());
         }
-        if (router.pathname.startsWith('/masters') || router.pathname.startsWith('/crm_users') || router.pathname === '/reports' || router.pathname === '/notifications') {
+        if (router.pathname.startsWith('/masters') || router.pathname.startsWith('/crm_users') || router.pathname === '/reports' || router.pathname === '/activity_log' || router.pathname === '/notifications') {
             setOpenMenus((prev) => ({ ...prev, management: true }));
         } else if (
             router.pathname.startsWith('/contacts') ||
@@ -544,7 +544,7 @@ const Sidebar = () => {
                                                 <NavItem href="/reports" label={t('Reports & Analytics')} icon={<IconOpenBook />} />
                                                 <NavItem href="/masters" label={t('Masters')} icon={<IconSettings />} match="/masters" />
                                                 <NavItem href="/crm_users" label={t('Users')} icon={<IconMenuUsers />} />
-                                                <NavItem href="/notifications" label={t('Activity & Audit Log')} icon={<IconClipboardText />} />
+                                                <NavItem href="/activity_log" label={t('Activity & Audit Log')} icon={<IconClipboardText />} />
                                             </ul>
                                         </AnimateHeight>
                                     </li>
