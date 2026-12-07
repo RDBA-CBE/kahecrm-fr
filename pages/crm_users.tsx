@@ -10,10 +10,8 @@ import {
     MoreHorizontal,
     Plus,
     Power,
-    PowerOff,
     Search,
     ShieldCheck,
-    Trash2,
     Users,
     X,
 } from 'lucide-react';
@@ -326,18 +324,6 @@ const CRMUsersPage = () => {
         } catch (error) {
             console.error('handleToggleStatus error:', error);
             Failure('Failed to update status.');
-        }
-    };
-
-    const handleDeleteStaff = async (id: string) => {
-        try {
-            await Models.user.deleteUser(id).catch(() => null);
-            const updated = (state.staffList as StaffMember[]).filter((s) => s.id !== id);
-            setState({ staffList: updated, openMenuId: null });
-            Success('Staff account removed.');
-        } catch (error) {
-            console.error('handleDeleteStaff error:', error);
-            Failure('Failed to delete staff member.');
         }
     };
 
@@ -709,33 +695,19 @@ const CRMUsersPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => handleToggleStatus(row.id, row.status)}
-                                    className="btn-menu-item"
+                                    className={`btn-menu-item ${
+                                        row.status === 'Active' ? '!text-[#dc2626]' : '!text-[#246b45]'
+                                    }`}
                                 >
-                                    {row.status === 'Active' ? <PowerOff /> : <Power />}
-                                    <span>
-                                        {row.status === 'Active' ? 'Mark Inactive' : 'Mark Active'}
-                                    </span>
+                                    <Power
+                                        className={
+                                            row.status === 'Active'
+                                                ? '!text-[#dc2626]'
+                                                : '!text-[#246b45]'
+                                        }
+                                    />
+                                    <span>{row.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setState({ viewingStaff: row, openMenuId: null });
-                                    }}
-                                    className="btn-menu-item"
-                                >
-                                    <ShieldCheck />
-                                    <span>Manage Permissions</span>
-                                </button>
-                                {!row.isCurrentUser && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDeleteStaff(row.id)}
-                                        className="btn-menu-item text-[#dc2626]"
-                                    >
-                                        <Trash2 />
-                                        <span>Delete User</span>
-                                    </button>
-                                )}
                             </div>
                         )}
                     </div>
@@ -935,10 +907,6 @@ const CRMUsersPage = () => {
                             noRecordsText="No staff users found matching criteria."
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
-                            totalRecords={totalRecords}
-                            recordsPerPage={state.recordsPerPage}
-                            page={state.currentPage}
-                            onPageChange={(page) => setState({ currentPage: page })}
                         />
 
                         <div className="contacts-data-table-footer">

@@ -1312,7 +1312,7 @@ const CounsellorQueuePage = () => {
                                         <button
                                             type="button"
                                             className="btn-sm-outline"
-                                            onClick={() => openUpdateStage(findOrBuildItemFromAppointment(appt))}
+                                            onClick={() => openViewDetails(findOrBuildItemFromAppointment(appt))}
                                         >
                                             <span>Update Status</span>
                                         </button>
