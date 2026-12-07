@@ -295,10 +295,12 @@ body {
    ========================================================================== */
 .body-text {
     @apply text-[14px] leading-5;
+    font-weight: 500
 }
 
 .body-sub-text {
     @apply text-[13px] leading-4;
+    font-weight: 500
 }
 
 /* Section headings (Contacts Overview, Daily Operations, Team Performance, …) */
@@ -484,7 +486,7 @@ body {
 /* Shared action buttons — brand green #246B45, Inter, fixed 14px */
 .btn-action-outline,
 .btn-action-solid {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 font-inter !text-sm !leading-5 !font-semibold shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] transition-all duration-200 ease-in-out cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 font-inter !text-sm !leading-5 !font-medium shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] transition-all duration-200 ease-in-out cursor-pointer;
 }
 
 .btn-action-outline span,
@@ -494,7 +496,7 @@ body {
     font-family: inherit;
     font-size: inherit !important;
     line-height: inherit;
-    @apply !font-semibold;
+    @apply !font-medium;
 }
 
 .btn-action-outline svg,
@@ -544,7 +546,7 @@ body {
 
 /* Compact outline — table row actions (View Details, secondary CTAs) */
 .btn-sm-outline {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-2.5 py-1.5 font-inter body-sub-text font-semibold text-primary transition-colors duration-150 ease-in-out cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-2.5 py-2 font-inter body-sub-text font-semibold text-primary transition-colors duration-150 ease-in-out cursor-pointer;
 }
 
 .btn-sm-outline svg {
@@ -1093,6 +1095,10 @@ body {
 
 .btn-modal-solid:hover {
     @apply bg-[#1d5637] border-[#1d5637];
+}
+
+.btn-modal-solid:disabled {
+    @apply opacity-60 cursor-not-allowed;
 }
 
 /* Soft mint green button — WhatsApp Chat style */
@@ -1970,4 +1976,263 @@ body.modal-scroll-lock {
 
 .modal-drawer-backdrop {
     @apply fixed inset-0 z-[70] !m-0 flex justify-end bg-black/40;
+}
+
+/* ==========================================================================
+   Reusable Split Inbox / Chat & Snapshot Workspace (WhatsApp / Messaging)
+   ========================================================================== */
+.crm-page {
+    @apply min-h-screen p-4 sm:p-6 bg-[#f7faf8];
+}
+
+.dark .crm-page {
+    @apply bg-[#060818];
+}
+
+.split-chat-shell {
+    @apply flex flex-col lg:flex-row rounded-lg border border-[#e5e7eb] bg-white overflow-hidden shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] min-h-[calc(100vh_-_13.5rem)] lg:h-[calc(100vh_-_12.5rem)];
+}
+
+.dark .split-chat-shell {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.split-chat-sidebar {
+    @apply w-full lg:w-[300px] xl:w-[320px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5e7eb] bg-white min-h-0;
+}
+
+.dark .split-chat-sidebar {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.split-chat-sidebar__filters {
+    @apply p-3 border-b border-[#e5e7eb] space-y-2.5;
+}
+
+.dark .split-chat-sidebar__filters {
+    @apply border-[#1f2937];
+}
+
+.split-chat-period-tabs {
+    @apply flex items-center gap-3 overflow-x-auto pt-1 border-b border-[#f3f4f6];
+}
+
+.dark .split-chat-period-tabs {
+    @apply border-[#1f2937];
+}
+
+.split-chat-period-tab {
+    @apply relative pb-2 border-0 bg-transparent whitespace-nowrap font-inter body-sub-text font-medium text-secondary cursor-pointer transition-colors duration-150;
+}
+
+.split-chat-period-tab:hover {
+    @apply text-primary;
+}
+
+.split-chat-period-tab.is-active {
+    @apply font-semibold text-primary;
+}
+
+.split-chat-period-tab.is-active::after {
+    content: '';
+    @apply absolute inset-x-0 bottom-0 h-[2px] bg-[#246b45];
+}
+
+.dark .split-chat-period-tab {
+    @apply text-muted;
+}
+
+.dark .split-chat-period-tab.is-active {
+    @apply text-white;
+}
+
+.split-chat-item {
+    @apply flex w-full items-start gap-2.5 px-3.5 py-3 text-left border-b border-[#f3f4f6] bg-white transition-colors duration-150 cursor-pointer;
+}
+
+.split-chat-item:hover {
+    @apply bg-[#f7faf8];
+}
+
+.split-chat-item.is-active {
+    @apply bg-[#eaf5ed]/70;
+}
+
+.dark .split-chat-item {
+    @apply border-b-[#1f2937] bg-[#0e1726];
+}
+
+.dark .split-chat-item:hover {
+    @apply bg-[#121e32];
+}
+
+.dark .split-chat-item.is-active {
+    @apply bg-[#14281c];
+}
+
+.split-chat-unread-badge {
+    @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded bg-[#246b45] text-[11px] leading-none font-bold text-white shrink-0;
+}
+
+.split-chat-thread {
+    @apply flex-1 min-w-0 flex flex-col bg-[#f8faf9] min-h-0;
+}
+
+.dark .split-chat-thread {
+    @apply bg-[#0b1220];
+}
+
+.split-chat-thread__header {
+    @apply flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between px-4 py-3 bg-white border-b border-[#e5e7eb];
+}
+
+.dark .split-chat-thread__header {
+    @apply bg-[#0e1726] border-b-[#1f2937];
+}
+
+.split-chat-thread__body {
+    @apply flex-1 overflow-y-auto p-4 sm:p-5 space-y-4;
+}
+
+.split-chat-bubble {
+    @apply rounded-lg border px-4 py-3 max-w-[85%] sm:max-w-[78%] shadow-[0_1px_2px_rgba(0,0,0,0.03)];
+}
+
+.split-chat-bubble--outgoing {
+    @apply border-[#c2d6cd] bg-[#eaf5ed];
+}
+
+.split-chat-bubble--incoming {
+    @apply border-[#e5e7eb] bg-white;
+}
+
+.dark .split-chat-bubble--outgoing {
+    @apply border-[#2c4a39] bg-[#14281c];
+}
+
+.dark .split-chat-bubble--incoming {
+    @apply border-[#1f2937] bg-[#121e32];
+}
+
+.split-chat-attachment {
+    @apply flex items-center gap-2 rounded-md border border-[#d1e5d8] bg-white px-3 py-2 mb-2.5 body-sub-text font-medium text-primary;
+}
+
+.dark .split-chat-attachment {
+    @apply border-[#2c4a39] bg-[#0e1726] text-[#e5e7eb];
+}
+
+.split-chat-composer {
+    @apply relative px-4 py-3 bg-white border-t border-[#e5e7eb] flex flex-wrap sm:flex-nowrap items-center gap-2;
+}
+
+.dark .split-chat-composer {
+    @apply bg-[#0e1726] border-t-[#1f2937];
+}
+
+.split-chat-snapshot {
+    @apply w-full lg:w-[290px] xl:w-[310px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#e5e7eb] bg-white flex flex-col min-h-0;
+}
+
+.dark .split-chat-snapshot {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.split-chat-snapshot__section {
+    @apply py-3.5 border-b border-[#f3f4f6] space-y-1;
+}
+
+.split-chat-snapshot__section:last-child {
+    @apply border-b-0;
+}
+
+.dark .split-chat-snapshot__section {
+    @apply border-b-[#1f2937];
+}
+
+.split-chat-snapshot__heading {
+    @apply text-[11px] leading-4 font-bold uppercase tracking-wider text-muted mb-1.5;
+}
+
+.split-chat-search {
+    @apply relative flex items-center;
+}
+
+.split-chat-search__icon {
+    @apply absolute left-3 w-4 h-4 text-muted pointer-events-none;
+}
+
+.split-chat-search__input {
+    @apply w-full rounded-md border border-[#e5e7eb] bg-white pl-9 pr-3 py-1.5 body-sub-text text-primary placeholder:text-[#9ca3af] focus:outline-none focus:border-[#246b45];
+}
+
+.dark .split-chat-search__input {
+    @apply border-[#374151] bg-[#121e32] text-white;
+}
+
+.split-chat-composer__input {
+    @apply flex-1 min-w-[160px] rounded-md border border-[#e5e7eb] bg-white px-3 py-2 body-text text-primary placeholder:text-[#9ca3af] focus:outline-none focus:border-[#246b45];
+}
+
+.dark .split-chat-composer__input {
+    @apply border-[#374151] bg-[#121e32] text-white;
+}
+
+.badge-stage-warning--compact {
+    @apply px-2 py-0.5 body-sub-text;
+}
+
+.contacts-category-tab--compact {
+    @apply py-1 px-2.5 body-sub-text;
+}
+
+.split-chat-template-item {
+    @apply flex-col items-start gap-0.5 border-b border-[#f3f4f6];
+}
+
+.split-chat-template-item:last-child {
+    @apply border-b-0;
+}
+
+.dark .split-chat-template-item {
+    @apply border-b-[#1f2937];
+}
+
+/* ==========================================================================
+   Chat / WhatsApp Separate Typography Classes
+   ========================================================================== */
+.chat-heading {
+    @apply text-sm leading-5 font-bold text-primary;
+}
+
+.chat-title {
+    @apply font-bold body-text text-primary;
+}
+
+.chat-body {
+    @apply text-secondary body-text;
+}
+
+.chat-message-text {
+    @apply text-primary body-text;
+}
+
+.chat-sub-text {
+    @apply text-secondary body-sub-text;
+}
+
+.chat-meta {
+    @apply text-muted body-sub-text;
+}
+
+.chat-label {
+    @apply text-[11px] leading-4 font-bold uppercase tracking-wider text-muted mb-1.5;
+}
+
+.chat-strong {
+    @apply font-bold text-primary;
+}
+
+.chat-accent {
+    @apply font-semibold body-sub-text text-green;
 }

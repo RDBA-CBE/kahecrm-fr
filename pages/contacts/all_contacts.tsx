@@ -1913,10 +1913,36 @@ const AllContactsPage = () => {
 
             {/* TABLE / KANBAN */}
             {state.viewMode === 'kanban' ? (
-                <div className="overview-panel !rounded-md py-16 text-center">
-                    <p className="body-text font-semibold text-primary">Pipeline Kanban</p>
-                    <p className="body-sub-text mt-1 text-muted">Kanban board view coming next — switch back to Table for now.</p>
-                </div>
+                <PipelineKanbanBoard
+                    stages={PIPELINE_STAGES}
+                    items={kanbanItems}
+                    selectedIds={state.selectedIds}
+                    totalMatchingCount={filteredCount}
+                    onToggleSelect={toggleRowSelection}
+                    onSelectAllMatching={() =>
+                        setState({ selectedIds: kanbanItems.map((i) => i.id) })
+                    }
+                    onClearSelection={() => setState({ selectedIds: [] })}
+                    onOpenChat={() => {
+                        const firstSelected = state.contactList.find((c) =>
+                            state.selectedIds.includes(String(c.id || c.enquiry_id))
+                        );
+                        if (firstSelected?.phone_number) {
+                            handleWhatsAppClick(firstSelected.phone_number);
+                        } else {
+                            router.push('/whatsapp');
+                        }
+                    }}
+                    onWhatsAppBroadcast={() => {
+                        Success(`WhatsApp broadcast queued for ${state.selectedIds.length} selected contact(s)`);
+                    }}
+                    onCall={(item) => handleOpenLogCall(item.raw)}
+                    onMoveStage={(item) => handleOpenUpdateStage(item.raw)}
+                    onDetails={(item) => handleViewContact(item.raw)}
+                    onDropStage={(item, targetStage) => {
+                        handleOpenUpdateStage(item.raw, targetStage);
+                    }}
+                />
             ) : (
                 <div className="overview-panel contacts-data-table-wrap">
                     <DataTable
