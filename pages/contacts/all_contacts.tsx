@@ -2009,6 +2009,7 @@ const AllContactsPage = () => {
             <AddStudentContactModal
                 open={state.isOpenAddContact}
                 onClose={() => setState({ isOpenAddContact: false })}
+                mode="admin"
             />
 
             <CallAndUpdateModal
@@ -2033,6 +2034,7 @@ const AllContactsPage = () => {
                 open={state.isOpenViewDetails}
                 onClose={handleCloseViewContact}
                 contact={mapContactToSidebar(state.actionContact)}
+                mode="admin"
             />
 
             <UpdateAdmissionStageModal
@@ -2045,6 +2047,7 @@ const AllContactsPage = () => {
                 institutionShort={state.actionContact?.institution || 'KAHE'}
                 currentStage={String(state.actionContact?.status || 'New')}
                 initialTargetStage={state.targetStageForModal}
+                mode="admin"
                 onConfirm={({ stage }) => {
                     const nextLabel = String(stage.label || '');
                     const targetId = String(state.actionContact?.id || state.actionContact?.enquiry_id || '');

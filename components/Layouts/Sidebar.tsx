@@ -413,9 +413,9 @@ const Sidebar = () => {
                 <div className="h-full bg-white font-inter dark:bg-black">
                     <div className="flex items-center justify-between gap-2 px-4 py-3">
                         <Link href="/" className="main-logo flex min-w-0 shrink items-center gap-2.5">
-                            <img className="h-10 w-10 flex-none rounded-full object-contain" src="/assets/images/kahe-logo.png" alt="Karpagam" />
+                            <img className="h-10 w-10 flex-none object-contain" src="/assets/images/kahe-logo.webp" alt="Karpagam" />
                             <div className="min-w-0 leading-tight">
-                                <div className="truncate font-inter text-sm font-medium !text-[#111827] dark:text-white">Karpagam Institutions</div>
+                                <div className="truncate font-inter text-sm font-semibold text-primary dark:text-white">Karpagam Institutions</div>
                                 <div className="truncate font-inter text-xs font-medium !text-[#6B7280]">Admission CRM</div>
                             </div>
                         </Link>
@@ -480,7 +480,7 @@ const Sidebar = () => {
                                         <SectionHeader id="my_work" label={t('My Work')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/contacts/my_contacts" label={t('My Contacts')} icon={<IconUsers />} />
+                                                <NavItem href="/telecaller/contacts" label={t('My Contacts')} icon={<IconUsers />} />
                                                 <NavItem href="/telecaller/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={4} />
                                             </ul>
                                         </AnimateHeight>
@@ -490,13 +490,13 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} badge={2} />
-                                                <NavItem href="/email" label={t('Email')} icon={<IconMail />} />
+                                                <NavItem href="/telecaller/chat" label={t('WhatsApp')} icon={<IconMessage />} badge={2} />
+                                                <NavItem href="/telecaller/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
                                     </li>
 
-                                    <NavItem href="/reports" label={t('My Reports')} icon={<IconOpenBook />} />
+                                    <NavItem href="/telecaller/reports" label={t('My Reports')} icon={<IconOpenBook />} />
 
                                     {effectiveRole === 'admin' && (
                                         <li className="nav-item mt-4 border-t border-gray-200 pt-4 dark:border-gray-700">

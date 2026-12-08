@@ -898,6 +898,10 @@ body {
     .contacts-filters__row--4 {
         @apply grid-cols-4;
     }
+
+    .contacts-filters__row--3 {
+        @apply grid-cols-3;
+    }
 }
 
 /* Period pills inside contacts filters */

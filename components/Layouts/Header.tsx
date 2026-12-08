@@ -161,7 +161,7 @@ const Header = () => {
                             <Menu className="h-5 w-5" />
                         </button>
                         <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <img className="inline w-8 ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.png" alt="logo" style={{
+                            <img className="inline w-8 ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.webp" alt="logo" style={{
                                 height: "40px", width: "150px"
                             }} />
                         </Link>

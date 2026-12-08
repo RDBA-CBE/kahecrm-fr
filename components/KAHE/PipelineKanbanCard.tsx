@@ -20,6 +20,7 @@ export interface PipelineKanbanCardItem {
 export interface PipelineKanbanCardProps {
     item: PipelineKanbanCardItem;
     selected?: boolean;
+    selectable?: boolean;
     onToggleSelect?: (id: string) => void;
     onCall?: (item: PipelineKanbanCardItem) => void;
     onMoveStage?: (item: PipelineKanbanCardItem) => void;
@@ -37,6 +38,7 @@ const FOLLOWUP_BADGE_STYLE: Record<'Due Today' | 'Overdue' | 'Scheduled', string
 const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
     item,
     selected = false,
+    selectable = true,
     onToggleSelect,
     onCall,
     onMoveStage,
@@ -45,13 +47,14 @@ const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
     onDragStart,
 }) => {
     const isUnassigned = !item.assigned_to || item.assigned_to.toLowerCase() === 'unassigned';
+    const isSelected = selectable && selected;
 
     return (
         <div
             draggable={draggable}
             onDragStart={(e) => onDragStart?.(e, item)}
             className={`rounded-lg border p-3.5 shadow-sm transition ${
-                selected
+                isSelected
                     ? 'border-[#246B45]/75 bg-[#f8fbf9] dark:border-[#246B45] dark:bg-[#112419]'
                     : 'border-gray-200 bg-white hover:border-gray-300 dark:border-gray-700 dark:bg-[#0e1726]'
             } ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
@@ -66,21 +69,23 @@ const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
                         Record No. {item.record_number} · {item.city}
                     </div>
                 </div>
-                <button
-                    type="button"
-                    aria-label={`Select ${item.student_name}`}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleSelect?.(item.id);
-                    }}
-                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
-                        selected
-                            ? 'border-[#246B45] bg-[#246B45] text-white'
-                            : 'border-gray-300 bg-white hover:border-[#246B45] dark:border-gray-600 dark:bg-gray-800'
-                    }`}
-                >
-                    {selected && <Check className="h-3 w-3 stroke-[3]" />}
-                </button>
+                {selectable && (
+                    <button
+                        type="button"
+                        aria-label={`Select ${item.student_name}`}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleSelect?.(item.id);
+                        }}
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                            isSelected
+                                ? 'border-[#246B45] bg-[#246B45] text-white'
+                                : 'border-gray-300 bg-white hover:border-[#246B45] dark:border-gray-600 dark:bg-gray-800'
+                        }`}
+                    >
+                        {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                    </button>
+                )}
             </div>
 
             {/* Course & Institution */}

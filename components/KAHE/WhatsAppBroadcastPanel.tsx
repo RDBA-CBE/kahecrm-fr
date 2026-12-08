@@ -868,6 +868,46 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         },
     ];
 
+    const recipientPreviewColumns: DataTableColumn<AudienceStudentOption>[] = [
+        {
+            accessor: 'studentName',
+            title: 'Student Name',
+            width: 190,
+            render: (row) => <span className="chat-title">{row.studentName}</span>,
+        },
+        {
+            accessor: 'mobile',
+            title: 'Mobile Number',
+            width: 145,
+            render: (row) => <span className="chat-sub-text text-primary">{row.mobile}</span>,
+        },
+        {
+            accessor: 'city',
+            title: 'City',
+            width: 120,
+            render: (row) => <span className="chat-sub-text">{row.city}</span>,
+        },
+        {
+            accessor: 'course',
+            title: 'Course',
+            width: 250,
+            render: (row) => (
+                <span className="chat-sub-text">
+                    {row.course === 'Course not collected' ? 'Not collected' : row.course}
+                </span>
+            ),
+        },
+        {
+            accessor: 'recordNumber',
+            title: 'Record Number',
+            textAlignment: 'right',
+            width: 180,
+            render: (row) => (
+                <span className="text-primary font-semibold">Record No. {row.recordNumber}</span>
+            ),
+        },
+    ];
+
     const statusBadgeClass = (status: WhatsAppBroadcastItem['status']) => {
         if (status.startsWith('Sent')) return 'badge-soft-green';
         if (status.startsWith('Scheduled')) return 'badge-stage-warning badge-stage-warning--compact';
@@ -1593,39 +1633,15 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             {/* Recipients Compact Preview Table */}
                             <div className="summary-table-box">
                                 <div className="max-h-60 overflow-y-auto">
-                                    <table className="w-full text-left border-collapse">
-                                        <thead>
-                                            <tr className="bg-[#f9fafb] border-b border-[#e5e7eb] dark:bg-[#121e32] dark:border-[#374151]">
-                                                <th className="px-4 py-2.5">Student Name</th>
-                                                <th className="px-4 py-2.5">Mobile Number</th>
-                                                <th className="px-4 py-2.5">City</th>
-                                                <th className="px-4 py-2.5">Course</th>
-                                                <th className="px-4 py-2.5 text-right">Record Number</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {selectedContacts.slice(0, 12).map((row) => (
-                                                <tr
-                                                    key={row.id}
-                                                    className="border-b border-[#f3f4f6] last:border-b-0 dark:border-[#1f2937]"
-                                                >
-                                                    <td className="px-4 py-2.5 chat-title">{row.studentName}</td>
-                                                    <td className="px-4 py-2.5 chat-sub-text text-primary">
-                                                        {row.mobile}
-                                                    </td>
-                                                    <td className="px-4 py-2.5 chat-sub-text">{row.city}</td>
-                                                    <td className="px-4 py-2.5 chat-sub-text">
-                                                        {row.course === 'Course not collected'
-                                                            ? 'Not collected'
-                                                            : row.course}
-                                                    </td>
-                                                    <td className="px-4 py-2.5 text-right chat-title">
-                                                        Record No. {row.recordNumber}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                    <DataTable
+                                        className="contacts-data-table table-responsive"
+                                        records={selectedContacts.slice(0, 12)}
+                                        columns={recipientPreviewColumns}
+                                        minHeight={120}
+                                        withBorder={false}
+                                        highlightOnHover
+                                        noRecordsText="No selected recipients to preview."
+                                    />
                                 </div>
                             </div>
 

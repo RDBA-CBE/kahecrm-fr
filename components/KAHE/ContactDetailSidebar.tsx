@@ -89,6 +89,8 @@ export interface ContactDetailSidebarProps {
     onClose: () => void;
     contact?: ContactDetailData | null;
     initialTab?: ContactDetailTab;
+    /** Admin keeps assignment/verify tools; telecaller sees simplified actions + counselling. */
+    mode?: 'admin' | 'telecaller';
 }
 
 const GENDER_OPTIONS: Option[] = [
@@ -400,9 +402,39 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     onClose,
     contact,
     initialTab = 'overview',
+    mode = 'admin',
 }) => {
+    const isTelecaller = mode === 'telecaller';
     // Merge so sample record fields always show when partial contact is passed
-    const data: ContactDetailData = { ...defaultContact, ...(contact || {}) };
+    const data: ContactDetailData = {
+        ...defaultContact,
+        ...(isTelecaller
+            ? {
+                  owner: 'Priya Nair',
+                  nextAction: 'Share KCE CSE scholarship slab & hostel brochure',
+              }
+            : {}),
+        ...(contact || {}),
+    };
+    const visibleTabs = isTelecaller
+        ? ([
+              { id: 'overview', label: 'Overview' },
+              { id: 'timeline', label: 'Activity Timeline', count: 2 },
+              { id: 'calls', label: 'Calls & Follow-ups', count: 2 },
+              { id: 'counselling', label: 'Counselling' },
+              { id: 'whatsapp', label: 'WhatsApp', count: 0 },
+              { id: 'emails', label: 'Emails', count: 0 },
+          ] as const)
+        : TABS;
+    const statusKey = String(data.statusBadge || '').toLowerCase();
+    const statusBadgeClass =
+        statusKey === 'interested'
+            ? 'badge-soft-green'
+            : statusKey === 'contacted'
+              ? 'bg-[#ede9fe] text-[#6d28d9]'
+              : statusKey === 'new'
+                ? 'bg-gray-100 text-secondary'
+                : 'badge-stage-warning';
     const [activeTab, setActiveTab] = useState<ContactDetailTab>(initialTab);
     const [editPersonal, setEditPersonal] = useState(false);
     const [editAcademic, setEditAcademic] = useState(false);
@@ -528,8 +560,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         <div className="min-w-0 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="detail-contact-name">{data.studentName}</h2>
-                                <span className="badge-stage-warning !py-0.5 !text-[11px]">{data.statusBadge || 'Counselling'}</span>
-                                <span className="badge-stage-warning !py-0.5 !text-[11px]">Pending</span>
+                                <span className={`${statusBadgeClass} !py-0.5 !text-[11px] font-semibold`}>
+                                    {data.statusBadge || (isTelecaller ? 'Interested' : 'Counselling')}
+                                </span>
+                                {!isTelecaller && (
+                                    <span className="badge-stage-warning !py-0.5 !text-[11px]">Pending</span>
+                                )}
                             </div>
                             <p className="text-[12px] leading-relaxed text-gray-600 dark:text-gray-400">
                                 Record No. <span className="font-bold text-gray-900 dark:text-white">{data.recordNumber}</span>
@@ -558,7 +594,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </p>
                     </div>
 
-                    {/* Action buttons — two rows like screenshot */}
+                    {/* Action buttons — telecaller: primary row only; admin: + owner / verify */}
                     <div className="mt-3 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                             <button type="button" className="btn-modal-solid" onClick={() => setShowCallUpdate(true)}>
@@ -578,24 +614,26 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 Send Email
                             </button>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <div className="w-40">
-                                <CustomSelect
-                                    options={[{ value: 'owner', label: data.owner || 'Arunachalam S.' }]}
-                                    value={{ value: 'owner', label: data.owner || 'Arunachalam S.' }}
-                                    onChange={() => {}}
-                                    isClearable={false}
-                                    isSearchable={false}
-                                />
+                        {!isTelecaller && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="w-40">
+                                    <CustomSelect
+                                        options={[{ value: 'owner', label: data.owner || 'Arunachalam S.' }]}
+                                        value={{ value: 'owner', label: data.owner || 'Arunachalam S.' }}
+                                        onChange={() => {}}
+                                        isClearable={false}
+                                        isSearchable={false}
+                                    />
+                                </div>
+                                <button type="button" className="btn-soft-green" onClick={() => setShowVerifyAdmission((v) => !v)}>
+                                    <ShieldCheck className="h-3.5 w-3.5" />
+                                    Verify Admission
+                                </button>
                             </div>
-                            <button type="button" className="btn-soft-green" onClick={() => setShowVerifyAdmission((v) => !v)}>
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                Verify Admission
-                            </button>
-                        </div>
+                        )}
                     </div>
 
-                    {showVerifyAdmission && (
+                    {!isTelecaller && showVerifyAdmission && (
                         <div className="mt-3 space-y-3 rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
                             <p className="text-[13px] font-semibold text-gray-900 dark:text-white">
                                 Authorized Admission Verification
@@ -641,7 +679,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 {/* Tabs — white background */}
                 <div className="shrink-0 border-b border-gray-200 bg-white px-5 pt-3 dark:border-gray-800 dark:bg-[#0b1220]">
                     <div className="flex gap-4 overflow-x-auto">
-                        {TABS.map((tab) => {
+                        {visibleTabs.map((tab) => {
                             const active = activeTab === tab.id;
                             return (
                                 <button
@@ -870,7 +908,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Referral Reason:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">Test</span>
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {isTelecaller
+                                                    ? data.referenceNotes ||
+                                                      (data.referenceType === 'Direct / None' || !data.referenceType
+                                                          ? 'Direct / General enquiry'
+                                                          : data.referenceType)
+                                                    : data.referenceNotes || data.referenceType || '—'}
+                                            </span>
                                         </p>
                                     </div>
                                     <div className="space-y-3">
@@ -898,107 +943,109 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </div>
                             </div>
 
-                            {/* Counselling Evaluation */}
-                            <div className="space-y-4 overflow-hidden rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 className="detail-section-title">Counselling Evaluation</h3>
-                                    <button
-                                        type="button"
-                                        className="detail-action-link"
-                                        onClick={() => setShowApptEditor((v) => !v)}
-                                    >
-                                        {showApptEditor ? 'Hide Appointment Editor' : 'Reschedule / Update Appointment'}
-                                    </button>
-                                </div>
-
-                                {!showApptEditor ? (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-[#0e1726]">
-                                        <p className="detail-banner-text">
-                                            Appointment: 2026-12-06 · 11:30 AM · On-Campus (Prof. Rajesh Kumar)
-                                        </p>
-                                        <span className="badge-soft-green">Scheduled</span>
+                            {/* Counselling Evaluation — admin / counsellor only */}
+                            {!isTelecaller && (
+                                <div className="space-y-4 overflow-hidden rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="detail-section-title">Counselling Evaluation</h3>
+                                        <button
+                                            type="button"
+                                            className="detail-action-link"
+                                            onClick={() => setShowApptEditor((v) => !v)}
+                                        >
+                                            {showApptEditor ? 'Hide Appointment Editor' : 'Reschedule / Update Appointment'}
+                                        </button>
                                     </div>
-                                ) : (
-                                    <div className="space-y-4 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
-                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            <CustomeDatePicker
-                                                title="Appointment Date"
-                                                value={apptDate}
-                                                onChange={setApptDate}
-                                                placeholder="dd/mm/yyyy"
-                                                showTimeSelect={false}
-                                                dateFormat="dd/MM/yyyy"
-                                            />
-                                            <TextInput title="Appointment Time" value={apptTime} onChange={setApptTime} placeholder="11:30 AM" />
+
+                                    {!showApptEditor ? (
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-[#0e1726]">
+                                            <p className="detail-banner-text">
+                                                Appointment: 2026-12-06 · 11:30 AM · On-Campus (Prof. Rajesh Kumar)
+                                            </p>
+                                            <span className="badge-soft-green">Scheduled</span>
                                         </div>
-                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            <div>
-                                                <label className="field-label">Mode &amp; Counsellor</label>
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <CustomSelect
-                                                        options={SESSION_MODE_OPTIONS}
-                                                        value={sessionMode}
-                                                        onChange={(o) => setSessionMode(o || SESSION_MODE_OPTIONS[0])}
-                                                        isClearable={false}
-                                                    />
-                                                    <CustomSelect
-                                                        options={COUNSELLOR_OPTIONS}
-                                                        value={counsellor}
-                                                        onChange={(o) => setCounsellor(o || COUNSELLOR_OPTIONS[0])}
-                                                        isClearable={false}
-                                                    />
-                                                </div>
+                                    ) : (
+                                        <div className="space-y-4 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
+                                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                <CustomeDatePicker
+                                                    title="Appointment Date"
+                                                    value={apptDate}
+                                                    onChange={setApptDate}
+                                                    placeholder="dd/mm/yyyy"
+                                                    showTimeSelect={false}
+                                                    dateFormat="dd/MM/yyyy"
+                                                />
+                                                <TextInput title="Appointment Time" value={apptTime} onChange={setApptTime} placeholder="11:30 AM" />
                                             </div>
-                                            <CustomSelect
-                                                title="Appointment Status"
-                                                options={APPOINTMENT_STATUS_OPTIONS}
-                                                value={apptStatus}
-                                                onChange={(o) => setApptStatus(o || APPOINTMENT_STATUS_OPTIONS[0])}
-                                                isClearable={false}
-                                            />
+                                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label className="field-label">Mode &amp; Counsellor</label>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <CustomSelect
+                                                            options={SESSION_MODE_OPTIONS}
+                                                            value={sessionMode}
+                                                            onChange={(o) => setSessionMode(o || SESSION_MODE_OPTIONS[0])}
+                                                            isClearable={false}
+                                                        />
+                                                        <CustomSelect
+                                                            options={COUNSELLOR_OPTIONS}
+                                                            value={counsellor}
+                                                            onChange={(o) => setCounsellor(o || COUNSELLOR_OPTIONS[0])}
+                                                            isClearable={false}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <CustomSelect
+                                                    title="Appointment Status"
+                                                    options={APPOINTMENT_STATUS_OPTIONS}
+                                                    value={apptStatus}
+                                                    onChange={(o) => setApptStatus(o || APPOINTMENT_STATUS_OPTIONS[0])}
+                                                    isClearable={false}
+                                                />
+                                            </div>
                                         </div>
+                                    )}
+
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <CustomSelect
+                                            title="Counselling Status"
+                                            options={COUNSELLING_STATUS_OPTIONS}
+                                            value={counsellingStatus}
+                                            onChange={(o) => setCounsellingStatus(o || COUNSELLING_STATUS_OPTIONS[0])}
+                                            isClearable={false}
+                                        />
+                                        <CustomSelect
+                                            title="Admission Stage (Authorized Update)"
+                                            options={ADMISSION_STAGE_OPTIONS}
+                                            value={admissionStage}
+                                            onChange={(o) => setAdmissionStage(o || ADMISSION_STAGE_OPTIONS[0])}
+                                            isClearable={false}
+                                        />
                                     </div>
-                                )}
 
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <CustomSelect
-                                        title="Counselling Status"
-                                        options={COUNSELLING_STATUS_OPTIONS}
-                                        value={counsellingStatus}
-                                        onChange={(o) => setCounsellingStatus(o || COUNSELLING_STATUS_OPTIONS[0])}
-                                        isClearable={false}
+                                    <TextArea
+                                        title="Counselling Notes"
+                                        required
+                                        value={counsellingNotes}
+                                        onChange={setCounsellingNotes}
+                                        rows={4}
+                                        placeholder="Record eligibility, course fit, scholarship discussion, and next step..."
                                     />
-                                    <CustomSelect
-                                        title="Admission Stage (Authorized Update)"
-                                        options={ADMISSION_STAGE_OPTIONS}
-                                        value={admissionStage}
-                                        onChange={(o) => setAdmissionStage(o || ADMISSION_STAGE_OPTIONS[0])}
-                                        isClearable={false}
+
+                                    <CheckboxInput
+                                        checked={postFollowUp}
+                                        onChange={setPostFollowUp}
+                                        label="Schedule post-counselling follow-up call"
                                     />
+
+                                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                                        <p className="detail-field-label">Admitted status requires Admin verification.</p>
+                                        <button type="button" className="btn-modal-solid">
+                                            Save Counselling Evaluation
+                                        </button>
+                                    </div>
                                 </div>
-
-                                <TextArea
-                                    title="Counselling Notes"
-                                    required
-                                    value={counsellingNotes}
-                                    onChange={setCounsellingNotes}
-                                    rows={4}
-                                    placeholder="Record eligibility, course fit, scholarship discussion, and next step..."
-                                />
-
-                                <CheckboxInput
-                                    checked={postFollowUp}
-                                    onChange={setPostFollowUp}
-                                    label="Schedule post-counselling follow-up call"
-                                />
-
-                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
-                                    <p className="detail-field-label">Admitted status requires Admin verification.</p>
-                                    <button type="button" className="btn-modal-solid">
-                                        Save Counselling Evaluation
-                                    </button>
-                                </div>
-                            </div>
+                            )}
                         </div>
                     ) : activeTab === 'whatsapp' ? (
                         <div className="space-y-4">
@@ -1508,7 +1555,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 studentName={data.studentName}
                 recordNumber={data.recordNumber}
                 institutionShort={(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'}
-                currentStage={data.statusBadge === 'Interested' ? 'Counselling' : data.statusBadge || 'Counselling'}
+                currentStage={data.statusBadge || 'Interested'}
+                mode={mode}
             />
 
             <CallAndUpdateModal

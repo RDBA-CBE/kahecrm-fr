@@ -10,9 +10,11 @@ export interface PipelineStageConfig {
 export interface PipelineKanbanBoardProps {
     stages: PipelineStageConfig[];
     items: PipelineKanbanCardItem[];
-    selectedIds: string[];
+    selectedIds?: string[];
+    /** When false, hides card checkboxes, bulk bar, and WhatsApp actions (telecaller). Default true. */
+    selectionEnabled?: boolean;
     totalMatchingCount?: number;
-    onToggleSelect: (id: string) => void;
+    onToggleSelect?: (id: string) => void;
     onSelectAllMatching?: () => void;
     onClearSelection?: () => void;
     onOpenChat?: () => void;
@@ -26,7 +28,8 @@ export interface PipelineKanbanBoardProps {
 const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
     stages,
     items,
-    selectedIds,
+    selectedIds = [],
+    selectionEnabled = true,
     totalMatchingCount,
     onToggleSelect,
     onSelectAllMatching,
@@ -41,17 +44,18 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
     const [draggedItem, setDraggedItem] = useState<PipelineKanbanCardItem | null>(null);
     const [dragOverStage, setDragOverStage] = useState<string | null>(null);
 
-    const whatsappEligibleCount = selectedIds.length;
+    const activeSelectedIds = selectionEnabled ? selectedIds : [];
+    const whatsappEligibleCount = activeSelectedIds.length;
     const matchingCount = totalMatchingCount ?? items.length;
 
     return (
         <div className="space-y-3">
             {/* Bulk Selection Bar (shown when 1+ cards selected) */}
-            {selectedIds.length > 0 && (
+            {selectionEnabled && activeSelectedIds.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-4 py-2.5 dark:border-[#246B45]/40 dark:bg-[#132a1d]">
                     <div className="flex flex-wrap items-center gap-2 text-[13px]">
                         <span className="font-semibold text-primary dark:text-white">
-                            {selectedIds.length} selected
+                            {activeSelectedIds.length} selected
                         </span>
                         <span className="text-muted">·</span>
                         <span className="font-medium text-[#246B45]">
@@ -101,7 +105,7 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                                 className="btn-action-solid !h-9 !px-3.5 !py-0 !text-[13px]"
                             >
                                 <MessageCircle />
-                                <span>WhatsApp Broadcast ({selectedIds.length})</span>
+                                <span>WhatsApp Broadcast ({activeSelectedIds.length})</span>
                             </button>
                         )}
                     </div>
@@ -175,8 +179,9 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                                         <PipelineKanbanCard
                                             key={item.id}
                                             item={item}
-                                            selected={selectedIds.includes(item.id)}
-                                            onToggleSelect={onToggleSelect}
+                                            selectable={selectionEnabled}
+                                            selected={activeSelectedIds.includes(item.id)}
+                                            onToggleSelect={selectionEnabled ? onToggleSelect : undefined}
                                             onCall={onCall}
                                             onMoveStage={onMoveStage}
                                             onDetails={onDetails}

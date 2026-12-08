@@ -71,6 +71,8 @@ interface AddStudentContactModalProps {
     open: boolean;
     onClose: () => void;
     onSave?: (payload: Record<string, any>) => void;
+    /** Admin keeps assignment controls; telecaller saves into My Contacts. */
+    mode?: 'admin' | 'telecaller';
 }
 
 const CollapsibleSection: React.FC<{
@@ -125,7 +127,13 @@ const emptyForm = () => ({
     errors: {} as Record<string, string>,
 });
 
-const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({ open, onClose, onSave }) => {
+const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
+    open,
+    onClose,
+    onSave,
+    mode = 'admin',
+}) => {
+    const isTelecaller = mode === 'telecaller';
     const [form, setForm] = useState(emptyForm);
     const [leadSourceOptions, setLeadSourceOptions] = useState<Option[]>(LEAD_SOURCE_OPTIONS);
     const [isOpenAddLeadSource, setIsOpenAddLeadSource] = useState(false);
@@ -185,7 +193,11 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({ open, o
             return;
         }
 
-        onSave?.(form);
+        const payload = isTelecaller
+            ? { ...form, assignment: 'telecaller' as const, assignToSelf: true, saveTo: 'my_contacts' }
+            : form;
+
+        onSave?.(payload);
         resetAndClose();
     };
 
@@ -453,42 +465,52 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({ open, o
                         rows={2}
                     />
 
-                    {/* Assignment */}
-                    <div className="rounded-md border border-gray-200 p-4 dark:border-gray-700">
-                        <div className="mb-3 text-[14px] font-semibold text-gray-900 dark:text-white">Assignment Option</div>
-                        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <button
-                                type="button"
-                                onClick={() => setField({ assignment: 'telecaller' })}
-                                className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                    form.assignment === 'telecaller'
-                                        ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
-                                        : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
-                                }`}
-                            >
-                                Assign to Telecaller
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setField({ assignment: 'unassigned' })}
-                                className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                    form.assignment === 'unassigned'
-                                        ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
-                                        : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
-                                }`}
-                            >
-                                Keep Unassigned
-                            </button>
+                    {isTelecaller ? (
+                        <div className="rounded-md border border-gray-200 bg-[#F4F7F5] px-4 py-3 dark:border-gray-700 dark:bg-gray-800/50">
+                            <p className="body-text text-secondary">
+                                This contact will be saved directly to{' '}
+                                <span className="font-semibold text-primary">My Contacts</span>.
+                            </p>
                         </div>
-                        {form.assignment === 'telecaller' && (
-                            <CustomSelect
-                                title="Select Telecaller"
-                                options={TELECALLER_OPTIONS}
-                                value={form.telecaller}
-                                onChange={(opt) => setField({ telecaller: opt || TELECALLER_OPTIONS[0] })}
-                            />
-                        )}
-                    </div>
+                    ) : (
+                        <div className="rounded-md border border-gray-200 p-4 dark:border-gray-700">
+                            <div className="mb-3 text-[14px] font-semibold text-gray-900 dark:text-white">
+                                Assignment Option
+                            </div>
+                            <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setField({ assignment: 'telecaller' })}
+                                    className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                        form.assignment === 'telecaller'
+                                            ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
+                                            : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                    }`}
+                                >
+                                    Assign to Telecaller
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setField({ assignment: 'unassigned' })}
+                                    className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                        form.assignment === 'unassigned'
+                                            ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
+                                            : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                    }`}
+                                >
+                                    Keep Unassigned
+                                </button>
+                            </div>
+                            {form.assignment === 'telecaller' && (
+                                <CustomSelect
+                                    title="Select Telecaller"
+                                    options={TELECALLER_OPTIONS}
+                                    value={form.telecaller}
+                                    onChange={(opt) => setField({ telecaller: opt || TELECALLER_OPTIONS[0] })}
+                                />
+                            )}
+                        </div>
+                    )}
 
                     {/* Footer actions */}
                     <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
