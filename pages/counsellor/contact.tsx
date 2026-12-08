@@ -31,6 +31,14 @@ import ContactDetailSidebar, {
     ContactDetailTab,
 } from '@/components/KAHE/ContactDetailSidebar';
 import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
+import {
+    CONTACT_CITY_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_LEAD_SOURCE_OPTIONS,
+    CONTACT_SORT_OPTIONS,
+    CONTACT_STAGE_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import { Failure, Success, useSetState } from '@/utils/functions.utils';
 
 // =============================================================================
@@ -72,7 +80,12 @@ const CONTACT_CATEGORY_TABS = [
     { key: 'follow_ups', label: 'Follow-ups Due', count: 2 },
 ];
 
-const SORT_OPTIONS = ['Newest Enquiry', 'Oldest Enquiry', 'Student Name A–Z', 'Student Name Z–A'].map(toOpt);
+const SORT_OPTIONS = CONTACT_SORT_OPTIONS;
+const LEAD_SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS;
+const STAGE_OPTIONS = CONTACT_STAGE_OPTIONS;
+const CITY_OPTIONS = CONTACT_CITY_OPTIONS;
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
+const STAFF_OPTIONS = CONTACT_STAFF_OPTIONS;
 
 const PIPELINE_STAGES: PipelineStageConfig[] = [
     { key: 'New', label: 'New' },
@@ -82,32 +95,6 @@ const PIPELINE_STAGES: PipelineStageConfig[] = [
     { key: 'Applied', label: 'Applied' },
     { key: 'Admitted', label: 'Admitted' },
 ];
-
-const LEAD_SOURCE_OPTIONS = [
-    'All Lead Sources',
-    'School Outreach',
-    'Walk-in',
-    'Website',
-    'Teacher Referral',
-    'Alumni Referral',
-].map(toOpt);
-
-const STAGE_OPTIONS = ['All Stages', 'Counselling', 'Applied', 'Admitted', 'Interested', 'New'].map(toOpt);
-
-const CITY_OPTIONS = [
-    'All Cities',
-    'Pollachi',
-    'Erode',
-    'Namakkal',
-    'Coimbatore',
-    'Palakkad',
-    'Salem',
-    'Tiruppur',
-].map(toOpt);
-
-const INSTITUTION_OPTIONS = ['All Institutions', 'KCE', 'KAHE', 'KSA', 'KCP'].map(toOpt);
-
-const STAFF_OPTIONS = ['All Assigned Staff', 'Deepika M.', 'Priya Nair', 'Arunachalam S.'].map(toOpt);
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
     const today = moment().endOf('day');
@@ -335,7 +322,7 @@ export default function CounsellorContactPage() {
         cityFilter: 'All Cities',
         institutionFilter: 'All Institutions',
         stageFilter: 'All Stages',
-        staffFilter: 'All Assigned Staff',
+        staffFilter: 'All Telecallers',
         leadSourceFilter: 'All Lead Sources',
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
@@ -381,7 +368,7 @@ export default function CounsellorContactPage() {
             cityFilter: 'All Cities',
             institutionFilter: 'All Institutions',
             stageFilter: 'All Stages',
-            staffFilter: 'All Assigned Staff',
+            staffFilter: 'All Telecallers',
             leadSourceFilter: 'All Lead Sources',
             datePeriod: 'All',
             from_date: null,
@@ -417,7 +404,7 @@ export default function CounsellorContactPage() {
             rows = rows.filter((r) => r.institution === state.institutionFilter);
         }
         if (state.stageFilter !== 'All Stages') rows = rows.filter((r) => r.status === state.stageFilter);
-        if (state.staffFilter !== 'All Assigned Staff') {
+        if (state.staffFilter !== 'All Telecallers') {
             rows = rows.filter((r) => r.assigned_to === state.staffFilter);
         }
         if (state.leadSourceFilter !== 'All Lead Sources') {
@@ -458,7 +445,7 @@ export default function CounsellorContactPage() {
         state.cityFilter !== 'All Cities' ||
         state.institutionFilter !== 'All Institutions' ||
         state.stageFilter !== 'All Stages' ||
-        state.staffFilter !== 'All Assigned Staff' ||
+        state.staffFilter !== 'All Telecallers' ||
         state.leadSourceFilter !== 'All Lead Sources' ||
         state.datePeriod !== 'All';
 
@@ -1020,7 +1007,7 @@ export default function CounsellorContactPage() {
                             bgColor="#f7f9f7"
                             onChange={(opt) =>
                                 setState({
-                                    staffFilter: opt ? String(opt.value) : 'All Assigned Staff',
+                                    staffFilter: opt ? String(opt.value) : 'All Telecallers',
                                     currentPage: 1,
                                 })
                             }

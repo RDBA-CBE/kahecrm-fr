@@ -24,6 +24,15 @@ import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
 import TextArea from '@/components/TextArea';
 import TextInput from '@/components/TextInput';
+import {
+    CONTACT_ACADEMIC_YEAR_OPTIONS,
+    CONTACT_CITY_OPTIONS,
+    CONTACT_COURSE_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_LEAD_SOURCE_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_STAGE_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import { Success, useSetState } from '@/utils/functions.utils';
 
 export interface BroadcastTemplateItem {
@@ -104,64 +113,24 @@ export interface WhatsAppBroadcastPanelProps {
     onUpdateBroadcasts: (nextList: WhatsAppBroadcastItem[]) => void;
 }
 
-const LOCATION_OPTIONS = [
-    { value: 'All Cities / Districts', label: 'All Cities / Districts' },
-    { value: 'Thanjavur', label: 'Thanjavur' },
-    { value: 'Salem', label: 'Salem' },
-    { value: 'Erode', label: 'Erode' },
-    { value: 'Tiruppur', label: 'Tiruppur' },
-    { value: 'Dindigul', label: 'Dindigul' },
-    { value: 'Vellore', label: 'Vellore' },
-    { value: 'Coimbatore', label: 'Coimbatore' },
-    { value: 'Trichy', label: 'Trichy' },
-];
+const LOCATION_OPTIONS = CONTACT_CITY_OPTIONS.map((o) =>
+    o.value === 'All Cities' ? { value: 'All Cities / Districts', label: 'All Cities / Districts' } : o
+);
 
-const ACADEMIC_YEAR_OPTIONS = [
-    { value: 'AY 2026–27', label: 'AY 2026–27' },
-    { value: 'AY 2025–26', label: 'AY 2025–26' },
-];
+const ACADEMIC_YEAR_OPTIONS = CONTACT_ACADEMIC_YEAR_OPTIONS;
 
-const INSTITUTION_OPTIONS = [
-    { value: 'All Institutions', label: 'All Institutions' },
-    { value: 'KCE', label: 'KCE — Karpagam College of Engineering' },
-    { value: 'KAHE', label: 'KAHE — Karpagam Academy of Higher Education' },
-    { value: 'KIT', label: 'KIT — Karpagam Institute of Technology' },
-];
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
 
 const COURSE_OPTIONS = [
     { value: 'All Courses', label: 'All Courses' },
-    { value: 'B.Sc. Computer Science', label: 'B.Sc. Computer Science' },
-    { value: 'B.Pharm. Bachelor of Pharmacy', label: 'B.Pharm. Bachelor of Pharmacy' },
-    { value: 'B.E. Computer Science and Engineering', label: 'B.E. Computer Science and Engineering' },
-    { value: 'B.Tech. Artificial Intelligence & Data Science', label: 'B.Tech. Artificial Intelligence & Data Science' },
-    { value: 'B.Arch. Bachelor of Architecture', label: 'B.Arch. Bachelor of Architecture' },
-    { value: 'Course not collected', label: 'Course not collected' },
+    ...CONTACT_COURSE_OPTIONS,
 ];
 
-const QUALIFICATION_OPTIONS = [
-    { value: 'All Qualifications (UG / PG / Diploma)', label: 'All Qualifications (UG / PG / Diploma)' },
-    { value: 'UG · 12th / HSC', label: 'UG · 12th / HSC' },
-    { value: 'PG · Graduate', label: 'PG · Graduate' },
-    { value: 'Diploma / Lateral', label: 'Diploma / Lateral' },
-];
-
-const STAGE_OPTIONS = [
-    { value: 'All Admission Stages', label: 'All Admission Stages' },
-    { value: 'New', label: 'New' },
-    { value: 'Contacted', label: 'Contacted' },
-    { value: 'Interested', label: 'Interested' },
-    { value: 'Counselling', label: 'Counselling' },
-    { value: 'Applied', label: 'Applied' },
-];
-
-const SOURCE_OPTIONS = [
-    { value: 'All Enquiry Sources', label: 'All Enquiry Sources' },
-    { value: 'Campus Outreach', label: 'Campus Outreach' },
-    { value: 'Digital Marketing', label: 'Digital Marketing' },
-    { value: 'Website', label: 'Website' },
-    { value: 'Education Fair', label: 'Education Fair' },
-    { value: 'School Campaign', label: 'School Campaign' },
-];
+const QUALIFICATION_OPTIONS = CONTACT_QUALIFICATION_OPTIONS;
+const STAGE_OPTIONS = CONTACT_STAGE_OPTIONS;
+const SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS.map((o) =>
+    o.value === 'All Lead Sources' ? { value: 'All Enquiry Sources', label: 'All Enquiry Sources' } : o
+);
 
 const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
     {

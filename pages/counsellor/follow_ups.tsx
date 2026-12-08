@@ -20,6 +20,7 @@ import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import { CONTACT_INSTITUTION_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
@@ -62,13 +63,7 @@ const TAB_META: { key: FollowUpTab; label: string; count: number; countClass?: s
     { key: 'completed', label: 'Completed', count: 11 },
 ];
 
-const INSTITUTION_OPTIONS = [
-    { value: 'All Institutions', label: 'All Institutions' },
-    { value: 'KAHE', label: 'KAHE' },
-    { value: 'KCE', label: 'KCE' },
-    { value: 'KCP', label: 'KCP' },
-    { value: 'KIT', label: 'KIT' },
-];
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
 
 const OUTCOME_OPTIONS = [
     { value: 'All Outcomes', label: 'All Outcomes' },
@@ -81,19 +76,15 @@ const OUTCOME_OPTIONS = [
 
 const STAFF_OPTIONS = [
     { value: 'All Responsible Staff', label: 'All Responsible Staff' },
-    { value: 'Arunachalam S.', label: 'Arunachalam S.' },
-    { value: 'Priya Nair', label: 'Priya Nair' },
-    { value: 'P. Malathi', label: 'P. Malathi' },
-    { value: 'K. Kavitha', label: 'K. Kavitha' },
-    { value: 'S. Ramesh Kumar', label: 'S. Ramesh Kumar' },
+    ...CONTACT_STAFF_OPTIONS.filter((o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned').map((o) => ({
+        value: o.value,
+        label: o.value,
+    })),
 ];
 
-const RESCHEDULE_STAFF = [
-    { value: 'Arunachalam S. (Telecaller)', label: 'Arunachalam S. (Telecaller)' },
-    { value: 'Priya Nair (Telecaller)', label: 'Priya Nair (Telecaller)' },
-    { value: 'P. Malathi (Telecaller)', label: 'P. Malathi (Telecaller)' },
-    { value: 'K. Kavitha (Telecaller)', label: 'K. Kavitha (Telecaller)' },
-];
+const RESCHEDULE_STAFF = CONTACT_STAFF_OPTIONS.filter(
+    (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'
+).map((o) => ({ value: o.label, label: o.label }));
 
 const OUTCOME_COLOR: Record<string, string> = {
     Interested: 'text-emerald-700',

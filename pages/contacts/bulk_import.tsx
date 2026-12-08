@@ -32,6 +32,7 @@ import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
+import { CONTACT_LEAD_SOURCE_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 import { capitalizeFLetter, Dropdown, Failure, Success, useModalScrollLock, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
@@ -149,22 +150,16 @@ const WIZARD_STEPS = [
     { step: 4 as WizardStep, label: 'Import Summary' },
 ];
 
-const LEAD_SOURCE_OPTIONS = [
-    'Digital Marketing',
-    'Education Fair',
-    'School Outreach',
-    'Referral',
-    'Walk-in',
-    'Website',
-].map(toOpt);
+const LEAD_SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS.filter((o) => o.value !== 'All Lead Sources');
 
 const SAMPLE_ROW_OPTIONS = [6, 10, 20, 50].map((n) => ({ value: String(n), label: `${n} rows` }));
 
-const IMPORT_TELECALLERS = [
-    { id: 'priya', name: 'Priya Nair' },
-    { id: 'arun', name: 'Arunachalam S.' },
-    { id: 'deepika', name: 'Deepika M.' },
-];
+const IMPORT_TELECALLERS = CONTACT_STAFF_OPTIONS.filter(
+    (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned' && o.label.includes('Telecaller')
+).map((o, idx) => ({
+    id: ['priya', 'arun', 'deepika'][idx] || o.value.toLowerCase().replace(/\s+/g, '_'),
+    name: o.value,
+}));
 
 const ASSIGNMENT_MODES: { key: 'auto' | 'manual' | 'import_only'; title: string; desc: string }[] = [
     {

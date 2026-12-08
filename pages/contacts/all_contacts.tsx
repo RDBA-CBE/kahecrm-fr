@@ -41,14 +41,22 @@ import Pagination from '@/common_component/pagination';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
-import admissionsData from '@/data/admissionsSampleData.json';
-import assignmentData from '@/data/assignmentSampleData.json';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
+import {
+    CONTACT_CITY_OPTIONS,
+    CONTACT_LEAD_SOURCE_OPTIONS,
+    CONTACT_OUTREACH_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_SORT_OPTIONS,
+    CONTACT_STAGE_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+    CONTACTS_SAMPLE_LIST,
+} from '@/components/KAHE/ContactsFilterData';
 import DatePicker from 'react-datepicker';
 
 // =============================================================================
@@ -160,9 +168,9 @@ const CONTACT_CATEGORY_TABS = [
     { key: 'counselling', label: 'Counselling', count: 13 },
 ] as const;
 
-const SORT_OPTIONS = ['Newest Enquiry', 'Oldest Enquiry', 'Student Name A–Z', 'Student Name Z–A'].map(toOpt);
-const LEAD_SOURCE_OPTIONS = ['All Lead Sources', 'Website', 'Education Fair', 'School Outreach', 'Referral', 'Walk-in'].map(toOpt);
-const OUTREACH_OPTIONS = ['All Outreach Statuses', 'Not Contacted', 'Contacted', 'Follow-up Due', 'Closed'].map(toOpt);
+const SORT_OPTIONS = CONTACT_SORT_OPTIONS;
+const LEAD_SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS;
+const OUTREACH_OPTIONS = CONTACT_OUTREACH_OPTIONS;
 
 const statusBadgeClasses: Record<string, string> = {
     contacted: 'bg-gray-100 text-secondary dark:bg-gray-800',
@@ -203,23 +211,11 @@ const DEFAULT_ADD_FORM = {
     parent_phone: '',
     city: 'Coimbatore',
     area: '',
-    qualification: toOpt('12th Standard'),
-    target_course: 'Computer Science & Engineering',
+    qualification: toOpt('UG Enquiries (12th / HSC)'),
+    target_course: 'B.E. Computer Science & Engineering',
     institution: toOpt('KAHE'),
-    assigned_to: toOpt('P. Malathi'),
+    assigned_to: toOpt('Priya Nair'),
 };
-
-const INSTITUTION_OPTIONS = [
-    'KAHE',
-    'KCE',
-    'KIT',
-    'Karpagam College of Pharmacy',
-    'Karpagam Nursing College',
-    'Karpagam Faculty of Medical Sciences',
-].map(toOpt);
-
-const TELECALLER_OPTIONS = ['P. Malathi', 'S. Ramesh Kumar', 'K. Kavitha', 'Unassigned'].map(toOpt);
-const QUALIFICATION_OPTIONS = ['12th Standard', '10th Standard', 'Diploma', 'Graduate'].map(toOpt);
 
 // =============================================================================
 // MAIN COMPONENT: AllContactsPage
@@ -331,22 +327,28 @@ const AllContactsPage = () => {
         () => ({
             search: debouncedSearch,
             contactType: state.contactType,
+            activeCategory: state.activeCategory,
             cityFilter: state.cityFilter,
             institutionFilter: state.institutionFilter,
             qualificationFilter: state.qualificationFilter,
             telecallerFilter: state.telecallerFilter,
             stageFilter: state.stageFilter,
+            leadSourceFilter: state.leadSourceFilter,
+            outreachFilter: state.outreachFilter,
             sortStatus: state.sortStatus,
             recordsPerPage: state.recordsPerPage,
         }),
         [
             debouncedSearch,
             state.contactType,
+            state.activeCategory,
             state.cityFilter,
             state.institutionFilter,
             state.qualificationFilter,
             state.telecallerFilter,
             state.stageFilter,
+            state.leadSourceFilter,
+            state.outreachFilter,
             state.sortStatus,
             state.recordsPerPage,
         ]
@@ -657,8 +659,13 @@ const AllContactsPage = () => {
             const tFilter = state.telecallerFilter.toLowerCase();
             result = result.filter((item: any) => {
                 const t = String(
-                    item?.assigned_to?.first_name ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}` : (item?.assigned_to || '')
+                    item?.assigned_to?.first_name
+                        ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}`
+                        : item?.assigned_to || ''
                 ).toLowerCase();
+                if (tFilter === 'unassigned') {
+                    return !t || t === 'unassigned';
+                }
                 return t.includes(tFilter);
             });
         }
@@ -668,6 +675,24 @@ const AllContactsPage = () => {
             result = result.filter((item: any) => {
                 const s = String(item?.status?.status || item?.status || '').toLowerCase();
                 return s.includes(sFilter);
+            });
+        }
+
+        if (state.leadSourceFilter && state.leadSourceFilter !== 'All Lead Sources') {
+            const lsFilter = state.leadSourceFilter.toLowerCase();
+            result = result.filter((item: any) => {
+                const ls = String(
+                    item?.lead_source_category?.name || item?.lead_source?.source || item?.lead_source || ''
+                ).toLowerCase();
+                return ls.includes(lsFilter);
+            });
+        }
+
+        if (state.outreachFilter && state.outreachFilter !== 'All Outreach Statuses') {
+            const oFilter = state.outreachFilter.toLowerCase();
+            result = result.filter((item: any) => {
+                const o = String(item?.outreach_status || item?.status?.status || item?.status || '').toLowerCase();
+                return o.includes(oFilter);
             });
         }
 
@@ -700,7 +725,12 @@ const AllContactsPage = () => {
                 parent_name: capitalizeFLetter(item?.parent_name) || capitalizeFLetter(item?.father_name) || capitalizeFLetter(item?.mother_name) || '',
                 parent: item?.parent_name ? (item?.secondary_phone_number ? capitalizeFLetter(item?.parent_name) + ' (' + item?.secondary_phone_number + ')' : capitalizeFLetter(item?.parent_name)) : (item?.secondary_phone_number || '-'),
                 city: capitalizeFLetter(item?.city?.city_name) || capitalizeFLetter(item?.city) || '—',
-                area: capitalizeFLetter(item?.preferred_location) || capitalizeFLetter(item?.address) || capitalizeFLetter(item?.location) || '',
+                area:
+                    capitalizeFLetter(item?.preferred_location) ||
+                    capitalizeFLetter(item?.address) ||
+                    capitalizeFLetter(item?.location) ||
+                    capitalizeFLetter(item?.area) ||
+                    '',
                 target_course: capitalizeFLetter(item?.target_course) || capitalizeFLetter(item?.course_specialization?.name) || capitalizeFLetter(item?.education_qualification?.qualification) || '—',
                 institution: capitalizeFLetter(item?.preferred_institution?.name) || capitalizeFLetter(item?.school_name) || capitalizeFLetter(item?.institution) || 'KAHE',
                 lead_source:
@@ -708,8 +738,23 @@ const AllContactsPage = () => {
                     capitalizeFLetter(item?.lead_source?.source) ||
                     capitalizeFLetter(item?.lead_source) ||
                     'Website',
-                assigned_to: item?.assigned_to ? (capitalizeFLetter(item?.assigned_to?.first_name) + ' ' + capitalizeFLetter(item?.assigned_to?.last_name)).trim() || capitalizeFLetter(item?.assigned_to?.username) || 'Unassigned' : 'Unassigned',
-                assigned_role: item?.assigned_to?.groups?.includes(1) ? 'Admin' : item?.assigned_to?.groups?.includes(2) ? 'Telecaller' : (item?.assigned_role || 'Telecaller'),
+                outreach_status: item?.outreach_status || '',
+                assigned_to:
+                    typeof item?.assigned_to === 'object' && item?.assigned_to
+                        ? (
+                              capitalizeFLetter(item.assigned_to.first_name) +
+                              ' ' +
+                              capitalizeFLetter(item.assigned_to.last_name)
+                          ).trim() ||
+                          capitalizeFLetter(item.assigned_to.username) ||
+                          'Unassigned'
+                        : capitalizeFLetter(item?.assigned_to) || 'Unassigned',
+                assigned_role:
+                    typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(1)
+                        ? 'Admin'
+                        : typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(2)
+                          ? 'Telecaller'
+                          : item?.assigned_role || 'Telecaller',
                 status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
                 date: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY') : '',
                 updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
@@ -729,47 +774,27 @@ const AllContactsPage = () => {
         });
     };
 
-    // ── 8. Get Contact List API Function (Filtered by Created vs Assigned) ───
+    // ── 8. Get Contact List (static sample data for now) ─────────────────────
     const getContactList = async (page = 1) => {
         try {
             setState({ isLoading: true });
-            const body = bodyData();
-            let res: any = await Models.contact.list(page, body).catch(() => null);
-            if (!res || (!res.results && !res.data && !Array.isArray(res))) {
-                res = await Models.lead.list(body, page, null).catch(() => null);
+            let rows = [...CONTACTS_SAMPLE_LIST];
+            if (state.activeCategory === 'unassigned' || state.contactType === 'created') {
+                rows = rows.filter(
+                    (r) =>
+                        !r.assigned_to ||
+                        r.assigned_to.toLowerCase() === 'unassigned' ||
+                        r.categories?.includes('unassigned')
+                );
+            } else if (state.activeCategory !== 'all') {
+                rows = rows.filter((r) => r.categories?.includes(state.activeCategory));
             }
-            if (!res || (!res.results && !res.data && !Array.isArray(res))) {
-                // Offline fallback based on contactType:
-                if (state.contactType === 'created') {
-                    const createdList = (assignmentData.unassignedQueue || []).map((item: any, idx: number) => ({
-                        id: item.id || `ENQ-2026-CR${idx + 1}`,
-                        student_name: item.student_name,
-                        enquiry_id: item.enquiry_id || item.id,
-                        qualification: '12th Standard',
-                        phone_number: item.phone_number,
-                        parent_phone: '-',
-                        city: item.city,
-                        area: item.batch || 'Campus Walk-In',
-                        target_course: item.target_course,
-                        institution: 'KAHE',
-                        assigned_to: 'Unassigned',
-                        assigned_role: 'Admissions Desk',
-                        status: item.status || 'New',
-                        created_by: 'Staff Portal',
-                        created_at: item.imported_date || '2026-05-05',
-                    }));
-                    res = { results: createdList, count: createdList.length };
-                } else {
-                    const assignedList = (admissionsData as any[]) || [];
-                    res = { results: assignedList, count: assignedList.length };
-                }
-            }
-            console.log('contact list API response:', res);
+            const res = { results: rows, count: rows.length, next: null, previous: null };
             tableData(res);
             setState({
                 isLoading: false,
-                next: res?.next ?? null,
-                previous: res?.previous ?? null,
+                next: null,
+                previous: null,
                 currentPage: page,
             });
         } catch (error) {
@@ -931,44 +956,10 @@ const AllContactsPage = () => {
     // =========================================================================
     // DATA PROCESSING: FILTERING, SORTING & PAGINATION
     // =========================================================================
-    const staticCities = useMemo(
-        () => ['All Cities', 'Coimbatore', 'Chennai', 'Tiruppur', 'Salem', 'Erode', 'Madurai'].map(toOpt),
-        []
-    );
-    const staticInstitutions = useMemo(
-        () =>
-            [
-                'All Institutions',
-                'KAHE',
-                'KCE',
-                'KIT',
-                'Karpagam College of Pharmacy',
-                'Karpagam Nursing College',
-                'Karpagam Faculty of Medical Sciences',
-            ].map(toOpt),
-        []
-    );
-    const staticQualifications = useMemo(
-        () => ['All Qualifications', '12th Standard', '10th Standard', 'B.Tech / B.E', 'Diploma', 'Graduate'].map(toOpt),
-        []
-    );
-    const staticTelecallers = useMemo(
-        () => ['All Telecallers', 'Unassigned'].map(toOpt),
-        []
-    );
-    const staticStages = useMemo(
-        () => ['All Stages', 'No Response', 'Contacted', 'Interested', 'Applied', 'Admitted', 'New', 'Not Interested'].map(toOpt),
-        []
-    );
-
-    const citySelectOptions = state.cityOptions.length > 1 ? state.cityOptions : staticCities;
-    const institutionSelectOptions =
-        state.institutionOptions.length > 1 ? state.institutionOptions : staticInstitutions;
-    const qualificationSelectOptions =
-        state.qualificationOptions.length > 1 ? state.qualificationOptions : staticQualifications;
-    const telecallerSelectOptions =
-        state.telecallerOptions.length > 1 ? state.telecallerOptions : staticTelecallers;
-    const stageSelectOptions = state.stageOptions.length > 1 ? state.stageOptions : staticStages;
+    const citySelectOptions = CONTACT_CITY_OPTIONS;
+    const qualificationSelectOptions = CONTACT_QUALIFICATION_OPTIONS;
+    const telecallerSelectOptions = CONTACT_STAFF_OPTIONS;
+    const stageSelectOptions = CONTACT_STAGE_OPTIONS;
 
     const totalRecords = state.totalRecords ?? state.contactList?.length ?? 0;
     const totalPages = Math.ceil(totalRecords / state.recordsPerPage) || 1;
@@ -978,7 +969,6 @@ const AllContactsPage = () => {
     const hasActiveFilters =
         state.search.trim() !== '' ||
         state.cityFilter !== 'All Cities' ||
-        state.institutionFilter !== 'All Institutions' ||
         state.qualificationFilter !== 'All Qualifications' ||
         state.telecallerFilter !== 'All Telecallers' ||
         state.stageFilter !== 'All Stages' ||
@@ -1121,13 +1111,15 @@ const AllContactsPage = () => {
         {
             accessor: 'phone_number',
             title: 'Mobile',
+            width: 150,
+            noWrap: true,
             render: (row: AdmissionContact) => {
                 const parentPhone =
                     row.parent_phone && row.parent_phone !== '-'
                         ? row.parent_phone
                         : '';
                 return (
-                    <div className="flex flex-col">
+                    <div className="flex min-w-[8.5rem] flex-col whitespace-nowrap">
                         <span className="body-text font-semibold text-primary">
                             {row.phone_number || '—'}
                         </span>
@@ -1571,23 +1563,14 @@ const AllContactsPage = () => {
                             className="!font-medium"
                         />
                         <CustomSelect
-                            options={[
-                                { value: 'All Cities', label: 'All Cities / Districts' },
-                                ...citySelectOptions.filter((o) => o.value !== 'All Cities'),
-                            ]}
+                            options={citySelectOptions}
                             value={
-                                state.cityFilter === 'All Cities'
-                                    ? { value: 'All Cities', label: 'All Cities / Districts' }
-                                    : citySelectOptions.find((o) => o.value === state.cityFilter) ?? {
-                                        value: 'All Cities',
-                                        label: 'All Cities / Districts',
-                                    }
+                                citySelectOptions.find((o) => o.value === state.cityFilter) ?? citySelectOptions[0]
                             }
                             placeholder="All Cities / Districts"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
-                            loadMore={state.cityHasNext ? loadMoreCityList : undefined}
                             onChange={(opt) =>
                                 setState({
                                     cityFilter: opt ? String(opt.value) : 'All Cities',
@@ -1596,48 +1579,15 @@ const AllContactsPage = () => {
                             }
                         />
                         <CustomSelect
-                            options={[
-                                { value: 'All Institutions', label: 'All Karpagam Institutions' },
-                                ...institutionSelectOptions.filter((o) => o.value !== 'All Institutions'),
-                            ]}
+                            options={qualificationSelectOptions}
                             value={
-                                state.institutionFilter === 'All Institutions'
-                                    ? { value: 'All Institutions', label: 'All Karpagam Institutions' }
-                                    : institutionSelectOptions.find((o) => o.value === state.institutionFilter) ?? {
-                                        value: 'All Institutions',
-                                        label: 'All Karpagam Institutions',
-                                    }
+                                qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ??
+                                qualificationSelectOptions[0]
                             }
-                            placeholder="All Karpagam Institutions"
+                            placeholder="All Qualifications (UG / PG / Diploma)"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
-                            loadMore={state.institutionHasNext ? loadMoreInstitutionList : undefined}
-                            onChange={(opt) =>
-                                setState({
-                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
-                                    currentPage: 1,
-                                })
-                            }
-                        />
-                        <CustomSelect
-                            options={[
-                                { value: 'All Qualifications', label: 'All Qualifications (UG / PG)' },
-                                ...qualificationSelectOptions.filter((o) => o.value !== 'All Qualifications'),
-                            ]}
-                            value={
-                                state.qualificationFilter === 'All Qualifications'
-                                    ? { value: 'All Qualifications', label: 'All Qualifications (UG / PG)' }
-                                    : qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ?? {
-                                        value: 'All Qualifications',
-                                        label: 'All Qualifications (UG / PG)',
-                                    }
-                            }
-                            placeholder="All Qualifications (UG / PG)"
-                            isClearable={false}
-                            isSearchable
-                            bgColor="#f7f9f7"
-                            loadMore={state.qualificationHasNext ? loadMoreQualificationList : undefined}
                             onChange={(opt) =>
                                 setState({
                                     qualificationFilter: opt ? String(opt.value) : 'All Qualifications',
@@ -1645,21 +1595,10 @@ const AllContactsPage = () => {
                                 })
                             }
                         />
-                    </div>
-
-                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
                         <CustomSelect
-                            options={[
-                                { value: 'All Stages', label: 'All Admission Stages' },
-                                ...stageSelectOptions.filter((o) => o.value !== 'All Stages'),
-                            ]}
+                            options={stageSelectOptions}
                             value={
-                                state.stageFilter === 'All Stages'
-                                    ? { value: 'All Stages', label: 'All Admission Stages' }
-                                    : stageSelectOptions.find((o) => o.value === state.stageFilter) ?? {
-                                        value: 'All Stages',
-                                        label: 'All Admission Stages',
-                                    }
+                                stageSelectOptions.find((o) => o.value === state.stageFilter) ?? stageSelectOptions[0]
                             }
                             placeholder="All Admission Stages"
                             isClearable={false}
@@ -1672,24 +1611,20 @@ const AllContactsPage = () => {
                                 })
                             }
                         />
+                    </div>
+
+                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                        
                         <CustomSelect
-                            options={[
-                                { value: 'All Telecallers', label: 'All Assigned Staff' },
-                                ...telecallerSelectOptions.filter((o) => o.value !== 'All Telecallers'),
-                            ]}
+                            options={telecallerSelectOptions}
                             value={
-                                state.telecallerFilter === 'All Telecallers'
-                                    ? { value: 'All Telecallers', label: 'All Assigned Staff' }
-                                    : telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ?? {
-                                        value: 'All Telecallers',
-                                        label: 'All Assigned Staff',
-                                    }
+                                telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ??
+                                telecallerSelectOptions[0]
                             }
                             placeholder="All Assigned Staff"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
-                            loadMore={state.telecallerHasNext ? loadMoreTelecallerList : undefined}
                             onChange={(opt) =>
                                 setState({
                                     telecallerFilter: opt ? String(opt.value) : 'All Telecallers',
@@ -1833,17 +1768,6 @@ const AllContactsPage = () => {
                                     </button>
                                 </span>
                             )}
-                            {state.institutionFilter !== 'All Institutions' && (
-                                <span className="filter-chip">
-                                    Institution: {state.institutionFilter}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ institutionFilter: 'All Institutions', currentPage: 1 })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
                             {state.qualificationFilter !== 'All Qualifications' && (
                                 <span className="filter-chip">
                                     Qualification: {state.qualificationFilter}
@@ -1953,10 +1877,6 @@ const AllContactsPage = () => {
                         noRecordsText="No contacts found matching criteria."
                         sortStatus={state.sortStatus}
                         onSortStatusChange={(s) => setState({ sortStatus: s })}
-                        totalRecords={totalRecords}
-                        recordsPerPage={state.recordsPerPage}
-                        page={state.currentPage}
-                        onPageChange={(page) => getContactList(page)}
                         onRowClick={(row: any) =>
                             handleViewContact((row?.record || row) as AdmissionContact)
                         }

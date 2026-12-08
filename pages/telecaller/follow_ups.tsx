@@ -25,6 +25,7 @@ import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/Conta
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
+import { CONTACT_INSTITUTION_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -66,13 +67,7 @@ const TAB_META: { key: FollowUpTab; label: string; count: number }[] = [
     { key: 'completed', label: 'Completed', count: 5 },
 ];
 
-const INSTITUTION_OPTIONS = [
-    { value: 'All Institutions', label: 'All Institutions' },
-    { value: 'KAHE', label: 'KAHE' },
-    { value: 'KCE', label: 'KCE' },
-    { value: 'KCP', label: 'KCP' },
-    { value: 'KIT', label: 'KIT' },
-];
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
 
 const OUTCOME_OPTIONS = [
     { value: 'All Outcomes', label: 'All Outcomes' },

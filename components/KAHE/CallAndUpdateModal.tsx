@@ -6,6 +6,16 @@ import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
+import {
+    CONTACT_COUNSELLOR_OPTIONS,
+    CONTACT_FORM_COURSE_OPTIONS,
+    CONTACT_FORM_INSTITUTION_OPTIONS,
+    CONTACT_FORM_SPECIALIZATION_OPTIONS,
+    CONTACT_GENDER_OPTIONS_WITH_UNKNOWN,
+    CONTACT_REFERENCE_OPTIONS,
+    CONTACT_RELATION_OPTIONS,
+    CONTACT_SESSION_MODE_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 
 type Option = { value: string | number; label: string };
 
@@ -31,51 +41,16 @@ const nextActionForOutcome = (outcomeId: (typeof OUTCOMES)[number]['id']): (type
     return 'complete';
 };
 
-const ACADEMIC_TRACKS = ['12th / UG Admission', 'UG / PG Admission', 'Diploma / Lateral'] as const;
+const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
 
-const GENDER_OPTIONS: Option[] = [
-    { value: 'not', label: 'Not collected' },
-    { value: 'male', label: 'Male' },
-    { value: 'female', label: 'Female' },
-];
-
-const RELATION_OPTIONS: Option[] = [
-    { value: 'father', label: 'Father' },
-    { value: 'mother', label: 'Mother' },
-    { value: 'guardian', label: 'Guardian' },
-];
-
-const INSTITUTION_OPTIONS: Option[] = [
-    { value: 'kce', label: 'KCE — Karpagam College of Engineering' },
-    { value: 'kahe', label: 'KAHE' },
-];
-
-const COURSE_OPTIONS: Option[] = [
-    { value: 'cse', label: 'B.E. Computer Science & Engineering' },
-    { value: 'ece', label: 'B.E. ECE' },
-];
-
-const SPECIALIZATION_OPTIONS: Option[] = [
-    { value: 'general', label: 'General / Optional' },
-    { value: 'ai', label: 'AI & ML' },
-];
-
-const REFERENCE_OPTIONS: Option[] = [
-    { value: 'school', label: 'School' },
-    { value: 'alumni', label: 'Alumni' },
-    { value: 'direct', label: 'Direct / None' },
-];
-
-const COUNSELLOR_OPTIONS: Option[] = [
-    { value: 'rajesh', label: 'Prof. Rajesh Kumar' },
-    { value: 'kavitha', label: 'Dr. Kavitha Rajan' },
-];
-
-const SESSION_OPTIONS: Option[] = [
-    { value: 'campus', label: 'On-Campus' },
-    { value: 'online', label: 'Online' },
-    { value: 'phone', label: 'Phone' },
-];
+const GENDER_OPTIONS: Option[] = CONTACT_GENDER_OPTIONS_WITH_UNKNOWN;
+const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
+const INSTITUTION_OPTIONS: Option[] = CONTACT_FORM_INSTITUTION_OPTIONS.filter((o) => o.value !== '');
+const COURSE_OPTIONS: Option[] = CONTACT_FORM_COURSE_OPTIONS.filter((o) => o.value !== '');
+const SPECIALIZATION_OPTIONS: Option[] = CONTACT_FORM_SPECIALIZATION_OPTIONS;
+const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
+const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
+const SESSION_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
 
 export interface CallAndUpdateModalProps {
     open: boolean;

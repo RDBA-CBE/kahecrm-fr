@@ -23,6 +23,20 @@ import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import {
+    CONTACT_CITY_OPTIONS,
+    CONTACT_COUNSELLOR_OPTIONS,
+    CONTACT_COURSE_OPTIONS,
+    CONTACT_DOCUMENT_OPTIONS,
+    CONTACT_FORM_INSTITUTION_OPTIONS,
+    CONTACT_FORM_LEAD_SOURCE_OPTIONS,
+    CONTACT_FORM_SPECIALIZATION_OPTIONS,
+    CONTACT_FORM_STAGE_OPTIONS,
+    CONTACT_GENDER_OPTIONS,
+    CONTACT_REFERENCE_OPTIONS,
+    CONTACT_RELATION_OPTIONS,
+    CONTACT_SESSION_MODE_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import { useModalScrollLock } from '@/utils/functions.utils';
 
 type Option = { value: string | number; label: string };
@@ -93,93 +107,36 @@ export interface ContactDetailSidebarProps {
     mode?: 'admin' | 'telecaller';
 }
 
-const GENDER_OPTIONS: Option[] = [
-    { value: 'male', label: 'Male' },
-    { value: 'female', label: 'Female' },
-    { value: 'other', label: 'Other' },
-];
-
-const RELATION_OPTIONS: Option[] = [
-    { value: 'father', label: 'Father' },
-    { value: 'mother', label: 'Mother' },
-    { value: 'guardian', label: 'Guardian' },
-];
-
-const CITY_OPTIONS: Option[] = [
-    { value: 'tiruppur', label: 'Tiruppur' },
-    { value: 'coimbatore', label: 'Coimbatore' },
-    { value: 'chennai', label: 'Chennai' },
-];
-
-const INSTITUTION_OPTIONS: Option[] = [
-    { value: 'kce', label: 'KCE — Karpagam College of Engineering' },
-    { value: 'kahe', label: 'KAHE' },
-    { value: 'kit', label: 'KIT' },
-];
-
-const COURSE_OPTIONS: Option[] = [
-    { value: 'cse', label: 'B.E. Computer Science & Engineering' },
-    { value: 'ece', label: 'B.E. ECE' },
-    { value: 'mech', label: 'B.E. Mechanical' },
-];
-
-const SPECIALIZATION_OPTIONS: Option[] = [
-    { value: 'general', label: 'General / Not specified' },
-    { value: 'ai', label: 'AI & ML' },
-];
-
-const LEAD_SOURCE_OPTIONS: Option[] = [
-    { value: 'school', label: 'School Outreach' },
-    { value: 'digital', label: 'Digital Marketing' },
-    { value: 'walkin', label: 'Walk-in' },
-];
-
-const REFERENCE_OPTIONS: Option[] = [
-    { value: 'school', label: 'School' },
-    { value: 'alumni', label: 'Alumni' },
-    { value: 'direct', label: 'Direct / None' },
-];
+const GENDER_OPTIONS: Option[] = CONTACT_GENDER_OPTIONS;
+const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
+const CITY_OPTIONS: Option[] = CONTACT_CITY_OPTIONS.filter((o) => o.value !== 'All Cities');
+const INSTITUTION_OPTIONS: Option[] = CONTACT_FORM_INSTITUTION_OPTIONS.filter((o) => o.value !== '');
+const COURSE_OPTIONS: Option[] = CONTACT_COURSE_OPTIONS;
+const SPECIALIZATION_OPTIONS: Option[] = CONTACT_FORM_SPECIALIZATION_OPTIONS;
+const LEAD_SOURCE_OPTIONS: Option[] = CONTACT_FORM_LEAD_SOURCE_OPTIONS;
+const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
 
 const COUNSELLING_STATUS_OPTIONS: Option[] = [
-    { value: 'pending', label: 'Pending' },
-    { value: 'in_progress', label: 'In Progress' },
-    { value: 'completed', label: 'Completed' },
-    { value: 'no_show', label: 'No Show' },
+    { value: 'Pending', label: 'Pending' },
+    { value: 'In Progress', label: 'In Progress' },
+    { value: 'Completed', label: 'Completed' },
+    { value: 'No Show', label: 'No Show' },
 ];
 
-const ADMISSION_STAGE_OPTIONS: Option[] = [
-    { value: 'counselling', label: 'Counselling' },
-    { value: 'interested', label: 'Interested' },
-    { value: 'applied', label: 'Applied' },
-    { value: 'admitted', label: 'Admitted' },
-];
-
-const SESSION_MODE_OPTIONS: Option[] = [
-    { value: 'campus', label: 'On-Campus' },
-    { value: 'online', label: 'Online' },
-    { value: 'phone', label: 'Phone' },
-];
-
-const COUNSELLOR_OPTIONS: Option[] = [
-    { value: 'rajesh', label: 'Prof. Rajesh Kumar' },
-    { value: 'kavitha', label: 'Dr. Kavitha Rajan' },
-];
+const ADMISSION_STAGE_OPTIONS: Option[] = CONTACT_FORM_STAGE_OPTIONS;
+const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
+const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
 
 const APPOINTMENT_STATUS_OPTIONS: Option[] = [
-    { value: 'scheduled', label: 'Scheduled' },
-    { value: 'completed', label: 'Completed' },
-    { value: 'cancelled', label: 'Cancelled' },
-    { value: 'rescheduled', label: 'Rescheduled' },
+    { value: 'Scheduled', label: 'Scheduled' },
+    { value: 'Completed', label: 'Completed' },
+    { value: 'Cancelled', label: 'Cancelled' },
+    { value: 'Rescheduled', label: 'Rescheduled' },
 ];
 
-const DOCUMENT_OPTIONS: Option[] = [
-    { value: '12th', label: '12th Marksheet' },
-    { value: '10th', label: '10th Marksheet' },
-    { value: 'aadhaar', label: 'Aadhaar Card' },
-    { value: 'tc', label: 'Transfer Certificate' },
-];
+const DOCUMENT_OPTIONS: Option[] = CONTACT_DOCUMENT_OPTIONS;
 
-const ACADEMIC_TRACKS = ['12th / UG Admission', 'UG / PG Admission', 'Diploma / Lateral Entry'] as const;
+const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
 
 const TABS = [
     { id: 'overview', label: 'Overview' },

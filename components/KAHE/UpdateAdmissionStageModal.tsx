@@ -6,47 +6,30 @@ import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
+import {
+    CONTACT_COUNSELLOR_OPTIONS,
+    CONTACT_COURSE_OPTIONS,
+    CONTACT_FORM_STAGE_OPTIONS,
+    CONTACT_SESSION_MODE_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 
 type Option = { value: string | number; label: string };
 
-const BASE_STAGE_OPTIONS: Option[] = [
-    { value: 'new', label: 'New' },
-    { value: 'contacted', label: 'Contacted' },
-    { value: 'interested', label: 'Interested' },
-    { value: 'counselling', label: 'Counselling' },
-    { value: 'applied', label: 'Applied' },
-    { value: 'admitted', label: 'Admitted' },
-];
+const BASE_STAGE_OPTIONS: Option[] = CONTACT_FORM_STAGE_OPTIONS;
 
 const CALL_OUTCOME_OPTIONS: Option[] = [
-    { value: 'interested', label: 'Interested' },
-    { value: 'call_later', label: 'Call Later' },
-    { value: 'no_answer', label: 'No Answer' },
-    { value: 'busy', label: 'Busy' },
-    { value: 'not_interested', label: 'Not Interested' },
-    { value: 'wrong_number', label: 'Wrong Number' },
-    { value: 'counselling_needed', label: 'Counselling Needed' },
+    { value: 'Interested', label: 'Interested' },
+    { value: 'Callback', label: 'Callback' },
+    { value: 'No Answer', label: 'No Answer' },
+    { value: 'Busy', label: 'Busy' },
+    { value: 'Not Interested', label: 'Not Interested' },
+    { value: 'Wrong Number', label: 'Wrong Number' },
+    { value: 'Counselling Needed', label: 'Counselling Needed' },
 ];
 
-const COURSE_OPTIONS: Option[] = [
-    { value: 'cse', label: 'B.E. Computer Science & Engineering' },
-    { value: 'ai', label: 'B.Tech. AI & Machine Learning' },
-    { value: 'ece', label: 'B.E. ECE' },
-    { value: 'mech', label: 'B.E. Mechanical' },
-    { value: 'bpharm', label: 'B.Pharm' },
-];
-
-const COUNSELLOR_OPTIONS: Option[] = [
-    { value: 'rajesh', label: 'Prof. Rajesh Kumar' },
-    { value: 'kavitha', label: 'Dr. Kavitha Rajan' },
-    { value: 'meena', label: 'Ms. Meena Krishnan' },
-];
-
-const SESSION_MODE_OPTIONS: Option[] = [
-    { value: 'campus', label: 'On-Campus' },
-    { value: 'online', label: 'Online' },
-    { value: 'phone', label: 'Phone' },
-];
+const COURSE_OPTIONS: Option[] = CONTACT_COURSE_OPTIONS;
+const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
+const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
 
 export interface UpdateAdmissionStagePayload {
     stage: Option;
@@ -117,7 +100,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     const stageOptions = useMemo(
         () =>
             BASE_STAGE_OPTIONS.map((opt) =>
-                opt.value === 'admitted' && isTelecaller
+                String(opt.value).toLowerCase() === 'admitted' && isTelecaller
                     ? { ...opt, label: 'Admitted (Admin Verification Only)' }
                     : opt
             ),
@@ -196,10 +179,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         // Telecaller cannot finalize Admitted — guide them to Applied.
         const confirmedStage =
             stageKey === 'admitted' && isTelecaller
-                ? stageOptions.find((s) => s.value === 'applied') || moveTo
+                ? stageOptions.find((s) => String(s.value).toLowerCase() === 'applied') || moveTo
                 : {
                       value: moveTo.value,
-                      label: BASE_STAGE_OPTIONS.find((s) => s.value === moveTo.value)?.label || moveTo.label,
+                      label:
+                          BASE_STAGE_OPTIONS.find((s) => s.value === moveTo.value)?.label || moveTo.label,
                   };
 
         onConfirm?.({

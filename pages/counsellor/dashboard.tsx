@@ -29,6 +29,7 @@ import ContactDetailSidebar, {
     ContactDetailData,
     ContactDetailTab,
 } from '@/components/KAHE/ContactDetailSidebar';
+import { CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 
@@ -94,12 +95,9 @@ const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month
 
 const TODAY_STR = moment().format('YYYY-MM-DD');
 
-const FOLLOWUP_STAFF_OPTIONS = [
-    { value: 'Prof. Rajesh Kumar (Counsellor)', label: 'Prof. Rajesh Kumar (Counsellor)' },
-    { value: 'Dr. Kavitha Rajan (Counsellor)', label: 'Dr. Kavitha Rajan (Counsellor)' },
-    { value: 'Dr. Meenakshi V. (Counsellor)', label: 'Dr. Meenakshi V. (Counsellor)' },
-    { value: 'Priya Nair (Senior Telecaller)', label: 'Priya Nair (Senior Telecaller)' },
-];
+const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
+    (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'
+).map((o) => ({ value: o.label, label: o.label }));
 
 const COUNSELLING_BADGE_CLASS: Record<CounsellingStatus, string> = {
     Pending: 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',

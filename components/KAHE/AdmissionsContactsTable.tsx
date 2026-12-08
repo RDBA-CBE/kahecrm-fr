@@ -7,6 +7,13 @@ import crmStaffData from '@/data/crmStaffSampleData.json';
 import StudentDetailsModal from './StudentDetailsModal';
 import LogCallModal from './LogCallModal';
 import CustomSelect from '@/components/Select';
+import {
+    CONTACT_CITY_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_STAGE_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import { useSetState } from '@/utils/functions.utils';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 
@@ -110,19 +117,13 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
 
     const resetPage = () => setState({ currentPage: 1 });
 
-    // ── dropdown option lists (injected props take priority over static data) ──
-    const staticCities = useMemo(() => ['All Cities', ...Array.from(new Set(admissionsData.map((i) => i.city)))], []);
-    const staticInstitutions = useMemo(() => ['All Institutions', ...Array.from(new Set(admissionsData.map((i) => i.institution)))], []);
-    const staticQualifications = useMemo(() => ['All Qualifications', ...Array.from(new Set(admissionsData.map((i) => i.qualification)))], []);
-    const staticTelecallers = useMemo(() => ['All Telecallers', ...Array.from(new Set(admissionsData.map((i) => i.assigned_to)))], []);
-    const stages = useMemo(() => ['All Stages', 'Contacted', 'Interested', 'Applied', 'Admitted', 'New'], []);
-
-    const cities = staticCities.map(toOpt) ?? cityOptions;
-    const institutions = staticInstitutions.map(toOpt) ?? institutionOptions;
-    const qualifications = staticQualifications.map(toOpt) ?? qualificationOptions;
-    const telecallers = staticTelecallers.map(toOpt) ?? telecallerOptions;
-    const stagesOpts = stages.map(toOpt) ?? stageOptions;
-    const rolesOpts = ['All Roles', 'Telecaller', 'Counsellor'].map(toOpt) ?? roleOptions;
+    // ── dropdown option lists (shared ContactsFilterData) ──
+    const cities = cityOptions?.length ? cityOptions : CONTACT_CITY_OPTIONS;
+    const institutions = institutionOptions?.length ? institutionOptions : CONTACT_INSTITUTION_OPTIONS;
+    const qualifications = qualificationOptions?.length ? qualificationOptions : CONTACT_QUALIFICATION_OPTIONS;
+    const telecallers = telecallerOptions?.length ? telecallerOptions : CONTACT_STAFF_OPTIONS;
+    const stagesOpts = stageOptions?.length ? stageOptions : CONTACT_STAGE_OPTIONS;
+    const rolesOpts = roleOptions?.length ? roleOptions : ['All Roles', 'Telecaller', 'Counsellor'].map(toOpt);
 
     const telecallerList = useMemo(() => {
         const a = crmStaffData.filter((s) => s.role === 'TELECALLER').map((s) => s.name);

@@ -1,69 +1,35 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, Upload, UserPlus } from 'lucide-react';
 import Modal from '@/common_component/modal';
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
+import {
+    CONTACT_DOCUMENT_OPTIONS,
+    CONTACT_FORM_COURSE_OPTIONS,
+    CONTACT_FORM_CITY_OPTIONS,
+    CONTACT_FORM_INSTITUTION_OPTIONS,
+    CONTACT_FORM_LEAD_SOURCE_OPTIONS,
+    CONTACT_FORM_SPECIALIZATION_OPTIONS,
+    CONTACT_QUALIFYING_BOARD_OPTIONS,
+    CONTACT_REFERENCE_OPTIONS,
+    CONTACT_RELATION_OPTIONS,
+    CONTACT_TELECALLER_OPTIONS,
+    getContactCourseOptionsForInstitution,
+    getContactSpecializationOptions,
+} from '@/components/KAHE/ContactsFilterData';
 
 type Option = { value: string | number; label: string };
 
-const LEAD_SOURCE_OPTIONS: Option[] = [
-    { value: 'digital', label: 'Digital Marketing' },
-    { value: 'walkin', label: 'Walk-in' },
-    { value: 'referral', label: 'Referral' },
-    { value: 'school', label: 'School Visit' },
-];
-
-const RELATION_OPTIONS: Option[] = [
-    { value: 'father', label: 'Father' },
-    { value: 'mother', label: 'Mother' },
-    { value: 'guardian', label: 'Guardian' },
-];
-
-const INSTITUTION_OPTIONS: Option[] = [
-    { value: 'none', label: 'Not decided yet' },
-    { value: 'kahe', label: 'KAHE' },
-    { value: 'kce', label: 'KCE' },
-    { value: 'kit', label: 'KIT' },
-];
-
-const COURSE_OPTIONS: Option[] = [
-    { value: 'none', label: 'Not decided yet' },
-    { value: 'cse', label: 'B.E. CSE' },
-    { value: 'ece', label: 'B.E. ECE' },
-    { value: 'mech', label: 'B.E. Mechanical' },
-    { value: 'bpharm', label: 'B.Pharm' },
-];
-
-const SPECIALIZATION_OPTIONS: Option[] = [
-    { value: 'general', label: 'General / No preference' },
-    { value: 'ai', label: 'AI & ML' },
-    { value: 'cyber', label: 'Cyber Security' },
-];
-
-const REFERENCE_OPTIONS: Option[] = [
-    { value: 'direct', label: 'Direct / None' },
-    { value: 'alumni', label: 'Alumni' },
-    { value: 'staff', label: 'Staff Referral' },
-    { value: 'agent', label: 'Agent' },
-];
-
-const DOCUMENT_OPTIONS: Option[] = [
-    { value: '10th', label: '10th Marksheet' },
-    { value: '12th', label: '12th Marksheet' },
-    { value: 'diploma', label: 'Diploma Certificate' },
-    { value: 'ug', label: 'UG Marksheet / Degree' },
-    { value: 'aadhaar', label: 'Aadhaar Card' },
-    { value: 'tc', label: 'Transfer Certificate' },
-    { value: 'other', label: 'Other Documents' },
-];
-
-const TELECALLER_OPTIONS: Option[] = [
-    { value: 'priya', label: 'Priya Nair' },
-    { value: 'arun', label: 'Arunachalam S.' },
-    { value: 'deepika', label: 'Deepika M.' },
-];
+const LEAD_SOURCE_OPTIONS: Option[] = CONTACT_FORM_LEAD_SOURCE_OPTIONS;
+const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
+const CITY_OPTIONS: Option[] = CONTACT_FORM_CITY_OPTIONS;
+const INSTITUTION_OPTIONS: Option[] = CONTACT_FORM_INSTITUTION_OPTIONS;
+const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
+const DOCUMENT_OPTIONS: Option[] = CONTACT_DOCUMENT_OPTIONS;
+const TELECALLER_OPTIONS: Option[] = CONTACT_TELECALLER_OPTIONS;
+const QUALIFYING_BOARD_OPTIONS: Option[] = CONTACT_QUALIFYING_BOARD_OPTIONS;
 
 const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
 
@@ -116,8 +82,8 @@ const emptyForm = () => ({
     tenthMarks: '',
     passingYear: '2026',
     institution: INSTITUTION_OPTIONS[0],
-    course: COURSE_OPTIONS[0],
-    specialization: SPECIALIZATION_OPTIONS[0],
+    course: CONTACT_FORM_COURSE_OPTIONS[0],
+    specialization: CONTACT_FORM_SPECIALIZATION_OPTIONS[0],
     reference: REFERENCE_OPTIONS[0],
     documentType: DOCUMENT_OPTIONS[0],
     documentFile: null as File | null,
@@ -149,6 +115,44 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     });
 
     const setField = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((prev) => ({ ...prev, ...patch }));
+
+    const institutionKey = String(form.institution?.value ?? '');
+    const courseKey = String(form.course?.value ?? '');
+
+    const courseOptions = useMemo(
+        () => getContactCourseOptionsForInstitution(institutionKey),
+        [institutionKey]
+    );
+
+    const specializationOptions = useMemo(
+        () => getContactSpecializationOptions(institutionKey, courseKey),
+        [institutionKey, courseKey]
+    );
+
+    const handleInstitutionChange = (opt: Option | null) => {
+        const nextInstitution = opt || INSTITUTION_OPTIONS[0];
+        const nextCourses = getContactCourseOptionsForInstitution(String(nextInstitution.value ?? ''));
+        const nextCourse = nextCourses[0];
+        const nextSpecs = getContactSpecializationOptions(
+            String(nextInstitution.value ?? ''),
+            String(nextCourse?.value ?? '')
+        );
+        setField({
+            institution: nextInstitution,
+            course: nextCourse,
+            specialization: nextSpecs[0],
+        });
+    };
+
+    const handleCourseChange = (opt: Option | null) => {
+        const nextCourse = opt || courseOptions[0];
+        const nextSpecs = getContactSpecializationOptions(institutionKey, String(nextCourse?.value ?? ''));
+        const stillValid = nextSpecs.some((s) => s.value === form.specialization?.value);
+        setField({
+            course: nextCourse,
+            specialization: stillValid ? form.specialization : nextSpecs[0],
+        });
+    };
 
     const toggleSection = (key: keyof typeof sections) => setSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -280,11 +284,13 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 onChange={(v: string) => setField({ email: v })}
                                 placeholder="student@email.com"
                             />
-                            <TextInput
+                            <CustomSelect
                                 title="City / District"
-                                value={form.city}
-                                onChange={(v: string) => setField({ city: v })}
+                                options={CITY_OPTIONS}
+                                value={CITY_OPTIONS.find((o) => o.value === form.city) || null}
+                                onChange={(opt) => setField({ city: opt ? String(opt.value) : '' })}
                                 placeholder="Select or type city"
+                                isClearable
                             />
                         </div>
                     </CollapsibleSection>
@@ -347,10 +353,18 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <TextInput
+                            <CustomSelect
                                 title="Qualifying Board / Exam"
-                                value={form.qualifyingBoard}
-                                onChange={(v: string) => setField({ qualifyingBoard: v })}
+                                options={QUALIFYING_BOARD_OPTIONS}
+                                value={
+                                    QUALIFYING_BOARD_OPTIONS.find((o) => o.value === form.qualifyingBoard) ||
+                                    QUALIFYING_BOARD_OPTIONS[0]
+                                }
+                                onChange={(opt) =>
+                                    setField({ qualifyingBoard: opt ? String(opt.value) : '12th / HSC' })
+                                }
+                                placeholder="e.g. 12th / HSC or CBSE"
+                                isClearable={false}
                             />
                             <TextInput
                                 title="School Name"
@@ -395,20 +409,28 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 title="Institution / College"
                                 options={INSTITUTION_OPTIONS}
                                 value={form.institution}
-                                onChange={(opt) => setField({ institution: opt || INSTITUTION_OPTIONS[0] })}
+                                onChange={handleInstitutionChange}
                             />
                             <CustomSelect
                                 title="Course"
-                                options={COURSE_OPTIONS}
-                                value={form.course}
-                                onChange={(opt) => setField({ course: opt || COURSE_OPTIONS[0] })}
+                                options={courseOptions}
+                                value={
+                                    courseOptions.find((o) => o.value === form.course?.value) ||
+                                    courseOptions[0]
+                                }
+                                onChange={handleCourseChange}
                             />
                         </div>
                         <CustomSelect
                             title="Specialization"
-                            options={SPECIALIZATION_OPTIONS}
-                            value={form.specialization}
-                            onChange={(opt) => setField({ specialization: opt || SPECIALIZATION_OPTIONS[0] })}
+                            options={specializationOptions}
+                            value={
+                                specializationOptions.find((o) => o.value === form.specialization?.value) ||
+                                specializationOptions[0]
+                            }
+                            onChange={(opt) =>
+                                setField({ specialization: opt || specializationOptions[0] })
+                            }
                         />
                     </CollapsibleSection>
 

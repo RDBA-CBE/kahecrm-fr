@@ -367,7 +367,7 @@ export default function DashboardCustomTabs() {
                         title="Today's Work"
                         subtitle="Immediate outreach & assignment tasks"
                         actionText="View Follow-ups"
-                        actionUrl="/my_tasks"
+                        actionUrl="/admin/telecaller/follow_ups"
                         items={[
                             {
                                 id: 'unassigned',
@@ -382,7 +382,7 @@ export default function DashboardCustomTabs() {
                                 description: 'Scheduled callbacks missed past target date',
                                 value: 3,
                                 valueClassName: 'text-[#B91C1C]',
-                                linkUrl: '/my_tasks',
+                                linkUrl: '/admin/telecaller/follow_ups',
                             },
                             {
                                 id: 'due_today',
@@ -390,7 +390,7 @@ export default function DashboardCustomTabs() {
                                 description: 'Callbacks scheduled for completion today',
                                 value: 5,
                                 valueClassName: 'text-[#92400E]',
-                                linkUrl: '/my_tasks',
+                                linkUrl: '/admin/telecaller/follow_ups',
                             },
                         ]}
                     />

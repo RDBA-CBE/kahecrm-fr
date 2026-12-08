@@ -25,6 +25,7 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
+import { CONTACT_INSTITUTION_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
@@ -83,14 +84,7 @@ interface AppointmentItem {
 
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
-const INSTITUTION_OPTIONS = [
-    { value: 'All Institutions', label: 'All Institutions' },
-    { value: 'KAHE', label: 'KAHE' },
-    { value: 'KCE', label: 'KCE' },
-    { value: 'KCP', label: 'KCP' },
-    { value: 'KIT', label: 'KIT' },
-    { value: 'KSA', label: 'KSA' },
-];
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
 
 const CALL_OUTCOME_OPTIONS = [
     { value: 'All Call Outcomes', label: 'All Call Outcomes' },
@@ -102,12 +96,9 @@ const CALL_OUTCOME_OPTIONS = [
     { value: 'Not Interested', label: 'Not Interested' },
 ];
 
-const FOLLOWUP_STAFF_OPTIONS = [
-    { value: 'Dr. Kavitha Rajan (Counsellor)', label: 'Dr. Kavitha Rajan (Counsellor)' },
-    { value: 'Dr. Meenakshi V. (Counsellor)', label: 'Dr. Meenakshi V. (Counsellor)' },
-    { value: 'Prof. Rajesh Kumar (Counsellor)', label: 'Prof. Rajesh Kumar (Counsellor)' },
-    { value: 'Priya Nair (Senior Telecaller)', label: 'Priya Nair (Senior Telecaller)' },
-];
+const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
+    (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'
+).map((o) => ({ value: o.label, label: o.label }));
 
 const OUTCOME_TEXT_CLASS: Record<string, string> = {
     Interested: 'text-[#246B45]',

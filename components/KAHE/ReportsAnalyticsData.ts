@@ -4,6 +4,7 @@ import type {
     GroupedBarGroup,
     HorizontalBarItem,
 } from '@/components/KAHE/ReportCharts';
+import { CONTACT_CITY_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 
 export type ReportTabId =
     | 'pipeline'
@@ -40,24 +41,13 @@ export const REPORT_INSTITUTIONS = [
     { value: 'KSA', label: 'KSA — Karpagam School of Architecture' },
 ];
 
-export const REPORT_CITIES = [
-    { value: 'All Cities / Districts', label: 'All Cities / Districts' },
-    { value: 'Coimbatore', label: 'Coimbatore' },
-    { value: 'Tiruppur', label: 'Tiruppur' },
-    { value: 'Erode', label: 'Erode' },
-    { value: 'Salem', label: 'Salem' },
-    { value: 'Trichy', label: 'Trichy' },
-    { value: 'Dindigul', label: 'Dindigul' },
-    { value: 'Palakkad', label: 'Palakkad' },
-];
+export const REPORT_CITIES = CONTACT_CITY_OPTIONS.map((o) =>
+    o.value === 'All Cities' ? { value: 'All Cities / Districts', label: 'All Cities / Districts' } : o
+);
 
 export const REPORT_STAFF = [
     { value: 'All Staff', label: 'All Staff' },
-    { value: 'Priya Nair', label: 'Priya Nair (Telecaller)' },
-    { value: 'Arunachalam S.', label: 'Arunachalam S. (Telecaller)' },
-    { value: 'Deepika M.', label: 'Deepika M. (Telecaller)' },
-    { value: 'Prof. Rajesh Kumar', label: 'Prof. Rajesh Kumar (Counsellor)' },
-    { value: 'Dr. Meenakshi V.', label: 'Dr. Meenakshi V. (Counsellor)' },
+    ...CONTACT_STAFF_OPTIONS.filter((o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'),
 ];
 
 // ── Tab 1: Admission Pipeline ───────────────────────────────────────────────
