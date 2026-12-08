@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo } from 'react';
-import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import moment from 'moment';
 import {
@@ -353,7 +352,6 @@ const FollowUpsPage = () => {
         currentPage: 1,
         recordsPerPage: 10,
         openRowMenuId: null as string | null,
-        rowMenuPos: null as { top: number; left: number; openUp: boolean } | null,
         followups: SAMPLE_FOLLOWUPS as FollowUpRecord[],
         isLoading: false,
         isOpenAddContact: false,
@@ -510,17 +508,16 @@ const FollowUpsPage = () => {
     };
 
     const openCallUpdate = (row: FollowUpRecord) =>
-        setState({ actionRow: row, isOpenCallUpdate: true, openRowMenuId: null, rowMenuPos: null });
+        setState({ actionRow: row, isOpenCallUpdate: true, openRowMenuId: null });
 
     const openViewDetails = (row: FollowUpRecord) =>
-        setState({ actionRow: row, isOpenViewDetails: true, openRowMenuId: null, rowMenuPos: null });
+        setState({ actionRow: row, isOpenViewDetails: true, openRowMenuId: null });
 
     const openReschedule = (row: FollowUpRecord) =>
         setState({
             actionRow: row,
             isOpenReschedule: true,
             openRowMenuId: null,
-            rowMenuPos: null,
             rescheduleDate: row.scheduled_date ? moment(row.scheduled_date).toDate() : moment().add(1, 'day').toDate(),
             rescheduleTime: row.scheduled_time || '04:00 PM',
             rescheduleStaff:
@@ -681,91 +678,60 @@ const FollowUpsPage = () => {
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
                             <span>View Details</span>
                         </button>
-                        <button
-                            type="button"
-                            className="btn-icon"
-                            aria-label="More actions"
-                            onClick={(e) => {
-                                if (menuOpen) {
-                                    setState({ openRowMenuId: null, rowMenuPos: null });
-                                    return;
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setState({ openRowMenuId: menuOpen ? null : row.id })
                                 }
-                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                const menuHeight = 140;
-                                const openUp = rect.bottom + menuHeight > window.innerHeight - 12;
-                                setState({
-                                    openRowMenuId: row.id,
-                                    rowMenuPos: {
-                                        top: openUp ? rect.top - 6 : rect.bottom + 6,
-                                        left: Math.max(8, rect.right - 192),
-                                        openUp,
-                                    },
-                                });
-                            }}
-                        >
-                            <MoreHorizontal className="h-4 w-4" />
-                        </button>
+                                className="btn-icon"
+                                aria-label="More actions"
+                            >
+                                <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                            {menuOpen && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="fixed inset-0 z-30 cursor-default"
+                                        aria-label="Close row menu"
+                                        onClick={() => setState({ openRowMenuId: null })}
+                                    />
+                                    <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => openReschedule(row)}
+                                        >
+                                            <Calendar />
+                                            <span>Schedule Follow-up</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => {
+                                                setState({ openRowMenuId: null });
+                                                handleWhatsApp(row.contact_number);
+                                            }}
+                                        >
+                                            <MessageCircle />
+                                            <span>WhatsApp Chat</span>
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
                     </div>
                 );
             },
         },
     ];
 
-    const menuRow = state.openRowMenuId
-        ? state.followups.find((r) => r.id === state.openRowMenuId) || null
-        : null;
-
-    const rowActionsMenu =
-        typeof window !== 'undefined' && menuRow && state.rowMenuPos
-            ? ReactDOM.createPortal(
-                  <>
-                      <button
-                          type="button"
-                          className="fixed inset-0 z-[90] cursor-default"
-                          aria-label="Close row menu"
-                          onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
-                      />
-                      <div
-                          className="fixed z-[100] w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
-                          style={{
-                              top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
-                              bottom: state.rowMenuPos.openUp
-                                  ? window.innerHeight - state.rowMenuPos.top
-                                  : undefined,
-                              left: state.rowMenuPos.left,
-                          }}
-                      >
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => openReschedule(menuRow)}
-                          >
-                              <Calendar />
-                              <span>Schedule Follow-up</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => {
-                                  setState({ openRowMenuId: null, rowMenuPos: null });
-                                  handleWhatsApp(menuRow.contact_number);
-                              }}
-                          >
-                              <MessageCircle />
-                              <span>WhatsApp Chat</span>
-                          </button>
-                      </div>
-                  </>,
-                  document.body
-              )
-            : null;
-
     return (
         <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
             <Head>
                 <title>Follow-ups - Counsellor CRM</title>
             </Head>
-            {rowActionsMenu}
 
             {/* Header — title | stats + Add Contact */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -962,11 +928,7 @@ const FollowUpsPage = () => {
             </div>
 
             {/* Table */}
-            <div
-                className={`overview-panel contacts-data-table-wrap ${
-                    state.openRowMenuId ? 'is-menu-open' : ''
-                }`}
-            >
+            <div className="overview-panel contacts-data-table-wrap">
                 <DataTable
                     className="contacts-data-table table-responsive"
                     records={paginated}

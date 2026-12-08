@@ -452,8 +452,8 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} />
-                                                <NavItem href="/email" label={t('Email')} icon={<IconMail />} />
+                                                <NavItem href="/counsellor/chat" label={t('WhatsApp')} icon={<IconMessage />} />
+                                                <NavItem href="/counsellor/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
                                     </li>

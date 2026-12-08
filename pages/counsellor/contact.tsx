@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
@@ -349,7 +348,6 @@ export default function CounsellorContactPage() {
             direction: 'asc',
         } as DataTableSortStatus,
         openRowMenuId: null as string | null,
-        rowMenuPos: null as { top: number; left: number; openUp: boolean } | null,
         isOpenAddContact: false,
         isOpenCallUpdate: false,
         isOpenUpdateStage: false,
@@ -498,7 +496,6 @@ export default function CounsellorContactPage() {
             detailsInitialTab: tab,
             isOpenViewDetails: true,
             openRowMenuId: null,
-            rowMenuPos: null,
         });
 
     const openCallUpdate = (row: CounsellorContact) =>
@@ -506,7 +503,6 @@ export default function CounsellorContactPage() {
             actionRow: row,
             isOpenCallUpdate: true,
             openRowMenuId: null,
-            rowMenuPos: null,
         });
 
     const openUpdateStage = (row: CounsellorContact) =>
@@ -514,12 +510,11 @@ export default function CounsellorContactPage() {
             actionRow: row,
             isOpenUpdateStage: true,
             openRowMenuId: null,
-            rowMenuPos: null,
         });
 
     const handleWhatsApp = (row: CounsellorContact) => {
         const clean = String(row.phone_number || '').replace(/\D/g, '');
-        setState({ openRowMenuId: null, rowMenuPos: null });
+        setState({ openRowMenuId: null });
         if (clean) window.open(`https://wa.me/${clean}`, '_blank');
         else Failure('No valid mobile number found for WhatsApp');
     };
@@ -718,7 +713,7 @@ export default function CounsellorContactPage() {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
                     <div
-                        className="relative flex items-center justify-end gap-2 whitespace-nowrap"
+                        className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button
@@ -736,116 +731,77 @@ export default function CounsellorContactPage() {
                         >
                             <span>View Details</span>
                         </button>
-                        <button
-                            type="button"
-                            className="btn-icon shrink-0"
-                            aria-label="More actions"
-                            aria-expanded={menuOpen}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                if (menuOpen) {
-                                    setState({ openRowMenuId: null, rowMenuPos: null });
-                                    return;
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setState({ openRowMenuId: menuOpen ? null : row.id })
                                 }
-                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                const menuWidth = 224;
-                                const menuHeight = 140;
-                                const gap = 6;
-                                const openUp = rect.bottom + menuHeight + gap > window.innerHeight - 12;
-                                const left = Math.min(
-                                    Math.max(8, rect.right - menuWidth),
-                                    window.innerWidth - menuWidth - 8
-                                );
-                                setState({
-                                    openRowMenuId: row.id,
-                                    rowMenuPos: {
-                                        top: openUp ? rect.top - gap : rect.bottom + gap,
-                                        left,
-                                        openUp,
-                                    },
-                                });
-                            }}
-                        >
-                            <MoreHorizontal className="h-4 w-4" />
-                        </button>
+                                className="btn-icon"
+                                aria-label="More actions"
+                            >
+                                <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                            {menuOpen && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="fixed inset-0 z-30 cursor-default"
+                                        aria-label="Close row menu"
+                                        onClick={() => setState({ openRowMenuId: null })}
+                                    />
+                                    <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => openViewDetails(row, 'counselling')}
+                                        >
+                                            <ArrowRightFromLine />
+                                            <span>Counselling Evaluation</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => openUpdateStage(row)}
+                                        >
+                                            <ArrowRightFromLine />
+                                            <span>Update Stage</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => handleWhatsApp(row)}
+                                        >
+                                            <MessageCircle />
+                                            <span>WhatsApp Chat</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => {
+                                                setState({ openRowMenuId: null });
+                                                if (row.email) window.open(`mailto:${row.email}`, '_blank');
+                                                else Failure('No email found for this contact');
+                                            }}
+                                        >
+                                            <Mail />
+                                            <span>Send Email</span>
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
                     </div>
                 );
             },
         },
     ];
 
-    const menuRow = state.openRowMenuId
-        ? (state.contacts as CounsellorContact[]).find((r) => r.id === state.openRowMenuId) || null
-        : null;
-
-    const rowActionsMenu =
-        typeof window !== 'undefined' && menuRow && state.rowMenuPos
-            ? ReactDOM.createPortal(
-                  <>
-                      <button
-                          type="button"
-                          className="fixed inset-0 z-[90] cursor-default"
-                          aria-label="Close row menu"
-                          onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
-                      />
-                      <div
-                          className="fixed z-[100] w-56 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-[#0e1726]"
-                          style={{
-                              top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
-                              bottom: state.rowMenuPos.openUp
-                                  ? window.innerHeight - state.rowMenuPos.top
-                                  : undefined,
-                              left: state.rowMenuPos.left,
-                          }}
-                      >
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => openViewDetails(menuRow, 'counselling')}
-                          >
-                              <ArrowRightFromLine />
-                              <span>Counselling Evaluation</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => openUpdateStage(menuRow)}
-                          >
-                              <ArrowRightFromLine />
-                              <span>Update Stage</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => handleWhatsApp(menuRow)}
-                          >
-                              <MessageCircle />
-                              <span>WhatsApp Chat</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => {
-                                  setState({ openRowMenuId: null, rowMenuPos: null });
-                                  if (menuRow.email) window.open(`mailto:${menuRow.email}`, '_blank');
-                                  else Failure('No email found for this contact');
-                              }}
-                          >
-                              <Mail />
-                              <span>Send Email</span>
-                          </button>
-                      </div>
-                  </>,
-                  document.body
-              )
-            : null;
-
     return (
         <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
             <Head>
                 <title>Contacts - Counsellor CRM</title>
             </Head>
-            {rowActionsMenu}
 
             {/* PAGE HEADER — same shell as all_contacts */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
