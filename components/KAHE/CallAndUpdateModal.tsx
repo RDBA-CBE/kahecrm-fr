@@ -95,6 +95,8 @@ export interface CallAndUpdateModalProps {
     callsAttempted?: number;
     callsConnected?: number;
     scheduledAt?: string;
+    /** Submit button label — page can override (default: Save Activity & Update) */
+    submitLabel?: string;
     onSave?: (payload: {
         outcome: string;
         outcomeLabel: string;
@@ -134,6 +136,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     callsAttempted = 3,
     callsConnected = 3,
     scheduledAt = '2026-12-07 11:00 AM',
+    submitLabel = 'Save Activity & Update',
     onSave,
 }) => {
     const initialSchedule = parseScheduledDateAndTime(scheduledAt);
@@ -541,7 +544,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                             }}
                             className="btn-modal-solid"
                         >
-                            Save Activity &amp; Update
+                            {submitLabel}
                         </button>
                     </div>
                 </div>

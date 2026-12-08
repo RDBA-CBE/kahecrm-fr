@@ -27,6 +27,8 @@ export interface UpdateAdmissionStageModalProps {
     institutionShort?: string;
     currentStage?: string;
     initialTargetStage?: string;
+    /** Submit button label — page can override (default: Confirm Stage Update) */
+    submitLabel?: string;
     onConfirm?: (payload: {
         stage: Option;
         applicationNo: string;
@@ -46,6 +48,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     institutionShort = 'KCE',
     currentStage = 'Counselling',
     initialTargetStage,
+    submitLabel = 'Confirm Stage Update',
     onConfirm,
 }) => {
     const [moveTo, setMoveTo] = useState<Option>(STAGE_OPTIONS.find((s) => s.value === 'applied') || STAGE_OPTIONS[3]);
@@ -156,7 +159,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             Cancel
                         </button>
                         <button type="button" onClick={handleConfirm} className="btn-modal-solid">
-                            Confirm Stage Update
+                            {submitLabel}
                         </button>
                     </div>
                 </div>

@@ -1,757 +1,1429 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import moment from 'moment';
 import {
-    Users,
-    Clock,
     Calendar,
-    Heart,
-    GraduationCap,
-    UploadCloud,
-    UserPlus,
-    ArrowRight,
-    MapPin,
-    Building2,
-    Send,
-    CheckCircle2,
-    BookOpen,
-    Eye,
+    CalendarClock,
+    ClipboardCheck,
+    Mail,
+    MessageCircle,
+    MoreHorizontal,
+    PhoneCall,
+    Plus,
+    X,
 } from 'lucide-react';
-import Modal from '@/common_component/modal';
+import { DataTable } from 'mantine-datatable';
+import DatePicker from 'react-datepicker';
 import TextInput from '@/components/TextInput';
-import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
-import StudentDetailsModal from '@/components/KAHE/StudentDetailsModal';
-import { AdmissionContact } from '@/components/KAHE/AdmissionsContactsTable';
+import TextArea from '@/components/TextArea';
+import Modal from '@/common_component/modal';
+import OverviewStatCards from '@/components/KAHE/OverviewStatCards';
+import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
+import ContactDetailSidebar, {
+    ContactDetailData,
+    ContactDetailTab,
+} from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
-import { useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
+
+// =============================================================================
+// TYPES & CONSTANTS
+// =============================================================================
+
+type PeriodOption = 'All' | 'Today' | 'This Week' | 'This Month' | 'This Year' | 'Custom';
+type CounsellingStatus = 'Pending' | 'In Progress' | 'Completed';
+
+interface QueueRow {
+    id: string;
+    record_number: string;
+    student_name: string;
+    mobile: string;
+    email?: string;
+    city: string;
+    qualification: string;
+    qualification_note: string;
+    institution: string;
+    course: string;
+    counselling_status: CounsellingStatus;
+    admission_stage: string;
+    calls_attempted: number;
+    calls_connected: number;
+    last_outcome: string;
+    next_action: string;
+    lead_source: string;
+    owner: string;
+    date: string;
+}
+
+interface TodayCallRow {
+    id: string;
+    record_number: string;
+    student_name: string;
+    time: string;
+    outcome: string;
+    outcomeClass: string;
+    next_action: string;
+    showInlineRecord?: boolean;
+    mobile: string;
+    city: string;
+    institution: string;
+    course: string;
+}
+
+interface AppointmentRow {
+    id: string;
+    record_number: string;
+    student_name: string;
+    mode: 'On-Campus' | 'Video Call' | 'Phone';
+    date_label: string;
+    time: string;
+    course: string;
+    institution: string;
+    city: string;
+    mobile: string;
+    modeInlineWithTitle?: boolean;
+}
+
+const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
+
+const TODAY_STR = moment().format('YYYY-MM-DD');
+
+const FOLLOWUP_STAFF_OPTIONS = [
+    { value: 'Prof. Rajesh Kumar (Counsellor)', label: 'Prof. Rajesh Kumar (Counsellor)' },
+    { value: 'Dr. Kavitha Rajan (Counsellor)', label: 'Dr. Kavitha Rajan (Counsellor)' },
+    { value: 'Dr. Meenakshi V. (Counsellor)', label: 'Dr. Meenakshi V. (Counsellor)' },
+    { value: 'Priya Nair (Senior Telecaller)', label: 'Priya Nair (Senior Telecaller)' },
+];
+
+const COUNSELLING_BADGE_CLASS: Record<CounsellingStatus, string> = {
+    Pending: 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
+    'In Progress': 'border-[#cfe0fc] bg-[#eff6ff] text-[#1d4ed8]',
+    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]',
+};
+
+const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
+    const today = moment().endOf('day');
+    switch (period) {
+        case 'Today':
+            return { from: moment().startOf('day').toDate(), to: today.toDate() };
+        case 'This Week':
+            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+        case 'This Month':
+            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+        case 'This Year':
+            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+        case 'Custom':
+        case 'All':
+        default:
+            return { from: null, to: null };
+    }
+};
+
+const formatRangeDate = (date: Date | null) =>
+    date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY';
+
+const RangeDateButton = React.forwardRef<
+    HTMLButtonElement,
+    { value?: string; onClick?: () => void; date?: Date | null }
+>(({ onClick, date }, ref) => (
+    <button
+        type="button"
+        ref={ref}
+        onClick={onClick}
+        className="inline-flex items-center gap-2 font-inter text-sm font-medium text-gray-900 dark:text-white"
+    >
+        <span>{formatRangeDate(date ?? null)}</span>
+        <Calendar className="h-4 w-4 text-gray-700 dark:text-gray-300" />
+    </button>
+));
+RangeDateButton.displayName = 'RangeDateButton';
+
+// =============================================================================
+// SAMPLE DATA (Matches Counsellor Dashboard Workspace)
+// =============================================================================
+
+const SAMPLE_QUEUE_ROWS: QueueRow[] = [
+    {
+        id: 'cq-101',
+        record_number: 'REC-2026-00101',
+        student_name: 'Harishankar Balasubramanian',
+        mobile: '98431 55210',
+        email: 'harishankar.b@gmail.com',
+        city: 'Coimbatore',
+        qualification: '12th / HSC',
+        qualification_note: 'Result Pending',
+        institution: 'KCE',
+        course: 'B.E. Computer Science & Engineering',
+        counselling_status: 'Pending',
+        admission_stage: 'Counselling',
+        calls_attempted: 4,
+        calls_connected: 3,
+        last_outcome: 'Callback',
+        next_action: 'Campus counselling appointment today at 11:00 AM',
+        lead_source: 'Website',
+        owner: 'Prof. Rajesh Kumar',
+        date: TODAY_STR,
+    },
+    {
+        id: 'cq-103',
+        record_number: 'REC-2026-00103',
+        student_name: 'Praveen Kumar Venkatesh',
+        mobile: '90037 64812',
+        email: 'praveen.kv@yahoo.com',
+        city: 'Erode',
+        qualification: 'B.Com. Corporate Secretaryship',
+        qualification_note: '81.4%',
+        institution: 'KAHE',
+        course: 'MBA Finance & Analytics',
+        counselling_status: 'In Progress',
+        admission_stage: 'Counselling',
+        calls_attempted: 4,
+        calls_connected: 3,
+        last_outcome: 'Interested',
+        next_action: 'TANCET score review & MBA specialisation counselling',
+        lead_source: 'Digital Marketing',
+        owner: 'Prof. Rajesh Kumar',
+        date: TODAY_STR,
+    },
+    {
+        id: 'cq-110',
+        record_number: 'REC-2026-00110',
+        student_name: 'Sanjay Vigneshwar',
+        mobile: '97890 11234',
+        email: 'sanjay.v@gmail.com',
+        city: 'Salem',
+        qualification: 'Diploma in Mechanical Engineering',
+        qualification_note: '75%',
+        institution: 'KCE',
+        course: 'B.E. Mechanical Engineering',
+        counselling_status: 'Pending',
+        admission_stage: 'Counselling',
+        calls_attempted: 2,
+        calls_connected: 1,
+        last_outcome: 'No Answer',
+        next_action: 'Re-confirm lateral entry credit transfer requirements',
+        lead_source: 'Education Expo / Fair',
+        owner: 'Prof. Rajesh Kumar',
+        date: moment().subtract(1, 'day').format('YYYY-MM-DD'),
+    },
+    {
+        id: 'cq-117',
+        record_number: 'REC-2026-00117',
+        student_name: 'Yogeshwaran K.',
+        mobile: '98421 98211',
+        email: 'yogesh.k@gmail.com',
+        city: 'Tiruppur',
+        qualification: '12th / HSC',
+        qualification_note: 'Result Pending',
+        institution: 'KCE',
+        course: 'B.E. Computer Science & Engineering',
+        counselling_status: 'Pending',
+        admission_stage: 'Counselling',
+        calls_attempted: 2,
+        calls_connected: 2,
+        last_outcome: 'Interested',
+        next_action: 'Phone counselling scheduled today at 04:15 PM',
+        lead_source: 'School Outreach',
+        owner: 'Prof. Rajesh Kumar',
+        date: TODAY_STR,
+    },
+    {
+        id: 'cq-106',
+        record_number: 'REC-2026-00106',
+        student_name: 'Sneha Parameswaran',
+        mobile: '98940 71235',
+        email: 'sneha.p@gmail.com',
+        city: 'Palakkad',
+        qualification: '12th / HSC',
+        qualification_note: '91.5%',
+        institution: 'KSA',
+        course: 'B.Arch. Bachelor of Architecture',
+        counselling_status: 'In Progress',
+        admission_stage: 'Counselling',
+        calls_attempted: 3,
+        calls_connected: 3,
+        last_outcome: 'Interested',
+        next_action: 'Verify NATA scorecard & issue application link',
+        lead_source: 'Website',
+        owner: 'Prof. Rajesh Kumar',
+        date: moment().subtract(2, 'days').format('YYYY-MM-DD'),
+    },
+];
+
+const SAMPLE_TODAY_CALLS: TodayCallRow[] = [
+    {
+        id: 'tc-1',
+        record_number: 'REC-2026-00110',
+        student_name: 'Sanjay Vigneshwar',
+        time: '10:05 AM',
+        outcome: 'No Answer',
+        outcomeClass: 'text-secondary',
+        next_action: 'Re-confirm lateral entry credit transfer details.',
+        mobile: '97890 11234',
+        city: 'Salem',
+        institution: 'KCE',
+        course: 'B.E. Mechanical Engineering',
+    },
+    {
+        id: 'tc-2',
+        record_number: 'REC-2026-00106',
+        student_name: 'Sneha Parameswaran',
+        time: '9:30 AM',
+        outcome: 'Interested',
+        outcomeClass: 'text-[#246B45]',
+        next_action: 'Verify NATA scorecard & issue application link.',
+        mobile: '98940 71235',
+        city: 'Palakkad',
+        institution: 'KSA',
+        course: 'B.Arch. Bachelor of Architecture',
+    },
+    {
+        id: 'tc-3',
+        record_number: 'REC-2026-00101',
+        student_name: 'Harishankar Balasubramanian',
+        time: '9:20 AM',
+        outcome: 'Callback',
+        outcomeClass: 'text-blue-600',
+        next_action: 'Campus counselling appointment today at 11:00 AM.',
+        showInlineRecord: true,
+        mobile: '98431 55210',
+        city: 'Coimbatore',
+        institution: 'KCE',
+        course: 'B.E. Computer Science & Engineering',
+    },
+];
+
+const SAMPLE_APPOINTMENTS: AppointmentRow[] = [
+    {
+        id: 'apt-1',
+        record_number: 'REC-2026-00092',
+        student_name: 'Preethi Anand',
+        mode: 'On-Campus',
+        date_label: '2026-11-26',
+        time: '04:00 PM',
+        course: 'B.Arch. Bachelor of Architecture',
+        institution: 'KSA',
+        city: 'Coimbatore',
+        mobile: '98941 22310',
+        modeInlineWithTitle: true,
+    },
+    {
+        id: 'apt-2',
+        record_number: 'REC-2026-00101',
+        student_name: 'Harishankar Balasubramanian',
+        mode: 'On-Campus',
+        date_label: 'Today',
+        time: '11:00 AM',
+        course: 'B.E. Computer Science & Engineering',
+        institution: 'KCE',
+        city: 'Coimbatore',
+        mobile: '98431 55210',
+        modeInlineWithTitle: true,
+    },
+    {
+        id: 'apt-3',
+        record_number: 'REC-2026-00103',
+        student_name: 'Praveen Kumar Venkatesh',
+        mode: 'Video Call',
+        date_label: 'Today',
+        time: '02:30 PM',
+        course: 'MBA Finance & Analytics',
+        institution: 'KAHE',
+        city: 'Erode',
+        mobile: '90037 64812',
+    },
+    {
+        id: 'apt-4',
+        record_number: 'REC-2026-00117',
+        student_name: 'Yogeshwaran K.',
+        mode: 'Phone',
+        date_label: 'Today',
+        time: '04:15 PM',
+        course: 'B.E. Computer Science & Engineering',
+        institution: 'KCE',
+        city: 'Tiruppur',
+        mobile: '98421 98211',
+        modeInlineWithTitle: true,
+    },
+    {
+        id: 'apt-5',
+        record_number: 'REC-2026-00110',
+        student_name: 'Sanjay Vigneshwar',
+        mode: 'On-Campus',
+        date_label: '2026-12-09',
+        time: '10:30 AM',
+        course: 'B.E. Mechanical Engineering',
+        institution: 'KCE',
+        city: 'Salem',
+        mobile: '97890 11234',
+    },
+];
+
+// =============================================================================
+// PAGE COMPONENT
+// =============================================================================
 
 export default function CounsellorDashboard() {
     const router = useRouter();
 
     const [state, setState] = useSetState({
-        loading: true,
-        counsellor: null,
-        urgentReferrals: [],
-        scheduledVisits: [],
+        counsellorName: 'Prof. Rajesh Kumar',
+        datePeriod: 'All' as PeriodOption,
+        from_date: null as Date | null,
+        to_date: null as Date | null,
+        selectedStatCard: null as string | null,
 
-        // Review Modal State (Image 4)
-        isReviewModalOpen: false,
-        selectedCandidate: null as any,
-        reviewOutcome: 'Campus Visit Scheduled',
-        admissionStage: 'Applied',
-        consultationNotes: '',
-        reviewSubmitting: false,
-        reviewErrors: {} as Record<string, string>,
+        queueRows: SAMPLE_QUEUE_ROWS as QueueRow[],
+        todayCalls: SAMPLE_TODAY_CALLS as TodayCallRow[],
+        appointments: SAMPLE_APPOINTMENTS as AppointmentRow[],
 
-        // Full Student Profile Drawer State
-        isProfileDrawerOpen: false,
-        profileDrawerContact: null as AdmissionContact | null,
+        // Row dropdown menu
+        openRowMenuId: null as string | null,
+        rowMenuPos: null as { top: number; left: number; openUp: boolean } | null,
 
-        // Add Contact Modal State
-        isAddModalOpen: false,
-        addForm: {
-            student_name: '',
-            mobile: '',
-            city: 'Coimbatore',
-            qualification: '12th Standard',
-            target_programme: 'Computer Science & Engineering',
-            marks: '',
-            priority: 'Normal',
-            notes: '',
-        },
-        addErrors: {} as Record<string, string>,
-        addSubmitting: false,
+        // Shared modals (same as own_dashboard / all_contacts)
+        isOpenAddContact: false,
+        isOpenCallUpdate: false,
+        isOpenViewDetails: false,
+        detailsInitialTab: 'overview' as ContactDetailTab,
+        isOpenSchedule: false,
+        isOpenUpdateStage: false,
+        actionRow: null as QueueRow | null,
+
+        // Schedule follow-up form
+        scheduleDate: moment().add(1, 'day').toDate() as Date | null,
+        scheduleTime: '11:00 AM',
+        scheduleStaff: FOLLOWUP_STAFF_OPTIONS[0].value,
+        scheduleAgenda: '',
+        scheduleSubmitting: false,
     });
 
-    const loadDashboardData = async () => {
-        try {
-            setState({ loading: true });
-            const res: any = await (Models.contact as any).counsellor.dashboard();
-            if (res?.success) {
-                setState({
-                    counsellor: res.counsellor,
-                    urgentReferrals: res.urgent_referrals || [],
-                    scheduledVisits: res.scheduled_campus_visits || [],
-                    loading: false,
-                });
-            } else {
-                setState({ loading: false });
-            }
-        } catch (error) {
-            console.error('Failed to load counsellor dashboard data', error);
-            setState({ loading: false });
-        }
-    };
-
     useEffect(() => {
-        loadDashboardData();
+        try {
+            const raw = localStorage.getItem('crmUser');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                const fullName = [parsed?.first_name, parsed?.last_name]
+                    .filter(Boolean)
+                    .join(' ')
+                    .trim();
+                if (fullName) {
+                    setState({ counsellorName: fullName });
+                }
+            }
+        } catch {
+            // Keep default sample counsellor name
+        }
+
+        let cancelled = false;
+        const loadLive = async () => {
+            try {
+                const res: any = await (Models.contact as any).counsellor?.dashboard?.().catch(() => null);
+                if (cancelled || !res?.success) return;
+                if (res?.counsellor?.name) {
+                    setState({ counsellorName: res.counsellor.name });
+                }
+            } catch {
+                // Keep rich sample data if backend returns unavailable
+            }
+        };
+        loadLive();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
-    // Open Review Modal (Matching Image 4)
-    const handleStartSession = (candidate: any) => {
-        setState({
-            selectedCandidate: candidate,
-            isReviewModalOpen: true,
-            reviewOutcome: 'Campus Visit Scheduled',
-            admissionStage: candidate.stage || 'Applied',
-            consultationNotes: candidate.notes || '',
-            reviewErrors: {},
-        });
+    const handlePeriodChange = (period: PeriodOption) => {
+        if (period === 'Custom') {
+            const today = moment().startOf('day').toDate();
+            setState({
+                datePeriod: period,
+                from_date: state.from_date || today,
+                to_date: state.to_date || today,
+            });
+            return;
+        }
+        const { from, to } = getPeriodDates(period);
+        setState({ datePeriod: period, from_date: from, to_date: to });
     };
 
-    // Open Full Student Profile Drawer using existing StudentDetailsModal component
-    const handleOpenFullProfile = (candidate: any) => {
-        if (!candidate) return;
-        const mappedContact: AdmissionContact = {
-            id: candidate.student_id || candidate.id || 'ENQ-2026-0101',
-            enquiry_id: candidate.student_id || candidate.enquiry_id || 'ENQ-2026-0101',
-            student_name: candidate.student_name,
-            phone_number: candidate.mobile || '+91 98421 98210',
-            parent_phone: candidate.parent_phone || '+91 98420 11990',
-            city: candidate.city || 'Coimbatore',
-            area: candidate.area || 'Eachanari',
-            qualification: candidate.qualification || '12th Standard',
-            target_course: candidate.target_course || candidate.preferred_course || 'Computer Science & Engineering',
-            institution: candidate.institution || 'KAHE',
-            assigned_to: counsellorData.name,
-            assigned_role: 'Senior Counsellor',
-            status: state.admissionStage || 'Applied',
+    const clearCustomDates = () => {
+        setState({ datePeriod: 'All', from_date: null, to_date: null });
+    };
+
+    const filteredQueueRows = useMemo(() => {
+        const rows = state.queueRows as QueueRow[];
+        if (state.datePeriod === 'All') return rows;
+        const now = moment();
+        return rows.filter((row) => {
+            const m = moment(row.date, 'YYYY-MM-DD');
+            if (state.datePeriod === 'Today') return m.isSame(now, 'day');
+            if (state.datePeriod === 'This Week') return m.isSame(now, 'week');
+            if (state.datePeriod === 'This Month') return m.isSame(now, 'month');
+            if (state.datePeriod === 'This Year') return m.isSame(now, 'year');
+            if (state.datePeriod === 'Custom') {
+                if (state.from_date && m.isBefore(moment(state.from_date), 'day')) return false;
+                if (state.to_date && m.isAfter(moment(state.to_date), 'day')) return false;
+            }
+            return true;
+        });
+    }, [state.queueRows, state.datePeriod, state.from_date, state.to_date]);
+
+    const findOrBuildRow = (partial: {
+        id: string;
+        record_number: string;
+        student_name: string;
+        mobile: string;
+        city: string;
+        institution: string;
+        course: string;
+        next_action?: string;
+        last_outcome?: string;
+    }): QueueRow => {
+        const existing = (state.queueRows as QueueRow[]).find(
+            (r) => r.record_number === partial.record_number
+        );
+        if (existing) return existing;
+        return {
+            id: partial.id,
+            record_number: partial.record_number,
+            student_name: partial.student_name,
+            mobile: partial.mobile,
+            city: partial.city,
+            qualification: '12th / HSC',
+            qualification_note: 'Eligible for Admission',
+            institution: partial.institution,
+            course: partial.course,
+            counselling_status: 'Pending',
+            admission_stage: 'Counselling',
+            calls_attempted: 1,
+            calls_connected: 1,
+            last_outcome: partial.last_outcome || 'Interested',
+            next_action: partial.next_action || 'Counselling appointment scheduled',
+            lead_source: 'Website',
+            owner: state.counsellorName,
+            date: TODAY_STR,
         };
+    };
 
+    const openViewDetails = (row: QueueRow, tab: ContactDetailTab = 'overview') =>
         setState({
-            profileDrawerContact: mappedContact,
-            isProfileDrawerOpen: true,
+            actionRow: row,
+            detailsInitialTab: tab,
+            isOpenViewDetails: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
         });
+
+    const openCallUpdate = (row: QueueRow) =>
+        setState({
+            actionRow: row,
+            isOpenCallUpdate: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
+        });
+
+    const openScheduleModal = (row: QueueRow) =>
+        setState({
+            actionRow: row,
+            isOpenSchedule: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
+            scheduleDate: moment().add(1, 'day').toDate(),
+            scheduleTime: '11:00 AM',
+            scheduleStaff:
+                FOLLOWUP_STAFF_OPTIONS.find((o) => o.value.startsWith(state.counsellorName))?.value ||
+                FOLLOWUP_STAFF_OPTIONS[0].value,
+            scheduleAgenda: '',
+        });
+
+    const openUpdateStage = (row: QueueRow) =>
+        setState({
+            actionRow: row,
+            isOpenUpdateStage: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
+        });
+
+    const handleWhatsApp = (row: QueueRow) => {
+        const clean = String(row.mobile || '').replace(/\D/g, '');
+        setState({ openRowMenuId: null, rowMenuPos: null });
+        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
+        else Failure('No valid mobile number found for WhatsApp');
     };
 
-    // Finalize Counselling Review
-    const handleFinalizeReview = async () => {
-        const errors: Record<string, string> = {};
-        if (!state.reviewOutcome) {
-            errors.reviewOutcome = 'Please select a session outcome decision';
+    const handleSendEmail = (row: QueueRow) => {
+        setState({ openRowMenuId: null, rowMenuPos: null });
+        if (row.email) {
+            window.open(`mailto:${row.email}`, '_blank');
+            Success('Email client opened');
+        } else {
+            openViewDetails(row, 'emails');
         }
-        if (!state.consultationNotes || state.consultationNotes.trim().length < 5) {
-            errors.consultationNotes = 'Senior counsellor consultation notes are required (min 5 chars)';
-        }
+    };
 
-        if (Object.keys(errors).length > 0) {
-            setState({ reviewErrors: errors });
+    const submitScheduleFollowup = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!state.actionRow) return;
+        if (!state.scheduleDate) {
+            Failure('Please select a follow-up date');
             return;
         }
-
         try {
-            setState({ reviewSubmitting: true });
-            const candidateId = state.selectedCandidate?.student_id || state.selectedCandidate?.id;
-            await (Models.contact as any).counsellor.update_session(candidateId, {
-                session_outcome: state.reviewOutcome,
-                stage: state.admissionStage,
-                notes: state.consultationNotes,
-            });
+            setState({ scheduleSubmitting: true });
+            const dateStr = moment(state.scheduleDate).format('YYYY-MM-DD');
+            await (Models.contact as any).counsellor
+                ?.schedule_followup?.(state.actionRow.id, {
+                    followup_date: dateStr,
+                    followup_time: state.scheduleTime,
+                    agenda_notes: state.scheduleAgenda.trim(),
+                    student_name: state.actionRow.student_name,
+                    target_programme: state.actionRow.course,
+                })
+                .catch(() => null);
 
             setState({
-                isReviewModalOpen: false,
-                reviewSubmitting: false,
-                selectedCandidate: null,
+                queueRows: (state.queueRows as QueueRow[]).map((item) =>
+                    item.id === state.actionRow?.id
+                        ? {
+                              ...item,
+                              next_action: state.scheduleAgenda.trim() || item.next_action,
+                          }
+                        : item
+                ),
+                isOpenSchedule: false,
+                scheduleSubmitting: false,
+                actionRow: null,
             });
-            await loadDashboardData();
-        } catch (error) {
-            console.error('Error finalizing counselling session:', error);
-            setState({ reviewSubmitting: false });
+            Success('Follow-up scheduled');
+        } catch {
+            setState({ scheduleSubmitting: false });
+            Failure('Failed to schedule follow-up');
         }
     };
 
-    // Quick Add Contact Submission
-    const handleAddContactSubmit = async () => {
-        const errors: Record<string, string> = {};
-        if (!state.addForm.student_name.trim()) errors.student_name = 'Student Name is required';
-        if (!state.addForm.mobile.trim()) {
-            errors.mobile = 'Mobile number is required';
-        } else if (!/^\+?[0-9\s-]{10,14}$/.test(state.addForm.mobile.trim())) {
-            errors.mobile = 'Enter a valid 10-digit mobile number';
-        }
-
-        if (Object.keys(errors).length > 0) {
-            setState({ addErrors: errors });
-            return;
-        }
-
-        try {
-            setState({ addSubmitting: true });
-            await (Models.contact as any).counsellor.add_contact(state.addForm);
-            setState({
-                isAddModalOpen: false,
-                addSubmitting: false,
-                addForm: {
-                    student_name: '',
-                    mobile: '',
-                    city: 'Coimbatore',
-                    qualification: '12th Standard',
-                    target_programme: 'Computer Science & Engineering',
-                    marks: '',
-                    priority: 'Normal',
-                    notes: '',
-                },
-                addErrors: {},
-            });
-            await loadDashboardData();
-        } catch (error) {
-            console.error('Error adding contact:', error);
-            setState({ addSubmitting: false });
-        }
+    const mapToSidebar = (row: QueueRow | null): ContactDetailData | null => {
+        if (!row) return null;
+        return {
+            id: row.id,
+            studentName: row.student_name,
+            recordNumber: row.record_number,
+            statusBadge: row.admission_stage || row.counselling_status,
+            academicYear: 'AY 2026–27',
+            leadSource: row.lead_source,
+            owner: row.owner,
+            assignedOwner: row.owner,
+            callsAttempted: row.calls_attempted,
+            callsConnected: row.calls_connected,
+            lastOutcome: row.last_outcome,
+            nextAction: row.next_action,
+            mobile: row.mobile,
+            email: row.email,
+            city: row.city,
+            qualification: row.qualification,
+            resultMarks: row.qualification_note,
+            institution: row.institution,
+            course: row.course,
+        };
     };
 
-    const counsellorData = state.counsellor || {
-        name: 'Dr. K. Swaminathan',
-        role: 'Senior Academic Counsellor',
-        academic_year: '2026–27',
-        stats: {
-            referred_students: 2,
-            pending_counselling: 1,
-            today_appointments: 1,
-            interested_students: 15,
+    const columns = [
+        {
+            accessor: 'record_number',
+            title: 'Record Number',
+            width: 145,
+            render: (row: QueueRow) => (
+                <button
+                    type="button"
+                    className="record-number whitespace-nowrap hover:underline"
+                    onClick={() => openViewDetails(row)}
+                >
+                    {row.record_number}
+                </button>
+            ),
         },
-    };
-
-    const sessionOutcomeOptions = [
-        { value: 'Campus Visit Scheduled', label: 'Campus Visit Scheduled' },
-        { value: 'Spot Provisional Admission Offered', label: 'Spot Provisional Admission Offered' },
-        { value: 'Document Verification Pending', label: 'Document Verification Pending' },
-        { value: 'Transferred to Telecaller for Routine Follow-up', label: 'Transferred to Telecaller for Routine Follow-up' },
-        { value: 'Student Seeking Other Courses', label: 'Student Seeking Other Courses' },
-        { value: 'Declined / Enrolled Elsewhere', label: 'Declined / Enrolled Elsewhere' },
+        {
+            accessor: 'student_name',
+            title: 'Student',
+            width: 235,
+            render: (row: QueueRow) => (
+                <button
+                    type="button"
+                    className="flex flex-col text-left"
+                    onClick={() => openViewDetails(row)}
+                >
+                    <span className="text-[13.5px] font-semibold text-primary hover:text-[#246B45] dark:text-white">
+                        {row.student_name}
+                    </span>
+                    <span className="mt-0.5 text-[12px] text-secondary">
+                        {row.mobile} · {row.city}
+                    </span>
+                </button>
+            ),
+        },
+        {
+            accessor: 'qualification',
+            title: 'Qualification',
+            width: 185,
+            render: (row: QueueRow) => (
+                <div className="flex flex-col">
+                    <span className="text-[13px] font-medium leading-snug text-primary dark:text-gray-200">
+                        {row.qualification}
+                    </span>
+                    <span className="mt-0.5 text-[12px] text-secondary">{row.qualification_note}</span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'course',
+            title: 'Interested Course',
+            width: 235,
+            render: (row: QueueRow) => (
+                <div className="flex flex-col">
+                    <span className="text-[13px] font-semibold text-primary dark:text-white">
+                        {row.institution}
+                    </span>
+                    <span className="mt-0.5 line-clamp-1 max-w-[225px] text-[12.5px] text-secondary">
+                        {row.course}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'counselling_status',
+            title: 'Counselling Status',
+            width: 145,
+            render: (row: QueueRow) => (
+                <span
+                    className={`inline-flex items-center whitespace-nowrap rounded-md border px-2.5 py-0.5 text-[12px] font-semibold ${
+                        COUNSELLING_BADGE_CLASS[row.counselling_status]
+                    }`}
+                >
+                    {row.counselling_status}
+                </span>
+            ),
+        },
+        {
+            accessor: 'admission_stage',
+            title: 'Admission Stage',
+            width: 135,
+            render: (row: QueueRow) => (
+                <span className="inline-flex items-center whitespace-nowrap rounded-md border border-[#f3d9a4] bg-[#fef7e6] px-2.5 py-0.5 text-[12px] font-semibold text-[#b45309]">
+                    {row.admission_stage}
+                </span>
+            ),
+        },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            titleClassName: '!text-right',
+            textAlignment: 'right' as const,
+            width: 465,
+            render: (row: QueueRow) => {
+                const menuOpen = state.openRowMenuId === row.id;
+                return (
+                    <div
+                        className="relative flex items-center justify-end gap-2 whitespace-nowrap pr-1"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            className="btn-sm-green"
+                            onClick={() => openCallUpdate(row)}
+                        >
+                            <PhoneCall />
+                            <span>Call &amp; Update</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-sm-outline"
+                            onClick={() => openScheduleModal(row)}
+                        >
+                            <CalendarClock className="text-[#246B45]" />
+                            <span>Schedule Follow-up</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-sm-outline"
+                            onClick={() => openViewDetails(row)}
+                        >
+                            <span>View Details</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-icon shrink-0"
+                            aria-label="More actions"
+                            aria-expanded={menuOpen}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpen) {
+                                    setState({ openRowMenuId: null, rowMenuPos: null });
+                                    return;
+                                }
+                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                const menuWidth = 208;
+                                const menuHeight = 140;
+                                const gap = 6;
+                                const openUp = rect.bottom + menuHeight + gap > window.innerHeight - 12;
+                                // Keep menu fully on-screen; open below/above the dots (never over them)
+                                const left = Math.min(
+                                    Math.max(8, rect.right - menuWidth),
+                                    window.innerWidth - menuWidth - 8
+                                );
+                                setState({
+                                    openRowMenuId: row.id,
+                                    rowMenuPos: {
+                                        top: openUp ? rect.top - gap : rect.bottom + gap,
+                                        left,
+                                        openUp,
+                                    },
+                                });
+                            }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                    </div>
+                );
+            },
+        },
     ];
 
-    const targetProgrammeOptions = [
-        { value: 'Computer Science & Engineering', label: 'Computer Science & Engineering (KAHE)' },
-        { value: 'B.Sc Nursing', label: 'B.Sc Nursing (KAHE)' },
-        { value: 'Bachelor of Pharmacy', label: 'Bachelor of Pharmacy (KAHE)' },
-        { value: 'Artificial Intelligence & Data Science', label: 'Artificial Intelligence & Data Science (KAHE)' },
-        { value: 'Information Technology', label: 'Information Technology (KAHE)' },
-        { value: 'MCA / MBA', label: 'MCA / MBA (KAHE)' },
-    ];
+    const menuRow = state.openRowMenuId
+        ? (state.queueRows as QueueRow[]).find((r) => r.id === state.openRowMenuId) || null
+        : null;
 
-    const priorityOptions = [
-        { value: 'High', label: 'High' },
-        { value: 'Urgent', label: 'Urgent' },
-        { value: 'Normal', label: 'Normal' },
-    ];
+    const rowActionsMenu =
+        typeof window !== 'undefined' && menuRow && state.rowMenuPos
+            ? ReactDOM.createPortal(
+                  <>
+                      <button
+                          type="button"
+                          className="fixed inset-0 z-[90] cursor-default"
+                          aria-label="Close row menu"
+                          onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
+                      />
+                      <div
+                          className="fixed z-[100] w-52 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-[#0e1726]"
+                          style={{
+                              top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
+                              bottom: state.rowMenuPos.openUp
+                                  ? window.innerHeight - state.rowMenuPos.top
+                                  : undefined,
+                              left: state.rowMenuPos.left,
+                          }}
+                      >
+                          <button
+                              type="button"
+                              className="btn-menu-item"
+                              onClick={() => openUpdateStage(menuRow)}
+                          >
+                              <ClipboardCheck />
+                              <span>Update Counselling ...</span>
+                          </button>
+                          <button
+                              type="button"
+                              className="btn-menu-item"
+                              onClick={() => handleWhatsApp(menuRow)}
+                          >
+                              <MessageCircle />
+                              <span>WhatsApp Chat</span>
+                          </button>
+                          <button
+                              type="button"
+                              className="btn-menu-item"
+                              onClick={() => handleSendEmail(menuRow)}
+                          >
+                              <Mail />
+                              <span>Send Email</span>
+                          </button>
+                      </div>
+                  </>,
+                  document.body
+              )
+            : null;
 
     return (
-        <div className="min-h-screen bg-[#f8fafc] dark:bg-[#060818] p-4 lg:p-6 space-y-6">
+        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
             <Head>
-                <title>Academic Counselling Desk: {counsellorData.name} · KAHE Admissions</title>
+                <title>Counsellor Dashboard - KAHE CRM</title>
             </Head>
+            {rowActionsMenu}
 
-            {/* Header Section (Using Common CSS: page-title, page-subtitle, btn-action-solid, btn-action-outline) */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="page-title text-2xl lg:text-3xl font-extrabold text-[#111827] dark:text-white tracking-tight">
-                        Academic Counselling Desk: {counsellorData.name}
-                    </h1>
-                    <p className="page-subtitle mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                        Senior Academic Consultations, Merit Evaluations & Direct Spot Admissions · AY {counsellorData.academic_year || '2026–27'}
-                    </p>
-                </div>
-
-                {/* Header Action Buttons using common CSS */}
-                <div className="flex items-center gap-3">
-                    <button
-                        type="button"
-                        onClick={() => setState({ isAddModalOpen: true })}
-                        className="btn-action-solid"
-                    >
-                        <UserPlus className="w-4 h-4" />
-                        <span>+ Add Contact</span>
-                    </button>
-
-                    <Link
-                        href="/counsellor/bulk_import"
-                        className="btn-action-outline"
-                    >
-                        <UploadCloud className="w-4 h-4 text-[#39854a]" />
-                        <span>Import Contacts</span>
-                    </Link>
-
-                    <Link
-                        href="/counsellor/queue"
-                        className="btn-action-solid"
-                    >
-                        <GraduationCap className="w-4 h-4" />
-                        <span>Open Full Counselling Queue</span>
-                    </Link>
-                </div>
-            </div>
-
-            {/* 4 Stat Metric Cards (Using Common CSS: stat-card, stat-card-title, stat-card-value, stat-card-subtitle) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
-                {/* 1. Referred Students */}
-                <div className="stat-card">
-                    <div className="flex items-center justify-between">
-                        <span className="stat-card-title uppercase tracking-wider text-xs">
-                            Referred Students
-                        </span>
-                        <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-[#39854a]">
-                            <Users className="w-4 h-4" />
-                        </div>
-                    </div>
-                    <div className="stat-card-value mt-2 text-gray-900 dark:text-white">
-                        {counsellorData.stats.referred_students}
-                    </div>
-                    <p className="stat-card-subtitle">
-                        Total referred by telecallers
-                    </p>
-                </div>
-
-                {/* 2. Pending Counselling */}
-                <div className="stat-card">
-                    <div className="flex items-center justify-between">
-                        <span className="stat-card-title uppercase tracking-wider text-xs">
-                            Pending Counselling
-                        </span>
-                        <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center text-amber-600">
-                            <Clock className="w-4 h-4" />
-                        </div>
-                    </div>
-                    <div className="stat-card-value mt-2 text-amber-600 dark:text-amber-400">
-                        {counsellorData.stats.pending_counselling}
-                    </div>
-                    <p className="stat-card-subtitle">
-                        Awaiting preliminary review
-                    </p>
-                </div>
-
-                {/* 3. Today's Appointments */}
-                <div className="stat-card">
-                    <div className="flex items-center justify-between">
-                        <span className="stat-card-title uppercase tracking-wider text-xs">
-                            Today&apos;s Appointments
-                        </span>
-                        <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-[#39854a]">
-                            <Calendar className="w-4 h-4" />
-                        </div>
-                    </div>
-                    <div className="stat-card-value mt-2 text-gray-900 dark:text-white">
-                        {counsellorData.stats.today_appointments}
-                    </div>
-                    <p className="stat-card-subtitle">
-                        Campus visits & calls
-                    </p>
-                </div>
-
-                {/* 4. Interested Students */}
-                <div className="stat-card">
-                    <div className="flex items-center justify-between">
-                        <span className="stat-card-title uppercase tracking-wider text-xs">
-                            Interested Students
-                        </span>
-                        <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-[#39854a]">
-                            <Heart className="w-4 h-4" />
-                        </div>
-                    </div>
-                    <div className="stat-card-value mt-2 text-[#39854a]">
-                        {counsellorData.stats.interested_students}
-                    </div>
-                    <p className="stat-card-subtitle">
-                        Ready for spot provisional admit
-                    </p>
-                </div>
-            </div>
-
-            {/* Main Content Grid: 2 Side-by-Side Cards (Using Common CSS: overview-panel) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Left Card: Urgent Counselling Referrals */}
-                <div className="overview-panel p-0 overflow-hidden flex flex-col justify-between">
-                    <div>
-                        {/* Header */}
-                        <div className="p-5 pb-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                                <GraduationCap className="w-5 h-5 text-[#39854a]" />
-                                <h2 className="font-extrabold text-base text-gray-900 dark:text-white">
-                                    Urgent Counselling Referrals
-                                </h2>
-                            </div>
-                            <Link
-                                href="/counsellor/queue"
-                                className="text-xs font-bold text-[#39854a] hover:underline flex items-center gap-1"
-                            >
-                                <span>View Full Queue ({state.urgentReferrals.length})</span>
-                                <ArrowRight className="w-3.5 h-3.5" />
-                            </Link>
-                        </div>
-
-                        {/* List items */}
-                        <div className="divide-y divide-gray-100 dark:divide-gray-800">
-                            {state.urgentReferrals.map((item: any) => (
-                                <div key={item.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/50 dark:hover:bg-gray-800/40 transition">
-                                    <div className="space-y-1.5 max-w-md">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="font-bold text-gray-900 dark:text-white text-base">
-                                                {item.student_name}
-                                            </span>
-                                            {item.priority === 'Urgent' ? (
-                                                <span className="badge-soft-danger text-[11px] font-bold">
-                                                    Urgent
-                                                </span>
-                                            ) : (
-                                                <span className="badge-soft-warning text-[11px] font-bold">
-                                                    {item.priority}
-                                                </span>
-                                            )}
-                                            <span className="text-xs text-gray-400 dark:text-gray-500">
-                                                Referred by {item.referred_by}
-                                            </span>
-                                        </div>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
-                                            {item.notes}
-                                        </p>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => handleStartSession(item)}
-                                        className="shrink-0 btn-action-solid !py-2 !px-4 !text-xs"
-                                    >
-                                        Start Session
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Footer */}
-                    <div className="p-4 px-5 bg-gray-50/60 dark:bg-gray-800/40 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                        <span>Verify marks cutoff & discuss department scholarships</span>
-                        <Link href="/counsellor/queue" className="font-bold text-[#39854a] hover:underline flex items-center gap-1">
-                            <span>Counselling Queue</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                    </div>
-                </div>
-
-                {/* Right Card: Scheduled Campus Visits */}
-                <div className="overview-panel p-0 overflow-hidden flex flex-col justify-between">
-                    <div>
-                        {/* Header */}
-                        <div className="p-5 pb-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                                <Calendar className="w-5 h-5 text-[#39854a]" />
-                                <h2 className="font-extrabold text-base text-gray-900 dark:text-white">
-                                    Scheduled Campus Visits
-                                </h2>
-                            </div>
-                            <span className="text-xs font-medium text-gray-400 dark:text-gray-500">
-                                In-person appointments
-                            </span>
-                        </div>
-
-                        {/* List items */}
-                        <div className="divide-y divide-gray-100 dark:divide-gray-800">
-                            {state.scheduledVisits.map((visit: any) => (
-                                <div key={visit.id} className="p-5 flex items-center justify-between gap-4 hover:bg-gray-50/50 dark:hover:bg-gray-800/40 transition">
-                                    <div className="space-y-1">
-                                        <div className="font-bold text-gray-900 dark:text-white text-base">
-                                            {visit.student_name}
-                                        </div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400">
-                                            {visit.preferred_course}
-                                        </div>
-                                    </div>
-
-                                    <div className="shrink-0 badge-soft-success !px-3 !py-1 text-xs font-bold">
-                                        {visit.visit_date}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Footer */}
-                    <div className="p-4 px-5 bg-gray-50/60 dark:bg-gray-800/40 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs">
-                        <span className="text-gray-500 dark:text-gray-400">Direct campus admissions counter</span>
-                        <span className="font-bold text-[#39854a]">Admin Block, Eachanari</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* ========================================================================= */}
-            {/* COUNSELLING REVIEW MODAL (Matching Image 4, using TextInput, TextArea, CustomSelect) */}
-            {/* ========================================================================= */}
-            <Modal
-                show={state.isReviewModalOpen}
-                setShow={(val: boolean) => setState({ isReviewModalOpen: val })}
-                title=""
-                maxWidth="max-w-2xl"
-                addHeader={
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center font-bold text-sm text-[#39854a]">
-                            {state.selectedCandidate?.student_name?.slice(0, 2).toUpperCase() || 'ST'}
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                                    {state.selectedCandidate?.student_name}
-                                </h3>
-                                <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 font-mono">
-                                    {state.selectedCandidate?.student_id || 'ENQ-2026-0101'}
-                                </span>
-                            </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                {state.selectedCandidate?.city || 'Coimbatore'} · Preferred:{' '}
-                                <span className="text-[#39854a] font-semibold">
-                                    {state.selectedCandidate?.target_course || 'Computer Science & Engineering'}
-                                </span>
-                            </p>
-                        </div>
-                    </div>
-                }
-            >
-                <div className="space-y-4 pt-1">
-                    {/* Candidate Details Card */}
-                    <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                        <div>
-                            <span className="text-gray-400 block text-[11px] uppercase font-bold">Qualification</span>
-                            <span className="font-semibold text-gray-800 dark:text-gray-200">
-                                {state.selectedCandidate?.qualification || '12th Standard'}
-                            </span>
-                        </div>
-                        <div>
-                            <span className="text-gray-400 block text-[11px] uppercase font-bold">Marks / Cutoff</span>
-                            <span className="font-semibold text-[#39854a]">
-                                {state.selectedCandidate?.marks || '570 / 600 (95.0%)'}
-                            </span>
-                        </div>
-                        <div>
-                            <span className="text-gray-400 block text-[11px] uppercase font-bold">Target Course</span>
-                            <span className="font-semibold text-gray-800 dark:text-gray-200">
-                                {state.selectedCandidate?.target_course || 'Computer Science & Engineering'}
-                            </span>
-                        </div>
-                        <div>
-                            <span className="text-gray-400 block text-[11px] uppercase font-bold">Campus</span>
-                            <span className="font-semibold text-gray-800 dark:text-gray-200">
-                                KAHE - Eachanari
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Referral Box */}
-                    <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 rounded-xl text-xs space-y-1">
-                        <div className="font-bold text-amber-900 dark:text-amber-200 flex items-center justify-between">
-                            <span>
-                                Referral from Telecaller {state.selectedCandidate?.referred_by || 'P. Malathi'}
-                            </span>
-                            <span className="badge-soft-warning text-[10px]">
-                                Priority: {state.selectedCandidate?.priority || 'High'}
-                            </span>
-                        </div>
-                        <p className="text-gray-600 dark:text-gray-400 text-xs italic">
-                            &quot;{state.selectedCandidate?.notes || 'Student waiting for 12th PCM results. Father enquired about 50% merit scholarship and AI Lab...'}&quot;
+            {/* ============================================================== */}
+            {/* HEADER — Title | Period Pills | Add Contact | Counselling      */}
+            {/* ============================================================== */}
+            <div className="space-y-3">
+                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="shrink-0">
+                        <h1 className="page-title whitespace-nowrap">Dashboard</h1>
+                        <p className="page-subtitle !mt-1">
+                            {state.counsellorName} · AY 2026–27
                         </p>
                     </div>
 
-                    {/* Form Field 1: Session Outcome Decision using CustomSelect component */}
-                    <div>
-                        <CustomSelect
-                            title="Session Outcome Decision"
-                            required
-                            options={sessionOutcomeOptions}
-                            value={
-                                state.reviewOutcome
-                                    ? { value: state.reviewOutcome, label: state.reviewOutcome }
-                                    : null
-                            }
-                            onChange={(opt: any) => setState({ reviewOutcome: opt?.value || '' })}
-                            error={state.reviewErrors.reviewOutcome}
-                        />
-                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="contacts-period">
+                            {PERIOD_OPTIONS.map((period) => (
+                                <button
+                                    key={period}
+                                    type="button"
+                                    onClick={() => handlePeriodChange(period)}
+                                    className={`contacts-period__btn whitespace-nowrap ${
+                                        state.datePeriod === period ? 'is-active' : ''
+                                    }`}
+                                >
+                                    {period === 'Custom' && <Calendar />}
+                                    <span>{period}</span>
+                                </button>
+                            ))}
+                        </div>
 
-                    {/* Form Field 2: Update Candidate Admission Stage Pills */}
-                    <div>
-                        <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                            Update Candidate Admission Stage
-                        </label>
-                        <div className="flex flex-wrap gap-2">
-                            {['Counselling', 'Applied', 'Admitted', 'Not Interested'].map((stage) => {
-                                const isSelected = state.admissionStage === stage;
-                                return (
-                                    <button
-                                        key={stage}
-                                        type="button"
-                                        onClick={() => setState({ admissionStage: stage })}
-                                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${isSelected
-                                            ? 'bg-[#39854a] text-white border-[#39854a] shadow-sm'
-                                            : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
-                                            }`}
-                                    >
-                                        {stage}
-                                    </button>
-                                );
-                            })}
+                        <button
+                            type="button"
+                            onClick={() => setState({ isOpenAddContact: true })}
+                            className="btn-action-solid shrink-0 whitespace-nowrap"
+                        >
+                            <Plus />
+                            <span>Add Contact</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => router.push('/counsellor/queue')}
+                            className="btn-action-outline shrink-0 whitespace-nowrap"
+                        >
+                            <ClipboardCheck />
+                            <span>Counselling</span>
+                        </button>
+                    </div>
+                </div>
+
+                {state.datePeriod === 'Custom' && (
+                    <div className="contacts-custom-range">
+                        <DatePicker
+                            selected={state.from_date}
+                            onChange={(date: Date | null) =>
+                                setState({
+                                    from_date: date,
+                                    to_date:
+                                        state.to_date && date && moment(state.to_date).isBefore(date)
+                                            ? date
+                                            : state.to_date,
+                                })
+                            }
+                            selectsStart
+                            startDate={state.from_date}
+                            endDate={state.to_date}
+                            dateFormat="dd / MM / yyyy"
+                            customInput={<RangeDateButton date={state.from_date} />}
+                            wrapperClassName="!w-auto"
+                            shouldCloseOnSelect
+                            portalId="root-portal"
+                            popperClassName="z-[9999]"
+                        />
+                        <span className="text-muted">to</span>
+                        <DatePicker
+                            selected={state.to_date}
+                            onChange={(date: Date | null) => setState({ to_date: date })}
+                            selectsEnd
+                            startDate={state.from_date}
+                            endDate={state.to_date}
+                            minDate={state.from_date || undefined}
+                            dateFormat="dd / MM / yyyy"
+                            customInput={<RangeDateButton date={state.to_date} />}
+                            wrapperClassName="!w-auto"
+                            shouldCloseOnSelect
+                            portalId="root-portal"
+                            popperClassName="z-[9999]"
+                        />
+                        <button
+                            type="button"
+                            onClick={clearCustomDates}
+                            className="btn-icon-ghost"
+                            aria-label="Clear custom dates"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* ============================================================== */}
+            {/* STAT CARDS — 4 KPI cards                                       */}
+            {/* ============================================================== */}
+            <OverviewStatCards
+                className="rounded-md"
+                count={4}
+                selectedCard={state.selectedStatCard}
+                onCardClick={(card) =>
+                    setState({
+                        selectedStatCard:
+                            state.selectedStatCard === card.id ? null : String(card.id),
+                    })
+                }
+                cards={[
+                    {
+                        id: 'calls_today',
+                        title: 'Calls Made Today',
+                        value: (state.todayCalls as TodayCallRow[]).length,
+                        subtitle: 'Student & parent calls logged today',
+                        valueClassName: '!text-[#246B45]',
+                    },
+                    {
+                        id: 'pending_counselling',
+                        title: 'Pending Counselling',
+                        value: (state.queueRows as QueueRow[]).filter(
+                            (r) => r.counselling_status !== 'Completed'
+                        ).length,
+                        subtitle: 'Pending & in-progress evaluations',
+                        valueClassName: '!text-[#b45309]',
+                    },
+                    {
+                        id: 'today_appointments',
+                        title: "Today's Appointments",
+                        value: (state.appointments as AppointmentRow[]).filter(
+                            (a) => a.date_label === 'Today'
+                        ).length,
+                        subtitle: 'Campus, video & phone sessions today',
+                    },
+                    {
+                        id: 'followups_due',
+                        title: 'Follow-ups Due',
+                        value: 3,
+                        subtitle: 'Due today & overdue callbacks',
+                        valueClassName: '!text-[#b91c1c]',
+                    },
+                ]}
+            />
+
+            {/* ============================================================== */}
+            {/* COUNSELLING QUEUE TABLE PANEL                                  */}
+            {/* ============================================================== */}
+            <div className="overview-panel contacts-data-table-wrap !p-0">
+                <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
+                    <h2 className="section-title !text-[15.5px]">Counselling Queue</h2>
+                    <Link
+                        href="/counsellor/queue"
+                        className="text-[13px] font-semibold text-[#246B45] hover:underline"
+                    >
+                        View All
+                    </Link>
+                </div>
+
+                <DataTable
+                    className="contacts-data-table table-responsive"
+                    records={filteredQueueRows}
+                    columns={columns as any}
+                    minHeight={220}
+                    withBorder={false}
+                    highlightOnHover
+                    noRecordsText="No counselling queue records match the selected date period."
+                    onRowClick={(row: any) => openViewDetails((row?.record || row) as QueueRow)}
+                />
+            </div>
+
+            {/* ============================================================== */}
+            {/* BOTTOM TWO-COLUMN CARDS — Today's Calls | Upcoming Appointments */}
+            {/* ============================================================== */}
+            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-5">
+                {/* Today's Calls */}
+                <div className="overview-panel flex h-full flex-col overflow-hidden !rounded-md !p-0">
+                    <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
+                        <h2 className="section-title !text-[15.5px]">Today&apos;s Calls</h2>
+                        <div className="flex items-center gap-3 text-[12.5px] font-semibold">
+                            <span className="text-[#246B45]">
+                                {(state.todayCalls as TodayCallRow[]).length} logged
+                            </span>
+                            <Link
+                                href="/counsellor/follow_ups"
+                                className="text-[#246B45] hover:underline"
+                            >
+                                Open Calls
+                            </Link>
                         </div>
                     </div>
 
-                    {/* Form Field 3: Senior Counsellor Consultation Notes using TextArea component */}
-                    <div>
-                        <TextArea
-                            title="Senior Counsellor Consultation Notes"
-                            required
-                            rows={3}
-                            value={state.consultationNotes}
-                            onChange={(val: string) => setState({ consultationNotes: val })}
-                            placeholder="Enter detailed remarks on eligibility evaluation, fee concession agreed, parent interaction, next steps..."
-                            error={state.reviewErrors.consultationNotes}
-                        />
+                    <div className="flex flex-1 flex-col divide-y divide-gray-100 dark:divide-gray-800">
+                        {(state.todayCalls as TodayCallRow[]).map((call) => {
+                            const rowObj = findOrBuildRow({
+                                id: call.id,
+                                record_number: call.record_number,
+                                student_name: call.student_name,
+                                mobile: call.mobile,
+                                city: call.city,
+                                institution: call.institution,
+                                course: call.course,
+                                next_action: call.next_action,
+                                last_outcome: call.outcome,
+                            });
+                            return (
+                                <div
+                                    key={call.id}
+                                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-4 sm:flex-nowrap"
+                                >
+                                    <button
+                                        type="button"
+                                        className="min-w-0 flex-1 text-left"
+                                        onClick={() => openViewDetails(rowObj)}
+                                    >
+                                        <div className="flex flex-wrap items-baseline gap-2">
+                                            <span className="text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white">
+                                                {call.student_name}
+                                            </span>
+                                            {!call.showInlineRecord && (
+                                                <span className="font-mono text-[12px] font-semibold text-[#246B45]">
+                                                    {call.record_number}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-secondary">
+                                            {call.showInlineRecord && (
+                                                <>
+                                                    <span className="font-mono font-semibold text-[#246B45]">
+                                                        {call.record_number}
+                                                    </span>
+                                                    <span>·</span>
+                                                </>
+                                            )}
+                                            <span className="font-mono">{call.time}</span>
+                                            <span>·</span>
+                                            <span className={`font-semibold ${call.outcomeClass}`}>
+                                                {call.outcome}
+                                            </span>
+                                        </div>
+                                        <p className="mt-1 line-clamp-1 text-[12.5px] text-secondary">
+                                            Next Action: {call.next_action}
+                                        </p>
+                                    </button>
+
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        <button
+                                            type="button"
+                                            className="btn-sm-green"
+                                            onClick={() => openCallUpdate(rowObj)}
+                                        >
+                                            <span>Call &amp; Update</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-sm-outline"
+                                            onClick={() => openScheduleModal(rowObj)}
+                                        >
+                                            <span>Follow-up</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Upcoming Appointments */}
+                <div className="overview-panel flex h-full flex-col overflow-hidden !rounded-md !p-0">
+                    <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
+                        <h2 className="section-title !text-[15.5px]">Upcoming Appointments</h2>
+                        <Link
+                            href="/counsellor/queue"
+                            aria-label="Open appointments in Counselling Queue"
+                            className="text-secondary hover:text-[#246B45]"
+                        >
+                            <Calendar className="h-4 w-4" />
+                        </Link>
                     </div>
 
-                    {/* Modal Footer Actions */}
-                    <div className="pt-3 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between">
-                        <button
-                            type="button"
-                            onClick={() => handleOpenFullProfile(state.selectedCandidate)}
-                            className="text-xs font-bold text-[#39854a] hover:underline flex items-center gap-1.5"
-                        >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>View Full Student Profile →</span>
-                        </button>
+                    <div className="flex flex-1 flex-col divide-y divide-gray-100 dark:divide-gray-800">
+                        {(state.appointments as AppointmentRow[]).map((appt) => {
+                            const rowObj = findOrBuildRow({
+                                id: appt.id,
+                                record_number: appt.record_number,
+                                student_name: appt.student_name,
+                                mobile: appt.mobile,
+                                city: appt.city,
+                                institution: appt.institution,
+                                course: appt.course,
+                                next_action: `${appt.mode} counselling session (${appt.date_label} ${appt.time})`,
+                            });
+                            return (
+                                <div
+                                    key={appt.id}
+                                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:flex-nowrap"
+                                >
+                                    <button
+                                        type="button"
+                                        className="min-w-0 flex-1 text-left"
+                                        onClick={() => openViewDetails(rowObj)}
+                                    >
+                                        <div className="flex flex-wrap items-baseline gap-2">
+                                            <span className="text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white">
+                                                {appt.student_name}
+                                            </span>
+                                            <span className="font-mono text-[12px] text-secondary">
+                                                {appt.record_number}
+                                            </span>
+                                            {appt.modeInlineWithTitle && (
+                                                <span className="text-[12px] font-semibold text-[#246B45]">
+                                                    {appt.mode}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {!appt.modeInlineWithTitle && (
+                                            <div className="mt-0.5 text-[12px] font-semibold text-[#246B45]">
+                                                {appt.mode}
+                                            </div>
+                                        )}
+                                        <div className="mt-1 text-[12.5px] leading-snug text-secondary">
+                                            <span className={appt.date_label === 'Today' ? '' : 'font-mono'}>
+                                                {appt.date_label}
+                                            </span>
+                                            <span> · </span>
+                                            <span className="font-mono">{appt.time}</span>
+                                            <span> · {appt.course}</span>
+                                        </div>
+                                    </button>
 
-                        <div className="flex items-center gap-2">
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        <button
+                                            type="button"
+                                            className="btn-sm-green"
+                                            onClick={() => openCallUpdate(rowObj)}
+                                        >
+                                            <span>Call &amp; Update</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-sm-outline"
+                                            onClick={() => openViewDetails(rowObj)}
+                                        >
+                                            <span>View Details</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {/* ============================================================== */}
+            {/* COUNSELLOR MODALS (duplicated + renamed for counsellor role)   */}
+            {/* ============================================================== */}
+            <AddStudentContactModal
+                open={state.isOpenAddContact}
+                onClose={() => setState({ isOpenAddContact: false })}
+                onSave={(newContact: any) => {
+                    const nextItem: QueueRow = {
+                        id: `cq-${Date.now()}`,
+                        record_number:
+                            newContact?.record_number ||
+                            `REC-2026-${String(Math.floor(120 + Math.random() * 800)).padStart(5, '0')}`,
+                        student_name:
+                            capitalizeFLetter(newContact?.student_name) ||
+                            newContact?.student_name ||
+                            'New Student',
+                        mobile: newContact?.phone_number || newContact?.mobile || '98400 00000',
+                        email: newContact?.email,
+                        city: newContact?.city || 'Coimbatore',
+                        qualification: newContact?.qualification || '12th / HSC',
+                        qualification_note: 'Eligible for Admission',
+                        institution: newContact?.institution || 'KAHE',
+                        course: newContact?.target_course || 'B.E. Computer Science & Engineering',
+                        counselling_status: 'Pending',
+                        admission_stage: 'Counselling',
+                        calls_attempted: 0,
+                        calls_connected: 0,
+                        last_outcome: 'New Enquiry',
+                        next_action: 'Initial counselling evaluation pending',
+                        lead_source: 'Direct Entry',
+                        owner: state.counsellorName,
+                        date: TODAY_STR,
+                    };
+                    setState({
+                        queueRows: [nextItem, ...(state.queueRows as QueueRow[])],
+                        isOpenAddContact: false,
+                    });
+                    Success('Contact added to counselling queue');
+                }}
+            />
+
+            <CallAndUpdateModal
+                open={state.isOpenCallUpdate}
+                onClose={() => setState({ isOpenCallUpdate: false, actionRow: null })}
+                studentName={state.actionRow?.student_name}
+                recordNumber={state.actionRow?.record_number}
+                mobile={state.actionRow?.mobile}
+                statusBadge={state.actionRow?.admission_stage || state.actionRow?.counselling_status}
+                institutionShort={state.actionRow?.institution || 'KAHE'}
+                course={state.actionRow?.course}
+                city={state.actionRow?.city}
+                callsAttempted={state.actionRow?.calls_attempted ?? 1}
+                callsConnected={state.actionRow?.calls_connected ?? 0}
+                submitLabel="Save Call & Update CRM"
+                onSave={(payload) => {
+                    if (!state.actionRow) return;
+                    setState({
+                        queueRows: (state.queueRows as QueueRow[]).map((item) =>
+                            item.id === state.actionRow?.id
+                                ? {
+                                      ...item,
+                                      calls_attempted: item.calls_attempted + 1,
+                                      calls_connected: payload.countsConnected
+                                          ? item.calls_connected + 1
+                                          : item.calls_connected,
+                                      last_outcome: payload.outcomeLabel,
+                                      next_action:
+                                          payload.remarks?.trim() ||
+                                          (payload.nextAction === 'schedule'
+                                              ? 'Follow-up counselling scheduled'
+                                              : item.next_action),
+                                  }
+                                : item
+                        ),
+                    });
+                    Success('Call logged & CRM updated');
+                }}
+            />
+
+            {/* Schedule Follow-up — same Modal pattern as admin/counsellor queue */}
+            <Modal
+                open={state.isOpenSchedule}
+                close={() => setState({ isOpenSchedule: false, actionRow: null })}
+                maxWidth="max-w-lg"
+                addHeader={
+                    <div className="py-1">
+                        <div className="section-title !text-[16px]">Schedule Follow-up</div>
+                        <p className="page-subtitle !mt-0.5">
+                            {state.actionRow?.student_name || 'Student'} · {state.actionRow?.record_number}
+                        </p>
+                    </div>
+                }
+                renderComponent={() => (
+                    <form onSubmit={submitScheduleFollowup} className="space-y-4" noValidate>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label className="field-label">
+                                    Follow-up Date <span className="text-red-500">*</span>
+                                </label>
+                                <div className="contacts-custom-range !w-full !justify-between">
+                                    <DatePicker
+                                        selected={state.scheduleDate}
+                                        onChange={(date: Date | null) => setState({ scheduleDate: date })}
+                                        dateFormat="dd / MM / yyyy"
+                                        customInput={<RangeDateButton date={state.scheduleDate} />}
+                                        wrapperClassName="!w-auto"
+                                        shouldCloseOnSelect
+                                        portalId="root-portal"
+                                        popperClassName="z-[9999]"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <TextInput
+                                    title="Preferred Time"
+                                    required
+                                    value={state.scheduleTime}
+                                    onChange={(v: string) => setState({ scheduleTime: v })}
+                                    placeholder="11:00 AM"
+                                    bgColor="#ffffff"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="field-label">Assigned Staff</label>
+                            <CustomSelect
+                                options={FOLLOWUP_STAFF_OPTIONS}
+                                value={
+                                    FOLLOWUP_STAFF_OPTIONS.find((o) => o.value === state.scheduleStaff) ||
+                                    FOLLOWUP_STAFF_OPTIONS[0]
+                                }
+                                onChange={(opt) =>
+                                    setState({
+                                        scheduleStaff: opt
+                                            ? String(opt.value)
+                                            : FOLLOWUP_STAFF_OPTIONS[0].value,
+                                    })
+                                }
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#ffffff"
+                            />
+                        </div>
+
+                        <TextArea
+                            title="Follow-up Note"
+                            value={state.scheduleAgenda}
+                            onChange={(v: string) => setState({ scheduleAgenda: v })}
+                            placeholder="e.g. Confirm hostel reservation & scholarship document checklist"
+                            rows={3}
+                        />
+
+                        <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
                             <button
                                 type="button"
-                                onClick={() => setState({ isReviewModalOpen: false })}
-                                className="btn-action-outline !py-2 !px-4 !text-xs"
+                                className="btn-action-outline !py-2 !text-[13px]"
+                                onClick={() => setState({ isOpenSchedule: false, actionRow: null })}
                             >
                                 Cancel
                             </button>
                             <button
-                                type="button"
-                                disabled={state.reviewSubmitting}
-                                onClick={handleFinalizeReview}
-                                className="btn-action-solid !py-2 !px-4 !text-xs disabled:opacity-50"
+                                type="submit"
+                                disabled={state.scheduleSubmitting}
+                                className="btn-action-solid !py-2 !text-[13px] disabled:opacity-60"
                             >
-                                <Send className="w-3.5 h-3.5" />
-                                <span>{state.reviewSubmitting ? 'Finalizing...' : 'Finalize Counselling Session'}</span>
+                                {state.scheduleSubmitting ? 'Saving...' : 'Save Follow-up'}
                             </button>
                         </div>
-                    </div>
-                </div>
-            </Modal>
+                    </form>
+                )}
+            />
 
-            {/* ========================================================================= */}
-            {/* ADD CONTACT MODAL (Using TextInput, TextArea, CustomSelect) */}
-            {/* ========================================================================= */}
-            <Modal
-                show={state.isAddModalOpen}
-                setShow={(val: boolean) => setState({ isAddModalOpen: val })}
-                title="Add New Enquiry to Counselling Desk"
-            >
-                <div className="space-y-4 pt-2">
-                    <TextInput
-                        title="Student Full Name"
-                        required
-                        placeholder="e.g. S. Gokul"
-                        value={state.addForm.student_name}
-                        onChange={(val: string) =>
-                            setState({ addForm: { ...state.addForm, student_name: val } })
-                        }
-                        error={state.addErrors.student_name}
-                    />
+            <UpdateAdmissionStageModal
+                open={state.isOpenUpdateStage}
+                onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
+                studentName={state.actionRow?.student_name}
+                recordNumber={state.actionRow?.record_number}
+                institutionShort={state.actionRow?.institution || 'KAHE'}
+                currentStage={state.actionRow?.admission_stage || state.actionRow?.counselling_status}
+                submitLabel="Confirm Counselling Stage"
+                onConfirm={({ stage }) => {
+                    const label = String(stage.label || '');
+                    const nextStatus: CounsellingStatus =
+                        label === 'Admitted' || label === 'Not Interested'
+                            ? 'Completed'
+                            : label === 'Applied' ||
+                              label === 'Documents Pending' ||
+                              label === 'Fee Pending'
+                            ? 'In Progress'
+                            : 'Pending';
+                    if (state.actionRow) {
+                        setState({
+                            queueRows: (state.queueRows as QueueRow[]).map((item) =>
+                                item.id === state.actionRow?.id
+                                    ? {
+                                          ...item,
+                                          admission_stage: label || item.admission_stage,
+                                          counselling_status: nextStatus,
+                                      }
+                                    : item
+                            ),
+                        });
+                    }
+                    Success('Counselling stage updated');
+                }}
+            />
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <TextInput
-                            title="Student Mobile"
-                            required
-                            placeholder="+91 98421 XXXXX"
-                            value={state.addForm.mobile}
-                            onChange={(val: string) =>
-                                setState({ addForm: { ...state.addForm, mobile: val } })
-                            }
-                            error={state.addErrors.mobile}
-                        />
-
-                        <TextInput
-                            title="City / Location"
-                            placeholder="Coimbatore"
-                            value={state.addForm.city}
-                            onChange={(val: string) =>
-                                setState({ addForm: { ...state.addForm, city: val } })
-                            }
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <CustomSelect
-                            title="Target Programme"
-                            options={targetProgrammeOptions}
-                            value={{
-                                value: state.addForm.target_programme,
-                                label: state.addForm.target_programme,
-                            }}
-                            onChange={(opt: any) =>
-                                setState({
-                                    addForm: { ...state.addForm, target_programme: opt?.value },
-                                })
-                            }
-                        />
-
-                        <CustomSelect
-                            title="Priority Level"
-                            options={priorityOptions}
-                            value={{
-                                value: state.addForm.priority,
-                                label: state.addForm.priority,
-                            }}
-                            onChange={(opt: any) =>
-                                setState({
-                                    addForm: { ...state.addForm, priority: opt?.value },
-                                })
-                            }
-                        />
-                    </div>
-
-                    <TextArea
-                        title="Consultation Remarks"
-                        rows={2}
-                        placeholder="Direct student interest, cutoff marks, concession requests..."
-                        value={state.addForm.notes}
-                        onChange={(val: string) =>
-                            setState({ addForm: { ...state.addForm, notes: val } })
-                        }
-                    />
-
-                    <div className="pt-3 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setState({ isAddModalOpen: false })}
-                            className="btn-action-outline !py-2 !px-4 !text-xs"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            disabled={state.addSubmitting}
-                            onClick={handleAddContactSubmit}
-                            className="btn-action-solid !py-2 !px-4 !text-xs disabled:opacity-50"
-                        >
-                            {state.addSubmitting ? 'Saving...' : 'Add to Counselling Queue'}
-                        </button>
-                    </div>
-                </div>
-            </Modal>
-
-            {/* ========================================================================= */}
-            {/* FULL STUDENT PROFILE DRAWER (Reusing existing StudentDetailsModal component) */}
-            {/* ========================================================================= */}
-            {state.isProfileDrawerOpen && state.profileDrawerContact && (
-                <StudentDetailsModal
-                    isOpen={state.isProfileDrawerOpen}
-                    contact={state.profileDrawerContact}
-                    onClose={() => setState({ isProfileDrawerOpen: false, profileDrawerContact: null })}
-                    onLogCall={() => {}}
-                    onWhatsApp={() => {}}
-                />
-            )}
+            <ContactDetailSidebar
+                open={state.isOpenViewDetails}
+                onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
+                contact={mapToSidebar(state.actionRow)}
+                initialTab={state.detailsInitialTab}
+            />
         </div>
     );
 }
