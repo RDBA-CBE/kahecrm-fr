@@ -43,7 +43,7 @@ export const ReportHorizontalBars: React.FC<{
     return (
         <div className="overview-panel flex flex-col justify-between gap-4">
             <div>
-                <h3 className="section-title m-0">{title}</h3>
+                <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 
@@ -116,7 +116,7 @@ export const ReportDonutChart: React.FC<{
     return (
         <div className="overview-panel flex flex-col justify-between gap-4">
             <div>
-                <h3 className="section-title m-0">{title}</h3>
+                <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 
@@ -202,7 +202,7 @@ export const ReportGroupedBarChart: React.FC<{
         <div className="overview-panel flex flex-col justify-between gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 className="section-title m-0">{title}</h3>
+                    <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                     {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
                 </div>
 
@@ -326,7 +326,7 @@ export const ReportAreaTrendChart: React.FC<{
     return (
         <div className="overview-panel flex flex-col justify-between gap-4">
             <div>
-                <h3 className="section-title m-0">{title}</h3>
+                <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 

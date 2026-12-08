@@ -686,7 +686,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     key={tab.id}
                                     type="button"
                                     onClick={() => setActiveTab(tab.id)}
-                                    className={`shrink-0 border-b-2 pb-2.5 text-[13px] transition ${
+                                    className={`shrink-0 border-b-2 pb-2.5 text-[15px] transition ${
                                         active
                                             ? 'border-[#246B45] font-semibold text-[#246B45]'
                                             : 'border-transparent font-medium text-gray-500 hover:text-gray-800'

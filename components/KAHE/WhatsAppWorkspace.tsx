@@ -615,7 +615,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         searchQuery: '',
         scopeTab: 'permitted' as 'permitted' | 'unread',
         periodFilter: 'all' as WhatsAppPeriodFilter,
-        showSnapshot: true,
+        showSnapshot: false,
         mobileShowThread: false,
         draftMessage: '',
         pendingAttachment: '',

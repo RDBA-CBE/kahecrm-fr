@@ -441,7 +441,7 @@ const Sidebar = () => {
                                         <SectionHeader id="my_work" label={t('My Work')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/contacts/my_contacts" label={t('Contacts')} icon={<IconUser />} />
+                                                <NavItem href="/counsellor/contact" label={t('Contacts')} icon={<IconUser />} />
                                                 <NavItem href="/counsellor/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={2} />
                                                 <NavItem href="/counsellor/queue" label={t('Counselling')} icon={<IconNotes />} badge={5} />
                                             </ul>
@@ -452,13 +452,13 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} />
-                                                <NavItem href="/email" label={t('Email')} icon={<IconMail />} />
+                                                <NavItem href="/counsellor/chat" label={t('WhatsApp')} icon={<IconMessage />} />
+                                                <NavItem href="/counsellor/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
                                     </li>
 
-                                    <NavItem href="/counsellor/analytics" label={t('My Reports')} icon={<IconOpenBook />} />
+                                    <NavItem href="/counsellor/reports" label={t('My Reports')} icon={<IconOpenBook />} />
 
                                     {effectiveRole === 'admin' && (
                                         <li className="nav-item mt-4 border-t border-gray-200 pt-4 dark:border-gray-700">

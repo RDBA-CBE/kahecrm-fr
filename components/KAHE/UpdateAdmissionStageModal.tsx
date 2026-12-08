@@ -65,6 +65,7 @@ export interface UpdateAdmissionStagePayload {
     applicationDate?: Date | null;
     applicationNotes?: string;
     verificationRef?: string;
+    notes?: string;
 }
 
 export interface UpdateAdmissionStageModalProps {
@@ -78,6 +79,9 @@ export interface UpdateAdmissionStageModalProps {
     /** Admin can finalize Admitted; telecaller sees verification warning. */
     mode?: 'admin' | 'telecaller';
     onConfirm?: (payload: UpdateAdmissionStagePayload) => void;
+    /** Submit button label — page can override (default: Confirm Stage Update) */
+    submitLabel?: string;
+   
 }
 
 const deriveApplicationNumber = (recordNumber: string) =>
@@ -105,6 +109,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     currentStage = 'Interested',
     initialTargetStage,
     mode = 'admin',
+    submitLabel = 'Confirm Stage Update',
     onConfirm,
 }) => {
     const isTelecaller = mode === 'telecaller';
@@ -449,7 +454,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             Cancel
                         </button>
                         <button type="button" onClick={handleConfirm} className={`btn-modal-solid`} disabled={stageKey === 'admitted' && isTelecaller}>
-                            Confirm Stage Update
+                        {submitLabel}
+                        
+                           
                         </button>
                     </div>
                 </div>
