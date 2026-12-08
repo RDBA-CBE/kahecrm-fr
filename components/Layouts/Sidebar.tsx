@@ -458,7 +458,7 @@ const Sidebar = () => {
                                         </AnimateHeight>
                                     </li>
 
-                                    <NavItem href="/counsellor/analytics" label={t('My Reports')} icon={<IconOpenBook />} />
+                                    <NavItem href="/counsellor/reports" label={t('My Reports')} icon={<IconOpenBook />} />
 
                                     {effectiveRole === 'admin' && (
                                         <li className="nav-item mt-4 border-t border-gray-200 pt-4 dark:border-gray-700">

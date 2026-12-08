@@ -305,11 +305,11 @@ body {
 
 /* Section headings (Contacts Overview, Daily Operations, Team Performance, …) */
 .section-title {
-    @apply text-lg leading-[1.375rem] font-semibold text-primary;
+    @apply text-[15px] leading-5 font-semibold text-primary;
 }
 
 .section-title-2 {
-    @apply text-[16px] leading-[1.375rem] font-semibold text-primary;
+    @apply text-[15px] leading-5 font-semibold text-primary;
 }
 
 .section-sub-title {
