@@ -341,6 +341,35 @@ export const CONTACT_SESSION_MODE_OPTIONS: ContactSelectOption[] = [
     opt('Phone'),
 ];
 
+// ── Call / follow-up outcome filters ────────────────────────────────────────
+export const CONTACT_CALL_OUTCOME_OPTIONS: ContactSelectOption[] = [
+    opt('All Call Outcomes'),
+    opt('Interested'),
+    opt('Counselling Needed'),
+    opt('Callback'),
+    opt('Busy'),
+    opt('No Answer'),
+    opt('Not Interested'),
+    opt('Wrong Number'),
+];
+
+export const CONTACT_FOLLOWUP_OUTCOME_OPTIONS: ContactSelectOption[] = [
+    opt('All Outcomes'),
+    opt('Interested'),
+    opt('Busy'),
+    opt('No Answer'),
+    opt('Call Later'),
+    opt('Callback'),
+    opt('Not Interested'),
+];
+
+export const CONTACT_FOLLOWUP_STAFF_FILTER_OPTIONS: ContactSelectOption[] = [
+    opt('All Responsible Staff'),
+    ...CONTACT_STAFF_OPTIONS.filter((o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned').map((o) =>
+        opt(o.value, o.value)
+    ),
+];
+
 /** Sample rows for All Contacts / My Contacts table (static, for UI until API is wired). */
 export interface ContactsSampleRow {
     id: string;

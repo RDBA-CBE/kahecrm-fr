@@ -335,6 +335,9 @@ const AllContactsPage = () => {
             stageFilter: state.stageFilter,
             leadSourceFilter: state.leadSourceFilter,
             outreachFilter: state.outreachFilter,
+            datePeriod: state.datePeriod,
+            from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
+            to_date: state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null,
             sortStatus: state.sortStatus,
             recordsPerPage: state.recordsPerPage,
         }),
@@ -349,6 +352,9 @@ const AllContactsPage = () => {
             state.stageFilter,
             state.leadSourceFilter,
             state.outreachFilter,
+            state.datePeriod,
+            state.from_date,
+            state.to_date,
             state.sortStatus,
             state.recordsPerPage,
         ]
@@ -696,6 +702,23 @@ const AllContactsPage = () => {
             });
         }
 
+        if (state.datePeriod !== 'All' && (state.from_date || state.to_date)) {
+            result = result.filter((item: any) => {
+                const raw =
+                    item?.created_at ||
+                    item?.assigned_date ||
+                    item?.updated_at ||
+                    item?.enquiry_date ||
+                    item?.date ||
+                    '';
+                const d = moment(raw);
+                if (!d.isValid()) return true;
+                if (state.from_date && d.isBefore(moment(state.from_date).startOf('day'))) return false;
+                if (state.to_date && d.isAfter(moment(state.to_date).endOf('day'))) return false;
+                return true;
+            });
+        }
+
         return result;
     };
 
@@ -769,8 +792,32 @@ const AllContactsPage = () => {
         setState({
             contactList: data,
             allData: res,
-            totalRecords: (state.search?.trim() || state.cityFilter !== 'All Cities' || state.institutionFilter !== 'All Institutions' || state.qualificationFilter !== 'All Qualifications' || state.telecallerFilter !== 'All Telecallers' || state.stageFilter !== 'All Stages') ? data.length : (res?.count ?? data.length),
-            count: (state.search?.trim() || state.cityFilter !== 'All Cities' || state.institutionFilter !== 'All Institutions' || state.qualificationFilter !== 'All Qualifications' || state.telecallerFilter !== 'All Telecallers' || state.stageFilter !== 'All Stages') ? data.length : (res?.count ?? data.length),
+            totalRecords: (
+                state.search?.trim() ||
+                state.cityFilter !== 'All Cities' ||
+                state.institutionFilter !== 'All Institutions' ||
+                state.qualificationFilter !== 'All Qualifications' ||
+                state.telecallerFilter !== 'All Telecallers' ||
+                state.stageFilter !== 'All Stages' ||
+                state.leadSourceFilter !== 'All Lead Sources' ||
+                state.outreachFilter !== 'All Outreach Statuses' ||
+                state.datePeriod !== 'All'
+            )
+                ? data.length
+                : (res?.count ?? data.length),
+            count: (
+                state.search?.trim() ||
+                state.cityFilter !== 'All Cities' ||
+                state.institutionFilter !== 'All Institutions' ||
+                state.qualificationFilter !== 'All Qualifications' ||
+                state.telecallerFilter !== 'All Telecallers' ||
+                state.stageFilter !== 'All Stages' ||
+                state.leadSourceFilter !== 'All Lead Sources' ||
+                state.outreachFilter !== 'All Outreach Statuses' ||
+                state.datePeriod !== 'All'
+            )
+                ? data.length
+                : (res?.count ?? data.length),
         });
     };
 
@@ -930,12 +977,20 @@ const AllContactsPage = () => {
                 datePeriod: period,
                 from_date: state.from_date || today,
                 to_date: state.to_date || today,
+                currentPage: 1,
             });
             return;
         }
         const { from, to } = getPeriodDates(period);
         setState({ datePeriod: period, from_date: from, to_date: to, currentPage: 1 });
     };
+
+    const periodChipLabel =
+        state.datePeriod === 'Custom'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+              }`
+            : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
         setState({ datePeriod: 'All', from_date: null, to_date: null, currentPage: 1 });
@@ -973,7 +1028,8 @@ const AllContactsPage = () => {
         state.telecallerFilter !== 'All Telecallers' ||
         state.stageFilter !== 'All Stages' ||
         state.leadSourceFilter !== 'All Lead Sources' ||
-        state.outreachFilter !== 'All Outreach Statuses';
+        state.outreachFilter !== 'All Outreach Statuses' ||
+        state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
     const pageRowCount = state.contactList?.length || 0;
@@ -1737,98 +1793,108 @@ const AllContactsPage = () => {
                             </div>
                         )}
                     </div>
+                </div>
+            )}
 
-                    {(hasActiveFilters || state.activeCategory !== 'all') && (
-                        <div className="contacts-filters__active">
-                            <span className="contacts-filters__active-label">Active filters:</span>
-                            {state.activeCategory !== 'all' && (
-                                <span className="filter-chip">
-                                    View: {state.activeCategory}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ activeCategory: 'all', currentPage: 1 })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.search.trim() && (
-                                <span className="filter-chip">
-                                    Search: &ldquo;{state.search.trim()}&rdquo;
-                                    <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.cityFilter !== 'All Cities' && (
-                                <span className="filter-chip">
-                                    City: {state.cityFilter}
-                                    <button type="button" onClick={() => setState({ cityFilter: 'All Cities', currentPage: 1 })}>
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.qualificationFilter !== 'All Qualifications' && (
-                                <span className="filter-chip">
-                                    Qualification: {state.qualificationFilter}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ qualificationFilter: 'All Qualifications', currentPage: 1 })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.telecallerFilter !== 'All Telecallers' && (
-                                <span className="filter-chip">
-                                    Staff: {state.telecallerFilter}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ telecallerFilter: 'All Telecallers', currentPage: 1 })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.stageFilter !== 'All Stages' && (
-                                <span className="filter-chip">
-                                    Stage: {state.stageFilter}
-                                    <button type="button" onClick={() => setState({ stageFilter: 'All Stages', currentPage: 1 })}>
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.leadSourceFilter !== 'All Lead Sources' && (
-                                <span className="filter-chip">
-                                    Lead Source: {state.leadSourceFilter}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ leadSourceFilter: 'All Lead Sources', currentPage: 1 })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.outreachFilter !== 'All Outreach Statuses' && (
-                                <span className="filter-chip">
-                                    Outreach: {state.outreachFilter}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ outreachFilter: 'All Outreach Statuses', currentPage: 1 })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            <button
-                                type="button"
-                                onClick={handleResetAllFilters}
-                                className="contacts-filters__clear"
-                            >
-                                Clear all
-                            </button>
-                        </div>
-                    )}
+            {(hasActiveFilters || state.activeCategory !== 'all') && (
+                <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-filters__active !border-t-0 !pt-0">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.activeCategory !== 'all' && (
+                            <span className="filter-chip">
+                                View: {state.activeCategory}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ activeCategory: 'all', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.search.trim() && (
+                            <span className="filter-chip">
+                                Search: &ldquo;{state.search.trim()}&rdquo;
+                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.cityFilter !== 'All Cities' && (
+                            <span className="filter-chip">
+                                City: {state.cityFilter}
+                                <button type="button" onClick={() => setState({ cityFilter: 'All Cities', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.qualificationFilter !== 'All Qualifications' && (
+                            <span className="filter-chip">
+                                Qualification: {state.qualificationFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ qualificationFilter: 'All Qualifications', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.telecallerFilter !== 'All Telecallers' && (
+                            <span className="filter-chip">
+                                Staff: {state.telecallerFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ telecallerFilter: 'All Telecallers', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.stageFilter !== 'All Stages' && (
+                            <span className="filter-chip">
+                                Stage: {state.stageFilter}
+                                <button type="button" onClick={() => setState({ stageFilter: 'All Stages', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.leadSourceFilter !== 'All Lead Sources' && (
+                            <span className="filter-chip">
+                                Lead Source: {state.leadSourceFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ leadSourceFilter: 'All Lead Sources', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.outreachFilter !== 'All Outreach Statuses' && (
+                            <span className="filter-chip">
+                                Outreach: {state.outreachFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ outreachFilter: 'All Outreach Statuses', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.datePeriod !== 'All' && (
+                            <span className="filter-chip">
+                                {periodChipLabel}
+                                <button type="button" onClick={clearCustomDates}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleResetAllFilters}
+                            className="contacts-filters__clear"
+                        >
+                            Clear all
+                        </button>
+                    </div>
                 </div>
             )}
 

@@ -25,7 +25,11 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
-import { CONTACT_INSTITUTION_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
+import {
+    CONTACT_CALL_OUTCOME_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
@@ -85,20 +89,10 @@ interface AppointmentItem {
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
 const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
-
-const CALL_OUTCOME_OPTIONS = [
-    { value: 'All Call Outcomes', label: 'All Call Outcomes' },
-    { value: 'Interested', label: 'Interested' },
-    { value: 'Counselling Needed', label: 'Counselling Needed' },
-    { value: 'Callback', label: 'Callback' },
-    { value: 'Busy', label: 'Busy' },
-    { value: 'No Answer', label: 'No Answer' },
-    { value: 'Not Interested', label: 'Not Interested' },
-];
-
+const CALL_OUTCOME_OPTIONS = CONTACT_CALL_OUTCOME_OPTIONS;
 const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
     (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'
-).map((o) => ({ value: o.label, label: o.label }));
+).map((o) => ({ value: o.value, label: o.value }));
 
 const OUTCOME_TEXT_CLASS: Record<string, string> = {
     Interested: 'text-[#246B45]',
@@ -750,6 +744,13 @@ const CounsellorQueuePage = () => {
     const clearCustomDates = () => {
         setState({ datePeriod: 'All', from_date: null, to_date: null, currentPage: 1 });
     };
+
+    const periodChipLabel =
+        state.datePeriod === 'Custom'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+              }`
+            : `Period: ${state.datePeriod}`;
 
     const findOrBuildItemFromAppointment = (appt: AppointmentItem): QueueItem => {
         const existing = state.items.find(
@@ -1453,6 +1454,76 @@ const CounsellorQueuePage = () => {
                                 bgColor="#ffffff"
                             />
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {(state.search.trim() ||
+                state.institutionFilter !== 'All Institutions' ||
+                (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Outcomes') ||
+                state.datePeriod !== 'All') && (
+                <div className="contacts-filters contacts-filters--chips-only" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-filters__active">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.search.trim() && (
+                            <span className="filter-chip">
+                                Search: &ldquo;{state.search.trim()}&rdquo;
+                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institutionFilter !== 'All Institutions' && (
+                            <span className="filter-chip">
+                                Institution: {state.institutionFilter}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({ institutionFilter: 'All Institutions', currentPage: 1 })
+                                    }
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Outcomes' && (
+                            <span className="filter-chip">
+                                Outcome: {state.outcomeFilter}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({ outcomeFilter: 'All Call Outcomes', currentPage: 1 })
+                                    }
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.datePeriod !== 'All' && (
+                            <span className="filter-chip">
+                                {periodChipLabel}
+                                <button type="button" onClick={clearCustomDates}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            className="contacts-filters__clear"
+                            onClick={() =>
+                                setState({
+                                    search: '',
+                                    institutionFilter: 'All Institutions',
+                                    outcomeFilter: 'All Call Outcomes',
+                                    datePeriod: 'All',
+                                    from_date: null,
+                                    to_date: null,
+                                    currentPage: 1,
+                                })
+                            }
+                        >
+                            Clear all
+                        </button>
                     </div>
                 </div>
             )}

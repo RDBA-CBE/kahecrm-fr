@@ -97,7 +97,7 @@ const TODAY_STR = moment().format('YYYY-MM-DD');
 
 const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
     (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'
-).map((o) => ({ value: o.label, label: o.label }));
+).map((o) => ({ value: o.value, label: o.value }));
 
 const COUNSELLING_BADGE_CLASS: Record<CounsellingStatus, string> = {
     Pending: 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
@@ -948,6 +948,37 @@ export default function CounsellorDashboard() {
                         >
                             <X className="h-4 w-4" />
                         </button>
+                    </div>
+                )}
+
+                {state.datePeriod !== 'All' && (
+                    <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="contacts-filters__active !border-t-0 !pt-0">
+                            <span className="contacts-filters__active-label">Active filters:</span>
+                            <span className="filter-chip">
+                                {state.datePeriod === 'Custom'
+                                    ? `Custom: ${
+                                          state.from_date
+                                              ? moment(state.from_date).format('DD / MM / YYYY')
+                                              : '…'
+                                      } – ${
+                                          state.to_date
+                                              ? moment(state.to_date).format('DD / MM / YYYY')
+                                              : '…'
+                                      }`
+                                    : `Period: ${state.datePeriod}`}
+                                <button type="button" onClick={clearCustomDates}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                            <button
+                                type="button"
+                                className="contacts-filters__clear"
+                                onClick={clearCustomDates}
+                            >
+                                Clear all
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>

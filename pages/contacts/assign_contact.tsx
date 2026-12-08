@@ -22,6 +22,10 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import { Failure, Success, useSetState } from '@/utils/functions.utils';
+import {
+    CONTACT_COUNSELLOR_OPTIONS,
+    CONTACT_TELECALLER_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import admissionsData from '@/data/admissionsSampleData.json';
 import assignmentData from '@/data/assignmentSampleData.json';
 
@@ -102,7 +106,13 @@ const SAMPLE_STAFF: StaffSummary[] = [
     },
 ];
 
-const STAFF_NAMES = SAMPLE_STAFF.map((s) => s.name);
+const STAFF_NAMES = Array.from(
+    new Set([
+        ...SAMPLE_STAFF.map((s) => s.name),
+        ...CONTACT_TELECALLER_OPTIONS.map((o) => o.value),
+        ...CONTACT_COUNSELLOR_OPTIONS.map((o) => o.value),
+    ])
+);
 const STAFF_SELECT_OPTIONS = [{ value: 'All Staff', label: 'All Staff' }, ...STAFF_NAMES.map(toOpt)];
 const REASSIGN_OPTIONS = STAFF_NAMES.map(toOpt);
 
@@ -335,17 +345,30 @@ const AssignContactPage = () => {
 
     const handlePeriodChange = (period: PeriodOption) => {
         if (period === 'Custom') {
-            setState({ datePeriod: period, currentPage: 1 });
+            const today = moment().startOf('day').toDate();
+            setState({
+                datePeriod: period,
+                from_date: state.from_date || today,
+                to_date: state.to_date || today,
+                currentPage: 1,
+            });
             return;
         }
         const { from, to } = getPeriodDates(period);
-            setState({
+        setState({
             datePeriod: period,
             from_date: from,
             to_date: to,
             currentPage: 1,
         });
     };
+
+    const periodChipLabel =
+        state.datePeriod === 'Custom'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+              }`
+            : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
         setState({ from_date: null, to_date: null, datePeriod: 'All', currentPage: 1 });
@@ -954,6 +977,79 @@ const AssignContactPage = () => {
                         Showing {totalFiltered} of {CATEGORY_TABS[0].count} contacts
                     </p>
                 </div>
+
+                {(state.search.trim() ||
+                    state.staffFilter !== 'All Staff' ||
+                    state.datePeriod !== 'All' ||
+                    state.activeCategory !== 'all') && (
+                    <div className="contacts-filters__active">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.activeCategory !== 'all' && (
+                            <span className="filter-chip">
+                                View:{' '}
+                                {CATEGORY_TABS.find((t) => t.key === state.activeCategory)?.label ||
+                                    state.activeCategory}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ activeCategory: 'all', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.search.trim() && (
+                            <span className="filter-chip">
+                                Search: &ldquo;{state.search.trim()}&rdquo;
+                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.staffFilter !== 'All Staff' && (
+                            <span className="filter-chip">
+                                Staff: {state.staffFilter}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({
+                                            staffFilter: 'All Staff',
+                                            selectedStaffCardId: null,
+                                            currentPage: 1,
+                                        })
+                                    }
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.datePeriod !== 'All' && (
+                            <span className="filter-chip">
+                                {periodChipLabel}
+                                <button type="button" onClick={clearCustomDates}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            className="contacts-filters__clear"
+                            onClick={() =>
+                                setState({
+                                    activeCategory: 'all',
+                                    search: '',
+                                    staffFilter: 'All Staff',
+                                    selectedStaffCardId: null,
+                                    datePeriod: 'All',
+                                    from_date: null,
+                                    to_date: null,
+                                    currentPage: 1,
+                                })
+                            }
+                        >
+                            Clear all
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Multi-select assign bar — above table */}

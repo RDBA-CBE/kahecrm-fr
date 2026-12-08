@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import Head from 'next/head';
-import { Calendar, Download } from 'lucide-react';
+import { Calendar, Download, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Pagination from '@/common_component/pagination';
@@ -483,6 +483,53 @@ const CounsellorAnalyticsReportPage = () => {
                         />
                     </div>
                 </div>
+
+                {(state.period !== 'year' ||
+                    state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
+                    <div className="contacts-filters__active">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.period !== 'year' && (
+                            <span className="filter-chip">
+                                {state.period === 'custom'
+                                    ? `Custom: ${rangeLabel}`
+                                    : `Period: ${
+                                          PERIOD_META[state.period as ReportPeriodKey]?.label || state.period
+                                      }`}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ period: 'year', casesPage: 1, callsPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
+                            <span className="filter-chip">
+                                Year: {state.academicYear?.label}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            className="contacts-filters__clear"
+                            onClick={() =>
+                                setState({
+                                    period: 'year',
+                                    academicYear: REPORT_ACADEMIC_YEARS[0],
+                                    casesPage: 1,
+                                    callsPage: 1,
+                                })
+                            }
+                        >
+                            Clear all
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Tabs */}

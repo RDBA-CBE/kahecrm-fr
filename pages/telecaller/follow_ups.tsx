@@ -25,7 +25,10 @@ import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/Conta
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
-import { CONTACT_INSTITUTION_OPTIONS } from '@/components/KAHE/ContactsFilterData';
+import {
+    CONTACT_FOLLOWUP_OUTCOME_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -68,15 +71,7 @@ const TAB_META: { key: FollowUpTab; label: string; count: number }[] = [
 ];
 
 const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
-
-const OUTCOME_OPTIONS = [
-    { value: 'All Outcomes', label: 'All Outcomes' },
-    { value: 'Interested', label: 'Interested' },
-    { value: 'Busy', label: 'Busy' },
-    { value: 'No Answer', label: 'No Answer' },
-    { value: 'Call Later', label: 'Call Later' },
-    { value: 'Not Interested', label: 'Not Interested' },
-];
+const OUTCOME_OPTIONS = CONTACT_FOLLOWUP_OUTCOME_OPTIONS;
 
 const OUTCOME_COLOR: Record<string, string> = {
     Interested: 'text-green',
@@ -548,12 +543,25 @@ const FollowUpsPage = () => {
 
     const handlePeriodChange = (period: PeriodOption) => {
         if (period === 'Custom') {
-            setState({ datePeriod: period, currentPage: 1 });
+            const today = moment().startOf('day').toDate();
+            setState({
+                datePeriod: period,
+                from_date: state.from_date || today,
+                to_date: state.to_date || today,
+                currentPage: 1,
+            });
             return;
         }
         const { from, to } = getPeriodDates(period);
         setState({ datePeriod: period, from_date: from, to_date: to, currentPage: 1 });
     };
+
+    const periodChipLabel =
+        state.datePeriod === 'Custom'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+              }`
+            : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
         setState({ from_date: null, to_date: null, datePeriod: 'All', currentPage: 1 });
@@ -932,9 +940,6 @@ const FollowUpsPage = () => {
                         isSearchable={false}
                         bgColor="#f7f9f7"
                     />
-                    <button type="button" className="contacts-filters__clear justify-self-start" onClick={handleResetFilters}>
-                        Reset Filters
-                    </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -1011,6 +1016,62 @@ const FollowUpsPage = () => {
                         </div>
                     )}
                 </div>
+
+                {(state.search.trim() ||
+                    state.institutionFilter !== 'All Institutions' ||
+                    state.outcomeFilter !== 'All Outcomes' ||
+                    state.datePeriod !== 'All') && (
+                    <div className="contacts-filters__active">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.search.trim() && (
+                            <span className="filter-chip">
+                                Search: &ldquo;{state.search.trim()}&rdquo;
+                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institutionFilter !== 'All Institutions' && (
+                            <span className="filter-chip">
+                                Institution: {state.institutionFilter}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({ institutionFilter: 'All Institutions', currentPage: 1 })
+                                    }
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.outcomeFilter !== 'All Outcomes' && (
+                            <span className="filter-chip">
+                                Outcome: {state.outcomeFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ outcomeFilter: 'All Outcomes', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.datePeriod !== 'All' && (
+                            <span className="filter-chip">
+                                {periodChipLabel}
+                                <button type="button" onClick={clearCustomDates}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            className="contacts-filters__clear"
+                            onClick={handleResetFilters}
+                        >
+                            Clear all
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Table */}

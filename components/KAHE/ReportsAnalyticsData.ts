@@ -4,7 +4,12 @@ import type {
     GroupedBarGroup,
     HorizontalBarItem,
 } from '@/components/KAHE/ReportCharts';
-import { CONTACT_CITY_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
+import {
+    CONTACT_ACADEMIC_YEAR_OPTIONS,
+    CONTACT_CITY_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 
 export type ReportTabId =
     | 'pipeline'
@@ -27,19 +32,27 @@ export const REPORT_TABS: { id: ReportTabId; label: string }[] = [
     { id: 'whatsapp', label: 'WhatsApp Outreach' },
 ];
 
-export const REPORT_ACADEMIC_YEARS = [
-    { value: 'AY 2026–27', label: 'AY 2026–27' },
-    { value: 'AY 2025–26', label: 'AY 2025–26' },
-];
+export const REPORT_ACADEMIC_YEARS = CONTACT_ACADEMIC_YEAR_OPTIONS;
 
-export const REPORT_INSTITUTIONS = [
-    { value: 'All Institutions', label: 'All Institutions' },
-    { value: 'KAHE', label: 'KAHE — Karpagam Academy of Higher Education' },
-    { value: 'KCE', label: 'KCE — Karpagam College of Engineering' },
-    { value: 'KIT', label: 'KIT — Karpagam Institute of Technology' },
-    { value: 'KCP', label: 'KCP — Karpagam College of Pharmacy' },
-    { value: 'KSA', label: 'KSA — Karpagam School of Architecture' },
-];
+export const REPORT_INSTITUTIONS = CONTACT_INSTITUTION_OPTIONS.map((o) =>
+    o.value === 'All Institutions'
+        ? { value: 'All Institutions', label: 'All Institutions' }
+        : {
+              value: o.value,
+              label:
+                  o.value === 'KAHE'
+                      ? 'KAHE — Karpagam Academy of Higher Education'
+                      : o.value === 'KCE'
+                        ? 'KCE — Karpagam College of Engineering'
+                        : o.value === 'KIT'
+                          ? 'KIT — Karpagam Institute of Technology'
+                          : o.value === 'KCP'
+                            ? 'KCP — Karpagam College of Pharmacy'
+                            : o.value === 'KSA'
+                              ? 'KSA — Karpagam School of Architecture'
+                              : o.label,
+          }
+);
 
 export const REPORT_CITIES = CONTACT_CITY_OPTIONS.map((o) =>
     o.value === 'All Cities' ? { value: 'All Cities / Districts', label: 'All Cities / Districts' } : o

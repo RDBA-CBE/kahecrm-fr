@@ -526,6 +526,27 @@ export default function TelecallerDashboard() {
                 </div>
             )}
 
+            {datePeriod !== 'All' && (
+                <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-filters__active !border-t-0 !pt-0">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        <span className="filter-chip">
+                            {datePeriod === 'Custom'
+                                ? `Custom: ${
+                                      state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'
+                                  } – ${state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'}`
+                                : `Period: ${datePeriod}`}
+                            <button type="button" onClick={clearCustomDates}>
+                                <X className="h-3 w-3" />
+                            </button>
+                        </span>
+                        <button type="button" className="contacts-filters__clear" onClick={clearCustomDates}>
+                            Clear all
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <div className="stat-grid">
                 {stats.map((card) => (
                     <div key={card.id} className="stat-card">
@@ -552,7 +573,7 @@ export default function TelecallerDashboard() {
                     <button
                         type="button"
                         className="detail-action-link"
-                        onClick={() => router.push('/contacts/my_contacts')}
+                        onClick={() => router.push('/telecaller/contacts')}
                     >
                         View All
                     </button>

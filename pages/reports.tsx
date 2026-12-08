@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import Head from 'next/head';
-import { Calendar, Download, Info } from 'lucide-react';
+import { Calendar, Download, Info, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Pagination from '@/common_component/pagination';
@@ -658,6 +658,79 @@ const ReportsPage = () => {
                         />
                     </div>
                 </div>
+
+                {(state.period !== 'year' ||
+                    state.institution?.value !== 'All Institutions' ||
+                    (state.city?.value && state.city.value !== 'All Cities / Districts') ||
+                    (state.staff?.value && state.staff.value !== 'All Staff') ||
+                    state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
+                    <div className="contacts-filters__active">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.period !== 'year' && (
+                            <span className="filter-chip">
+                                {state.period === 'custom'
+                                    ? `Custom: ${rangeLabel}`
+                                    : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
+                                <button type="button" onClick={() => setState({ period: 'year' })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
+                            <span className="filter-chip">
+                                Year: {state.academicYear?.label}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institution?.value !== 'All Institutions' && (
+                            <span className="filter-chip">
+                                Institution: {state.institution?.label}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ institution: REPORT_INSTITUTIONS[0] })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.city?.value && state.city.value !== 'All Cities / Districts' && (
+                            <span className="filter-chip">
+                                City: {state.city?.label}
+                                <button type="button" onClick={() => setState({ city: REPORT_CITIES[0] })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.staff?.value && state.staff.value !== 'All Staff' && (
+                            <span className="filter-chip">
+                                Staff: {state.staff?.label}
+                                <button type="button" onClick={() => setState({ staff: REPORT_STAFF[0] })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            className="contacts-filters__clear"
+                            onClick={() =>
+                                setState({
+                                    period: 'year',
+                                    academicYear: REPORT_ACADEMIC_YEARS[0],
+                                    institution: REPORT_INSTITUTIONS[0],
+                                    city: REPORT_CITIES[0],
+                                    staff: REPORT_STAFF[0],
+                                })
+                            }
+                        >
+                            Clear all
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* ── 7 Report Tabs ─────────────────────────────────────────────── */}

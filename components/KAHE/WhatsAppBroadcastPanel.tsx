@@ -128,9 +128,7 @@ const COURSE_OPTIONS = [
 
 const QUALIFICATION_OPTIONS = CONTACT_QUALIFICATION_OPTIONS;
 const STAGE_OPTIONS = CONTACT_STAGE_OPTIONS;
-const SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS.map((o) =>
-    o.value === 'All Lead Sources' ? { value: 'All Enquiry Sources', label: 'All Enquiry Sources' } : o
-);
+const SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS;
 
 const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
     {
