@@ -54,6 +54,7 @@ import {
     CONTACT_QUALIFICATION_OPTIONS,
     CONTACT_SORT_OPTIONS,
     CONTACT_STAGE_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
     CONTACT_STAFF_OPTIONS,
     CONTACTS_SAMPLE_LIST,
 } from '@/components/KAHE/ContactsFilterData';
@@ -1024,6 +1025,7 @@ const AllContactsPage = () => {
     const hasActiveFilters =
         state.search.trim() !== '' ||
         state.cityFilter !== 'All Cities' ||
+        state.institutionFilter !== 'All Institutions' ||
         state.qualificationFilter !== 'All Qualifications' ||
         state.telecallerFilter !== 'All Telecallers' ||
         state.stageFilter !== 'All Stages' ||
@@ -1180,7 +1182,7 @@ const AllContactsPage = () => {
                             {row.phone_number || '—'}
                         </span>
                         {parentPhone && (
-                            <span className="body-sub-text mt-0.5 font-normal text-muted">
+                            <span className="body-sub-text mt-0.5 font-normal text-secondary">
                                 P: {parentPhone}
                             </span>
                         )}
@@ -1237,8 +1239,8 @@ const AllContactsPage = () => {
                         </span>
                         <span
                             className={`body-sub-text mt-0.5 truncate ${String(level).toLowerCase().includes('pending')
-                                    ? 'italic text-muted'
-                                    : 'font-normal text-muted'
+                                    ? 'italic text-secondary'
+                                    : 'font-normal text-secondary'
                                 }`}
                         >
                             {level}
@@ -1261,7 +1263,7 @@ const AllContactsPage = () => {
                             {inst}
                         </span>
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-muted' : 'font-normal text-muted'
+                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
                                 }`}
                         >
                             {course}
@@ -1299,7 +1301,7 @@ const AllContactsPage = () => {
             title: (
                 <span className="inline-flex items-center gap-1">
                     Stage
-                    <ArrowUpDown className="h-3 w-3 text-muted" />
+                    {/* <ArrowUpDown className="h-3 w-3 text-secondary" /> */}
                 </span>
             ),
             sortable: true,
@@ -1327,7 +1329,7 @@ const AllContactsPage = () => {
             title: (
                 <span className="inline-flex items-center gap-1">
                     Follow-up
-                    <ArrowUpDown className="h-3 w-3 text-muted" />
+                    {/* <ArrowUpDown className="h-3 w-3 text-muted" /> */}
                 </span>
             ),
             render: (row: AdmissionContact) => {
@@ -1337,14 +1339,14 @@ const AllContactsPage = () => {
                     (row as any).callback_date ||
                     '';
                 if (!followDate) {
-                    return <span className="body-text font-medium text-muted">Not scheduled</span>;
+                    return <span className="body-text font-medium text-secondary">Not scheduled</span>;
                 }
                 return (
                     <div className="flex flex-col">
                         <span className="badge-soft-green body-sub-text w-fit">
                             Scheduled
                         </span>
-                        <span className="body-sub-text mt-0.5 font-medium text-muted">
+                        <span className="body-sub-text mt-0.5 font-medium text-secondary">
                             {moment(followDate).isValid()
                                 ? moment(followDate).format('YYYY-MM-DD')
                                 : String(followDate)}
@@ -1635,6 +1637,23 @@ const AllContactsPage = () => {
                             }
                         />
                         <CustomSelect
+                            options={CONTACT_INSTITUTION_OPTIONS}
+                            value={
+                                CONTACT_INSTITUTION_OPTIONS.find((o) => o.value === state.institutionFilter) ??
+                                CONTACT_INSTITUTION_OPTIONS[0]
+                            }
+                            placeholder="All Karpagam Institutions"
+                            isClearable={false}
+                            isSearchable={false}
+                            bgColor="#f7f9f7"
+                            onChange={(opt) =>
+                                setState({
+                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                    currentPage: 1,
+                                })
+                            }
+                        />
+                        <CustomSelect
                             options={qualificationSelectOptions}
                             value={
                                 qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ??
@@ -1651,7 +1670,11 @@ const AllContactsPage = () => {
                                 })
                             }
                         />
-                        <CustomSelect
+                       
+                    </div>
+
+                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                    <CustomSelect
                             options={stageSelectOptions}
                             value={
                                 stageSelectOptions.find((o) => o.value === state.stageFilter) ?? stageSelectOptions[0]
@@ -1667,10 +1690,6 @@ const AllContactsPage = () => {
                                 })
                             }
                         />
-                    </div>
-
-                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
-                        
                         <CustomSelect
                             options={telecallerSelectOptions}
                             value={
@@ -1823,6 +1842,17 @@ const AllContactsPage = () => {
                             <span className="filter-chip">
                                 City: {state.cityFilter}
                                 <button type="button" onClick={() => setState({ cityFilter: 'All Cities', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institutionFilter !== 'All Institutions' && (
+                            <span className="filter-chip">
+                                Institution: {state.institutionFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ institutionFilter: 'All Institutions', currentPage: 1 })}
+                                >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>

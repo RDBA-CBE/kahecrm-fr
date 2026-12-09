@@ -84,6 +84,106 @@ const OUTCOME_COLOR: Record<string, string> = {
 
 const SAMPLE_FOLLOWUPS: FollowUpRecord[] = [
     {
+        id: 'FLW-001',
+        contact_id: 'c-f1',
+        record_number: 'REC-2026-00301',
+        student_name: 'Arvind Krishnan',
+        city: 'Coimbatore',
+        contact_number: '9842210111',
+        email: 'arvind.k@example.com',
+        institution: 'KAHE',
+        target_course: 'B.E. Computer Science & Engineering',
+        outcome: 'Interested',
+        attempts: 2,
+        connections: 2,
+        next_action: 'Confirm KAHE CSE counselling slot & fee slab',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '10:30 AM',
+        assigned_telecaller: CURRENT_TELECALLER,
+        status: 'overdue',
+        last_call_notes: 'Student interested in KAHE CSE.',
+    },
+    {
+        id: 'FLW-002',
+        contact_id: 'c-f2',
+        record_number: 'REC-2026-00302',
+        student_name: 'Keerthana Balasubramanian',
+        city: 'Coimbatore',
+        contact_number: '9842210211',
+        email: 'keerthana.b@example.com',
+        institution: 'KAHE',
+        target_course: 'B.Sc. Computer Science',
+        outcome: 'Interested',
+        attempts: 1,
+        connections: 1,
+        next_action: 'Share KAHE B.Sc. brochure & scholarship eligibility',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '11:15 AM',
+        assigned_telecaller: CURRENT_TELECALLER,
+        status: 'overdue',
+        last_call_notes: 'Parent requested fee structure.',
+    },
+    {
+        id: 'FLW-003',
+        contact_id: 'c-f3',
+        record_number: 'REC-2026-00303',
+        student_name: 'Surya Prakash',
+        city: 'Coimbatore',
+        contact_number: '9842210311',
+        email: 'surya.p@example.com',
+        institution: 'KAHE',
+        target_course: 'B.Tech. Artificial Intelligence & Data Science',
+        outcome: 'Interested',
+        attempts: 2,
+        connections: 2,
+        next_action: 'Follow up on campus visit confirmation',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '12:00 PM',
+        assigned_telecaller: CURRENT_TELECALLER,
+        status: 'overdue',
+        last_call_notes: 'Keen on AI & DS stream.',
+    },
+    {
+        id: 'FLW-004',
+        contact_id: 'c-f4',
+        record_number: 'REC-2026-00304',
+        student_name: 'Nivetha Senthil',
+        city: 'Coimbatore',
+        contact_number: '9842210411',
+        email: 'nivetha.s@example.com',
+        institution: 'KAHE',
+        target_course: 'B.Com. Professional Accounting',
+        outcome: 'Interested',
+        attempts: 1,
+        connections: 1,
+        next_action: 'Verify 12th marksheet and merit scholarship',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '02:00 PM',
+        assigned_telecaller: CURRENT_TELECALLER,
+        status: 'overdue',
+        last_call_notes: 'Interested in B.Com PA.',
+    },
+    {
+        id: 'FLW-005',
+        contact_id: 'c-f5',
+        record_number: 'REC-2026-00305',
+        student_name: 'Deepak Rajendran',
+        city: 'Coimbatore',
+        contact_number: '9842210511',
+        email: 'deepak.r@example.com',
+        institution: 'KAHE',
+        target_course: 'BBA Business Administration',
+        outcome: 'Interested',
+        attempts: 2,
+        connections: 1,
+        next_action: 'Confirm hostel availability and admission dates',
+        scheduled_date: moment().format('YYYY-MM-DD'),
+        scheduled_time: '03:30 PM',
+        assigned_telecaller: CURRENT_TELECALLER,
+        status: 'overdue',
+        last_call_notes: 'Parent asked for callback.',
+    },
+    {
         id: 'FLW-101',
         contact_id: 'c1',
         record_number: 'REC-2026-00113',
@@ -670,7 +770,7 @@ const FollowUpsPage = () => {
                     <span className="body-text font-bold text-primary hover:text-green">
                         {row.student_name}
                     </span>
-                    <span className="body-sub-text mt-0.5 text-muted">{row.city}</span>
+                    <span className="body-sub-text mt-0.5 text-secondary">{row.city}</span>
                 </button>
             ),
         },
@@ -688,7 +788,7 @@ const FollowUpsPage = () => {
             render: (row: FollowUpRecord) => (
                 <div className="flex flex-col">
                     <span className="body-text font-bold text-primary">{row.institution}</span>
-                    <span className="body-sub-text mt-0.5 text-muted">{row.target_course}</span>
+                    <span className="body-sub-text mt-0.5 text-secondary">{row.target_course}</span>
                 </div>
             ),
         },
@@ -700,7 +800,7 @@ const FollowUpsPage = () => {
                     <span className={`body-text font-semibold ${OUTCOME_COLOR[row.outcome] || 'text-secondary'}`}>
                         {row.outcome}
                     </span>
-                    <span className="body-sub-text mt-0.5 text-muted">
+                    <span className="body-sub-text mt-0.5 text-secondary">
                         {row.attempts} att · {row.connections} conn
                     </span>
                 </div>
@@ -724,7 +824,7 @@ const FollowUpsPage = () => {
                         {row.scheduled_date}
                         {row.scheduled_time ? ` · ${row.scheduled_time}` : ''}
                     </span>
-                    <span className="body-sub-text mt-0.5 text-muted">{row.assigned_telecaller}</span>
+                    <span className="body-sub-text mt-0.5 text-secondary">{row.assigned_telecaller}</span>
                 </div>
             ),
         },

@@ -49,6 +49,7 @@ import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/Pipe
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
     CONTACT_CITY_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
     CONTACT_LEAD_SOURCE_OPTIONS,
     CONTACT_OUTREACH_OPTIONS,
     CONTACT_QUALIFICATION_OPTIONS,
@@ -1038,6 +1039,7 @@ const AllContactsPage = () => {
     const hasActiveFilters =
         state.search.trim() !== '' ||
         state.cityFilter !== 'All Cities' ||
+        state.institutionFilter !== 'All Institutions' ||
         state.qualificationFilter !== 'All Qualifications' ||
         state.stageFilter !== 'All Stages' ||
         state.leadSourceFilter !== 'All Lead Sources' ||
@@ -1162,7 +1164,7 @@ const AllContactsPage = () => {
                             {row.phone_number || '—'}
                         </span>
                         {parentPhone && (
-                            <span className="body-sub-text mt-0.5 font-normal text-muted">
+                            <span className="body-sub-text mt-0.5 font-normal text-secondary">
                                 P: {parentPhone}
                             </span>
                         )}
@@ -1215,7 +1217,7 @@ const AllContactsPage = () => {
                         </span>
                         <span
                             className={`body-sub-text mt-0.5 truncate ${
-                                isPending ? 'italic text-muted' : 'font-normal text-muted'
+                                isPending ? 'italic text-secondary' : 'font-normal text-secondary'
                             }`}
                         >
                             {subtitle}
@@ -1238,7 +1240,7 @@ const AllContactsPage = () => {
                             {inst}
                         </span>
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-muted' : 'font-normal text-muted'
+                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
                                 }`}
                         >
                             {course}
@@ -1310,7 +1312,7 @@ const AllContactsPage = () => {
                     (row as any).callback_date ||
                     '';
                 if (!followDate || !moment(followDate).isValid()) {
-                    return <span className="body-text font-medium text-muted">Not scheduled</span>;
+                    return <span className="body-text font-medium text-secondary">Not scheduled</span>;
                 }
                 const today = moment().startOf('day');
                 const follow = moment(followDate).startOf('day');
@@ -1330,7 +1332,7 @@ const AllContactsPage = () => {
                         <span className={`${badgeCls} body-sub-text w-fit rounded-md px-2 py-0.5 font-semibold`}>
                             {label}
                         </span>
-                        <span className="body-sub-text mt-0.5 font-medium text-muted">
+                        <span className="body-sub-text mt-0.5 font-medium text-secondary">
                             {moment(followDate).format('YYYY-MM-DD')}
                         </span>
                     </div>
@@ -1600,7 +1602,23 @@ const AllContactsPage = () => {
                     </div>
 
                     <div className="contacts-filters__row contacts-filters__row--4 items-center">
-                        
+                        <CustomSelect
+                            options={CONTACT_INSTITUTION_OPTIONS}
+                            value={
+                                CONTACT_INSTITUTION_OPTIONS.find((o) => o.value === state.institutionFilter) ??
+                                CONTACT_INSTITUTION_OPTIONS[0]
+                            }
+                            placeholder="All Karpagam Institutions"
+                            isClearable={false}
+                            isSearchable={false}
+                            bgColor="#f7f9f7"
+                            onChange={(opt) =>
+                                setState({
+                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                    currentPage: 1,
+                                })
+                            }
+                        />
                         <CustomSelect
                             options={LEAD_SOURCE_OPTIONS}
                             value={
@@ -1736,6 +1754,17 @@ const AllContactsPage = () => {
                             <span className="filter-chip">
                                 City: {state.cityFilter}
                                 <button type="button" onClick={() => setState({ cityFilter: 'All Cities', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institutionFilter !== 'All Institutions' && (
+                            <span className="filter-chip">
+                                Institution: {state.institutionFilter}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ institutionFilter: 'All Institutions', currentPage: 1 })}
+                                >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>

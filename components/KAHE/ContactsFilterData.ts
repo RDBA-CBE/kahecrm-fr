@@ -207,15 +207,38 @@ export const CONTACT_FORM_COURSE_OPTIONS: ContactSelectOption[] = [
     ...CONTACT_COURSE_OPTIONS,
 ];
 
-/** Course options for a selected institution full name (empty = all + Not decided). */
+/** Resolve courses array by full institution name or short code (KAHE, KCE, KIT, KCP, KSA). */
+const findCoursesForInstitution = (institution?: string | null): string[] | undefined => {
+    const key = (institution || '').trim();
+    if (!key) return undefined;
+    if (CONTACT_COURSES_BY_INSTITUTION[key]) return CONTACT_COURSES_BY_INSTITUTION[key];
+    const upper = key.toUpperCase();
+    const matchedKey = Object.keys(CONTACT_COURSES_BY_INSTITUTION).find(
+        (k) => k.toUpperCase() === upper || k.toUpperCase().startsWith(`${upper} `) || k.toUpperCase().startsWith(`${upper}—`)
+    );
+    return matchedKey ? CONTACT_COURSES_BY_INSTITUTION[matchedKey] : undefined;
+};
+
+/** Course options for a selected institution full name or short code (empty = all + Not decided). */
 export const getContactCourseOptionsForInstitution = (
     institutionFullName?: string | null
 ): ContactSelectOption[] => {
-    const key = (institutionFullName || '').trim();
-    if (!key) return CONTACT_FORM_COURSE_OPTIONS;
-    const courses = CONTACT_COURSES_BY_INSTITUTION[key];
+    const courses = findCoursesForInstitution(institutionFullName);
     if (!courses?.length) return CONTACT_FORM_COURSE_OPTIONS;
     return [opt('', 'Not decided yet'), ...courses.map((c) => opt(c))];
+};
+
+/** Filter course options for a selected institution (short code or full name; "All Institutions" = all). */
+export const getFilterCourseOptionsForInstitution = (
+    institution?: string | null
+): ContactSelectOption[] => {
+    const key = (institution || '').trim();
+    if (!key || key === 'All Institutions') {
+        return [opt('All Courses'), ...CONTACT_COURSE_OPTIONS];
+    }
+    const courses = findCoursesForInstitution(key);
+    if (!courses?.length) return [opt('All Courses'), ...CONTACT_COURSE_OPTIONS];
+    return [opt('All Courses'), ...courses.map((c) => opt(c))];
 };
 
 // ── Specializations (masters by institution + course — AI Studio) ───────────
@@ -394,6 +417,8 @@ export interface ContactsSampleRow {
     next_followup?: string;
     categories?: string[];
 }
+
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 export const CONTACTS_SAMPLE_LIST: ContactsSampleRow[] = [
     {
@@ -655,5 +680,110 @@ export const CONTACTS_SAMPLE_LIST: ContactsSampleRow[] = [
         assigned_date: '2026-11-28',
         created_at: '2026-11-20T10:00:00',
         categories: ['all'],
+    },
+    {
+        id: 'ENQ-2026-0113',
+        student_name: 'Arvind Krishnan',
+        enquiry_id: 'ENQ-2026-0113',
+        record_number: 'REC-2026-00161',
+        qualification: 'UG Enquiries (12th / HSC)',
+        phone_number: '98422 10111',
+        parent_phone: '98422 10112',
+        city: 'Coimbatore',
+        area: 'RS Puram',
+        target_course: 'B.E. Computer Science & Engineering',
+        institution: 'KAHE',
+        assigned_to: 'Unassigned',
+        assigned_role: 'Admissions Desk',
+        status: 'New',
+        lead_source: 'Digital Marketing',
+        outreach_status: 'Newly Assigned (Today)',
+        assigned_date: TODAY_ISO,
+        created_at: `${TODAY_ISO}T09:10:00`,
+        categories: ['all', 'new', 'unassigned'],
+    },
+    {
+        id: 'ENQ-2026-0114',
+        student_name: 'Keerthana Balasubramanian',
+        enquiry_id: 'ENQ-2026-0114',
+        record_number: 'REC-2026-00162',
+        qualification: 'UG Enquiries (12th / HSC)',
+        phone_number: '98422 10211',
+        parent_phone: '98422 10212',
+        city: 'Coimbatore',
+        area: 'Peelamedu',
+        target_course: 'B.Sc. Computer Science',
+        institution: 'KAHE',
+        assigned_to: 'Unassigned',
+        assigned_role: 'Admissions Desk',
+        status: 'New',
+        lead_source: 'Digital Marketing',
+        outreach_status: 'Newly Assigned (Today)',
+        assigned_date: TODAY_ISO,
+        created_at: `${TODAY_ISO}T09:25:00`,
+        categories: ['all', 'new', 'unassigned'],
+    },
+    {
+        id: 'ENQ-2026-0115',
+        student_name: 'Surya Prakash',
+        enquiry_id: 'ENQ-2026-0115',
+        record_number: 'REC-2026-00163',
+        qualification: 'UG Enquiries (12th / HSC)',
+        phone_number: '98422 10311',
+        parent_phone: '98422 10312',
+        city: 'Coimbatore',
+        area: 'Saibaba Colony',
+        target_course: 'B.Tech. Artificial Intelligence & Data Science',
+        institution: 'KAHE',
+        assigned_to: 'Unassigned',
+        assigned_role: 'Admissions Desk',
+        status: 'New',
+        lead_source: 'Digital Marketing',
+        outreach_status: 'Newly Assigned (Today)',
+        assigned_date: TODAY_ISO,
+        created_at: `${TODAY_ISO}T09:40:00`,
+        categories: ['all', 'new', 'unassigned'],
+    },
+    {
+        id: 'ENQ-2026-0116',
+        student_name: 'Nivetha Senthil',
+        enquiry_id: 'ENQ-2026-0116',
+        record_number: 'REC-2026-00164',
+        qualification: 'UG Enquiries (12th / HSC)',
+        phone_number: '98422 10411',
+        parent_phone: '98422 10412',
+        city: 'Coimbatore',
+        area: 'Race Course',
+        target_course: 'B.Com. Professional Accounting',
+        institution: 'KAHE',
+        assigned_to: 'Unassigned',
+        assigned_role: 'Admissions Desk',
+        status: 'New',
+        lead_source: 'Digital Marketing',
+        outreach_status: 'Newly Assigned (Today)',
+        assigned_date: TODAY_ISO,
+        created_at: `${TODAY_ISO}T10:05:00`,
+        categories: ['all', 'new', 'unassigned'],
+    },
+    {
+        id: 'ENQ-2026-0117',
+        student_name: 'Deepak Rajendran',
+        enquiry_id: 'ENQ-2026-0117',
+        record_number: 'REC-2026-00165',
+        qualification: 'UG Enquiries (12th / HSC)',
+        phone_number: '98422 10511',
+        parent_phone: '98422 10512',
+        city: 'Coimbatore',
+        area: 'Singanallur',
+        target_course: 'BBA Business Administration',
+        institution: 'KAHE',
+        assigned_to: 'Unassigned',
+        assigned_role: 'Admissions Desk',
+        status: 'New',
+        lead_source: 'Digital Marketing',
+        outreach_status: 'Newly Assigned (Today)',
+        assigned_date: TODAY_ISO,
+        created_at: `${TODAY_ISO}T10:30:00`,
+        categories: ['all', 'new', 'unassigned'],
     },
 ];

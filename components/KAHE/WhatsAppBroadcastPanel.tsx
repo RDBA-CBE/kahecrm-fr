@@ -16,6 +16,7 @@ import {
     Send,
     ShieldCheck,
     Trash2,
+    X,
 } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
@@ -32,6 +33,7 @@ import {
     CONTACT_LEAD_SOURCE_OPTIONS,
     CONTACT_QUALIFICATION_OPTIONS,
     CONTACT_STAGE_OPTIONS,
+    getFilterCourseOptionsForInstitution,
 } from '@/components/KAHE/ContactsFilterData';
 import { Success, useSetState } from '@/utils/functions.utils';
 
@@ -356,7 +358,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         campaignName: 'AY 2026–27 Admission Outreach Campaign',
         campaignTitle: 'Karpagam Institutions Admissions 2026–27',
         campaignLocation: LOCATION_OPTIONS[0],
-        academicYear: ACADEMIC_YEAR_OPTIONS[0],
+        academicYear: ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
         institution: INSTITUTION_OPTIONS[0],
         course: COURSE_OPTIONS[0],
 
@@ -410,6 +412,21 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [createSignal]);
 
+    const courseOptions = useMemo(() => {
+        return getFilterCourseOptionsForInstitution(state.institution?.value);
+    }, [state.institution]);
+
+    const handleInstitutionChange = (opt: any) => {
+        const nextInst = opt || INSTITUTION_OPTIONS[0];
+        const nextCourses = getFilterCourseOptionsForInstitution(nextInst?.value);
+        const keepCourse = nextCourses.some((c) => c.value === state.course?.value);
+        setState({
+            institution: nextInst,
+            course: keepCourse ? state.course : nextCourses[0],
+            audiencePage: 1,
+        });
+    };
+
     const activeTemplate = useMemo(() => {
         return templates.find((t) => t.id === state.selectedTemplateId) || templates[0];
     }, [templates, state.selectedTemplateId]);
@@ -439,46 +456,41 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     }, [state.templateBody, state.messageHeading, state.eventDate, state.venueLocation, state.ctaInfo, state.academicYear, activeTemplate]);
 
     const matchingContacts = useMemo(() => {
+        const normDash = (v: string) => v.replace(/[–—]/g, '-').trim().toLowerCase();
+        const isAll = (v?: string) => !v || v.startsWith('All ');
         return ALL_AUDIENCE_CONTACTS.filter((c) => {
-            if (
-                state.campaignLocation?.value &&
-                state.campaignLocation.value !== 'All Cities / Districts' &&
-                c.city !== state.campaignLocation.value
-            ) {
-                return false;
-            }
-            if (state.academicYear?.value && c.academicYear !== state.academicYear.value) {
+            if (!isAll(state.campaignLocation?.value) && c.city !== state.campaignLocation.value) {
                 return false;
             }
             if (
-                state.institution?.value &&
-                state.institution.value !== 'All Institutions' &&
-                c.institution !== state.institution.value
+                state.academicYear?.value &&
+                !isAll(state.academicYear.value) &&
+                normDash(c.academicYear) !== normDash(state.academicYear.value)
             ) {
                 return false;
             }
-            if (state.course?.value && state.course.value !== 'All Courses' && c.course !== state.course.value) {
+            if (!isAll(state.institution?.value) && c.institution !== state.institution.value) {
                 return false;
             }
-            if (
-                state.qualificationFilter?.value &&
-                state.qualificationFilter.value !== 'All Qualifications (UG / PG / Diploma)' &&
-                c.qualification !== state.qualificationFilter.value
-            ) {
+            if (!isAll(state.course?.value) && c.course !== state.course.value) {
                 return false;
             }
-            if (
-                state.stageFilter?.value &&
-                state.stageFilter.value !== 'All Admission Stages' &&
-                c.stage !== state.stageFilter.value
-            ) {
+            if (!isAll(state.qualificationFilter?.value)) {
+                const qf = state.qualificationFilter.value.toLowerCase();
+                const cq = c.qualification.toLowerCase();
+                if (
+                    cq !== qf &&
+                    !(qf.startsWith('ug') && cq.startsWith('ug')) &&
+                    !(qf.startsWith('pg') && cq.startsWith('pg')) &&
+                    !(qf.includes('diploma') && cq.includes('diploma'))
+                ) {
+                    return false;
+                }
+            }
+            if (!isAll(state.stageFilter?.value) && c.stage !== state.stageFilter.value) {
                 return false;
             }
-            if (
-                state.sourceFilter?.value &&
-                state.sourceFilter.value !== 'All Enquiry Sources' &&
-                c.source !== state.sourceFilter.value
-            ) {
+            if (!isAll(state.sourceFilter?.value) && c.source !== state.sourceFilter.value) {
                 return false;
             }
             return true;
@@ -1142,14 +1154,14 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     title="Institution (Optional)"
                                     options={INSTITUTION_OPTIONS}
                                     value={state.institution}
-                                    onChange={(opt) => setState({ institution: opt, audiencePage: 1 })}
+                                    onChange={handleInstitutionChange}
                                     isSearchable={false}
                                     isClearable={false}
                                 />
 
                                 <CustomSelect
                                     title="Course (Optional)"
-                                    options={COURSE_OPTIONS}
+                                    options={courseOptions}
                                     value={state.course}
                                     onChange={(opt) => setState({ course: opt, audiencePage: 1 })}
                                     isSearchable={false}
@@ -1374,12 +1386,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     <CustomSelect
                                         options={INSTITUTION_OPTIONS}
                                         value={state.institution}
-                                        onChange={(opt) => setState({ institution: opt, audiencePage: 1 })}
+                                        onChange={handleInstitutionChange}
                                         isSearchable={false}
                                         isClearable={false}
                                     />
                                     <CustomSelect
-                                        options={COURSE_OPTIONS}
+                                        options={courseOptions}
                                         value={state.course}
                                         onChange={(opt) => setState({ course: opt, audiencePage: 1 })}
                                         isSearchable={false}
@@ -1409,6 +1421,138 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         isClearable={false}
                                     />
                                 </div>
+
+                                {(state.campaignLocation?.value !== LOCATION_OPTIONS[0].value ||
+                                    state.academicYear?.value !==
+                                        (ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0]).value ||
+                                    state.institution?.value !== INSTITUTION_OPTIONS[0].value ||
+                                    state.course?.value !== COURSE_OPTIONS[0].value ||
+                                    state.qualificationFilter?.value !== QUALIFICATION_OPTIONS[0].value ||
+                                    state.stageFilter?.value !== STAGE_OPTIONS[0].value ||
+                                    state.sourceFilter?.value !== SOURCE_OPTIONS[0].value) && (
+                                    <div className="contacts-filters__active mt-3">
+                                        <span className="contacts-filters__active-label">Active filters:</span>
+                                        {state.campaignLocation?.value !== LOCATION_OPTIONS[0].value && (
+                                            <span className="filter-chip">
+                                                Location: {state.campaignLocation?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setState({
+                                                            campaignLocation: LOCATION_OPTIONS[0],
+                                                            audiencePage: 1,
+                                                        })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        {state.academicYear?.value !==
+                                            (ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0]).value && (
+                                            <span className="filter-chip">
+                                                Academic Year: {state.academicYear?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setState({
+                                                            academicYear:
+                                                                ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
+                                                            audiencePage: 1,
+                                                        })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        {state.institution?.value !== INSTITUTION_OPTIONS[0].value && (
+                                            <span className="filter-chip">
+                                                Institution: {state.institution?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleInstitutionChange(INSTITUTION_OPTIONS[0])}
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        {state.course?.value !== COURSE_OPTIONS[0].value && (
+                                            <span className="filter-chip">
+                                                Course: {state.course?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setState({ course: COURSE_OPTIONS[0], audiencePage: 1 })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        {state.qualificationFilter?.value !== QUALIFICATION_OPTIONS[0].value && (
+                                            <span className="filter-chip">
+                                                Qualification: {state.qualificationFilter?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setState({
+                                                            qualificationFilter: QUALIFICATION_OPTIONS[0],
+                                                            audiencePage: 1,
+                                                        })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        {state.stageFilter?.value !== STAGE_OPTIONS[0].value && (
+                                            <span className="filter-chip">
+                                                Stage: {state.stageFilter?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setState({ stageFilter: STAGE_OPTIONS[0], audiencePage: 1 })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        {state.sourceFilter?.value !== SOURCE_OPTIONS[0].value && (
+                                            <span className="filter-chip">
+                                                Source: {state.sourceFilter?.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setState({ sourceFilter: SOURCE_OPTIONS[0], audiencePage: 1 })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="contacts-filters__clear"
+                                            onClick={() =>
+                                                setState({
+                                                    campaignLocation: LOCATION_OPTIONS[0],
+                                                    academicYear:
+                                                        ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
+                                                    institution: INSTITUTION_OPTIONS[0],
+                                                    course: COURSE_OPTIONS[0],
+                                                    qualificationFilter: QUALIFICATION_OPTIONS[0],
+                                                    stageFilter: STAGE_OPTIONS[0],
+                                                    sourceFilter: SOURCE_OPTIONS[0],
+                                                    audiencePage: 1,
+                                                })
+                                            }
+                                        >
+                                            Clear all
+                                        </button>
+                                    </div>
+                                )}
                             </div>
 
                             {/* 4 Stat Cards */}
@@ -1795,7 +1939,15 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 ))}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ historyPeriod: 'custom', historyPage: 1 })}
+                                    onClick={() => {
+                                        const today = new Date();
+                                        setState({
+                                            historyPeriod: 'custom',
+                                            historyDateFrom: state.historyDateFrom || today,
+                                            historyDateTo: state.historyDateTo || today,
+                                            historyPage: 1,
+                                        });
+                                    }}
                                     className={`contacts-period__btn ${
                                         state.historyPeriod === 'custom' ? 'is-active' : ''
                                     }`}
@@ -1840,6 +1992,62 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             <span>Create Broadcast</span>
                         </button>
                     </div>
+
+                    {state.historyPeriod !== 'all' && (
+                        <div className="px-5 py-2.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
+                            <div className="contacts-filters__active !border-t-0 !pt-0">
+                                <span className="contacts-filters__active-label">Active filters:</span>
+                                <span className="filter-chip">
+                                    {state.historyPeriod === 'custom'
+                                        ? `Custom: ${
+                                              state.historyDateFrom
+                                                  ? state.historyDateFrom.toLocaleDateString('en-GB')
+                                                  : '…'
+                                          } – ${
+                                              state.historyDateTo
+                                                  ? state.historyDateTo.toLocaleDateString('en-GB')
+                                                  : '…'
+                                          }`
+                                        : `Period: ${
+                                              state.historyPeriod === 'today'
+                                                  ? 'Today'
+                                                  : state.historyPeriod === 'week'
+                                                    ? 'This Week'
+                                                    : state.historyPeriod === 'month'
+                                                      ? 'This Month'
+                                                      : 'This Year'
+                                          }`}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                historyPeriod: 'all',
+                                                historyDateFrom: null,
+                                                historyDateTo: null,
+                                                historyPage: 1,
+                                            })
+                                        }
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                                <button
+                                    type="button"
+                                    className="contacts-filters__clear"
+                                    onClick={() =>
+                                        setState({
+                                            historyPeriod: 'all',
+                                            historyDateFrom: null,
+                                            historyDateTo: null,
+                                            historyPage: 1,
+                                        })
+                                    }
+                                >
+                                    Clear all
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     <DataTable
                         className="contacts-data-table table-responsive"

@@ -170,6 +170,101 @@ const followUpBadge = (kind: FollowUpKind, date: string) => {
 
 const SAMPLE_CONTACTS: CounsellorContact[] = [
     {
+        id: 'cc-201',
+        record_number: 'REC-2026-00201',
+        student_name: 'Arvind Krishnan',
+        phone_number: '98422 10111',
+        parent_phone: '98422 10112',
+        email: 'arvind.k@gmail.com',
+        city: 'Coimbatore',
+        lead_source: 'Digital Marketing',
+        qualification: '12th / HSC',
+        qualification_detail: 'UG · 92.4%',
+        institution: 'KAHE',
+        target_course: 'B.E. Computer Science & Engineering',
+        assigned_to: 'Unassigned',
+        status: 'New',
+        follow_up_kind: 'due_today',
+        follow_up_date: moment().format('YYYY-MM-DD'),
+        created_at: moment().format('YYYY-MM-DD'),
+    },
+    {
+        id: 'cc-202',
+        record_number: 'REC-2026-00202',
+        student_name: 'Keerthana Balasubramanian',
+        phone_number: '98422 10211',
+        parent_phone: '98422 10212',
+        email: 'keerthana.b@gmail.com',
+        city: 'Coimbatore',
+        lead_source: 'Digital Marketing',
+        qualification: '12th / HSC',
+        qualification_detail: 'UG · 89.0%',
+        institution: 'KAHE',
+        target_course: 'B.Sc. Computer Science',
+        assigned_to: 'Unassigned',
+        status: 'New',
+        follow_up_kind: 'due_today',
+        follow_up_date: moment().format('YYYY-MM-DD'),
+        created_at: moment().format('YYYY-MM-DD'),
+    },
+    {
+        id: 'cc-203',
+        record_number: 'REC-2026-00203',
+        student_name: 'Surya Prakash',
+        phone_number: '98422 10311',
+        parent_phone: '98422 10312',
+        email: 'surya.p@gmail.com',
+        city: 'Coimbatore',
+        lead_source: 'Digital Marketing',
+        qualification: '12th / HSC',
+        qualification_detail: 'UG · 91.2%',
+        institution: 'KAHE',
+        target_course: 'B.Tech. Artificial Intelligence & Data Science',
+        assigned_to: 'Unassigned',
+        status: 'New',
+        follow_up_kind: 'due_today',
+        follow_up_date: moment().format('YYYY-MM-DD'),
+        created_at: moment().format('YYYY-MM-DD'),
+    },
+    {
+        id: 'cc-204',
+        record_number: 'REC-2026-00204',
+        student_name: 'Nivetha Senthil',
+        phone_number: '98422 10411',
+        parent_phone: '98422 10412',
+        email: 'nivetha.s@gmail.com',
+        city: 'Coimbatore',
+        lead_source: 'Digital Marketing',
+        qualification: '12th / HSC',
+        qualification_detail: 'UG · 88.5%',
+        institution: 'KAHE',
+        target_course: 'B.Com. Professional Accounting',
+        assigned_to: 'Unassigned',
+        status: 'New',
+        follow_up_kind: 'due_today',
+        follow_up_date: moment().format('YYYY-MM-DD'),
+        created_at: moment().format('YYYY-MM-DD'),
+    },
+    {
+        id: 'cc-205',
+        record_number: 'REC-2026-00205',
+        student_name: 'Deepak Rajendran',
+        phone_number: '98422 10511',
+        parent_phone: '98422 10512',
+        email: 'deepak.r@gmail.com',
+        city: 'Coimbatore',
+        lead_source: 'Digital Marketing',
+        qualification: '12th / HSC',
+        qualification_detail: 'UG · 86.0%',
+        institution: 'KAHE',
+        target_course: 'BBA Business Administration',
+        assigned_to: 'Unassigned',
+        status: 'New',
+        follow_up_kind: 'due_today',
+        follow_up_date: moment().format('YYYY-MM-DD'),
+        created_at: moment().format('YYYY-MM-DD'),
+    },
+    {
         id: 'cc-117',
         record_number: 'REC-2026-00117',
         student_name: 'Yogeshwaran K.',
@@ -616,7 +711,7 @@ export default function CounsellorContactPage() {
                 <div className="flex flex-col">
                     <span className="body-text font-semibold text-primary">{row.phone_number}</span>
                     {row.parent_phone && (
-                        <span className="body-sub-text mt-0.5 font-normal text-muted">
+                        <span className="body-sub-text mt-0.5 font-normal text-secondary">
                             P: {row.parent_phone}
                         </span>
                     )}
@@ -652,8 +747,8 @@ export default function CounsellorContactPage() {
                     <span
                         className={`body-sub-text mt-0.5 truncate ${
                             row.qualification_detail.toLowerCase().includes('pending')
-                                ? 'italic text-muted'
-                                : 'font-normal text-muted'
+                                ? 'italic text-secondary'
+                                : 'font-normal text-secondary'
                         }`}
                     >
                         {row.qualification_detail}
@@ -670,7 +765,7 @@ export default function CounsellorContactPage() {
                     <span className="body-text truncate font-semibold text-primary">
                         {row.institution}
                     </span>
-                    <span className="body-sub-text mt-0.5 truncate font-normal text-muted">
+                    <span className="body-sub-text mt-0.5 truncate font-normal text-secondary">
                         {row.target_course}
                     </span>
                 </div>
@@ -690,7 +785,7 @@ export default function CounsellorContactPage() {
             title: (
                 <span className="inline-flex items-center gap-1">
                     Stage
-                    <ArrowUpDown className="h-3 w-3 text-muted" />
+                    {/* <ArrowUpDown className="h-3 w-3 text-secondary" /> */}
                 </span>
             ),
             sortable: true,
@@ -704,7 +799,7 @@ export default function CounsellorContactPage() {
             title: (
                 <span className="inline-flex items-center gap-1">
                     Follow-up
-                    <ArrowUpDown className="h-3 w-3 text-muted" />
+                    {/* <ArrowUpDown className="h-3 w-3 text-muted" /> */}
                 </span>
             ),
             width: 130,
@@ -1049,6 +1144,9 @@ export default function CounsellorContactPage() {
                                 })
                             }
                         />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
                         <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
                             {PERIOD_OPTIONS.map((period) => (
                                 <button
@@ -1069,7 +1167,7 @@ export default function CounsellorContactPage() {
                                 </button>
                             ))}
                         </div>
-                        {state.datePeriod === 'Custom' ? (
+                        {state.datePeriod === 'Custom' && (
                             <div className="contacts-custom-range">
                                 <DatePicker
                                     selected={state.from_date}
@@ -1119,8 +1217,6 @@ export default function CounsellorContactPage() {
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
-                        ) : (
-                            <div />
                         )}
                     </div>
                 </div>

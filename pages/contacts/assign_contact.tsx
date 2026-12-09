@@ -262,7 +262,81 @@ const buildSampleAssignments = (): AssignmentContact[] => {
         newly_imported: Boolean(row.is_new),
     }));
 
-    const merged = [...heroRows];
+    const todayStr = moment().format('YYYY-MM-DD');
+    const todayPriorityRows: AssignmentContact[] = [
+        {
+            id: 'asg-today-1',
+            student_name: 'Arvind Krishnan',
+            record_number: 'REC-2026-00501',
+            phone_number: '98422 10111',
+            city: 'Coimbatore',
+            institution: 'KAHE',
+            target_course: 'B.E. Computer Science & Engineering',
+            assignment_status: 'Assigned',
+            assigned_to: 'Priya Nair',
+            assigned_by: 'Admin Desk',
+            assignment_date: todayStr,
+            stage: 'New',
+        },
+        {
+            id: 'asg-today-2',
+            student_name: 'Keerthana Balasubramanian',
+            record_number: 'REC-2026-00502',
+            phone_number: '98422 10211',
+            city: 'Coimbatore',
+            institution: 'KAHE',
+            target_course: 'B.Sc. Computer Science',
+            assignment_status: 'Assigned',
+            assigned_to: 'Priya Nair',
+            assigned_by: 'Admin Desk',
+            assignment_date: todayStr,
+            stage: 'New',
+        },
+        {
+            id: 'asg-today-3',
+            student_name: 'Surya Prakash',
+            record_number: 'REC-2026-00503',
+            phone_number: '98422 10311',
+            city: 'Coimbatore',
+            institution: 'KAHE',
+            target_course: 'B.Tech. Artificial Intelligence & Data Science',
+            assignment_status: 'Assigned',
+            assigned_to: 'Priya Nair',
+            assigned_by: 'Admin Desk',
+            assignment_date: todayStr,
+            stage: 'New',
+        },
+        {
+            id: 'asg-today-4',
+            student_name: 'Nivetha Senthil',
+            record_number: 'REC-2026-00504',
+            phone_number: '98422 10411',
+            city: 'Coimbatore',
+            institution: 'KAHE',
+            target_course: 'B.Com. Professional Accounting',
+            assignment_status: 'Assigned',
+            assigned_to: 'Priya Nair',
+            assigned_by: 'Admin Desk',
+            assignment_date: todayStr,
+            stage: 'New',
+        },
+        {
+            id: 'asg-today-5',
+            student_name: 'Deepak Rajendran',
+            record_number: 'REC-2026-00505',
+            phone_number: '98422 10511',
+            city: 'Coimbatore',
+            institution: 'KAHE',
+            target_course: 'BBA Business Administration',
+            assignment_status: 'Assigned',
+            assigned_to: 'Priya Nair',
+            assigned_by: 'Admin Desk',
+            assignment_date: todayStr,
+            stage: 'New',
+        },
+    ];
+
+    const merged = [...todayPriorityRows, ...heroRows];
     fromAdmissions.forEach((r) => {
         if (merged.length >= 32) return;
         if (!merged.some((m) => m.record_number === r.record_number)) merged.push(r);
