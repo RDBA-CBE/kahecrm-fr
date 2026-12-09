@@ -533,9 +533,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <span className="detail-meta-sep">·</span>
                                 Owner: <span className="font-bold text-gray-900 dark:text-white">{data.owner || '—'}</span>
                             </p>
-                            <p className="text-[12px] font-medium leading-relaxed text-[#246B45]">
+                            <p className="text-[12px] font-medium leading-relaxed text-dgreen">
                                 Calls: {data.callsAttempted ?? 0} att / {data.callsConnected ?? 0} conn
-                                <span className="mx-1.5 text-[#246B45]/50">·</span>
+                                <span className="mx-1.5 text-dgreen/50">·</span>
                                 Last: {data.lastOutcome || 'Interested'}
                             </p>
                         </div>
@@ -645,7 +645,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     onClick={() => setActiveTab(tab.id)}
                                     className={`shrink-0 border-b-2 pb-2.5 text-[15px] transition ${
                                         active
-                                            ? 'border-[#246B45] font-semibold text-[#246B45]'
+                                            ? 'border-[#246B45] font-semibold text-dgreen'
                                             : 'border-transparent font-medium text-gray-500 hover:text-gray-800'
                                     }`}
                                 >
@@ -668,11 +668,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Successful Calls</div>
-                                    <div className="mt-1 text-[20px] font-bold leading-tight text-[#246B45]">{data.callsConnected ?? 1}</div>
+                                    <div className="mt-1 text-[20px] font-bold leading-tight text-dgreen">{data.callsConnected ?? 1}</div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Last Call Outcome</div>
-                                    <div className="mt-1.5 text-[15px] font-bold leading-tight text-[#246B45]">
+                                    <div className="mt-1.5 text-[15px] font-bold leading-tight text-dgreen">
                                         {data.lastOutcome || 'Interested'}
                                     </div>
                                 </div>
@@ -884,7 +884,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Interest:</span>{' '}
-                                            <span className="font-semibold text-[#246B45]">
+                                            <span className="font-semibold text-dgreen">
                                                 {(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'} · {data.course}
                                             </span>
                                         </p>
@@ -1300,7 +1300,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         type="button"
                                                         onClick={() => setEntryType('regular')}
                                                         className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                            entryType === 'regular' ? 'border border-[#246B45] bg-white text-[#246B45]' : 'text-gray-500'
+                                                            entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
                                                         }`}
                                                     >
                                                         Regular
@@ -1309,7 +1309,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         type="button"
                                                         onClick={() => setEntryType('lateral')}
                                                         className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                            entryType === 'lateral' ? 'border border-[#246B45] bg-white text-[#246B45]' : 'text-gray-500'
+                                                            entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
                                                         }`}
                                                     >
                                                         Lateral Entry – Direct Second Year
@@ -1405,7 +1405,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">
                                                     <span className="field-label !mb-0">Lead Source Category</span>
-                                                    <button type="button" className="inline-flex items-center gap-1 text-[12px] font-medium text-[#246B45]">
+                                                    <button type="button" className="inline-flex items-center gap-1 text-[12px] font-medium text-dgreen">
                                                         <Plus className="h-3.5 w-3.5" /> Add New Source
                                                     </button>
                                                 </div>

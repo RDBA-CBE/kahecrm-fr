@@ -95,7 +95,7 @@ const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
 ).map((o) => ({ value: o.value, label: o.value }));
 
 const OUTCOME_TEXT_CLASS: Record<string, string> = {
-    Interested: 'text-[#246B45]',
+    Interested: 'text-dgreen',
     'Counselling Needed': 'text-[#b45309]',
     Callback: 'text-blue-600',
     Busy: 'text-amber-600',
@@ -106,14 +106,14 @@ const OUTCOME_TEXT_CLASS: Record<string, string> = {
 const COUNSELLING_BADGE_CLASS: Record<CounsellingStatus, string> = {
     Pending: 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
     'In Progress': 'border-[#cfe0fc] bg-[#eff6ff] text-[#1d4ed8]',
-    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]',
+    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen',
 };
 
 const FOLLOWUP_BADGE_CLASS: Record<FollowUpStatus, string> = {
     'Due Today': 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
     Overdue: 'border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]',
     Upcoming: 'border-[#cfe0fc] bg-[#eff6ff] text-[#1d4ed8]',
-    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]',
+    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen',
 };
 
 const TODAY_STR = moment().format('YYYY-MM-DD');
@@ -1040,7 +1040,7 @@ const CounsellorQueuePage = () => {
             width: 215,
             render: (row: QueueItem) => (
                 <button type="button" className="flex flex-col text-left" onClick={() => openViewDetails(row)}>
-                    <span className="text-[13px] font-bold text-primary hover:text-[#246B45] dark:text-white">
+                    <span className="text-[13px] font-bold text-primary hover:text-dgreen dark:text-white">
                         {row.student_name}
                     </span>
                     <span className="mt-0.5 text-[12px] text-secondary">{row.city}</span>
@@ -1144,7 +1144,7 @@ const CounsellorQueuePage = () => {
                             <span>Call &amp; Update</span>
                         </button>
                         <button type="button" className="btn-sm-outline" onClick={() => openScheduleModal(row)}>
-                            <CalendarClock className="text-[#246B45]" />
+                            <CalendarClock className="text-dgreen" />
                             <span>Schedule Follow-up</span>
                         </button>
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
@@ -1259,7 +1259,7 @@ const CounsellorQueuePage = () => {
     );
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Counselling &amp; Calls - KAHE CRM</title>
             </Head>
@@ -1285,7 +1285,7 @@ const CounsellorQueuePage = () => {
                                 }`}
                                 onClick={() => setState({ viewMode: 'counselling', currentPage: 1 })}
                             >
-                                <ClipboardCheck className="h-4 w-4 shrink-0 text-[#246B45]" />
+                                <ClipboardCheck className="h-4 w-4 shrink-0 text-dgreen" />
                                 <span>Counselling</span>
                                 <span className="contacts-category-tab__count">{counts.counsellingActive}</span>
                             </button>
@@ -1296,7 +1296,7 @@ const CounsellorQueuePage = () => {
                                 }`}
                                 onClick={() => setState({ viewMode: 'calls', currentPage: 1 })}
                             >
-                                <PhoneCall className="h-4 w-4 shrink-0 text-[#246B45]" />
+                                <PhoneCall className="h-4 w-4 shrink-0 text-dgreen" />
                                 <span>Calls</span>
                                 <span className="contacts-category-tab__count">{counts.callsTotal}</span>
                             </button>
@@ -1382,23 +1382,23 @@ const CounsellorQueuePage = () => {
                         <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
                             <h2 className="section-title !text-[15px]">Upcoming Appointments</h2>
                             <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-secondary">
-                                <Calendar className="h-3.5 w-3.5 text-[#246B45]" />
+                                <Calendar className="h-3.5 w-3.5 text-dgreen" />
                                 <span>{state.appointments.length} scheduled</span>
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-px bg-gray-200/80 lg:grid-cols-2 dark:bg-gray-800">
+                        <div className="grid grid-cols-1 gap-[1.5px] bg-gray lg:grid-cols-2 dark:bg-gray-800">
                             {state.appointments.map((appt) => (
                                 <div
                                     key={appt.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-4 sm:flex-nowrap dark:bg-[#0e1726]"
+                                    className="flex flex-wrap items-center justify-between gap-3  bg-white px-5 py-4 sm:flex-nowrap dark:bg-[#0e1726]"
                                 >
                                     <button
                                         type="button"
                                         className="min-w-0 flex-1 text-left"
                                         onClick={() => openViewDetails(findOrBuildItemFromAppointment(appt))}
                                     >
-                                        <div className="truncate text-[14px] font-semibold leading-snug text-primary hover:text-[#246B45] dark:text-white">
+                                        <div className="truncate text-[14px] font-semibold leading-snug text-primary hover:text-dgreen dark:text-white">
                                             {appt.student_name}
                                         </div>
                                         <div className="mt-1 truncate text-[12px] leading-snug text-secondary">
@@ -1432,7 +1432,7 @@ const CounsellorQueuePage = () => {
                                 </div>
                             ))}
                             {state.appointments.length % 2 === 1 && (
-                                <div className="hidden bg-[#e7ebe9] lg:block dark:bg-[#111b2c]" />
+                                <div className="hidden bg-white lg:block dark:bg-[#111b2c]" />
                             )}
                         </div>
                     </div>

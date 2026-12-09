@@ -46,6 +46,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer utilities {
+    .text-dgreen {
+        @apply text-[#246b45];
+    }
+}
+
 @layer components {
     html {
         @apply scroll-smooth;
@@ -148,7 +154,7 @@ hover:text-[#39854a] hover:before:!bg-[#39854a] ltr:before:mr-2 rtl:before:ml-2 
 
     .sidebar .nav-item a div:first-child svg,
     .sidebar .nav-item button div:first-child svg {
-        @apply h-5 w-5 stroke-[1.5] !text-[#6B7280] dark:text-white/50;
+        @apply h-5 w-5 stroke-[1.5] text-dgreen dark:text-white/50;
     }
 
     .main-container .main-content {
@@ -324,13 +330,13 @@ hover:text-[#39854a] hover:before:!bg-[#39854a] ltr:before:mr-2 rtl:before:ml-2 
         @apply border-[#246B45] bg-[#246B45] text-white shadow-[#246B45]/40 hover:bg-[#1d5637] hover:border-[#1d5637];
     }
     .btn-outline-brand {
-        @apply border-[#246B45] text-[#246B45] shadow-none hover:bg-[#246B45] hover:text-white;
+        @apply border-[#246B45] text-dgreen shadow-none hover:bg-[#246B45] hover:text-white;
     }
     .btn-action-outline {
         @apply inline-flex items-center justify-center gap-2 rounded-md border border-gray-200 bg-white px-4 py-2.5 font-inter !text-sm !font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700/60;
     }
     .btn-action-outline svg {
-        @apply !h-4 !w-4 shrink-0 !text-[#246B45];
+        @apply !h-4 !w-4 shrink-0 !text-dgreen;
     }
     .btn-action-solid {
         @apply inline-flex items-center justify-center gap-2 rounded-md border border-[#246B45] bg-[#246B45] px-4 py-2.5 font-inter !text-sm !font-semibold text-white shadow-sm transition hover:border-[#1d5637] hover:bg-[#1d5637];

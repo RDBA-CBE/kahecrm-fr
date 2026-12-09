@@ -148,8 +148,8 @@ const Header = () => {
     };
 
     return (
-        <header className="sticky top-0 z-30 w-full border-b border-gray-100 bg-white/95 shadow-xs backdrop-blur-md transition-colors duration-150 dark:border-gray-800/80 dark:bg-[#0e1726]/95">
-            <div className="flex items-center justify-between px-4 py-2.5 lg:px-6">
+        <header className="sticky top-0 z-30 w-full bg-white  shadow-xs backdrop-blur-sm transition-colors duration-150 dark:border-gray-800/80 dark:bg-[#0e1726]/95">
+            <div className="flex items-center justify-between px-4 py-3 lg:px-6 m-5 mb-0 rounded-2xl bg-gray border border-gray-100">
                 {/* ── LEFT SECTION: TOGGLE & BRAND ─────────────────────────── */}
 
                 <div className="horizontal-logo flex items-center justify-between gap-4 lg:hidden ltr:mr-2 rtl:ml-2">
@@ -161,8 +161,8 @@ const Header = () => {
                             <Menu className="h-5 w-5" />
                         </button>
                         <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <img className="inline w-8 ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.webp" alt="logo" style={{
-                                height: "40px", width: "150px"
+                            <img className="inline w-auto ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.webp" alt="logo" style={{
+                                height: "50px", width: "60px"
                             }} />
                         </Link>
                         
@@ -202,7 +202,7 @@ const Header = () => {
                             <>
                                 <Bell className="h-4 w-4" />
                                 {unreadCount > 0 && (
-                                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#39854a] text-[10px] font-black text-white shadow-xs">
+                                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-plain-green text-[10px] font-black text-white shadow-xs">
                                         {unreadCount}
                                     </span>
                                 )}
@@ -277,14 +277,14 @@ const Header = () => {
                         btnClassName="flex items-center gap-2 rounded-xl p-1 transition hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
                         button={
                             <div className="flex items-center gap-2">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#39854a] text-xs font-black text-white shadow-xs ring-2 ring-emerald-500/20">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green text-xs font-black text-white ">
                                     {initials.toUpperCase()}
                                 </div>
                                 <div className="hidden text-left xl:block">
-                                    <p className="text-xs font-bold text-gray-800 dark:text-white leading-tight">
+                                    <p className="text-sm font-bold text-gray-800 dark:text-white leading-tight">
                                         {fullName}
                                     </p>
-                                    <p className="text-[10px] font-semibold text-[#39854a] leading-tight" suppressHydrationWarning>
+                                    <p className="text-[12px] mt-1 font-semibold text-dgreen leading-tight" suppressHydrationWarning>
                                         {userRole}
                                     </p>
                                 </div>
@@ -294,26 +294,26 @@ const Header = () => {
                         <div className="w-64 rounded-2xl border border-gray-100 bg-white p-2 shadow-2xl dark:border-gray-800 dark:bg-[#0e1726] animate-in fade-in zoom-in-95 duration-100">
                             {/* User Header */}
                             <div className="rounded-xl bg-[#f8fafc] p-3 dark:bg-[#121e32] mb-1">
-                                <p className="text-xs font-extrabold text-gray-900 dark:text-white truncate">
+                                <p className="text-[15px] font-bold text-primary dark:text-white truncate">
                                     {fullName}
                                 </p>
-                                <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                <p className="text-[14px] text-secondary dark:text-gray-400 truncate mt-0.5">
                                     {userEmail}
                                 </p>
                                 <div className="mt-2">
-                                    <span className="inline-block rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-[#2e7d32] dark:bg-emerald-950 dark:text-emerald-300" suppressHydrationWarning>
+                                    <span className="inline-block rounded-md bg-[#085b352b] px-2 py-0.5 text-[10px] font-bold text-[#000] dark:bg-emerald-950 dark:text-emerald-300" suppressHydrationWarning>
                                         {userRole}
                                     </span>
                                 </div>
                             </div>
 
                             {/* Menu Links */}
-                            <div className="space-y-0.5 text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            <div className="space-y-0.5 text-sm font-semibold text-primary dark:text-gray-300">
                                 <Link
                                     href="/users/profile"
                                     className="flex items-center gap-2.5 rounded-lg px-3 py-2 transition hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
                                 >
-                                    <User className="h-4 w-4 text-gray-500" />
+                                    <User className="h-4 w-4 text-primary" />
                                     <span>My Profile</span>
                                 </Link>
 
@@ -334,7 +334,7 @@ const Header = () => {
                                 <button
                                     type="button"
                                     onClick={onLogOut}
-                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-bold text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                                 >
                                     <LogOut className="h-4 w-4 text-red-600" />
                                     <span>Sign Out</span>

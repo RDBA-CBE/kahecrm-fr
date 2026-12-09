@@ -653,7 +653,7 @@ export const CONTACTS_SAMPLE_LIST: ContactsSampleRow[] = [
         institution: 'KAHE',
         assigned_to: 'Priya Nair',
         assigned_role: 'Telecaller',
-        status: 'Contacted',
+        status: 'New',
         lead_source: 'Website',
         outreach_status: 'Not Contacted',
         assigned_date: '2026-12-05',

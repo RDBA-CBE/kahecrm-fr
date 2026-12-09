@@ -389,7 +389,7 @@ const ActivityLogPage = () => {
                         setState({ selectedEntry: row });
                     }}
                 >
-                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#246B45] hover:underline">
+                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-dgreen hover:underline">
                         <User className="h-4 w-4 shrink-0" />
                         <span>{row.student_name}</span>
                     </span>
@@ -411,7 +411,7 @@ const ActivityLogPage = () => {
     ];
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Activity &amp; Audit Log - KAHE CRM</title>
             </Head>

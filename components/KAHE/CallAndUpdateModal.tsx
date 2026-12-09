@@ -299,7 +299,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                     type="button"
                                                     onClick={() => setEntryType('regular')}
                                                     className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                        entryType === 'regular' ? 'border border-[#246B45] bg-white text-[#246B45]' : 'text-gray-500'
+                                                        entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
                                                     }`}
                                                 >
                                                     Regular
@@ -308,7 +308,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                     type="button"
                                                     onClick={() => setEntryType('lateral')}
                                                     className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                        entryType === 'lateral' ? 'border border-[#246B45] bg-white text-[#246B45]' : 'text-gray-500'
+                                                        entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
                                                     }`}
                                                 >
                                                     Lateral Entry – Direct Second Year
@@ -418,7 +418,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                         }}
                                         className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                             active
-                                                ? 'border-[#246B45] bg-[#e8f3ee] text-[#246B45]'
+                                                ? 'border-[#246B45] bg-[#e8f3ee] text-dgreen'
                                                 : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                                         }`}
                                     >
@@ -453,7 +453,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                         onClick={() => setNextAction(action.id)}
                                         className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                             active
-                                                ? 'border-[#246B45] bg-[#246B45] text-white'
+                                                ? 'border-[#246B45] bg-green text-white'
                                                 : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                                         }`}
                                     >

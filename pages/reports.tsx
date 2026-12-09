@@ -530,7 +530,7 @@ const ReportsPage = () => {
     ];
 
     return (
-        <div className="crm-page space-y-5">
+        <div className="main-page space-y-5">
             <Head>
                 <title>Reports &amp; Analytics - KAHE Admissions CRM</title>
             </Head>

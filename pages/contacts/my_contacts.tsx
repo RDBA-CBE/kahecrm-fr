@@ -973,7 +973,7 @@ const AllContactsPage = () => {
     // MAIN PAGE DOM (RETURN)
     // =========================================================================
     return (
-        <div className="min-h-screen space-y-6 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="min-h-screen main-page dark:bg-[#060818]">
             <Head>
                 <title>My Contacts Directory - KAHE CRM</title>
             </Head>

@@ -440,7 +440,7 @@ const BulkImportPage = () => {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Contact Import & Duplicate Approval - KAHE Admissions CRM</title>
             </Head>

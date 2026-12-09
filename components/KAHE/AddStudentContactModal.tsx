@@ -219,7 +219,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             maxWidth="max-w-3xl"
             addHeader={
                 <div className="flex items-start gap-3 py-1">
-                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#EAF5ED] text-[#246B45]">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#EAF5ED] text-dgreen">
                         <UserPlus className="h-4.5 w-4.5 h-5 w-5" />
                     </div>
                     <div>
@@ -262,7 +262,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     setNewLeadSourceError('');
                                     setIsOpenAddLeadSource(true);
                                 }}
-                                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#246B45] hover:text-[#1a5234]"
+                                className="inline-flex items-center gap-1 text-[13px] font-medium text-dgreen hover:text-[#1a5234]"
                             >
                                 <Plus className="h-3.5 w-3.5" />
                                 Add New Source
@@ -466,7 +466,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 />
                             </div>
                             <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 text-[13px] font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200">
-                                <Upload className="h-4 w-4 text-[#246B45]" />
+                                <Upload className="h-4 w-4 text-dgreen" />
                                 Attach File
                                 <input
                                     type="file"
@@ -511,7 +511,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     onClick={() => setField({ assignment: 'telecaller' })}
                                     className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                         form.assignment === 'telecaller'
-                                            ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
+                                            ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
                                             : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
                                     }`}
                                 >
@@ -522,7 +522,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     onClick={() => setField({ assignment: 'unassigned' })}
                                     className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                         form.assignment === 'unassigned'
-                                            ? 'border-[#246B45] bg-[#EAF5ED] text-[#246B45]'
+                                            ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
                                             : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
                                     }`}
                                 >

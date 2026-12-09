@@ -324,6 +324,27 @@ const AllContactsPage = () => {
     const prevDeps = useRef<string | null>(null);
     const isInitialLoad = useRef<boolean>(true);
 
+    useEffect(() => {
+        if (!router.isReady) return;
+        const { outreach, stage, category, city, institution, staff } = router.query;
+        const updates: Record<string, any> = {};
+        if (typeof outreach === 'string' && outreach) updates.outreachFilter = outreach;
+        if (typeof stage === 'string' && stage) updates.stageFilter = stage;
+        if (
+            typeof category === 'string' &&
+            ['all', 'new', 'unassigned', 'overdue', 'counselling'].includes(category)
+        ) {
+            updates.activeCategory = category;
+        }
+        if (typeof city === 'string' && city) updates.cityFilter = city;
+        if (typeof institution === 'string' && institution) updates.institutionFilter = institution;
+        if (typeof staff === 'string' && staff) updates.telecallerFilter = staff;
+        if (Object.keys(updates).length > 0) {
+            setState({ ...updates, currentPage: 1 });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router.isReady, router.query]);
+
     const deps = useMemo(
         () => ({
             search: debouncedSearch,
@@ -699,7 +720,7 @@ const AllContactsPage = () => {
             const oFilter = state.outreachFilter.toLowerCase();
             result = result.filter((item: any) => {
                 const o = String(item?.outreach_status || item?.status?.status || item?.status || '').toLowerCase();
-                return o.includes(oFilter);
+                return o === oFilter;
             });
         }
 
@@ -1453,7 +1474,7 @@ const AllContactsPage = () => {
     // MAIN PAGE DOM (RETURN)
     // =========================================================================
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Student Contacts - KAHE CRM</title>
             </Head>

@@ -63,7 +63,7 @@ const defaultCallLogs: CallLogRow[] = [
         dateLabel: 'Today',
         timeLabel: '10:05 AM',
         callOutcome: 'Interested',
-        callOutcomeClassName: 'text-[#246B45]',
+        callOutcomeClassName: 'text-dgreen',
         counsellingStatus: 'Pending',
         remarks: 'Wants campus visit this week for Engineering.',
     },
@@ -99,7 +99,7 @@ const defaultCallLogs: CallLogRow[] = [
         dateLabel: 'Yesterday',
         timeLabel: '02:15 PM',
         callOutcome: 'Interested',
-        callOutcomeClassName: 'text-[#246B45]',
+        callOutcomeClassName: 'text-dgreen',
         counsellingStatus: 'Pending',
         remarks: 'Pharmacy PG enquiry; send fee structure PDF.',
     },
@@ -111,7 +111,7 @@ const defaultCallLogs: CallLogRow[] = [
         dateLabel: '2 days ago',
         timeLabel: '11:30 AM',
         callOutcome: 'Interested',
-        callOutcomeClassName: 'text-[#246B45]',
+        callOutcomeClassName: 'text-dgreen',
         counsellingStatus: 'Completed',
         remarks: 'Ready for provisional admission discussion.',
     },
@@ -323,7 +323,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                                         : 'font-semibold text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
                                 }`}
                             >
-                                <span className={isActive ? 'text-[#246B45]' : 'text-gray-400'}>{tab.icon}</span>
+                                <span className={isActive ? 'text-dgreen' : 'text-gray-400'}>{tab.icon}</span>
                                 <span>
                                     {tab.label} ({tab.count})
                                 </span>
@@ -355,14 +355,14 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                         <button
                             type="button"
                             onClick={() => router.push('/notifications')}
-                            className="text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234]"
+                            className="text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
                         >
                             Full Audit Log
                         </button>
                         <button
                             type="button"
                             onClick={() => router.push('/contacts/all_contacts')}
-                            className="text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234]"
+                            className="text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
                         >
                             All Contacts
                         </button>
@@ -389,7 +389,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                                 {pagedLogs.map((row, index) => (
                                     <tr key={row.id || index} className="hover:bg-gray-50/60 dark:hover:bg-gray-800/30">
-                                        <td className="px-4 py-3.5 text-[13px] font-semibold text-[#246B45] sm:px-5">{row.recordNumber}</td>
+                                        <td className="px-4 py-3.5 text-[13px] font-semibold text-dgreen sm:px-5">{row.recordNumber}</td>
                                         <td className="px-3 py-3.5 text-[13px] font-medium text-gray-900 dark:text-white">{row.student}</td>
                                         <td className="px-3 py-3.5 text-[13px] font-medium text-gray-800 dark:text-gray-200">{row.counsellor}</td>
                                         <td className="px-3 py-3.5 text-[13px] font-normal text-gray-500">
@@ -452,7 +452,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                                     <span className="text-[14px] font-semibold text-gray-900 dark:text-white">{item.studentName}</span>
                                     <span className="text-[12px] font-normal text-gray-400">Record No. {item.recordNumber}</span>
-                                    <span className="text-[13px] font-semibold text-[#246B45]">{item.actionLabel}</span>
+                                    <span className="text-[13px] font-semibold text-dgreen">{item.actionLabel}</span>
                                 </div>
                                 <p className="mt-1 text-[13px] font-normal leading-snug text-gray-500 dark:text-gray-400">{item.description}</p>
                             </div>

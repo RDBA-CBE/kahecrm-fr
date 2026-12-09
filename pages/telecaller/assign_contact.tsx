@@ -167,7 +167,7 @@ const AssignContactPage = () => {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen">
+        <div className="main-page min-h-screen">
             <Head>
                 <title>Contact Assignment Management - KAHE CRM</title>
             </Head>

@@ -25,10 +25,12 @@ import {
     Loader2,
     Download,
     UserPlus,
+    Plus,
 } from 'lucide-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
+import Modal from '@/common_component/modal';
 import Pagination from '@/common_component/pagination';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
@@ -441,6 +443,10 @@ const BulkImportPage = () => {
             value: string;
             label: string;
         } | null,
+        leadSourceOptions: LEAD_SOURCE_OPTIONS as { value: string; label: string }[],
+        isOpenAddLeadSource: false,
+        newLeadSourceName: '',
+        newLeadSourceError: '',
         sampleRowCount: { value: '6', label: '6 rows' } as { value: string; label: string } | null,
 
         // Validation Records & Filters
@@ -1846,6 +1852,32 @@ const BulkImportPage = () => {
     );
     const duplicateReviewCount = excludedCount + pendingSiblingCount;
     const defaultLeadSourceLabel = state.defaultLeadSource?.label || 'Digital Marketing';
+
+    const handleSaveLeadSource = (e: React.FormEvent) => {
+        e.preventDefault();
+        const trimmed = state.newLeadSourceName.trim();
+        if (!trimmed) {
+            setState({ newLeadSourceError: 'Lead source category name is required' });
+            return;
+        }
+        const existing = state.leadSourceOptions.find(
+            (o) => o.label.toLowerCase() === trimmed.toLowerCase()
+        );
+        const created = existing || { value: trimmed, label: trimmed };
+        const nextOptions = existing ? state.leadSourceOptions : [...state.leadSourceOptions, created];
+        setState({
+            leadSourceOptions: nextOptions,
+            defaultLeadSource: created,
+            isOpenAddLeadSource: false,
+            newLeadSourceName: '',
+            newLeadSourceError: '',
+        });
+        Success(
+            existing
+                ? `Selected existing lead source "${existing.label}"`
+                : `Lead source "${trimmed}" added and selected`
+        );
+    };
     const fileSourceOverrideCount = useMemo(
         () =>
             state.validationRows.filter(
@@ -1896,7 +1928,7 @@ const BulkImportPage = () => {
     };
 
     return (
-        <div className="bulk-import-page space-y-5">
+        <div className="main-page">
             <Head>
                 <title>Bulk Import Contacts - KAHE Admissions CRM</title>
             </Head>
@@ -1983,13 +2015,13 @@ const BulkImportPage = () => {
                                         <button
                                             type="button"
                                             className="bulk-source-box__link"
-                                            onClick={() => Success('Lead Source master opens from Masters → Lead Sources.')}
+                                            onClick={() => setState({ isOpenAddLeadSource: true })}
                                         >
                                             + Add New Source
                                         </button>
                                     </div>
                                     <CustomSelect
-                                        options={LEAD_SOURCE_OPTIONS}
+                                        options={state.leadSourceOptions}
                                         value={state.defaultLeadSource}
                                         onChange={(opt) => setState({ defaultLeadSource: opt })}
                                         isClearable={false}
@@ -2100,7 +2132,7 @@ const BulkImportPage = () => {
                                     <span className="body-sub-text text-secondary font-semibold">Default Lead Source</span>
                                     <div className="w-44">
                                         <CustomSelect
-                                            options={LEAD_SOURCE_OPTIONS}
+                                            options={state.leadSourceOptions}
                                             value={state.defaultLeadSource}
                                             onChange={(opt) => setState({ defaultLeadSource: opt })}
                                             isClearable={false}
@@ -2112,7 +2144,7 @@ const BulkImportPage = () => {
                                     <button
                                         type="button"
                                         className="btn-soft-green"
-                                        onClick={() => Success('Lead Source master opens from Masters → Lead Sources.')}
+                                        onClick={() => setState({ isOpenAddLeadSource: true })}
                                     >
                                         + Add New Source
                                     </button>
@@ -2136,7 +2168,7 @@ const BulkImportPage = () => {
 
                             <div className="">
                                 <DataTable
-                                    className="contacts-data-table table-responsive"
+                                    className="contacts-data-table no-rounded table-responsive"
                                     records={paginatedValidationRows}
                                     columns={previewColumns}
                                     minHeight={280}
@@ -2659,6 +2691,62 @@ const BulkImportPage = () => {
                 </div>
             )}
 
+            <Modal
+                open={state.isOpenAddLeadSource}
+                close={() =>
+                    setState({
+                        isOpenAddLeadSource: false,
+                        newLeadSourceName: '',
+                        newLeadSourceError: '',
+                    })
+                }
+                maxWidth="max-w-md"
+                zClass="z-[60]"
+                addHeader={
+                    <div className="py-1">
+                        <div className="section-title !text-[16px]">Add New Lead Source Category</div>
+                        <p className="page-subtitle !mt-0.5">
+                            Saves to Lead Source Masters and selects it immediately.
+                        </p>
+                    </div>
+                }
+                renderComponent={() => (
+                    <form onSubmit={handleSaveLeadSource} className="space-y-5" noValidate>
+                        <TextInput
+                            title="Lead Source Category Name"
+                            required
+                            value={state.newLeadSourceName}
+                            onChange={(v: string) =>
+                                setState({ newLeadSourceName: v, newLeadSourceError: '' })
+                            }
+                            placeholder="e.g. Digital Marketing, School Campaign, Instagram Ads"
+                            error={state.newLeadSourceError}
+                            className="!border-[#246B45] focus:!border-[#246B45]"
+                            autoFocus
+                        />
+                        <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setState({
+                                        isOpenAddLeadSource: false,
+                                        newLeadSourceName: '',
+                                        newLeadSourceError: '',
+                                    })
+                                }
+                                className="btn-modal-outline"
+                            >
+                                Cancel
+                            </button>
+                            <button type="submit" className="btn-modal-solid">
+                                <Plus />
+                                <span>Save &amp; Select</span>
+                            </button>
+                        </div>
+                    </form>
+                )}
+            />
+
             {/* 3. TAB 2: REVIEW REQUESTS MANAGEMENT TABLE */}
             {state.currentTab === 'reviews' && (
                 <div className="space-y-4">
@@ -2698,7 +2786,7 @@ const BulkImportPage = () => {
                                 }}
                                 className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
                                     state.reviewFilter === 'Approved Records'
-                                        ? 'bg-[#246b45] text-white shadow-xs'
+                                        ? 'bg-green text-white shadow-xs'
                                         : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                 }`}
                             >
@@ -2907,7 +2995,7 @@ const renderReviewDrawer = ({
                             </span>
                             {apiResponseData && (
                                 <span className="status-pill status-pill--success">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-[#246b45]" />
+                                    <span className="h-1.5 w-1.5 rounded-full bg-green" />
                                     <span>API Status: 200 OK</span>
                                 </span>
                             )}

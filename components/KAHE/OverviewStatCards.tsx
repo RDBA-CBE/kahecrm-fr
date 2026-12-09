@@ -6,7 +6,7 @@ export interface StatCardItem {
     value: string | number;
     subtitle?: string;
     icon?: React.ReactNode;
-    /** Tailwind / custom class for the value (e.g. text-amber-600, text-[#246B45]) */
+    /** Tailwind / custom class for the value (e.g. text-amber-600, text-dgreen) */
     valueClassName?: string;
     onClick?: () => void;
     className?: string;
@@ -74,7 +74,7 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
             title: 'Total Calls Logged',
             value: data?.total_leads && data.total_leads > 0 ? data.total_leads : 54,
             subtitle: '25 contacts reached by team',
-            valueClassName: 'text-[#246B45]',
+            valueClassName: 'text-dgreen',
         },
     ];
 

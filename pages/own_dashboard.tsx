@@ -187,7 +187,7 @@ export default function DashboardCustomTabs() {
     };
 
     return (
-        <div className="space-y-6 bg-[#f7faf8] p-4 sm:p-6">
+        <div className="main-page">
             {/* PAGE HEADER */}
             <div className="flex flex-col gap-4">
                 <div>
@@ -211,7 +211,7 @@ export default function DashboardCustomTabs() {
                                             : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
                                     }`}
                                 >
-                                    {period === 'Custom' && <Calendar className="h-3.5 w-3.5 text-[#246B45]" />}
+                                    {period === 'Custom' && <Calendar className="h-3.5 w-3.5 text-dgreen" />}
                                     <span>{period}</span>
                                 </button>
                             );
@@ -332,7 +332,27 @@ export default function DashboardCustomTabs() {
                 count={4}
                 selectedCard={selectedStatCard}
                 onCardClick={(card) => {
-                    setSelectedStatCard((prev) => (prev === card.id ? null : (card.id as string)));
+                    const cardId = String(card.id);
+                    if (cardId === 'total_contacts') {
+                        router.push('/contacts/all_contacts');
+                    } else if (cardId === 'assigned') {
+                        router.push({
+                            pathname: '/contacts/assign_contact',
+                            query: { outreach: 'Newly Assigned (Today)' },
+                        });
+                    } else if (cardId === 'not_contacted') {
+                        router.push({
+                            pathname: '/contacts/all_contacts',
+                            query: { outreach: 'Not Contacted' },
+                        });
+                    } else if (cardId === 'calls_logged') {
+                        router.push({
+                            pathname: '/contacts/all_contacts',
+                            query: { outreach: 'Contacted' },
+                        });
+                    } else {
+                        router.push('/contacts/all_contacts');
+                    }
                 }}
                 cards={[
                     {
@@ -359,7 +379,7 @@ export default function DashboardCustomTabs() {
                         title: 'Total Calls Logged',
                         value: 54,
                         subtitle: '25 contacts reached by team',
-                        valueClassName: 'text-[#246B45]',
+                        valueClassName: 'text-dgreen',
                     },
                 ]}
             />
@@ -444,7 +464,7 @@ export default function DashboardCustomTabs() {
                                 title: "Today's Appointments",
                                 description: 'Campus, video, and phone sessions today',
                                 value: 3,
-                                valueClassName: 'text-[#246B45]',
+                                valueClassName: 'text-dgreen',
                                 linkUrl: '/counsellor/queue',
                             },
                             {
@@ -491,7 +511,7 @@ export default function DashboardCustomTabs() {
                                 metrics: {
                                     assigned: 13,
                                     callsCompleted: 24,
-                                    interested: { value: 10, className: 'text-[#246B45]' },
+                                    interested: { value: 10, className: 'text-dgreen' },
                                     overdue: { value: 1, className: 'text-[#B91C1C]' },
                                 },
                             },
@@ -502,7 +522,7 @@ export default function DashboardCustomTabs() {
                                 metrics: {
                                     assigned: 8,
                                     callsCompleted: 18,
-                                    interested: { value: 6, className: 'text-[#246B45]' },
+                                    interested: { value: 6, className: 'text-dgreen' },
                                     overdue: { value: 2, className: 'text-[#B91C1C]' },
                                 },
                             },
@@ -513,7 +533,7 @@ export default function DashboardCustomTabs() {
                                 metrics: {
                                     assigned: 6,
                                     callsCompleted: 12,
-                                    interested: { value: 4, className: 'text-[#246B45]' },
+                                    interested: { value: 4, className: 'text-dgreen' },
                                     overdue: { value: 0, className: 'text-gray-400' },
                                 },
                             },
@@ -538,7 +558,7 @@ export default function DashboardCustomTabs() {
                                 name: 'Prof. Rajesh Kumar',
                                 role: 'Engineering & Technology Counselling',
                                 metrics: {
-                                    callsMade: { value: 4, className: 'text-[#246B45]' },
+                                    callsMade: { value: 4, className: 'text-dgreen' },
                                     studentsContacted: 4,
                                     pendingFollowUps: { value: 3, className: 'text-[#92400E]' },
                                     completed: 4,
@@ -549,7 +569,7 @@ export default function DashboardCustomTabs() {
                                 name: 'Dr. Meenakshi V.',
                                 role: 'PG, Pharmacy & Management Counselling',
                                 metrics: {
-                                    callsMade: { value: 2, className: 'text-[#246B45]' },
+                                    callsMade: { value: 2, className: 'text-dgreen' },
                                     studentsContacted: 2,
                                     pendingFollowUps: { value: 1, className: 'text-[#92400E]' },
                                     completed: 4,
