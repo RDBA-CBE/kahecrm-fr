@@ -18,7 +18,7 @@ const TextArea = (props: any) => {
     return (
         <div className="w-full">
             {title && (
-                <label className="mb-1 block font-bold text-gray-700 dark:text-gray-300">
+                <label className="field-label">
                     {title} {required && <span className="text-red-500">*</span>}
                 </label>
             )}
@@ -30,10 +30,8 @@ const TextArea = (props: any) => {
                 rows={rows}
                 required={required}
                 style={{ height }}
-                className={`w-full rounded-xl border p-2.5 text-xs font-semibold text-gray-800 focus:outline-none dark:text-white ${
-                    error
-                        ? 'border-red-500 bg-white focus:border-red-500 dark:bg-gray-800'
-                        : 'border-gray-200 bg-white focus:border-[#39854a] dark:border-gray-700 dark:bg-gray-800'
+                className={`w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-normal text-gray-800 placeholder:text-gray-400 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500 ${
+                    error ? 'border-red-500 focus:border-red-500' : ''
                 } ${className ?? ''}`}
                 {...rest}
             />

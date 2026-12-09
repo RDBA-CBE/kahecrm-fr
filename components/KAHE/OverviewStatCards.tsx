@@ -1,5 +1,4 @@
 import React from 'react';
-import { Users, UserCheck, Phone, HandHeart } from 'lucide-react';
 
 export interface StatCardItem {
     id?: string | number;
@@ -7,22 +6,20 @@ export interface StatCardItem {
     value: string | number;
     subtitle?: string;
     icon?: React.ReactNode;
+    /** Tailwind / custom class for the value (e.g. text-amber-600, text-[#246B45]) */
+    valueClassName?: string;
     onClick?: () => void;
     className?: string;
 }
 
 export interface OverviewStatCardsProps {
-
+    /** Section heading above the cards (e.g. "Contacts Overview") */
+    title?: string;
     count?: number | string;
-
     cols?: number | string;
-
     cards?: StatCardItem[];
-
     selectedCard?: string | number | null;
-
     onCardClick?: (card: StatCardItem, index: number) => void;
-
     data?: {
         total_contacts?: number;
         assigned?: number;
@@ -43,6 +40,7 @@ const gridColsClassMap: Record<number, string> = {
 };
 
 const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
+    title,
     count,
     cols,
     cards,
@@ -55,85 +53,77 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
         {
             id: 'total_contacts',
             title: 'Total Contacts',
-            value: data?.total_contacts && data.total_contacts > 0 ? data.total_contacts : 23,
-            subtitle: '4 unassigned contacts',
-            icon: <Users className="h-5 w-5 text-[#39854a]" />,
+            value: data?.total_contacts && data.total_contacts > 0 ? data.total_contacts : 32,
+            subtitle: 'All student records in AY 2026–27',
         },
         {
             id: 'assigned',
-            title: 'Assigned',
-            value: data?.assigned && data.assigned > 0 ? data.assigned : 19,
-            subtitle: '83% allocation rate',
-            icon: <UserCheck className="h-5 w-5 text-[#39854a]" />,
+            title: 'Assigned Contacts',
+            value: data?.assigned && data.assigned > 0 ? data.assigned : 27,
+            subtitle: 'Allocated across 3 telecallers',
         },
         {
-            id: 'follow_ups',
-            title: 'Follow-ups',
-            value: data?.pending_tasks && data.pending_tasks > 0 ? data.pending_tasks : 11,
-            subtitle: '3 requiring immediate attention',
-            icon: <Phone className="h-5 w-5 text-[#39854a]" />,
+            id: 'not_contacted',
+            title: 'Not Contacted Yet',
+            value: data?.pending_tasks && data.pending_tasks > 0 ? data.pending_tasks : 7,
+            subtitle: 'Awaiting initial outreach call',
+            valueClassName: 'text-[#EA580C]',
         },
         {
-            id: 'interested',
-            title: 'Interested',
-            value: data?.total_leads && data.total_leads > 0 ? data.total_leads : 17,
-            subtitle: 'Qualified candidates in pipeline',
-            icon: <HandHeart className="h-5 w-5 text-[#39854a]" />,
+            id: 'calls_logged',
+            title: 'Total Calls Logged',
+            value: data?.total_leads && data.total_leads > 0 ? data.total_leads : 54,
+            subtitle: '25 contacts reached by team',
+            valueClassName: 'text-[#246B45]',
         },
     ];
 
     const sourceCards = cards && cards.length > 0 ? cards : defaultCards;
-
-    const targetCount = count !== undefined ? Number(count) : (cols !== undefined ? Number(cols) : undefined);
-
+    const targetCount = count !== undefined ? Number(count) : cols !== undefined ? Number(cols) : undefined;
     const displayCards = targetCount ? sourceCards.slice(0, targetCount) : sourceCards;
-
-    const targetCols = cols !== undefined ? Number(cols) : (targetCount || displayCards.length);
+    const targetCols = cols !== undefined ? Number(cols) : targetCount || displayCards.length;
     const activeCols = Math.min(Math.max(targetCols, 1), 6);
     const gridColsClass = gridColsClassMap[activeCols] || 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
 
     return (
-        <div className={`mt-6 grid ${gridColsClass} gap-4 ${className}`}>
-            {displayCards.map((card, index) => {
-                const isSelected =
-                    selectedCard !== undefined &&
-                    selectedCard !== null &&
-                    (selectedCard === card.id || selectedCard === card.title);
-                const isClickable = Boolean(card.onClick || onCardClick);
+        <div className={`space-y-4 !rounded-md ${className}`}>
+            {title && <h2 className="section-title">{title}</h2>}
 
-                return (
-                    <div
-                        key={card.id || index}
-                        onClick={() => {
-                            if (card.onClick) {
-                                card.onClick();
-                            }
-                            if (onCardClick) {
-                                onCardClick(card, index);
-                            }
-                        }}
-                        className={`stat-card ${isSelected ? 'active' : ''} ${
-                            isClickable ? 'cursor-pointer hover:border-[#39854a]/60 select-none' : ''
-                        } ${card.className || ''}`}
-                    >
-                        <div className="flex items-center justify-between">
-                            <span className="stat-card-title">{card.title}</span>
-                            {card.icon && <div className="text-[#39854a]">{card.icon}</div>}
+            <div className={`grid ${gridColsClass} gap-4`}>
+                {displayCards.map((card, index) => {
+                    const isSelected =
+                        selectedCard !== undefined && selectedCard !== null && (selectedCard === card.id || selectedCard === card.title);
+                    const isClickable = Boolean(card.onClick || onCardClick);
+
+                    return (
+                        <div
+                            key={card.id || index}
+                            onClick={() => {
+                                if (card.onClick) card.onClick();
+                                if (onCardClick) onCardClick(card, index);
+                            }}
+                            className={`stat-card ${isSelected ? 'active' : ''} ${
+                                isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
+                            } ${card.className || ''}`}
+                        >
+                            {card.icon ? (
+                                <div className="flex items-center justify-between">
+                                    <span className="stat-card-title">{card.title}</span>
+                                    <div className="text-[#39854a]">{card.icon}</div>
+                                </div>
+                            ) : (
+                                <span className="stat-card-title">{card.title}</span>
+                            )}
+
+                            <div className={`stat-card-value mt-2 ${card.valueClassName || ''}`}>{card.value}</div>
+
+                            {card.subtitle && <p className="stat-card-subtitle">{card.subtitle}</p>}
                         </div>
-                        <div className="stat-card-value">
-                            {card.value}
-                        </div>
-                        {card.subtitle && (
-                            <p className="stat-card-subtitle">
-                                {card.subtitle}
-                            </p>
-                        )}
-                    </div>
-                );
-            })}
+                    );
+                })}
+            </div>
         </div>
     );
 };
 
 export default OverviewStatCards;
-

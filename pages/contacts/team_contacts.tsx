@@ -4,6 +4,11 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { UserPlus, CloudUpload, Users, X } from 'lucide-react';
 import AdmissionsContactsTable from '@/components/KAHE/AdmissionsContactsTable';
+import {
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import { useSetState } from '@/utils/functions.utils';
@@ -11,18 +16,9 @@ import { useSetState } from '@/utils/functions.utils';
 // ── option helpers ────────────────────────────────────────────────────────────
 const toOpt = (v: string) => ({ value: v, label: v });
 
-const INSTITUTION_OPTIONS = [
-    'KAHE',
-    'KCE',
-    'KIT',
-    'Karpagam College of Pharmacy',
-    'Karpagam Nursing College',
-    'Karpagam Faculty of Medical Sciences',
-].map(toOpt);
-
-const TELECALLER_OPTIONS = ['P. Malathi', 'S. Ramesh Kumar', 'K. Kavitha', 'Unassigned'].map(toOpt);
-
-const QUALIFICATION_OPTIONS = ['12th Standard', '10th Standard', 'Diploma', 'Graduate'].map(toOpt);
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS.filter((o) => o.value !== 'All Institutions');
+const TELECALLER_OPTIONS = CONTACT_STAFF_OPTIONS.filter((o) => o.value !== 'All Telecallers');
+const QUALIFICATION_OPTIONS = CONTACT_QUALIFICATION_OPTIONS.filter((o) => o.value !== 'All Qualifications');
 
 const DEFAULT_FORM = {
     student_name: '',
@@ -30,10 +26,10 @@ const DEFAULT_FORM = {
     parent_phone: '',
     city: 'Coimbatore',
     area: '',
-    qualification: toOpt('12th Standard'),
+    qualification: QUALIFICATION_OPTIONS[0] || toOpt('UG Enquiries (12th / HSC)'),
     target_course: 'Computer Science & Engineering',
-    institution: toOpt('KAHE'),
-    assigned_to: toOpt('P. Malathi'),
+    institution: INSTITUTION_OPTIONS[0] || toOpt('KAHE'),
+    assigned_to: TELECALLER_OPTIONS.find((o) => o.value === 'Priya Nair') || TELECALLER_OPTIONS[0],
 };
 
 const TeamContactsPage = () => {

@@ -17,7 +17,7 @@ const CustomPhoneInput: React.FC<PhoneInputProps> = ({ title, placeholder = 'Ent
     return (
         <div className="w-full">
             {title && (
-                <label className="block text-sm font-bold text-gray-700">
+                <label className="field-label">
                     {title} {required && <span className="text-red-500">*</span>}
                 </label>
             )}

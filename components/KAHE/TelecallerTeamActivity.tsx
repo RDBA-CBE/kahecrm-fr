@@ -1,167 +1,245 @@
 import React from 'react';
 import { useRouter } from 'next/router';
 
-export interface TelecallerStaff {
+export interface TeamMetricCell {
+    value: number | string;
+    className?: string;
+}
+
+export interface TeamMemberRow {
     id?: string | number;
     name: string;
-    avatarLetter?: string;
-    assignedCount: number;
-    callsTodayCount: number;
-    status: 'Active' | 'Inactive' | string;
-    statusVariant?: 'success' | 'warning' | 'danger';
+    role?: string;
+    metrics: Record<string, TeamMetricCell | number | string>;
+    onClick?: () => void;
+}
+
+export interface TeamColumn {
+    key: string;
+    label: string;
+    align?: 'left' | 'center' | 'right';
 }
 
 export interface TelecallerTeamActivityProps {
     title?: string;
+    description?: string;
+    actionText?: string;
+    actionUrl?: string;
+    onAction?: () => void;
+    nameColumnLabel?: string;
+    columns?: TeamColumn[];
+    members?: TeamMemberRow[];
+    className?: string;
+    /** @deprecated legacy — mapped into members when members not provided */
+    staffList?: Array<{
+        id?: string | number;
+        name: string;
+        avatarLetter?: string;
+        assignedCount: number;
+        callsTodayCount: number;
+        status: string;
+    }>;
     manageStaffText?: string;
     onManageStaff?: () => void;
-    staffList?: TelecallerStaff[];
     footerNote?: string;
     footerActionText?: string;
     onFooterAction?: () => void;
-    className?: string;
 }
+
+const defaultColumns: TeamColumn[] = [
+    { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
+    { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
+    { key: 'interested', label: 'Interested / Applied', align: 'center' },
+    { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
+];
+
+const defaultMembers: TeamMemberRow[] = [
+    {
+        id: '1',
+        name: 'Priya Nair',
+        role: 'Engineering & KAHE Desk',
+        metrics: {
+            assigned: 13,
+            callsCompleted: 24,
+            interested: { value: 10, className: 'text-[#246B45]' },
+            overdue: { value: 1, className: 'text-[#B91C1C]' },
+        },
+    },
+    {
+        id: '2',
+        name: 'Arunachalam S.',
+        role: 'Arts, Science & Pharmacy Desk',
+        metrics: {
+            assigned: 8,
+            callsCompleted: 18,
+            interested: { value: 6, className: 'text-[#246B45]' },
+            overdue: { value: 2, className: 'text-[#B91C1C]' },
+        },
+    },
+    {
+        id: '3',
+        name: 'Deepika M.',
+        role: 'Regional Outreach Desk',
+        metrics: {
+            assigned: 6,
+            callsCompleted: 12,
+            interested: { value: 4, className: 'text-[#246B45]' },
+            overdue: { value: 0, className: 'text-gray-400' },
+        },
+    },
+];
+
+const resolveCell = (raw: TeamMetricCell | number | string | undefined): { value: number | string; className: string } => {
+    if (raw === undefined || raw === null) return { value: '—', className: 'text-gray-400' };
+    if (typeof raw === 'object') {
+        return {
+            value: raw.value,
+            className: raw.className || 'text-gray-900 dark:text-white',
+        };
+    }
+    return { value: raw, className: 'text-gray-900 dark:text-white' };
+};
 
 const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
     title = 'Telecaller Team Activity',
-    manageStaffText = 'Manage Staff →',
-    onManageStaff,
-    staffList,
-    footerNote = 'Workload is monitored for equal distribution',
-    footerActionText = 'Rebalance Workload',
-    onFooterAction,
+    description = 'Click any telecaller to view their assigned contacts',
+    actionText,
+    actionUrl,
+    onAction,
+    nameColumnLabel = 'Telecaller',
+    columns,
+    members,
     className = '',
+    staffList,
+    manageStaffText,
+    onManageStaff,
+    footerNote,
+    footerActionText,
+    onFooterAction,
 }) => {
     const router = useRouter();
 
-    const defaultStaffList: TelecallerStaff[] = [
-        {
-            id: 'staff-1',
-            name: 'P. Malathi',
-            avatarLetter: 'P',
-            assignedCount: 5,
-            callsTodayCount: 8,
-            status: 'Active',
-            statusVariant: 'success',
-        },
-        {
-            id: 'staff-2',
-            name: 'S. Ramesh Kumar',
-            avatarLetter: 'S',
-            assignedCount: 9,
-            callsTodayCount: 5,
-            status: 'Active',
-            statusVariant: 'success',
-        },
-        {
-            id: 'staff-3',
-            name: 'K. Kavitha',
-            avatarLetter: 'K',
-            assignedCount: 5,
-            callsTodayCount: 4,
-            status: 'Active',
-            statusVariant: 'success',
-        },
-    ];
+    const displayColumns = columns && columns.length > 0 ? columns : defaultColumns;
 
-    const displayStaff = staffList && staffList.length > 0 ? staffList : defaultStaffList;
+    const displayMembers: TeamMemberRow[] =
+        members && members.length > 0
+            ? members
+            : staffList && staffList.length > 0
+              ? staffList.map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    role: undefined,
+                    metrics: {
+                        assigned: s.assignedCount,
+                        callsCompleted: s.callsTodayCount,
+                        interested: { value: 0, className: 'text-[#246B45]' },
+                        overdue: { value: 0, className: 'text-gray-400' },
+                    },
+                }))
+              : defaultMembers;
 
-    const handleManageStaff = () => {
-        if (onManageStaff) {
-            onManageStaff();
-        } else {
-            router.push('/crm_users');
-        }
+    const resolvedActionText = actionText ?? manageStaffText ?? 'Manage Workload';
+
+    const handleAction = () => {
+        if (onAction) onAction();
+        else if (onManageStaff) onManageStaff();
+        else if (actionUrl) router.push(actionUrl);
+        else router.push('/crm_users');
     };
 
     const handleFooterAction = () => {
-        if (onFooterAction) {
-            onFooterAction();
-        } else {
-            router.push('/contacts/assign_contact');
-        }
+        if (onFooterAction) onFooterAction();
+        else router.push('/contacts/assign_contact');
+    };
+
+    const alignClass = (align?: TeamColumn['align']) => {
+        if (align === 'left') return 'text-left';
+        if (align === 'right') return 'text-right';
+        return 'text-center';
     };
 
     return (
-        <div className={`overview-panel flex flex-col justify-between h-full min-h-[380px] ${className}`}>
-            {/* Header: Title & Manage Staff action */}
-            <div className="flex items-center justify-between pb-3 shrink-0 border-b border-gray-100 dark:border-gray-800">
-                <h3 className="text-base font-bold tracking-tight text-gray-900 sm:text-lg dark:text-white">
-                    {title}
-                </h3>
-                {manageStaffText && (
+        <div className={`overview-panel flex flex-col !rounded-md !p-0 overflow-hidden ${className}`}>
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+                <div className="min-w-0">
+                    <h3 className="text-[15px] font-semibold leading-snug text-gray-900 dark:text-white">{title}</h3>
+                    {description && (
+                        <p className="mt-0.5 text-[13px] font-normal leading-snug text-gray-500 dark:text-gray-400">{description}</p>
+                    )}
+                </div>
+                {resolvedActionText && (
                     <button
                         type="button"
-                        onClick={handleManageStaff}
-                        className="text-xs font-semibold text-[#39854a] transition hover:text-[#2f6f3e] sm:text-sm"
+                        onClick={handleAction}
+                        className="shrink-0 text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234]"
                     >
-                        {manageStaffText}
+                        {resolvedActionText}
                     </button>
                 )}
             </div>
 
-            {/* Scrollable Table Area */}
-            <div className="flex-1 overflow-y-auto overflow-x-auto my-2 pr-1 custom-scroll">
-                <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-white dark:bg-[#0e1726] z-10">
-                        <tr className="border-b border-gray-100 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                            <th className="py-2.5 font-semibold">Telecaller</th>
-                            <th className="py-2.5 text-center font-semibold">Assigned</th>
-                            <th className="py-2.5 text-center font-semibold">Calls Today</th>
-                            <th className="py-2.5 text-right font-semibold">Status</th>
+            {/* Table */}
+            <div className="overflow-x-auto px-2 sm:px-3">
+                <table className="w-full min-w-[640px] text-left">
+                    <thead>
+                        <tr className="border-b border-gray-100 text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                            <th className="px-3 py-3 text-[12px] font-medium">{nameColumnLabel}</th>
+                            {displayColumns.map((col) => (
+                                <th key={col.key} className={`px-3 py-3 text-[12px] font-medium ${alignClass(col.align)}`}>
+                                    {col.label}
+                                </th>
+                            ))}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50 dark:divide-gray-800/60">
-                        {displayStaff.map((staff, index) => {
-                            const letter = staff.avatarLetter || staff.name.charAt(0) || 'U';
-                            return (
-                                <tr key={staff.id || index} className="group hover:bg-gray-50/60 dark:hover:bg-gray-800/30">
-                                    <td className="py-3">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="avatar-circle-green">
-                                                {letter}
-                                            </div>
-                                            <span className="font-bold text-gray-900 dark:text-white">
-                                                {staff.name}
-                                            </span>
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                        {displayMembers.map((member, index) => (
+                            <tr
+                                key={member.id || index}
+                                onClick={member.onClick}
+                                className={`group ${member.onClick ? 'cursor-pointer hover:bg-gray-50/80 dark:hover:bg-gray-800/40' : ''}`}
+                            >
+                                <td className="px-3 py-3.5">
+                                    <div className="text-[14px] font-medium leading-snug text-gray-900 dark:text-white">{member.name}</div>
+                                    {member.role && (
+                                        <div className="mt-0.5 text-[12px] font-normal leading-snug text-gray-500 dark:text-gray-400">
+                                            {member.role}
                                         </div>
-                                    </td>
-                                    <td className="py-3 text-center font-bold text-gray-900 dark:text-white">
-                                        {staff.assignedCount}
-                                    </td>
-                                    <td className="py-3 text-center font-bold text-[#39854a]">
-                                        {staff.callsTodayCount}
-                                    </td>
-                                    <td className="py-3 text-right">
-                                        <span className="badge-soft-success">
-                                            {staff.status}
-                                        </span>
-                                    </td>
-                                </tr>
-                            );
-                        })}
+                                    )}
+                                </td>
+                                {displayColumns.map((col) => {
+                                    const cell = resolveCell(member.metrics[col.key]);
+                                    return (
+                                        <td
+                                            key={col.key}
+                                            className={`px-3 py-3.5 text-[14px] font-medium tabular-nums ${alignClass(col.align)} ${cell.className}`}
+                                        >
+                                            {cell.value}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
                     </tbody>
                 </table>
             </div>
 
-            {/* Footer with note & Rebalance Workload link */}
-            <div className="mt-2 shrink-0 flex flex-col gap-2 border-t border-gray-100 pt-3 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
-                <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
-                    {footerNote}
-                </span>
-                {footerActionText && (
-                    <button
-                        type="button"
-                        onClick={handleFooterAction}
-                        className="self-start text-xs font-bold text-[#39854a] transition hover:text-[#2f6f3e] sm:self-auto sm:text-sm"
-                    >
-                        {footerActionText}
-                    </button>
-                )}
-            </div>
+            {(footerNote || footerActionText) && (
+                <div className="mt-auto flex flex-col gap-2 border-t border-gray-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+                    {footerNote && <span className="text-[12px] font-normal text-gray-500 dark:text-gray-400">{footerNote}</span>}
+                    {footerActionText && (
+                        <button
+                            type="button"
+                            onClick={handleFooterAction}
+                            className="self-start text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234] sm:self-auto"
+                        >
+                            {footerActionText}
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
 
 export default TelecallerTeamActivity;
-

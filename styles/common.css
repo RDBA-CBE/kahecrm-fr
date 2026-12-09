@@ -1,85 +1,88 @@
+/* ==========================================================================
+   Global thin scrollbar (all scroll areas)
+   ========================================================================== */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #c4c4c4 transparent;
+}
+
+*::-webkit-scrollbar {
+    @apply w-[3px] h-[3px];
+}
+
+*::-webkit-scrollbar-track {
+    @apply bg-transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    @apply bg-[#c4c4c4] rounded-full;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    @apply bg-[#a3a3a3];
+}
+
+.dark * {
+    scrollbar-color: #6b7280 transparent;
+}
+
+.dark *::-webkit-scrollbar-thumb {
+    @apply bg-[#6b7280];
+}
+
+.dark *::-webkit-scrollbar-thumb:hover {
+    @apply bg-[#9ca3af];
+}
+
 .react-datepicker-wrapper {
     @apply w-full;
-    /* Apply full width using Tailwind */
 }
 
 .funnel-pipeline-chart {
-    width: 100% !important;
-    width: 550px !important;
-    height: 500px !important;
+    @apply !w-[550px] !h-[500px];
 }
 
 .react-datepicker-popper {
-    z-index: 9999 !important;
+    @apply !z-[9999];
 }
 
 .funnel-pipeline-chart .funnel-pipeline-chart-row .funnel-pipeline-chart-title {
-    font-size: 1rem !important;
-    padding-bottom: 0px !important;
-    font-weight: bold !important;
+    @apply !text-base !pb-0 !font-bold;
 }
 
 .funnel-pipeline-chart .funnel-pipeline-chart-row:last-child {
-
-    padding-bottom: 0px !important;
+    @apply !pb-0;
 }
 
 .funnel-pipeline-chart .funnel-pipeline-chart-row {
-    min-height: 0px !important;
-    margin: 8px 0px !important;
-    padding: 2px !important;
-
+    @apply !min-h-0 !my-2 !mx-0 !p-0.5;
 }
-
-/* .funnel-pipeline-chart .funnel-pipeline-chart-row {
-
-} */
-
-/* .table-responsive {
-    overflow-x: auto;
-    width: 100%;
-}
-
-.table-responsive th:nth-last-child(1),
-.table-responsive td:nth-last-child(1) {
-    position: sticky;
-    right: 0;
-    background-color: #fff;
-    z-index: 1;
-} */
 
 .calendar-wrapper .fc-button {
-    padding: 5px !important;
+    @apply !p-[5px];
 }
 
-@media (max-width:665px) {
+@media (max-width: 665px) {
     .log-history {
-        position: relative !important;
+        @apply !relative;
     }
 
     .log-btn {
-        position: absolute !important;
-        top: 0 !important;
-        right: 0 !important;
+        @apply !absolute !top-0 !right-0;
     }
 }
 
-
-
 .react-datepicker__month .react-datepicker__month-text,
 .react-datepicker__month .react-datepicker__quarter-text {
-    font-size: 16px !important;
-    padding: 5px
+    @apply !text-base p-[5px];
 }
 
 .react-datepicker__month {
-    padding: 15px !important
+    @apply !p-[15px];
 }
 
-
-
 .react-international-phone-country-selector-dropdown {
-    z-index: 9999 !important;
+    @apply !z-[9999];
 }
 
 .react-international-phone-input-container .react-international-phone-input {
@@ -107,67 +110,37 @@
 .btn-brand,
 .btn-theme,
 .btn-college {
-    background-color: #39854a !important;
-    border-color: #39854a !important;
-    color: #ffffff !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.5rem;
-    font-weight: 600;
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 4px 12px rgba(57, 133, 74, 0.25);
-    cursor: pointer;
+    @apply !bg-[#39854a] !border-[#39854a] !text-white inline-flex items-center justify-center rounded-lg font-semibold transition-all duration-200 ease-in-out shadow-[0_4px_12px_rgba(57,133,74,0.25)] cursor-pointer;
 }
 
 .btn-brand:hover,
 .btn-theme:hover,
 .btn-college:hover {
-    background-color: #2f6f3e !important;
-    border-color: #2f6f3e !important;
-    color: #ffffff !important;
-    box-shadow: 0 6px 16px rgba(57, 133, 74, 0.35);
-    transform: translateY(-1px);
+    @apply !bg-[#2f6f3e] !border-[#2f6f3e] !text-white shadow-[0_6px_16px_rgba(57,133,74,0.35)] -translate-y-px;
 }
 
 .btn-brand:active,
 .btn-theme:active,
 .btn-college:active {
-    background-color: #275b33 !important;
-    border-color: #275b33 !important;
-    transform: translateY(0);
+    @apply !bg-[#275b33] !border-[#275b33] translate-y-0;
 }
 
 .btn-brand:disabled,
 .btn-theme:disabled,
 .btn-college:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    box-shadow: none;
-    transform: none;
+    @apply opacity-60 cursor-not-allowed shadow-none transform-none;
 }
 
 .btn-brand-outline,
 .btn-theme-outline,
 .btn-college-outline {
-    background-color: transparent !important;
-    border: 1px solid #39854a !important;
-    color: #39854a !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.5rem;
-    font-weight: 600;
-    transition: all 0.2s ease-in-out;
-    cursor: pointer;
+    @apply !bg-transparent border !border-[#39854a] !text-[#39854a] inline-flex items-center justify-center rounded-lg font-semibold transition-all duration-200 ease-in-out cursor-pointer;
 }
 
 .btn-brand-outline:hover,
 .btn-theme-outline:hover,
 .btn-college-outline:hover {
-    background-color: #ecfdf5 !important;
-    border-color: #39854a !important;
-    color: #39854a !important;
+    @apply !bg-[#ecfdf5] !border-[#39854a] !text-[#39854a];
 }
 
 /* ==========================================================================
@@ -175,52 +148,43 @@
    ONLY page links (<a>) have solid green bg. Dropdowns (<button>) stay clean.
    ========================================================================== */
 .sidebar .nav-item>a.active {
-    background-color: #39854a !important;
-    color: #ffffff !important;
-    box-shadow: 0 4px 12px rgba(57, 133, 74, 0.35) !important;
+    @apply !bg-[#39854a] !text-white !shadow-[0_4px_12px_rgba(57,133,74,0.35)];
 }
 
 .sidebar .nav-item>a.active span,
-.sidebar .nav-item>a.active div span {
-    color: #ffffff !important;
-}
-
+.sidebar .nav-item>a.active div span,
 .sidebar .nav-item>a.active svg,
 .sidebar .nav-item>a.active div svg {
-    color: #ffffff !important;
+    @apply !text-white;
 }
 
 /* Dropdown Accordion Toggle Button (button.active) when open - NO green solid bg! */
 .sidebar .nav-item>button.active {
-    background-color: transparent !important;
-    color: #39854a !important;
-    box-shadow: none !important;
+    @apply !bg-transparent !text-[#39854a] !shadow-none;
 }
 
 .sidebar .nav-item>button.active:hover {
-    background-color: rgba(57, 133, 74, 0.08) !important;
+    @apply !bg-[#39854a]/[0.08];
 }
 
 .sidebar .nav-item>button.active span,
 .sidebar .nav-item>button.active div span {
-    color: #39854a !important;
-    font-weight: 600 !important;
+    @apply !text-[#39854a] !font-semibold;
 }
 
 .sidebar .nav-item>button.active svg,
 .sidebar .nav-item>button.active div svg {
-    color: #39854a !important;
+    @apply !text-[#39854a];
 }
 
 .sidebar ul.sub-menu li a.active,
 .sidebar ul.sub-menu li button.active {
-    color: #39854a !important;
-    font-weight: 700 !important;
+    @apply !text-[#39854a] !font-bold;
 }
 
 .sidebar ul.sub-menu li a.active::before,
 .sidebar ul.sub-menu li button.active::before {
-    background-color: #39854a !important;
+    @apply !bg-[#39854a];
 }
 
 /* ==========================================================================
@@ -228,536 +192,1325 @@
    ========================================================================== */
 .sidebar .nav-item>a:hover:not(.active),
 .sidebar .nav-item>button:hover:not(.active) {
-    background-color: rgba(57, 133, 74, 0.08) !important;
-    color: #39854a !important;
+    @apply !bg-[#39854a]/[0.08] !text-[#39854a];
 }
 
 .sidebar .nav-item>a:hover:not(.active) span,
 .sidebar .nav-item>button:hover:not(.active) span,
 .sidebar .nav-item>a:hover:not(.active) div span,
-.sidebar .nav-item>button:hover:not(.active) div span {
-    color: #39854a !important;
-}
-
+.sidebar .nav-item>button:hover:not(.active) div span,
 .sidebar .nav-item>a:hover:not(.active) svg,
 .sidebar .nav-item>button:hover:not(.active) svg,
 .sidebar .nav-item>a:hover:not(.active) div svg,
 .sidebar .nav-item>button:hover:not(.active) div svg {
-    color: #39854a !important;
+    @apply !text-[#39854a];
 }
 
 .sidebar ul.sub-menu li a:hover,
 .sidebar ul.sub-menu li button:hover {
-    color: #39854a !important;
+    @apply !text-[#39854a];
 }
 
 .sidebar ul.sub-menu li a:hover::before,
 .sidebar ul.sub-menu li button:hover::before {
-    background-color: #39854a !important;
+    @apply !bg-[#39854a];
 }
 
 /* ==========================================================================
    Page Header, Action Buttons & Overview Panel Styling
    ========================================================================== */
+html,
+body,
+button,
+input,
+select,
+textarea {
+    @apply font-inter;
+}
+
+/* Override Mantine / DataTable system font stack */
+.mantine-datatable,
+[class*='mantine-'] {
+    @apply !font-inter;
+}
+
+body {
+    @apply text-primary;
+}
+
 .overview-panel {
-    border-radius: 1rem;
-    border: 1px solid rgba(229, 231, 235, 0.9);
-    background-color: #ffffff;
-    padding: 1.25rem;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    @apply rounded-md border border-[#e5e7eb]/90 bg-white p-5 sm:p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)];
 }
 
-@media (min-width: 640px) {
-    .overview-panel {
-        padding: 1.5rem;
-    }
+.overview-panel-2 {
+    @apply rounded-md border border-[#e5e7eb]/90 bg-white shadow-[0_2px_10px_rgba(0,0,0,0.03)];
 }
 
-.dark .overview-panel {
-    border-color: #1f2937;
-    background-color: #0e1726;
+.dark .overview-panel,
+.dark .overview-panel-2 {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.bg-body {
+    @apply bg-white;
 }
 
 .page-title {
-    font-size: 1rem;
-    /* line-height: 2rem; */
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    color: #111827;
-}
-
-@media (min-width: 640px) {
-    .page-title {
-        font-size: 1.5rem;
-        /* line-height: 2.25rem; */
-    }
+    @apply text-base sm:text-2xl font-bold tracking-tight text-primary;
 }
 
 .dark .page-title {
-    color: #ffffff;
+    @apply text-white;
 }
 
 .page-subtitle {
-    margin-top: 0.25rem;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-weight: 400;
-    color: #6b7280;
-}
-
-@media (min-width: 640px) {
-    .page-subtitle {
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-    }
+    @apply mt-1 text-xs leading-4 sm:text-sm sm:leading-5 font-normal text-secondary;
 }
 
 .dark .page-subtitle {
-    color: #9ca3af;
+    @apply text-muted;
 }
 
-.btn-action-outline {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    border-radius: 0.75rem;
-    border: 1px solid #e5e7eb;
-    background-color: #ffffff;
-    padding: 0.625rem 1rem;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-weight: 700 !important;
-    color: #1f2937;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease-in-out;
-    cursor: pointer;
+/* ==========================================================================
+   Shared text colors (use these everywhere — no Tailwind text-gray-*)
+   ========================================================================== */
+.text-green {
+    @apply text-[#246b45];
+}
+
+.text-primary {
+    @apply text-[#111827] dark:text-white; /* headings, strong values */
+}
+
+.text-secondary {
+    @apply text-[#4b5563] dark:text-[#26332c]; /* body, labels, soft emphasis */
+}
+
+.text-muted {
+    @apply text-[#9ca3af] dark:text-[#6b7280]; /* hints, placeholders, decorative icons */
+}
+
+/* ==========================================================================
+   Shared Body Typography (single place to control body / sub-body font sizes)
+   ========================================================================== */
+.body-text {
+    @apply text-[14px] leading-5;
+    font-weight: 500
+}
+
+.body-sub-text {
+    @apply text-[13px] leading-4;
+    font-weight: 500
+}
+
+/* Section headings (Contacts Overview, Daily Operations, Team Performance, …) */
+.section-title {
+    @apply text-[15px] leading-5 font-semibold text-primary;
+}
+
+.section-title-2 {
+    @apply text-[15px] leading-5 font-semibold text-primary;
+}
+
+.section-sub-title {
+    @apply text-secondary body-sub-text font-normal pt-1;
+}
+
+.dark .section-title {
+    @apply text-white;
+}
+
+/* Form field labels (above inputs / dropdowns) */
+.field-label {
+    @apply block mb-2 body-text font-medium text-secondary;
+}
+
+.dark .field-label {
+    @apply text-[#26332c];
+}
+
+/* Detail drawer contact name */
+.detail-contact-name {
+    @apply text-[1.375rem] leading-7 font-bold tracking-[-0.02em] text-primary;
+}
+
+.dark .detail-contact-name {
+    @apply text-white;
+}
+
+/* Detail drawer meta lines */
+.detail-meta {
+    @apply mt-1 body-sub-text font-normal text-secondary;
+}
+
+.detail-meta + .detail-meta {
+    @apply mt-0.5;
+}
+
+.dark .detail-meta {
+    @apply text-muted;
+}
+
+.detail-meta-sep {
+    @apply mx-1.5 text-primary;
+}
+
+.detail-meta-accent {
+    @apply font-bold text-green;
+}
+
+.detail-meta-strong {
+    @apply font-bold text-primary;
+}
+
+.dark .detail-meta-strong {
+    @apply text-white;
+}
+
+/* Timeline / tab banner line */
+.detail-banner-text {
+    @apply m-0 body-text font-normal text-secondary;
+}
+
+.dark .detail-banner-text {
+    @apply text-[#26332c];
+}
+
+.detail-banner-record {
+    @apply body-text font-bold text-green;
+}
+
+/* Detail card section headings */
+.detail-section-title {
+    @apply text-base leading-6 font-bold text-primary;
+}
+
+.dark .detail-section-title {
+    @apply text-white;
+}
+
+.detail-section-helper {
+    @apply mt-0.5 body-sub-text font-normal text-secondary;
+}
+
+.dark .detail-section-helper {
+    @apply text-muted;
+}
+
+/* Detail view field label + value */
+.detail-field-label {
+    @apply body-sub-text font-normal text-secondary;
+}
+
+.dark .detail-field-label {
+    @apply text-muted;
+}
+
+.detail-field-value {
+    @apply mt-1 text-sm leading-[1.375rem] font-semibold text-primary;
+}
+
+.dark .detail-field-value {
+    @apply text-white;
+}
+
+.detail-field-value--flush {
+    @apply mt-0;
+}
+
+.detail-field-value--accent {
+    @apply text-green;
+}
+
+.detail-field-value--warning {
+    @apply text-[#92400e];
+}
+
+/* Counsellor referral panel (Call & Update → Refer to Counsellor) */
+.referral-panel {
+    @apply border border-[#ead9c8] rounded-md bg-[#fff8f0] p-4;
+}
+
+.referral-panel-title {
+    @apply body-text font-semibold text-[#a67246];
+}
+
+.referral-panel .field-label {
+    @apply text-[#5f634f];
+}
+
+/* Soft muted strip / card bg (Assigned Owner row, detail footers) */
+.detail-strip {
+    @apply bg-[#f7f9f7];
+}
+
+.dark .detail-strip {
+    @apply bg-[#121e32];
+}
+
+/* Green text action (+ Update Stage) */
+.detail-action-link {
+    @apply inline-flex items-center gap-1 body-sub-text font-semibold text-green bg-transparent border-0 p-0 cursor-pointer;
+}
+
+.detail-action-link:hover {
+    @apply text-[#1a532e];
+}
+
+.detail-action-link svg {
+    @apply w-3.5 h-3.5;
+}
+
+/* Timeline stage title */
+.detail-timeline-stage {
+    @apply body-text font-bold text-green;
+}
+
+.dark .detail-timeline-stage {
+    @apply text-[#4ade80];
+}
+
+/* Timeline activity title */
+.detail-timeline-title {
+    @apply body-text font-semibold text-primary;
+}
+
+.dark .detail-timeline-title {
+    @apply text-white;
+}
+
+.detail-timeline-body {
+    @apply mt-0.5 body-text font-normal text-primary;
+}
+
+.dark .detail-timeline-body {
+    @apply text-[#26332c];
+}
+
+/* Shared action buttons — brand green #246B45, Inter, fixed 14px */
+.btn-action-outline,
+.btn-action-solid {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 font-inter !text-sm !leading-5 !font-medium shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] transition-all duration-200 ease-in-out cursor-pointer w-fit;
 }
 
 .btn-action-outline span,
-.btn-action-outline * {
-    font-weight: 700 !important;
+.btn-action-outline *,
+.btn-action-solid span,
+.btn-action-solid * {
+    font-family: inherit;
+    font-size: inherit !important;
+    line-height: inherit;
+    @apply !font-medium whitespace-nowrap;
 }
 
-@media (min-width: 640px) {
-    .btn-action-outline {
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-    }
+.btn-action-outline svg,
+.btn-action-solid svg {
+    @apply !w-4 !h-4 shrink-0;
+}
+
+.btn-action-outline {
+    @apply border border-[#e5e7eb] bg-white text-primary;
+}
+
+.btn-action-outline svg {
+    @apply !text-[#246b45] stroke-[#246B45];
 }
 
 .btn-action-outline:hover {
-    background-color: #f9fafb;
+    @apply bg-[#f9fafb];
 }
 
 .dark .btn-action-outline {
-    border-color: #374151;
-    background-color: #1f2937;
-    color: #e5e7eb;
+    @apply border-[#26332c] bg-[#1f2937] text-[#e5e7eb];
 }
 
 .dark .btn-action-outline:hover {
-    background-color: rgba(55, 65, 81, 0.6);
+    @apply bg-[#374151]/60;
 }
 
 .btn-action-solid {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    border-radius: 0.75rem;
-    background-color: #39854a;
-    padding: 0.625rem 1rem;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-weight: 700 !important;
-    color: #ffffff;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease-in-out;
-    cursor: pointer;
+    @apply bg-[#246B45] text-white;
 }
 
-.btn-action-solid span,
-.btn-action-solid * {
-    font-weight: 700 !important;
-}
-
-@media (min-width: 640px) {
-    .btn-action-solid {
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-    }
+.btn-action-solid svg {
+    @apply !text-white stroke-white;
 }
 
 .btn-action-solid:hover {
-    background-color: #2f6f3e;
+    @apply bg-[#1d5637] border-[#1d5637];
+}
+
+.btn-action-solid:disabled {
+    @apply bg-[#93b5a2] border-[#93b5a2] text-white cursor-not-allowed shadow-none;
+}
+
+.dark .btn-action-solid:disabled {
+    @apply bg-[#2c4a39] border-[#2c4a39] text-muted;
+}
+
+/* Compact outline — table row actions (View Details, secondary CTAs) */
+.btn-sm-outline {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#e5e7eb] bg-white px-2.5 py-2 font-inter body-sub-text font-semibold text-primary transition-colors duration-150 ease-in-out cursor-pointer !w-fit;
+}
+
+.btn-sm-outline svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
+.btn-sm-outline:hover {
+    @apply bg-[#f9fafb];
+}
+
+.dark .btn-sm-outline {
+    @apply border-[#26332c] bg-[#1f2937] text-[#e5e7eb];
+}
+
+.dark .btn-sm-outline:hover {
+    @apply bg-[#374151]/60;
+}
+
+/* Soft green compact — Call & Update style */
+.btn-sm-green {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-1.5 font-inter body-sub-text font-semibold text-green transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-sm-green:hover {
+    @apply bg-[#dff0e5];
+}
+
+.btn-sm-green svg {
+    @apply w-3.5 h-3.5 shrink-0 text-current;
+}
+
+/* Compact solid green button (Approve Sibling, inline primary actions) */
+.btn-sm-solid {
+    @apply flex items-center gap-1.5 rounded-md border border-[#246b45] bg-[#246b45] px-3 py-2 font-inter body-sub-text font-semibold text-white transition-colors duration-150 ease-in-out cursor-pointer !w-fit;
+}
+
+.btn-sm-solid:hover:not(:disabled) {
+    @apply bg-[#1d5637] border-[#1d5637];
+}
+
+.btn-sm-solid:disabled {
+    @apply opacity-60 cursor-not-allowed;
+}
+
+.btn-sm-solid span,
+.btn-sm-outline span{
+    @apply whitespace-nowrap
+}
+
+.btn-sm-solid svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
+/* Compact danger outline button (Skip Duplicate, inline remove actions) */
+.btn-sm-danger-outline {
+    @apply flex items-center  gap-1.5 rounded-md border border-[#fecaca] bg-white px-3 py-1.5 font-inter body-sub-text font-semibold text-[#b91c1c] transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-sm-danger-outline:hover:not(:disabled) {
+    @apply bg-[#fef2f2] border-[#fca5a5];
+}
+
+.dark .btn-sm-danger-outline {
+    @apply bg-[#121e32] border-[#7f1d1d] text-[#f87171];
+}
+
+.dark .btn-sm-danger-outline:hover:not(:disabled) {
+    @apply bg-[#7f1d1d]/25;
+}
+
+/* Solid green compact — table row primary CTA (Call & Update) */
+/* .btn-sm-solid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 2rem;
+    border-radius: 0.375rem;
+    border: 1px solid #246B45;
+    background-color: #246B45;
+    padding: 0 0.75rem;
+    font-family: "Inter", sans-serif;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-sm-solid:hover {
+    background-color: #1d5637;
+    border-color: #1d5637;
+}
+
+.btn-sm-solid svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: #ffffff !important;
+    stroke: #ffffff;
+} */
+
+/* Bordered square icon button (⋯ more menu) */
+.btn-icon {
+    @apply inline-flex items-center justify-center h-8 w-8 rounded-md border border-[#e5e7eb] bg-white text-secondary transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-icon:hover {
+    @apply bg-[#f9fafb];
+}
+
+.dark .btn-icon {
+    @apply border-[#26332c] bg-[#1f2937] text-[#26332c];
+}
+
+.dark .btn-icon:hover {
+    @apply bg-[#374151]/60;
+}
+
+/* Ghost icon — clear / dismiss (no border) */
+.btn-icon-ghost {
+    @apply inline-flex items-center justify-center h-6 w-6 p-1.5 border-0 rounded-lg bg-transparent text-muted transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-icon-ghost:hover {
+    @apply bg-[#f3f4f6] text-secondary;
+}
+
+.dark .btn-icon-ghost:hover {
+    @apply bg-[#1f2937] text-[#26332c];
+}
+
+/* Round close with soft fill (modal corner X) */
+.btn-icon-round {
+    @apply inline-flex items-center justify-center h-9 w-9 border-0 rounded-full bg-[#f3f4f6] text-secondary shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-icon-round:hover {
+    @apply bg-[#e5e7eb] text-primary;
+}
+
+.dark .btn-icon-round {
+    @apply bg-[#1f2937] text-[#26332c];
+}
+
+.dark .btn-icon-round:hover {
+    @apply bg-[#26332c] text-white;
+}
+
+/* Dropdown / overflow menu row */
+.btn-menu-item {
+    @apply flex w-full items-center gap-2 border-0 bg-transparent px-3 py-2 text-left body-text font-normal text-primary cursor-pointer transition-colors duration-150 ease-in-out;
+}
+
+.btn-menu-item:hover {
+    @apply bg-[#f9fafb];
+}
+
+.btn-menu-item svg {
+    @apply w-3.5 h-3.5 shrink-0 text-secondary;
+}
+
+.dark .btn-menu-item {
+    @apply text-[#e5e7eb];
+}
+
+.dark .btn-menu-item:hover {
+    @apply bg-[#374151]/50;
+}
+
+.dark .btn-menu-item svg {
+    @apply text-muted;
+}
+
+/* Selectable choice chip (call outcome / priority) */
+.btn-choice {
+    @apply inline-flex items-center justify-center rounded-xl border border-[#e5e7eb] bg-white px-3 py-2 body-sub-text font-semibold text-primary text-center transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-choice:hover {
+    @apply bg-[#f9fafb];
+}
+
+.btn-choice.is-selected {
+    @apply border-[#39854a] bg-[#39854a] text-white font-bold shadow-[0_1px_2px_0_rgba(0,0,0,0.05)];
+}
+
+.btn-choice.is-selected-dark {
+    @apply border-[#111827] bg-[#111827] text-white font-bold;
+}
+
+.dark .btn-choice {
+    @apply border-[#26332c] bg-[#1f2937] text-[#e5e7eb];
+}
+
+.dark .btn-choice:hover {
+    @apply bg-[#26332c];
+}
+
+.dark .btn-choice.is-selected-dark {
+    @apply border-white bg-white text-white;
+}
+
+/* Date picker trigger */
+.btn-date {
+    @apply inline-flex items-center gap-2 border-0 bg-transparent p-0 font-inter text-sm leading-5 font-medium text-primary cursor-pointer;
+}
+
+.btn-date svg {
+    @apply w-4 h-4 text-primary;
+}
+
+.dark .btn-date {
+    @apply text-white;
+}
+
+.dark .btn-date svg {
+    @apply text-[#26332c];
+}
+
+/* Underline tab button (modal sections) */
+.btn-tab {
+    @apply relative flex items-center gap-2 border-0 bg-transparent pt-2 pb-3 body-sub-text sm:text-sm sm:leading-5 font-bold text-secondary transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-tab:hover {
+    @apply text-primary;
+}
+
+.btn-tab.is-active {
+    @apply text-[#39854a];
+}
+
+.btn-tab.is-active::after {
+    content: '';
+    @apply absolute right-0 bottom-0 left-0 h-0.5 bg-[#39854a];
+}
+
+.dark .btn-tab {
+    @apply text-muted;
+}
+
+.dark .btn-tab:hover {
+    @apply text-[#e5e7eb];
+}
+
+.dark .btn-tab.is-active {
+    @apply text-[#39854a];
+}
+
+/* Contacts page — view mode toggle (Table / Pipeline Kanban) */
+.contacts-view-toggle {
+    @apply inline-flex items-center gap-1 p-1 rounded-[10px] border-0 bg-[#F1F5F3];
+}
+
+.contacts-view-toggle__btn {
+    @apply inline-flex items-center gap-2 border-0 rounded-lg bg-transparent px-3.5 py-2 font-inter body-text font-semibold text-secondary transition-all duration-150 ease-in-out cursor-pointer;
+}
+
+.contacts-view-toggle__btn svg {
+    @apply w-4 h-4 shrink-0 text-green;
+}
+
+.contacts-view-toggle__btn.is-active {
+    @apply bg-white text-primary shadow-[0_1px_2px_rgba(16,24,40,0.06),0_1px_3px_rgba(16,24,40,0.1)];
+}
+
+.contacts-view-toggle__btn:not(.is-active):hover {
+    @apply text-secondary;
+}
+
+.dark .contacts-view-toggle {
+    @apply bg-[#1f2937];
+}
+
+.dark .contacts-view-toggle__btn {
+    @apply text-muted;
+}
+
+.dark .contacts-view-toggle__btn.is-active {
+    @apply bg-[#111827] text-white shadow-[0_1px_2px_rgba(0,0,0,0.35)];
+}
+
+.dark .contacts-view-toggle__btn:not(.is-active):hover {
+    @apply text-[#e5e7eb];
+}
+
+/* Contacts category tabs (All Contacts / New / …) */
+.contacts-category-tabs {
+    @apply inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-[#f1f5f3] p-1;
+}
+
+.contacts-category-tabs span{
+    @apply font-semibold
+}
+
+.contacts-category-tab {
+    @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 body-text font-semibold text-secondary transition-all duration-150 ease-in-out cursor-pointer;
+}
+
+.contacts-category-tab.is-active {
+    @apply bg-white font-bold text-primary shadow-[0_1px_2px_0_rgba(0,0,0,0.05)];
+}
+
+.contacts-category-tab__count {
+    @apply font-bold;
+}
+
+.dark .contacts-category-tabs {
+    @apply bg-[#1f2937];
+}
+
+.dark .contacts-category-tab {
+    @apply text-muted;
+}
+
+.dark .contacts-category-tab.is-active {
+    @apply bg-[#0e1726] text-white;
+}
+
+/* Contacts filters panel (search + selects + period + chips) */
+.contacts-filters {
+    @apply rounded-lg border border-[#e5e7eb] bg-white p-4 flex flex-col gap-3;
+}
+
+.dark .contacts-filters {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.contacts-filters__row {
+    @apply grid grid-cols-1 sm:grid-cols-2 gap-3 items-center;
+}
+
+@media (min-width: 1024px) {
+    .contacts-filters__row--5 {
+        @apply grid-cols-5;
+    }
+
+    .contacts-filters__row--4 {
+        @apply grid-cols-4;
+    }
+
+    .contacts-filters__row--3 {
+        @apply grid-cols-3;
+    }
+}
+
+/* Period pills inside contacts filters */
+.contacts-period {
+    @apply inline-flex max-w-full flex-wrap items-center gap-0.5 self-center rounded-md bg-[#f1f5f3] p-[0.4rem] h-[2.25rem];
+}
+
+.contacts-period__btn {
+    @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 body-text font-medium text-secondary cursor-pointer transition-all duration-150 ease-in-out;
+    display: inline-flex;
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem;
+    align-self: center;
+    height: 2.25rem; /* 36px — match custom range */
+    border-radius: 0.375rem;
+    background-color: #f1f5f3;
+    padding: 0.2rem;
+    box-sizing: border-box;
+}
+
+.contacts-period__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 100%;
+    border-radius: 0.25rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1;
+    font-weight: 500;
+    @apply text-secondary;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.contacts-period__btn.is-active {
+    @apply bg-white text-primary font-semibold shadow-[0_1px_2px_0_rgba(0,0,0,0.05)];
+}
+
+.contacts-period__btn svg {
+    @apply w-3.5 h-3.5 text-green;
+}
+
+/* Custom date range next to period pills */
+.contacts-custom-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 2.25rem; /* same as .contacts-period */
+    box-sizing: border-box;
+    border-radius: 0.5rem;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    padding: 0 0.875rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.contacts-custom-range .react-datepicker-wrapper {
+    width: auto !important;
+    display: inline-flex !important;
+    align-items: center;
+    height: 100%;
+}
+
+.contacts-custom-range .react-datepicker__input-container {
+    display: flex !important;
+    align-items: center;
+    height: 100%;
+}
+
+.contacts-custom-range .btn-date {
+    height: 100%;
+    font-size: 0.8125rem;
+    line-height: 1;
+}
+
+.contacts-custom-range__sep {
+    font-family: "Inter", sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    @apply text-muted;
+}
+
+.dark .contacts-period {
+    @apply bg-[#1f2937];
+}
+
+.dark .contacts-period__btn {
+    @apply text-muted;
+}
+
+.dark .contacts-period__btn.is-active {
+    @apply bg-[#0e1726] text-white;
+}
+
+.contacts-filters__active {
+    @apply flex flex-wrap items-center gap-2 border-t border-[#f3f4f6] pt-3 body-sub-text;
+}
+
+.contacts-filters__active-label {
+    @apply font-medium text-secondary;
+}
+
+.contacts-filters__clear {
+    @apply body-sub-text font-semibold text-green cursor-pointer hover:underline;
+}
+
+/* Active filter chip */
+.filter-chip {
+    @apply inline-flex items-center gap-1.5 rounded-md bg-[#eaf5ed] px-2.5 py-1 body-sub-text font-medium text-green;
+}
+
+.filter-chip button {
+    @apply inline-flex text-green;
+}
+
+.filter-chip button:hover {
+    @apply text-[#b91c1c];
+}
+
+/* Lead source outline badge */
+.lead-source-badge {
+    @apply inline-flex items-center rounded-md border border-[#e5e7eb] bg-white px-2 py-0.5 body-sub-text leading-[1.125rem] font-semibold text-primary;
+}
+
+.dark .lead-source-badge {
+    @apply border-[#26332c] bg-[#111827] text-[#e5e7eb];
+}
+
+/* Record number accent */
+.record-number {
+    @apply body-text font-semibold text-green;
+}
+
+/* WhatsApp actions popover */
+.wa-actions-menu {
+    @apply absolute right-0 top-[calc(100%+0.5rem)] z-40 w-[20.5rem] overflow-hidden rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)];
+}
+
+.wa-actions-menu__hint {
+    @apply px-4 py-3.5 body-sub-text leading-[1.125rem] font-normal text-secondary border-b border-[#f3f4f6];
+}
+
+.wa-actions-menu__item {
+    @apply flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left body-text font-semibold text-primary border-b border-[#f3f4f6] cursor-pointer transition-colors duration-150 ease-in-out;
+}
+
+.wa-actions-menu__item:hover {
+    @apply bg-[#f9fafb];
+}
+
+.wa-actions-menu__count {
+    @apply font-bold text-green;
+}
+
+.wa-actions-menu__count--muted {
+    @apply text-muted;
+}
+
+.wa-actions-menu__link {
+    @apply flex w-full items-center gap-1.5 px-4 py-3.5 body-text font-semibold text-green cursor-pointer;
+}
+
+.wa-actions-menu__link:hover {
+    @apply bg-[#f7faf8];
+}
+
+.dark .wa-actions-menu {
+    @apply border-[#26332c] bg-[#0e1726];
+}
+
+.dark .wa-actions-menu__hint {
+    @apply text-muted border-b-[#1f2937];
+}
+
+.dark .wa-actions-menu__item {
+    @apply text-[#f9fafb] border-b-[#1f2937];
+}
+
+.dark .wa-actions-menu__item:hover {
+    @apply bg-[#111827];
+}
+
+/* Modal footer buttons — medium height */
+.btn-modal-outline,
+.btn-modal-solid {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 font-inter body-text !font-semibold transition-all duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-modal-outline svg,
+.btn-modal-solid svg {
+    @apply !w-[0.9375rem] !h-[0.9375rem] shrink-0;
+}
+
+.btn-modal-outline {
+    @apply border border-[#e5e7eb] bg-white text-primary;
+}
+
+.btn-modal-outline:hover {
+    @apply bg-[#f9fafb];
+}
+
+.dark .btn-modal-outline {
+    @apply border-[#26332c] bg-[#121e32] text-[#e5e7eb];
+}
+
+.btn-modal-solid {
+    @apply border border-[#246B45] bg-[#246B45] text-white;
+}
+
+.btn-modal-solid:hover {
+    @apply bg-[#1d5637] border-[#1d5637];
+}
+
+.btn-modal-solid:disabled {
+    @apply opacity-60 cursor-not-allowed;
+}
+
+/* Soft mint green button — WhatsApp Chat style */
+.btn-soft-green {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 font-inter body-text !font-semibold border border-[#bacfc4] bg-[#f3f6f5] text-green transition-all duration-150 ease-in-out cursor-pointer;
+}
+
+.btn-soft-green:hover {
+    @apply bg-[#e8efeb] border-[#a8c0b4];
+}
+
+.btn-soft-green svg {
+    @apply !w-[0.9375rem] !h-[0.9375rem] shrink-0 !text-[#246b45] stroke-[#246b45];
+}
+
+/* Soft mint surface used for edit panels */
+.bg-soft-green {
+    @apply bg-[#f3f6f5];
+}
+
+.dark .bg-soft-green {
+    @apply bg-[#14281c];
+}
+
+/* Soft status badge — Interested */
+.badge-soft-green {
+    @apply inline-flex items-center rounded-md border border-[#c2d6cd] bg-[#e8f3ee] px-2.5 py-0.5 body-sub-text font-semibold text-green;
 }
 
 /* ==========================================================================
    Stat Card Component Styling
    ========================================================================== */
+.stat-grid {
+    @apply grid grid-cols-2 md:grid-cols-4 gap-3;
+}
+
+.stat-grid--5 {
+    @apply grid-cols-2 sm:grid-cols-3 lg:grid-cols-5;
+}
+
 .stat-card {
-    border-radius: 1rem;
-    border: 1px solid rgba(229, 231, 235, 0.8);
-    background-color: #ffffff;
-    padding: 1rem;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03);
-    transition: all 0.2s ease-in-out;
+    @apply rounded-md border border-[#e5e7eb]/80 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] transition-all duration-200 ease-in-out;
 }
 
 .stat-card:hover {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    @apply shadow-[0_4px_6px_-1px_rgba(0,0,0,0.07),0_2px_4px_-1px_rgba(0,0,0,0.04)];
 }
 
 .stat-card.active,
 .stat-card-active {
-    border-color: #39854a !important;
-    background-color: #f7faf8 !important;
-    box-shadow: 0 0 0 2px rgba(57, 133, 74, 0.25), 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+    @apply !border-[#39854a] !bg-[#f7faf8] !shadow-[0_0_0_2px_rgba(57,133,74,0.25),0_4px_6px_-1px_rgba(0,0,0,0.05)];
+}
+
+.stat-card.is-soft-green {
+    @apply bg-[#f0fdf4] border-[#bbf7d0];
+}
+
+.stat-card.is-soft-amber {
+    @apply bg-[#fff7ed] border-[#fed7aa];
+}
+
+.stat-card.is-muted {
+    @apply bg-[#f9fafb];
 }
 
 .dark .stat-card {
-    border-color: #1f2937;
-    background-color: #121e32;
+    @apply border-[#1f2937] bg-[#121e32];
+}
+
+.dark .stat-card.is-soft-green {
+    @apply bg-[#14532d]/25 border-[#166534];
+}
+
+.dark .stat-card.is-soft-amber {
+    @apply bg-[#7c2d12]/25 border-[#9a3412];
+}
+
+.dark .stat-card.is-muted {
+    @apply bg-[#0e1726];
 }
 
 .dark .stat-card.active,
 .dark .stat-card-active {
-    border-color: #39854a !important;
-    background-color: #14281c !important;
-    box-shadow: 0 0 0 2px rgba(57, 133, 74, 0.35) !important;
+    @apply !border-[#39854a] !bg-[#14281c] !shadow-[0_0_0_2px_rgba(57,133,74,0.35)];
 }
 
 .stat-card-title {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    font-weight: 600;
-    color: #374151;
+    @apply block text-sm leading-5 font-semibold text-secondary;
+}
+
+.stat-card-title.is-muted {
+    @apply body-sub-text text-secondary;
+}
+
+.stat-card-title.is-success {
+    @apply body-sub-text text-green;
+}
+
+.stat-card-title.is-warning {
+    @apply body-sub-text text-[#b45309];
 }
 
 .dark .stat-card-title {
-    color: #d1d5db;
+    @apply text-[#e5e7eb];
+}
+
+.dark .stat-card-title.is-muted {
+    @apply text-muted;
+}
+
+.dark .stat-card-title.is-success {
+    @apply text-[#4ade80];
+}
+
+.dark .stat-card-title.is-warning {
+    @apply text-[#fbbf24];
 }
 
 .stat-card-value {
-    /* margin-top: 0.875rem; */
-    font-size: 1.875rem;
-    line-height: 2.25rem;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    color: #111827;
+    @apply text-[2rem] leading-9 sm:text-[2em] sm:leading-10 font-bold tracking-tight text-primary;
 }
 
-@media (min-width: 640px) {
-    .stat-card-value {
-        font-size: 2rem;
-        line-height: 2.5rem;
-    }
+.stat-card-value.is-compact {
+    @apply mt-1.5 text-2xl leading-[1.2] font-extrabold;
+}
+
+.stat-card-value.is-text {
+    @apply mt-1.5 text-lg leading-[1.3] font-bold;
+}
+
+.stat-card-value.is-success {
+    @apply text-[#16a34a];
+}
+
+.stat-card-value.is-danger {
+    @apply text-[#dc2626];
+}
+
+.stat-card-value.is-warning {
+    @apply text-[#c2410c];
 }
 
 .dark .stat-card-value {
-    color: #ffffff;
+    @apply text-white;
+}
+
+.dark .stat-card-value.is-success {
+    @apply text-[#4ade80];
+}
+
+.dark .stat-card-value.is-danger {
+    @apply text-[#f87171];
+}
+
+.dark .stat-card-value.is-warning {
+    @apply text-[#fb923c];
 }
 
 .stat-card-subtitle {
-    margin-top: 0.375rem;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-weight: 400;
-    color: #6b7280;
+    @apply mt-1.5 body-sub-text font-normal text-secondary;
 }
 
 .dark .stat-card-subtitle {
-    color: #9ca3af;
+    @apply text-muted;
 }
 
 /* ==========================================================================
    Action Items Section & Soft Badges Styling
    ========================================================================== */
 .section-header-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1rem;
-    line-height: 1.5rem;
-    font-weight: 700;
-    color: #111827;
-}
-
-@media (min-width: 640px) {
-    .section-header-title {
-        font-size: 1.125rem;
-        line-height: 1.75rem;
-    }
+    @apply flex items-center gap-2 text-base leading-6 sm:text-lg sm:leading-7 font-bold text-primary;
 }
 
 .dark .section-header-title {
-    color: #ffffff;
+    @apply text-white;
 }
 
 .section-header-badge {
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-weight: 600;
-    color: #6b7280;
+    @apply body-sub-text font-semibold text-secondary;
 }
 
 .dark .section-header-badge {
-    color: #9ca3af;
+    @apply text-muted;
 }
 
 .action-item-card {
-    border-radius: 1rem;
-    border: 1px solid rgba(229, 231, 235, 0.85);
-    background-color: #ffffff;
-    padding: 1.125rem 1.25rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    @apply rounded-2xl border border-[#e5e7eb]/85 bg-white px-5 py-[1.125rem] flex flex-col justify-between transition-all duration-200 ease-in-out shadow-[0_1px_2px_rgba(0,0,0,0.02)];
 }
 
 .action-item-card:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    border-color: rgba(57, 133, 74, 0.35);
+    @apply shadow-[0_4px_12px_rgba(0,0,0,0.05)] border-[#39854a]/35;
 }
 
 .dark .action-item-card {
-    border-color: #1f2937;
-    background-color: #121e32;
+    @apply border-[#1f2937] bg-[#121e32];
 }
 
 .action-item-title {
-    font-size: 0.9375rem;
-    line-height: 1.375rem;
-    font-weight: 700;
-    color: #111827;
+    @apply text-[0.9375rem] leading-[1.375rem] font-bold text-primary;
 }
 
 .dark .action-item-title {
-    color: #ffffff;
+    @apply text-white;
 }
 
 .action-item-desc {
-    font-size: 0.75rem;
-    line-height: 1.2rem;
-    font-weight: 400;
-    color: #6b7280;
-    margin-top: 0.5rem;
+    @apply body-sub-text font-normal text-secondary mt-2;
 }
 
 @media (min-width: 640px) {
     .action-item-desc {
-        font-size: 0.8125rem;
-        line-height: 1.25rem;
+        @apply body-text;
     }
 }
 
 .dark .action-item-desc {
-    color: #9ca3af;
+    @apply text-muted;
 }
 
 .action-item-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    font-size: 0.8125rem;
-    line-height: 1.125rem;
-    font-weight: 700;
-    color: #39854a;
-    margin-top: 1rem;
-    padding-top: 0.5rem;
-    transition: color 0.15s ease-in-out;
-    cursor: pointer;
+    @apply inline-flex items-center justify-between w-full body-text font-bold text-[#39854a] mt-4 pt-2 transition-colors duration-150 ease-in-out cursor-pointer;
 }
 
 .action-item-link:hover {
-    color: #2f6f3e;
+    @apply text-[#2f6f3e];
 }
 
 .dark .action-item-link {
-    color: #4ade80;
+    @apply text-[#4ade80];
 }
 
 .dark .action-item-link:hover {
-    color: #86efac;
+    @apply text-[#86efac];
 }
 
 /* Soft Badges */
 .badge-soft-danger {
-    background-color: #fee2e2;
-    color: #dc2626;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.375rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.5rem;
-    line-height: 1rem;
+    @apply bg-[#fee2e2] text-[#dc2626] body-sub-text font-bold px-2 py-0.5 rounded-md inline-flex items-center justify-center min-w-[1.5rem];
 }
 
 .dark .badge-soft-danger {
-    background-color: rgba(239, 68, 68, 0.2);
-    color: #f87171;
+    @apply bg-[#ef4444]/20 text-[#f87171];
 }
 
 .badge-soft-warning {
-    background-color: #fef3c7;
-    color: #d97706;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.375rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.5rem;
-    line-height: 1rem;
+    @apply bg-[#fef3c7] text-[#d97706] body-sub-text font-bold px-2 py-0.5 rounded-md inline-flex items-center justify-center min-w-[1.5rem];
+}
+
+.badge-stage-warning {
+    @apply inline-flex items-center rounded-md border border-[#f0d4a8] bg-[#fff4e5] px-3 py-1.5 body-text font-semibold text-[#c2410c];
 }
 
 .dark .badge-soft-warning {
-    background-color: rgba(245, 158, 11, 0.2);
-    color: #fbbf24;
+    @apply bg-[#f59e0b]/20 text-[#fbbf24];
 }
 
 .badge-soft-success {
-    background-color: #dcfce7;
-    color: #16a34a;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.375rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.5rem;
-    line-height: 1rem;
+    @apply bg-[#dcfce7] text-[#16a34a] body-sub-text font-bold px-2 py-0.5 rounded-md inline-flex items-center justify-center min-w-[1.5rem];
 }
 
 .dark .badge-soft-success {
-    background-color: rgba(34, 197, 94, 0.2);
-    color: #4ade80;
+    @apply bg-[#22c55e]/20 text-[#4ade80];
 }
 
 /* ==========================================================================
    Team Activity & Recent Activity Components Styling
    ========================================================================== */
 .activity-card-item {
-    border-radius: 0.75rem;
-    border: 1px solid rgba(229, 231, 235, 0.85);
-    background-color: #ffffff;
-    padding: 0.75rem 0.875rem;
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    @apply rounded-xl border border-[#e5e7eb]/85 bg-white px-3.5 py-3 transition-all duration-200 ease-in-out shadow-[0_1px_2px_rgba(0,0,0,0.02)];
 }
 
 .activity-card-item:hover {
-    border-color: rgba(57, 133, 74, 0.3);
+    @apply border-[#39854a]/30;
 }
 
 .dark .activity-card-item {
-    border-color: #1f2937;
-    background-color: #121e32;
+    @apply border-[#1f2937] bg-[#121e32];
 }
 
 .avatar-circle-green {
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 9999px;
-    background-color: #eaf5ed;
-    color: #39854a;
-    font-size: 0.75rem;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    @apply w-7 h-7 rounded-full bg-[#eaf5ed] text-[#39854a] body-sub-text font-bold inline-flex items-center justify-center shrink-0;
 }
 
 .dark .avatar-circle-green {
-    background-color: rgba(57, 133, 74, 0.2);
-    color: #4ade80;
+    @apply bg-[#39854a]/20 text-[#4ade80];
 }
 
 /* ==========================================================================
    Custom Thin Scrollbar Styling
    ========================================================================== */
 .custom-scroll {
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(57, 133, 74, 0.3) transparent;
-}
-
-.custom-scroll::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
-}
-
-.custom-scroll::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.custom-scroll::-webkit-scrollbar-thumb {
-    background: rgba(57, 133, 74, 0.25);
-    border-radius: 9999px;
-}
-
-.custom-scroll::-webkit-scrollbar-thumb:hover {
-    background: #39854a;
-}
-
-.dark .custom-scroll {
-    scrollbar-color: rgba(74, 222, 128, 0.3) transparent;
-}
-
-.dark .custom-scroll::-webkit-scrollbar-thumb {
-    background: rgba(74, 222, 128, 0.25);
+    @apply overflow-y-auto;
 }
 
 /* ==========================================================================
    Pagination Component Common Styles
    ========================================================================== */
-.pagination-box {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 2rem;
-    width: 2rem;
-    min-width: 2rem;
-    border-radius: 0.5rem;
-    border: 1px solid #e5e7eb;
-    background-color: #ffffff;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #374151;
-    transition: all 0.15s ease-in-out;
+.pagination {
+    @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full;
 }
 
-.pagination-box:hover:not(:disabled) {
-    background-color: #f0fdf4;
-    color: #39854a;
-    border-color: rgba(57, 133, 74, 0.4);
+.pagination__left {
+    @apply flex flex-wrap items-center gap-3;
+}
+
+.pagination__info {
+    @apply m-0 whitespace-nowrap body-text font-normal text-secondary;
+}
+
+.pagination__count {
+    @apply font-bold text-primary;
+}
+
+.dark .pagination__count {
+    @apply text-white;
+}
+
+.pagination__rows {
+    @apply flex items-center gap-1.5;
+}
+
+.pagination__rows-label {
+    @apply shrink-0 body-text font-normal text-secondary;
+}
+
+.pagination__rows-select {
+    @apply w-[4.25rem];
+}
+
+.pagination__nav {
+    @apply flex items-center gap-1.5;
+}
+
+/* Prev / Next */
+.pagination__btn {
+    @apply inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border border-[#e5e7eb] bg-white body-sub-text font-medium text-secondary transition-colors duration-150 ease-in-out cursor-pointer;
+}
+
+.pagination__btn svg {
+    @apply w-3.5 h-3.5 shrink-0;
+}
+
+.pagination__btn:hover:not(:disabled) {
+    @apply bg-[#f9fafb];
+}
+
+.pagination__btn:disabled {
+    @apply cursor-not-allowed text-muted bg-white border-[#e5e7eb] opacity-100;
+}
+
+.dark .pagination__btn {
+    @apply border-[#374151] bg-[#121e32] text-[#e5e7eb];
+}
+
+.dark .pagination__btn:hover:not(:disabled) {
+    @apply bg-[#1f2937];
+}
+
+.dark .pagination__btn:disabled {
+    @apply text-muted border-[#374151] bg-[#121e32];
+}
+
+.pagination__ellipsis {
+    @apply inline-flex items-center justify-center h-8 min-w-[2rem] body-sub-text text-muted;
+}
+
+/* Page number boxes */
+.pagination-box {
+    @apply inline-flex items-center justify-center h-8 w-8 min-w-[2rem] p-0 rounded-lg border border-[#e5e7eb] bg-white body-sub-text font-semibold text-primary transition-all duration-150 ease-in-out cursor-pointer;
+}
+
+.pagination-box:hover:not(:disabled):not(.active) {
+    @apply bg-[#f9fafb] border-[#d1d5db];
 }
 
 .pagination-box.active {
-    background-color: #39854a !important;
-    border-color: #39854a !important;
-    color: #ffffff !important;
-    box-shadow: 0 1px 2px 0 rgba(57, 133, 74, 0.2);
+    @apply !bg-[#246b45] !border-[#246b45] !text-white shadow-none;
 }
 
 .dark .pagination-box {
-    border-color: #1f2937;
-    background-color: #121e32;
-    color: #d1d5db;
+    @apply border-[#374151] bg-[#121e32] text-[#e5e7eb];
+}
+
+.dark .pagination-box:hover:not(:disabled):not(.active) {
+    @apply bg-[#1f2937];
 }
 
 .dark .pagination-box.active {
-    background-color: #39854a !important;
-    border-color: #39854a !important;
-    color: #ffffff !important;
+    @apply !bg-[#246b45] !border-[#246b45] !text-white;
 }
 
 /* ==========================================================================
@@ -767,23 +1520,18 @@ input[type="checkbox"],
 input[type="radio"],
 .form-checkbox,
 .form-radio {
-    accent-color: #39854a !important;
-    cursor: pointer;
+    @apply !accent-[#39854a] cursor-pointer;
 }
 
 input[type="checkbox"]:checked,
 .form-checkbox:checked {
-    background-color: #39854a !important;
-    border-color: #39854a !important;
-    color: #ffffff !important;
+    @apply !bg-[#39854a] !border-[#39854a] !text-white;
     --tw-ring-color: #39854a !important;
 }
 
 input[type="radio"]:checked,
 .form-radio:checked {
-    background-color: #39854a !important;
-    border-color: #39854a !important;
-    color: #39854a !important;
+    @apply !bg-[#39854a] !border-[#39854a] !text-[#39854a];
     --tw-ring-color: #39854a !important;
 }
 
@@ -791,9 +1539,7 @@ input[type="checkbox"]:focus,
 input[type="radio"]:focus,
 .form-checkbox:focus,
 .form-radio:focus {
-    outline: none !important;
-    border-color: #39854a !important;
-    box-shadow: 0 0 0 2px rgba(57, 133, 74, 0.25) !important;
+    @apply !outline-none !border-[#39854a] !shadow-[0_0_0_2px_rgba(57,133,74,0.25)];
 }
 
 /* ==========================================================================
@@ -803,37 +1549,882 @@ table thead th,
 table thead tr th,
 .table-heading,
 .table-th {
-    font-size: 0.875rem !important; /* 14px text-sm */
-    font-weight: 700 !important;
-    line-height: 1.25rem;
-    color: #374151;
-    letter-spacing: 0.01em;
+    @apply !text-sm !font-semibold leading-5 text-primary tracking-[0.01em];
 }
 
 .dark table thead th,
 .dark table thead tr th,
 .dark .table-heading,
 .dark .table-th {
-    color: #e5e7eb !important;
+    @apply !text-[#e5e7eb];
 }
 
 /* ==========================================================================
-   Common Table Heading Styling (Readable, standard heading size: 14px / text-sm)
+   Shared DataTable (mantine-datatable) — contacts / list tables
    ========================================================================== */
-table thead th,
-table thead tr th,
-.table-heading,
-.table-th {
-    font-size: 0.875rem !important; /* 14px text-sm */
-    font-weight: 700 !important;
-    line-height: 1.25rem;
-    color: #374151;
-    letter-spacing: 0.01em;
+.contacts-data-table,
+.contacts-data-table .mantine-datatable,
+.contacts-data-table .mantine-ScrollArea-root,
+.contacts-data-table table {
+    @apply !bg-white;
 }
 
-.dark table thead th,
-.dark table thead tr th,
-.dark .table-heading,
-.dark .table-th {
-    color: #e5e7eb !important;
+.contacts-data-table table {
+    @apply w-full border-separate border-spacing-0;
+}
+
+/* Header */
+.contacts-data-table table thead tr,
+.contacts-data-table table thead tr th,
+.contacts-data-table .mantine-datatable-header,
+.contacts-data-table .mantine-datatable-header th {
+    @apply !bg-[#f7f9f7] !border-b !border-[#e5e7eb] !font-semibold leading-5 tracking-[0.01em] whitespace-nowrap text-primary text-sm;
+}
+
+.dark .contacts-data-table,
+.dark .contacts-data-table .mantine-datatable,
+.dark .contacts-data-table .mantine-ScrollArea-root,
+.dark .contacts-data-table table {
+    @apply !bg-[#0e1726];
+}
+
+.dark .contacts-data-table table thead tr,
+.dark .contacts-data-table table thead tr th,
+.dark .contacts-data-table .mantine-datatable-header,
+.dark .contacts-data-table .mantine-datatable-header th {
+    @apply !bg-[#121e32] !border-b-[#1f2937] !text-[#e5e7eb];
+}
+
+/* Body cells */
+.contacts-data-table table tbody tr td {
+    @apply !bg-white !border-b !border-[#f3f4f6] body-text text-primary align-middle;
+}
+
+.dark .contacts-data-table table tbody tr td {
+    @apply !bg-[#0e1726] !border-b-[#1f2937] text-[#e5e7eb];
+}
+
+/* Row hover */
+.contacts-data-table table tbody tr:hover td {
+    @apply !bg-[#f7f9f7];
+}
+
+.dark .contacts-data-table table tbody tr:hover td {
+    @apply !bg-[#121e32];
+}
+
+/* Hide built-in mantine pagination */
+.contacts-data-table .mantine-datatable-pagination,
+.contacts-data-table [class*='mantine-datatable-pagination'] {
+    @apply !hidden;
+}
+
+/* Footer strip under the table */
+.contacts-data-table-footer {
+    @apply border-t border-[#f3f4f6] bg-white px-4 py-3;
+}
+
+.dark .contacts-data-table-footer {
+    @apply border-t-[#1f2937] bg-[#0e1726];
+}
+
+/* Panel wrapper for DataTable + footer */
+.contacts-data-table-wrap {
+    @apply overflow-hidden rounded-md bg-white !p-0;
+}
+
+/* Allow row action menus to escape the table clip (legacy; prefer portal menus) */
+.contacts-data-table-wrap.is-menu-open {
+    overflow: visible;
+}
+
+.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-root,
+.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-viewport,
+.contacts-data-table-wrap.is-menu-open .mantine-datatable,
+.contacts-data-table-wrap.is-menu-open .mantine-datatable-scroll-area {
+    overflow: visible !important;
+}
+
+.dark .contacts-data-table-wrap {
+    @apply bg-[#0e1726];
+}
+
+/* ==========================================================================
+   Bulk Import wizard (contacts/bulk_import) — shared with all-contacts tokens
+   ========================================================================== */
+.bulk-import-page {
+    @apply min-h-screen p-4 sm:p-6 bg-[#f7faf8];
+}
+
+.dark .bulk-import-page {
+    @apply bg-[#060818];
+}
+
+/* Horizontal numbered stepper */
+.bulk-stepper {
+    @apply grid grid-cols-2 sm:grid-cols-4 gap-5 bg-white p-5;
+}
+
+.dark .bulk-stepper {
+    @apply bg-[#0e1726];
+}
+
+.bulk-stepper__item {
+    @apply flex items-center gap-2 px-0 pt-0 pb-3.5 border-0 border-b-[2px] border-b-[#e4e9e5] bg-transparent font-inter body-text font-semibold text-secondary cursor-pointer transition-colors duration-150 ease-in-out;
+}
+
+.bulk-stepper__item:disabled {
+    @apply cursor-default opacity-85;
+}
+
+.bulk-stepper__num {
+    @apply inline-flex items-center justify-center w-6 h-6 rounded bg-[#e5e7eb] body-sub-text font-bold text-secondary shrink-0;
+}
+
+.bulk-stepper__item.is-active {
+    @apply text-primary border-b-[#246b45];
+}
+
+.bulk-stepper__item.is-active .bulk-stepper__num {
+    @apply bg-[#246b45] text-white;
+}
+
+.bulk-stepper__item.is-done {
+    @apply text-secondary border-b-[#8fc0a4];
+}
+
+.bulk-stepper__item.is-done .bulk-stepper__num {
+    @apply bg-[#edf4f0] text-green;
+}
+
+.dark .bulk-stepper__item.is-active {
+    @apply text-white;
+}
+
+/* Upload drop panel */
+.bulk-upload-panel {
+    @apply flex flex-col items-center text-center gap-4 px-6 py-8 sm:px-8 sm:py-10;
+}
+
+.bulk-upload-panel__icon {
+    @apply flex items-center justify-center w-14 h-14 rounded-xl bg-[#eaf5ed] text-green;
+}
+
+.bulk-upload-panel__title {
+    @apply m-0 text-lg font-bold text-primary;
+}
+
+.dark .bulk-upload-panel__title {
+    @apply text-white;
+}
+
+.bulk-source-box {
+    @apply w-full max-w-[28rem] border border-[#e5e7eb] rounded-lg bg-[#fafafa] p-4 text-left;
+}
+
+.dark .bulk-source-box {
+    @apply border-[#374151] bg-[#121e32];
+}
+
+.bulk-source-box__head {
+    @apply flex items-center justify-between gap-3 mb-2;
+}
+
+.bulk-source-box__link {
+    @apply border-0 bg-transparent p-0 body-sub-text font-semibold text-green cursor-pointer;
+}
+
+.bulk-upload-actions {
+    @apply flex flex-wrap items-center justify-center gap-2.5;
+}
+
+.bulk-upload-actions__rows {
+    @apply w-[5.5rem];
+}
+
+/* Step toolbar above preview table */
+.bulk-step-toolbar {
+    @apply flex-col gap-3 lg:flex-row lg:items-center lg:justify-between;
+}
+
+.bulk-step-toolbar__meta {
+    @apply font-bold section-title text-primary;
+}
+
+.dark .bulk-step-toolbar__meta {
+    @apply text-white;
+}
+
+.bulk-step-toolbar__meta span {
+    @apply font-medium text-secondary;
+}
+
+.bulk-step-toolbar__actions {
+    @apply flex flex-wrap items-center gap-2 mt-2.5;
+}
+
+/* ==========================================================================
+   Reusable Review List, Status Pills, Option Cards & Summary Components
+   ========================================================================== */
+.review-list {
+    @apply flex flex-col;
+}
+
+.review-row {
+    @apply flex flex-col md:flex-row md:items-center md:justify-between gap-3 py-3.5 border-b border-[#f3f4f6];
+}
+
+.review-row:last-child {
+    @apply border-b-0 pb-0;
+}
+
+.dark .review-row {
+    @apply border-b-[#1f2937];
+}
+
+.review-row__main {
+    @apply min-w-0 flex-1;
+}
+
+.review-row__alert {
+    @apply flex items-start gap-1.5 mt-1.5 font-medium body-sub-text;
+}
+
+.review-row__alert.is-danger {
+    @apply text-[#dc2626];
+}
+
+.review-row__alert.is-warning {
+    @apply text-[#b45309];
+}
+
+.review-row__actions {
+    @apply flex flex-wrap items-center gap-2 shrink-0;
+}
+
+/* Reusable Status Pills */
+.status-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 font-semibold whitespace-nowrap body-sub-text;
+}
+
+.status-pill--success {
+    @apply bg-[#f0fdf4] border-[#bbf7d0] text-green;
+}
+
+.status-pill--danger {
+    @apply bg-[#fef2f2] border-[#fecaca] text-[#b91c1c];
+}
+
+.status-pill--warning {
+    @apply bg-[#fff7ed] border-[#fed7aa] text-[#c2410c];
+}
+
+.dark .status-pill--success {
+    @apply bg-[#14532d]/35 border-[#166534] text-[#4ade80];
+}
+
+.dark .status-pill--danger {
+    @apply bg-[#7f1d1d]/35 border-[#991b1b] text-[#f87171];
+}
+
+.dark .status-pill--warning {
+    @apply bg-[#7c2d12]/35 border-[#9a3412] text-[#fb923c];
+}
+
+/* Selectable Option Cards (Mode / Strategy Picker) */
+.option-card {
+    @apply flex flex-col justify-start border border-[#e5e7eb] rounded-lg bg-white px-4 py-3.5 text-left cursor-pointer transition-colors duration-150 ease-in-out;
+}
+
+.option-card:hover {
+    @apply border-[#d1d5db] bg-[#fafafa];
+}
+
+.option-card.is-selected {
+    @apply border-[#246b45] bg-[#f2f8f4];
+}
+
+.dark .option-card {
+    @apply border-[#374151] bg-[#0e1726];
+}
+
+.dark .option-card.is-selected {
+    @apply border-[#39854a] bg-[#246b45]/20;
+}
+
+.option-card__header {
+    @apply flex items-center justify-between gap-2;
+}
+
+.option-card__radio {
+    @apply inline-flex items-center justify-center w-4 h-4 rounded-full border-[1.5px] border-[#d1d5db] bg-white shrink-0;
+}
+
+.option-card.is-selected .option-card__radio {
+    @apply border-[5px] border-[#246b45];
+}
+
+.dark .option-card__radio {
+    @apply bg-[#121e32] border-[#4b5563];
+}
+
+.dark .option-card.is-selected .option-card__radio {
+    @apply border-[#39854a];
+}
+
+/* Muted Sub-panel & Selectable Check Tiles */
+.sub-panel {
+    @apply border border-[#e5e7eb] rounded-lg bg-[#fafafa] px-4 py-3.5;
+}
+
+.dark .sub-panel {
+    @apply border-[#1f2937] bg-[#121e32];
+}
+
+.sub-panel__head {
+    @apply flex flex-wrap items-center justify-between gap-2 mb-3;
+}
+
+.check-tile {
+    @apply flex items-center justify-between gap-2 border border-[#e5e7eb] rounded-md bg-white px-3 py-2 cursor-pointer transition-colors duration-150 ease-in-out;
+}
+
+.check-tile.is-selected {
+    @apply border-[#a7d7b8] bg-white;
+}
+
+.dark .check-tile {
+    @apply border-[#374151] bg-[#0e1726];
+}
+
+.dark .check-tile.is-selected {
+    @apply border-[#8fc0a4];
+}
+
+.check-tile__input {
+    @apply w-[3.75rem] border border-[#d1d5db] rounded-md px-2 py-1 text-right font-semibold body-text text-primary bg-white;
+}
+
+.dark .check-tile__input {
+    @apply border-[#374151] bg-[#121e32] text-white;
+}
+
+/* Key-Value Summary Table Box (Allocation Preview / Breakdown) */
+.summary-table-box {
+    @apply border border-[#e5e7eb] rounded-lg overflow-hidden bg-white;
+}
+
+.dark .summary-table-box {
+    @apply border-[#374151] bg-[#0e1726];
+}
+
+.summary-table-box__head {
+    @apply flex items-center justify-between px-3.5 py-2.5 bg-[#f9fafb] border-b border-[#e5e7eb] font-bold body-sub-text text-secondary;
+}
+
+.dark .summary-table-box__head {
+    @apply bg-[#121e32] border-b-[#374151] text-[#e5e7eb];
+}
+
+.summary-table-box__row {
+    @apply flex items-center justify-between gap-3 px-3.5 py-2.5 border-b border-[#f3f4f6] body-text text-primary;
+}
+
+.summary-table-box__row:last-child {
+    @apply border-b-0;
+}
+
+.summary-table-box__row.is-total {
+    @apply bg-[#fafafa] font-bold;
+}
+
+.dark .summary-table-box__row {
+    @apply border-b-[#1f2937] text-[#e5e7eb];
+}
+
+.dark .summary-table-box__row.is-total {
+    @apply bg-[#121e32] text-white;
+}
+
+/* Summary Success Header */
+.summary-hero {
+    @apply flex items-start gap-3 mb-5;
+}
+
+.summary-hero__icon {
+    @apply flex items-center justify-center w-10 h-10 rounded-lg bg-[#eaf5ed] text-green shrink-0;
+}
+
+.summary-hero__title {
+    @apply m-0 section-title font-extrabold text-primary;
+}
+
+.dark .summary-hero__title {
+    @apply text-white;
+}
+
+.preview-pending {
+    @apply italic body-text text-muted;
+}
+
+/* Assign contacts — bulk select + Assign Selected (same height) */
+.assign-bulk-select [class*="-control"] {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.assign-bulk-select [class*="-ValueContainer"],
+.assign-bulk-select [class*="-IndicatorsContainer"] {
+    height: 36px;
+    min-height: 36px;
+}
+
+.assign-bulk-assign-btn {
+    height: 36px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+    border-radius: 0.375rem !important;
+    font-size: 0.8125rem !important;
+}
+
+/* Common Modal & Drawer Scroll Lock / Full-Viewport Backdrop */
+html.modal-scroll-lock,
+body.modal-scroll-lock {
+    @apply !overflow-hidden overscroll-none;
+}
+
+.modal-drawer-backdrop {
+    @apply fixed inset-0 z-[70] !m-0 flex justify-end bg-black/40;
+}
+
+/* ==========================================================================
+   Reusable Split Inbox / Chat & Snapshot Workspace (WhatsApp / Messaging)
+   ========================================================================== */
+.crm-page {
+    @apply min-h-screen p-4 sm:p-6 bg-[#f7faf8];
+}
+
+.dark .crm-page {
+    @apply bg-[#060818];
+}
+
+.split-chat-shell {
+    @apply flex flex-col lg:flex-row rounded-lg border border-[#e5e7eb] bg-white overflow-hidden shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] min-h-[calc(100vh_-_13.5rem)] lg:h-[calc(100vh_-_12.5rem)];
+}
+
+.dark .split-chat-shell {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.split-chat-sidebar {
+    @apply w-full lg:w-[300px] xl:w-[320px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5e7eb] bg-white min-h-0;
+}
+
+.dark .split-chat-sidebar {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.split-chat-sidebar__filters {
+    @apply p-3 border-b border-[#e5e7eb] space-y-2.5;
+}
+
+.dark .split-chat-sidebar__filters {
+    @apply border-[#1f2937];
+}
+
+.split-chat-period-tabs {
+    @apply flex items-center gap-3 overflow-x-auto pt-1 border-b border-[#f3f4f6];
+}
+
+.dark .split-chat-period-tabs {
+    @apply border-[#1f2937];
+}
+
+.split-chat-period-tab {
+    @apply relative pb-2 border-0 bg-transparent whitespace-nowrap font-inter body-sub-text font-medium text-secondary cursor-pointer transition-colors duration-150;
+}
+
+.split-chat-period-tab:hover {
+    @apply text-primary;
+}
+
+.split-chat-period-tab.is-active {
+    @apply font-semibold text-primary;
+}
+
+.split-chat-period-tab.is-active::after {
+    content: '';
+    @apply absolute inset-x-0 bottom-0 h-[2px] bg-[#246b45];
+}
+
+.dark .split-chat-period-tab {
+    @apply text-muted;
+}
+
+.dark .split-chat-period-tab.is-active {
+    @apply text-white;
+}
+
+.split-chat-item {
+    @apply flex w-full items-start gap-2.5 px-3.5 py-3 text-left border-b border-[#f3f4f6] bg-white transition-colors duration-150 cursor-pointer;
+}
+
+.split-chat-item:hover {
+    @apply bg-[#f7faf8];
+}
+
+.split-chat-item.is-active {
+    @apply bg-[#eaf5ed]/70;
+}
+
+.dark .split-chat-item {
+    @apply border-b-[#1f2937] bg-[#0e1726];
+}
+
+.dark .split-chat-item:hover {
+    @apply bg-[#121e32];
+}
+
+.dark .split-chat-item.is-active {
+    @apply bg-[#14281c];
+}
+
+.split-chat-unread-badge {
+    @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded bg-[#246b45] text-[11px] leading-none font-bold text-white shrink-0;
+}
+
+.split-chat-thread {
+    @apply flex-1 min-w-0 flex flex-col bg-[#f8faf9] min-h-0;
+}
+
+.dark .split-chat-thread {
+    @apply bg-[#0b1220];
+}
+
+.split-chat-thread__header {
+    @apply flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between px-4 py-3 bg-white border-b border-[#e5e7eb];
+}
+
+.dark .split-chat-thread__header {
+    @apply bg-[#0e1726] border-b-[#1f2937];
+}
+
+.split-chat-thread__body {
+    @apply flex-1 overflow-y-auto p-4 sm:p-5 space-y-4;
+}
+
+.split-chat-bubble {
+    @apply rounded-lg border px-4 py-3 max-w-[85%] sm:max-w-[78%] shadow-[0_1px_2px_rgba(0,0,0,0.03)];
+}
+
+.split-chat-bubble--outgoing {
+    @apply border-[#c2d6cd] bg-[#eaf5ed];
+}
+
+.split-chat-bubble--incoming {
+    @apply border-[#e5e7eb] bg-white;
+}
+
+.dark .split-chat-bubble--outgoing {
+    @apply border-[#2c4a39] bg-[#14281c];
+}
+
+.dark .split-chat-bubble--incoming {
+    @apply border-[#1f2937] bg-[#121e32];
+}
+
+.split-chat-attachment {
+    @apply flex items-center gap-2 rounded-md border border-[#d1e5d8] bg-white px-3 py-2 mb-2.5 body-sub-text font-medium text-primary;
+}
+
+.dark .split-chat-attachment {
+    @apply border-[#2c4a39] bg-[#0e1726] text-[#e5e7eb];
+}
+
+.split-chat-composer {
+    @apply relative px-4 py-3 bg-white border-t border-[#e5e7eb] flex flex-wrap sm:flex-nowrap items-center gap-2;
+}
+
+.dark .split-chat-composer {
+    @apply bg-[#0e1726] border-t-[#1f2937];
+}
+
+.split-chat-snapshot {
+    @apply w-full lg:w-[290px] xl:w-[310px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#e5e7eb] bg-white flex flex-col min-h-0;
+}
+
+.dark .split-chat-snapshot {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.split-chat-snapshot__section {
+    @apply py-3.5 border-b border-[#f3f4f6] space-y-1;
+}
+
+.split-chat-snapshot__section:last-child {
+    @apply border-b-0;
+}
+
+.dark .split-chat-snapshot__section {
+    @apply border-b-[#1f2937];
+}
+
+.split-chat-snapshot__heading {
+    @apply text-[11px] leading-4 font-bold uppercase tracking-wider text-muted mb-1.5;
+}
+
+.split-chat-search {
+    @apply relative flex items-center;
+}
+
+.split-chat-search__icon {
+    @apply absolute left-3 w-4 h-4 text-muted pointer-events-none;
+}
+
+.split-chat-search__input {
+    @apply w-full rounded-md border border-[#e5e7eb] bg-white pl-9 pr-3 py-1.5 body-sub-text text-primary placeholder:text-[#9ca3af] focus:outline-none focus:border-[#246b45];
+}
+
+.dark .split-chat-search__input {
+    @apply border-[#374151] bg-[#121e32] text-white;
+}
+
+.split-chat-composer__input {
+    @apply flex-1 min-w-[160px] rounded-md border border-[#e5e7eb] bg-white px-3 py-2 body-text text-primary placeholder:text-[#9ca3af] focus:outline-none focus:border-[#246b45];
+}
+
+.dark .split-chat-composer__input {
+    @apply border-[#374151] bg-[#121e32] text-white;
+}
+
+.badge-stage-warning--compact {
+    @apply px-2 py-0.5 body-sub-text;
+}
+
+.contacts-category-tab--compact {
+    @apply py-1 px-2.5 body-sub-text;
+}
+
+.split-chat-template-item {
+    @apply flex-col items-start gap-0.5 border-b border-[#f3f4f6];
+}
+
+.split-chat-template-item:last-child {
+    @apply border-b-0;
+}
+
+.dark .split-chat-template-item {
+    @apply border-b-[#1f2937];
+}
+
+/* ==========================================================================
+   Chat / WhatsApp Separate Typography Classes
+   ========================================================================== */
+.chat-heading {
+    @apply text-sm leading-5 font-bold text-primary;
+}
+
+.chat-title {
+    @apply font-bold section-title-2 text-primary;
+}
+
+.chat-body {
+    @apply text-secondary body-text;
+}
+
+.chat-message-text {
+    @apply text-primary body-text;
+}
+
+.chat-sub-text {
+    @apply text-secondary body-sub-text !leading-5;
+}
+
+.chat-meta {
+    @apply text-muted body-sub-text;
+}
+
+.chat-label {
+    @apply text-[11px] leading-4 font-bold uppercase tracking-wider text-muted mb-1.5;
+}
+
+.chat-strong {
+    @apply font-bold text-primary;
+}
+
+.chat-accent {
+    @apply font-semibold body-sub-text text-green;
+}
+
+/* ==========================================================================
+   Table Inline Role Pill Select & Row Overflow Menu
+   ========================================================================== */
+.role-select-pill {
+    @apply relative inline-flex items-center;
+}
+
+.role-select-pill__select {
+    @apply appearance-none rounded-md border border-[#cce5d5] bg-[#f7faf8] pl-3 pr-7 py-1 body-sub-text font-semibold text-green cursor-pointer transition-colors duration-150 focus:outline-none focus:border-[#246b45];
+}
+
+.role-select-pill__select:hover {
+    @apply bg-[#eaf5ed];
+}
+
+.role-select-pill__icon {
+    @apply pointer-events-none absolute right-2 w-3.5 h-3.5 text-green;
+}
+
+.dark .role-select-pill__select {
+    @apply border-[#2c4a39] bg-[#14281c] text-[#4ade80];
+}
+
+.row-actions-menu {
+    @apply absolute right-0 top-[calc(100%+0.35rem)] z-40 w-48 overflow-hidden rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)];
+}
+
+.dark .row-actions-menu {
+    @apply border-[#26332c] bg-[#0e1726];
+}
+
+/* Soft green live preview box & amber notice banner */
+.preview-callout {
+    @apply rounded-lg border border-[#cce5d5] bg-[#f2f8f4] p-3.5;
+}
+
+.dark .preview-callout {
+    @apply border-[#2c4a39] bg-[#14281c];
+}
+
+.notice-banner-amber {
+    @apply rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-4 py-2.5 body-sub-text font-medium text-[#b45309];
+}
+
+.dark .notice-banner-amber {
+    @apply border-[#9a3412] bg-[#7c2d12]/25 text-[#fbbf24];
+}
+
+/* ==========================================================================
+   Reports & Analytics Shared Components
+   ========================================================================== */
+.report-period-bar {
+    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5e7eb]/90 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.02)];
+}
+
+.dark .report-period-bar {
+    @apply border-[#1f2937] bg-[#0e1726];
+}
+
+.report-progress-track {
+    @apply w-full h-3.5 rounded bg-[#edf2ee] overflow-hidden;
+}
+
+.dark .report-progress-track {
+    @apply bg-[#1f2937];
+}
+
+.report-progress-track--sm {
+    @apply h-2.5;
+}
+/* Masters workspace sizing */
+.masters-add-btn {
+    height: 2.125rem !important;
+    padding: 0 0.875rem !important;
+    font-size: 0.8125rem !important;
+    border-radius: 0.375rem !important;
+    gap: 0.375rem !important;
+}
+
+.masters-add-btn svg {
+    width: 0.9375rem !important;
+    height: 0.9375rem !important;
+}
+
+.masters-filter-control input,
+.masters-filter-control [class*="-control"] {
+    min-height: 2.25rem !important;
+    height: 2.25rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    font-size: 0.8125rem !important;
+}
+
+.masters-filter-control [class*="-control"] {
+    display: flex !important;
+    align-items: center !important;
+}
+
+.masters-filter-control [class*="-ValueContainer"],
+.masters-filter-control [class*="-IndicatorsContainer"] {
+    min-height: 0 !important;
+    height: 100% !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.masters-filter-control [class*="-indicatorContainer"] {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.masters-filter-control [class*="-singleValue"],
+.masters-filter-control [class*="-placeholder"] {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    font-size: 0.8125rem !important;
+    line-height: 1.25rem !important;
+}
+
+.masters-data-table table thead tr th,
+.masters-data-table .mantine-datatable-header th {
+    font-size: 0.8125rem !important;
+    font-weight: 600 !important;
+    padding: 0.625rem 0.875rem !important;
+}
+
+.masters-data-table table tbody tr td {
+    font-size: 0.8125rem !important;
+    padding: 0.75rem 0.875rem !important;
+}
+
+.masters-data-table .btn-sm-outline {
+    height: 1.75rem !important;
+    padding: 0 0.625rem !important;
+    font-size: 0.78125rem !important;
+    border-radius: 0.375rem !important;
+    gap: 0.3125rem !important;
+}
+
+.masters-data-table .btn-sm-outline svg {
+    width: 0.875rem !important;
+    height: 0.875rem !important;
+}
+
+.masters-data-table .btn-icon {
+    height: 1.75rem !important;
+    width: 1.75rem !important;
+    border-radius: 0.375rem !important;
+}
+
+.masters-data-table .btn-icon svg {
+    width: 0.875rem !important;
+    height: 0.875rem !important;
+}
+
+/* Side drawer modal backdrop (ContactDetailSidebar & drawers) */
+.modal-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    justify-content: flex-end;
+    background-color: rgba(0, 0, 0, 0.45);
 }

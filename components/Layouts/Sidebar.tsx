@@ -4,24 +4,16 @@ import Link from 'next/link';
 import { toggleSidebar } from '../../store/themeConfigSlice';
 import AnimateHeight from 'react-animate-height';
 import { IRootState } from '../../store';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/router';
 import IconCaretsDown from '@/components/Icon/IconCaretsDown';
 import IconCaretDown from '@/components/Icon/IconCaretDown';
-import IconMenuCalendar from '@/components/Icon/Menu/IconMenuCalendar';
 import IconMenuUsers from '@/components/Icon/Menu/IconMenuUsers';
-import IconMenuContacts from '@/components/Icon/Menu/IconMenuContacts';
-import IconMenuCharts from '@/components/Icon/Menu/IconMenuCharts';
-import IconMenuWidgets from '@/components/Icon/Menu/IconMenuWidgets';
-import IconPhoneCall from '@/components/Icon/IconPhoneCall';
 import IconLayoutGrid from '@/components/Icon/IconLayoutGrid';
-import IconPhone from '@/components/Icon/IconPhone';
 import IconClock from '@/components/Icon/IconClock';
-import IconListCheck from '@/components/Icon/IconListCheck';
 import IconUsers from '@/components/Icon/IconUsers';
-import IconLeads from '../Icon/IconLead';
 import Models from '@/imports/models.import';
-import { ROLE, ROLES, TASK_TYPE } from '@/utils/constant.utils';
+import { ROLE, TASK_TYPE } from '@/utils/constant.utils';
 import SideMenu from '@/common_component/sideMenu';
 import { Validation } from '@/utils/imports.utils';
 import moment from 'moment';
@@ -29,19 +21,29 @@ import * as Yup from 'yup';
 import CustomSelect from '../Select';
 import TextArea from '../TextArea';
 import CustomeDatePicker from '@/common_component/datePicker';
-import IconUser from '../Icon/IconUser';
 import { capitalizeFLetter, Dropdown, Success, useSetState } from '@/utils/functions.utils';
 import { useTranslation } from 'react-i18next';
-import IconMenuChat from '../Icon/Menu/IconMenuChat';
 import IconMenuDashboard from '../Icon/Menu/IconMenuDashboard';
 import IconNotes from '@/components/Icon/IconNotes';
+import IconUser from '@/components/Icon/IconUser';
+import IconUserPlus from '@/components/Icon/IconUserPlus';
+import IconFile from '@/components/Icon/IconFile';
+import IconMail from '@/components/Icon/IconMail';
+import IconMessage from '@/components/Icon/IconMessage';
+import IconOpenBook from '@/components/Icon/IconOpenBook';
+import IconClipboardText from '@/components/Icon/IconClipboardText';
+import IconSettings from '@/components/Icon/IconSettings';
 const Sidebar = () => {
     const router = useRouter();
-    const [currentMenu, setCurrentMenu] = useState<string>('');
+    const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
+        admission: true,
+        communication: true,
+        management: true,
+        my_work: true,
+    });
     const [role, setRole] = useState('');
     const [currentRole, setCurrentRole] = useState<string>('admin');
     const [isMounted, setIsMounted] = useState(false);
-    const [errorSubMenu, setErrorSubMenu] = useState(false);
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
 
@@ -60,8 +62,6 @@ const Sidebar = () => {
         (effectiveRole === 'telecaller' ||
             (effectiveRole === 'admin' && router.pathname.startsWith('/telecaller')));
 
-    const isAdmin = !isCounsellor && !isTelecaller;
-
     const [state, setState] = useSetState({
         currentLeadPage: 1,
         assignList: [],
@@ -69,10 +69,10 @@ const Sidebar = () => {
     });
 
     const toggleMenu = (value: string) => {
-        setCurrentMenu((oldValue) => {
-            return oldValue === value ? '' : value;
-        });
+        setOpenMenus((prev) => ({ ...prev, [value]: !prev[value] }));
     };
+
+    const isMenuOpen = (id: string) => !!openMenus[id];
 
     useEffect(() => {
         const selector = document.querySelector('.sidebar ul a[href="' + window.location.pathname + '"]');
@@ -97,14 +97,78 @@ const Sidebar = () => {
         if (window.innerWidth < 1024 && themeConfig.sidebar) {
             dispatch(toggleSidebar());
         }
-        if (router.pathname.startsWith('/masters')) {
-            setCurrentMenu('masters_management');
-        } else if (router.pathname.startsWith('/contacts')) {
-            setCurrentMenu('Calendars');
+        if (router.pathname.startsWith('/masters') || router.pathname.startsWith('/crm_users') || router.pathname === '/reports' || router.pathname === '/activity_log' || router.pathname === '/notifications') {
+            setOpenMenus((prev) => ({ ...prev, management: true }));
+        } else if (
+            router.pathname.startsWith('/contacts') ||
+            router.pathname.startsWith('/admin/telecaller') ||
+            router.pathname.startsWith('/admin/counsellor')
+        ) {
+            setOpenMenus((prev) => ({ ...prev, admission: true }));
+        } else if (router.pathname.startsWith('/telecaller') || router.pathname.startsWith('/counsellor')) {
+            setOpenMenus((prev) => ({ ...prev, my_work: true }));
         }
         getUserDetails();
         leadList();
     }, [router.pathname]);
+
+    const isActive = (href: string) => router.pathname === href || router.pathname.startsWith(href + '/');
+
+    const navItemClass = (active: boolean) =>
+        `group flex items-center justify-between rounded-lg px-3 py-2.5 font-inter text-sm font-medium transition ${
+            active
+                ? 'bg-[#e8f5eb] !text-[#2f6b3c]'
+                : '!text-[#26332c] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
+        }`;
+
+    const navIconClass = (active: boolean) =>
+        `inline-flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5 ${
+            active ? 'text-[#2f6b3c]' : 'text-[#6B7280] group-hover:text-[#39854a]'
+        }`;
+
+    const SectionHeader = ({ id, label }: { id: string; label: string }) => (
+        <button
+            type="button"
+            className="flex w-full items-center justify-between px-3 pb-1.5 pt-3 font-inter text-xs font-bold uppercase tracking-wider !text-[#4B5563] dark:text-gray-400"
+            onClick={() => toggleMenu(id)}
+        >
+            <span className="font-bold">{label}</span>
+            <IconCaretDown
+                className={`h-4 w-4 shrink-0 stroke-[2] text-[#4B5563] transition ${!isMenuOpen(id) ? '-rotate-90 rtl:rotate-90' : ''}`}
+            />
+        </button>
+    );
+
+    const NavItem = ({
+        href,
+        label,
+        icon,
+        badge,
+        match,
+    }: {
+        href: string;
+        label: string;
+        icon: ReactNode;
+        badge?: number | string;
+        match?: string;
+    }) => {
+        const active = match ? isActive(match) : isActive(href);
+        return (
+            <li className="nav-item">
+                <Link href={href} className={navItemClass(active)}>
+                    <div className="flex items-center gap-3">
+                        <span className={navIconClass(active)}>{icon}</span>
+                        <span className="font-medium">{label}</span>
+                    </div>
+                    {badge !== undefined && badge !== null && badge !== '' && (
+                        <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-inter text-xs font-medium !text-[#6B7280] dark:bg-gray-700 dark:text-gray-300">
+                            {badge}
+                        </span>
+                    )}
+                </Link>
+            </li>
+        );
+    };
 
     const leadList = async (page = 1) => {
         try {
@@ -346,382 +410,146 @@ const Sidebar = () => {
             <nav
                 className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen w-[260px] shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
             >
-                <div className="h-full bg-white dark:bg-black">
-                    <div className="flex items-center justify-between px-4 py-3">
-                        <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <img className="ml-[5px] w-8 flex-none" src="/assets/images/kahe-logo.png" alt="logo" height={400} width={400} style={{ height: '45px', width: '170px' }} />
+                <div className="h-full bg-white font-inter dark:bg-black">
+                    <div className="flex items-center justify-between gap-2 px-4 py-3">
+                        <Link href="/" className="main-logo flex min-w-0 shrink items-center gap-2.5">
+                            <img className="h-10 w-10 flex-none object-contain" src="/assets/images/kahe-logo.webp" alt="Karpagam" />
+                            <div className="min-w-0 leading-tight">
+                                <div className="truncate font-inter text-sm font-semibold text-primary dark:text-white">Karpagam Institutions</div>
+                                <div className="truncate font-inter text-xs font-medium !text-[#6B7280]">Admission CRM</div>
+                            </div>
                         </Link>
 
                         <button
                             type="button"
-                            className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 dark:text-white-light dark:hover:bg-dark-light/10 rtl:rotate-180"
+                            className="collapse-icon flex h-8 w-8 shrink-0 items-center rounded-full !text-[#6B7280] transition duration-300 hover:bg-gray-500/10 hover:!text-[#26332c] dark:text-white-light dark:hover:bg-dark-light/10 rtl:rotate-180"
                             onClick={() => dispatch(toggleSidebar())}
                         >
-                            <IconCaretsDown className="m-auto rotate-90" />
+                            <IconCaretsDown className="m-auto h-5 w-5 rotate-90" />
                         </button>
                     </div>
                     <PerfectScrollbar className="relative h-[calc(100vh-80px)]">
-                        <ul className="relative space-y-0.5 p-4 py-0 font-semibold" suppressHydrationWarning>
+                        <ul className="relative space-y-0.5 p-3 py-1 font-inter text-sm font-medium !text-[#26332c]" suppressHydrationWarning>
                             {isCounsellor ? (
                                 // =========================================================================
-                                // COUNSELLOR ROLE SIDEBAR (Matching User Request)
-                                // 1. Dashboard
-                                // 2. Counselling Queue
-                                // 3. Student Profile
-                                // 4. Admission Analytics
+                                // COUNSELLOR — screenshot 4
                                 // =========================================================================
-                                <li className="nav-item">
-                                    <div className="px-3.5 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                                        {t('Senior Counselling')}
-                                    </div>
-                                    <ul className="space-y-1.5">
-                                        {/* 1. Dashboard */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/counsellor/dashboard"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/counsellor/dashboard'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconLayoutGrid
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/counsellor/dashboard'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('Dashboard')}</span>
-                                                </div>
+                                <>
+                                    <NavItem href="/counsellor/dashboard" label={t('Dashboard')} icon={<IconLayoutGrid />} />
+
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="my_work" label={t('My Work')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/counsellor/contact" label={t('Contacts')} icon={<IconUser />} />
+                                                <NavItem href="/counsellor/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={2} />
+                                                <NavItem href="/counsellor/queue" label={t('Counselling')} icon={<IconNotes />} badge={5} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
+
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="communication" label={t('Communication')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/counsellor/chat" label={t('WhatsApp')} icon={<IconMessage />} />
+                                                <NavItem href="/counsellor/email" label={t('Email')} icon={<IconMail />} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
+
+                                    <NavItem href="/counsellor/reports" label={t('My Reports')} icon={<IconOpenBook />} />
+
+                                    {effectiveRole === 'admin' && (
+                                        <li className="nav-item mt-4 border-t border-gray-200 pt-4 dark:border-gray-700">
+                                            <Link href="/own_dashboard" className="group flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-500 hover:text-[#39854a]">
+                                                <IconMenuDashboard className="h-4 w-4 shrink-0" />
+                                                <span>{t('← Switch to Admin Console')}</span>
                                             </Link>
                                         </li>
-                                        
-                                         {/* 3. Student Profile */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/contacts/my_contacts"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/counsellor/student_profiles'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconUsers
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/contacts/my_contacts'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('My Contacts')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                        {/* 2. Counselling Queue */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/counsellor/queue"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/counsellor/queue'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconNotes
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/counsellor/queue'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('Counselling Queue')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                       
-
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/counsellor/follow_ups"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/telecaller/follow_ups'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconClock
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/counsellor/follow_ups'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('Follow-ups & Calls')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                        {/* 4. Admission Analytics */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/counsellor/analytics"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/counsellor/analytics'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconMenuCharts
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/counsellor/analytics'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('Admission Analytics')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                        {/* Admin return switch */}
-                                        {effectiveRole === 'admin' && (
-                                            <li className="nav-item pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
-                                                <Link
-                                                    href="/own_dashboard"
-                                                    className="group flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-gray-500 hover:text-[#39854a]"
-                                                >
-                                                    <IconMenuDashboard className="w-4 h-4 shrink-0" />
-                                                    <span>{t('← Switch to Admin Console')}</span>
-                                                </Link>
-                                            </li>
-                                        )}
-                                    </ul>
-                                </li>
+                                    )}
+                                </>
                             ) : isTelecaller ? (
                                 // =========================================================================
-                                // TELECALLER ROLE SIDEBAR (Matching Image 7)
+                                // TELECALLER — screenshot 3
                                 // =========================================================================
-                                <li className="nav-item">
-                                    <div className="px-3.5 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                                        {t('Telecalling Desk')}
-                                    </div>
-                                    <ul className="space-y-1.5">
-                                        {/* 1. Telecaller Dashboard */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/telecaller/dashboard"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/telecaller/dashboard'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconLayoutGrid
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/telecaller/dashboard'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('Telecaller Dashboard')}</span>
-                                                </div>
+                                <>
+                                    <NavItem href="/telecaller/dashboard" label={t('Dashboard')} icon={<IconLayoutGrid />} />
+
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="my_work" label={t('My Work')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/telecaller/contacts" label={t('My Contacts')} icon={<IconUsers />} />
+                                                <NavItem href="/telecaller/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={4} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
+
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="communication" label={t('Communication')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/telecaller/chat" label={t('WhatsApp')} icon={<IconMessage />} badge={2} />
+                                                <NavItem href="/telecaller/email" label={t('Email')} icon={<IconMail />} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
+
+                                    <NavItem href="/telecaller/reports" label={t('My Reports')} icon={<IconOpenBook />} />
+
+                                    {effectiveRole === 'admin' && (
+                                        <li className="nav-item mt-4 border-t border-gray-200 pt-4 dark:border-gray-700">
+                                            <Link href="/own_dashboard" className="group flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-500 hover:text-[#39854a]">
+                                                <IconMenuDashboard className="h-4 w-4 shrink-0" />
+                                                <span>{t('← Switch to Admin Console')}</span>
                                             </Link>
                                         </li>
-
-                                        {/* 2. My Contacts */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/contacts/my_contacts"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/telecaller/contacts'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconPhone
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/contacts/my_contacts'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('My Contacts')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                        {/* 3. Follow-ups & Calls */}
-                                        <li className="nav-item">
-                                            <Link
-                                                href="/telecaller/follow_ups"
-                                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition ${router.pathname === '/telecaller/follow_ups'
-                                                    ? '!bg-[#39854a] !text-white shadow-sm'
-                                                    : 'text-gray-700 hover:bg-gray-100 hover:text-black dark:text-gray-300 dark:hover:bg-gray-800'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <IconClock
-                                                        className={`w-5 h-5 shrink-0 ${router.pathname === '/telecaller/follow_ups'
-                                                            ? '!text-white'
-                                                            : 'text-gray-500 group-hover:text-[#39854a]'
-                                                            }`}
-                                                    />
-                                                    <span>{t('Follow-ups & Calls')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                        {/* Admin return switch */}
-                                        {effectiveRole === 'admin' && (
-                                            <li className="nav-item pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
-                                                <Link
-                                                    href="/own_dashboard"
-                                                    className="group flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-gray-500 hover:text-[#39854a]"
-                                                >
-                                                    <IconMenuDashboard className="w-4 h-4 shrink-0" />
-                                                    <span>{t('← Switch to Admin Console')}</span>
-                                                </Link>
-                                            </li>
-                                        )}
-                                    </ul>
-                                </li>
+                                    )}
+                                </>
                             ) : (
                                 // =========================================================================
-                                // ADMIN / MANAGEMENT SIDEBAR
+                                // ADMIN — screenshots 1 & 2
                                 // =========================================================================
-                                <li className="nav-item">
-                                    <ul>
-                                        <li className="nav-item">
-                                            <Link href="/own_dashboard" className="group">
-                                                <div className="flex items-center">
-                                                    <IconMenuDashboard className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-white" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-white dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('Dashboard')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
+                                <>
+                                    <NavItem href="/own_dashboard" label={t('Dashboard')} icon={<IconLayoutGrid />} />
 
-                                        <li className="menu nav-item">
-                                            <button
-                                                type="button"
-                                                className={`${currentMenu === 'Calendars' ? 'active' : ''} nav-link group w-full`}
-                                                onClick={() => {
-                                                    toggleMenu('Calendars');
-                                                }}
-                                            >
-                                                <div className="flex items-center">
-                                                    <IconMenuContacts className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-[#39854a]" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-[#39854a] dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('Contacts')}</span>
-                                                </div>
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="admission" label={t('Admission Management')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('admission') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/contacts/all_contacts" label={t('Student Contacts')} icon={<IconUser />} />
+                                                <NavItem href="/contacts/bulk_import" label={t('Import Contacts')} icon={<IconFile />} />
+                                                <NavItem href="/contacts/assign_contact" label={t('Contact Assignments')} icon={<IconUserPlus />} badge={5} />
+                                                <NavItem href="/admin/telecaller/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={8} />
+                                                <NavItem href="/admin/counsellor/queue" label={t('Counselling')} icon={<IconNotes />} badge={5} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
 
-                                                <div className={`${currentMenu !== 'Calendars' ? '-rotate-90 rtl:rotate-90' : ''} group-hover:!text-[#39854a] group-[.active]:!text-[#39854a]`}>
-                                                    <IconCaretDown />
-                                                </div>
-                                            </button>
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="communication" label={t('Communication')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} badge={3} />
+                                                <NavItem href="/email" label={t('Email')} icon={<IconMail />} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
 
-                                            <AnimateHeight duration={300} height={currentMenu === 'Calendars' ? 'auto' : 0}>
-                                                <ul className="sub-menu text-gray-500">
-                                                    <li>
-                                                        <Link href="/contacts/all_contacts">{t('All Contacts')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/contacts/my_contacts">{t('My Contacts')}</Link>
-                                                    </li>
-
-                                                    <li>
-                                                        <Link href="/contacts/assign_contact">  {t('Assign Contacts')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/contacts/bulk_import">{t('Bulk Import')}</Link>
-                                                    </li>
-
-                                                </ul>
-                                            </AnimateHeight>
-                                        </li>
-                                        <li className="nav-item">
-                                            <Link href="/crm_users" className="group">
-                                                <div className="flex items-center">
-                                                    <IconMenuUsers className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-white" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-white dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('CRM Users')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-                                        {/* Telecaller Desk Quick Access for Admin */}
-                                        <li className="nav-item">
-                                            <Link href="/admin/telecaller/follow_ups" className="group">
-                                                <div className="flex items-center">
-                                                    <IconPhoneCall className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-white" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-white dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('Telecaller Desk')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-
-                                        {/* Counsellor Desk Quick Access for Admin */}
-                                        <li className="nav-item">
-                                            <Link href="/admin/counsellor/queue" className="group">
-                                                <div className="flex items-center">
-                                                    <IconNotes className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-white" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-white dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('Counsellor Desk')}</span>
-                                                </div>
-                                            </Link>
-                                        </li>
-                                        {/* <li className="nav-item">
-                                            <Link href="/own_dashboard" className="group">
-                                                <div className="flex items-center">
-                                                    <IconMenuCharts className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-white" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-white dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('Reports & Analytics')}</span>
-                                                </div>
-                                            </Link>
-                                        </li> */}
-                                        <li className="menu nav-item">
-                                            <button
-                                                type="button"
-                                                className={`${currentMenu === 'masters_management' ? 'active' : ''} nav-link group w-full`}
-                                                onClick={() => {
-                                                    toggleMenu('masters_management');
-                                                }}
-                                            >
-                                                <div className="flex items-center">
-                                                    <IconMenuWidgets className="shrink-0 group-hover:!text-[#39854a] group-[.active]:!text-[#39854a]" />
-                                                    <span className="text-black group-hover:!text-[#39854a] group-[.active]:!text-[#39854a] dark:text-[#506690] dark:group-hover:!text-[#39854a] ltr:pl-3 rtl:pr-3">{t('Masters Management')}</span>
-                                                </div>
-
-                                                <div className={`${currentMenu !== 'masters_management' ? '-rotate-90 rtl:rotate-90' : ''} group-hover:!text-[#39854a] group-[.active]:!text-[#39854a]`}>
-                                                    <IconCaretDown />
-                                                </div>
-                                            </button>
-
-                                            <AnimateHeight duration={300} height={currentMenu === 'masters_management' ? 'auto' : 0}>
-                                                <ul className="sub-menu text-gray-500">
-                                                    <li>
-                                                        <Link href="/masters/admission_stage">{t('Admission Stage')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/institutions">{t('Institutions / Colleges')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/courses">{t('Courses & Degrees')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/academic_years">{t('Academic Years')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/whatsapp_templates">{t('Whatsapp Templates')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/qualifications">{t('Qualifications')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/call_outcomes">{t('Call Outcomes')}</Link>
-                                                    </li>
-                                                    <li>
-                                                        <Link href="/masters/reference_types">{t('Reference Types')}</Link>
-                                                    </li>
-                                                </ul>
-                                            </AnimateHeight>
-                                        </li>
-
-                                        
-                                    </ul>
-                                </li>
+                                    <li className="menu nav-item">
+                                        <SectionHeader id="management" label={t('Management')} />
+                                        <AnimateHeight duration={300} height={isMenuOpen('management') ? 'auto' : 0}>
+                                            <ul className="mt-1 space-y-0.5">
+                                                <NavItem href="/reports" label={t('Reports & Analytics')} icon={<IconOpenBook />} />
+                                                <NavItem href="/masters" label={t('Masters')} icon={<IconSettings />} match="/masters" />
+                                                <NavItem href="/crm_users" label={t('Users')} icon={<IconMenuUsers />} />
+                                                <NavItem href="/activity_log" label={t('Activity & Audit Log')} icon={<IconClipboardText />} />
+                                            </ul>
+                                        </AnimateHeight>
+                                    </li>
+                                </>
                             )}
-
-
                         </ul>
                     </PerfectScrollbar>
                 </div>

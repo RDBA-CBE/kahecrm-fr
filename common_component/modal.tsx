@@ -1,6 +1,7 @@
 import { Dialog, Transition } from '@headlessui/react';
 import React, { Fragment } from 'react';
 import IconX from '@/components/Icon/IconX';
+import { useModalScrollLock } from '@/utils/functions.utils';
 
 interface ModalProps {
     open?: boolean;
@@ -17,11 +18,14 @@ interface ModalProps {
     isFullWidth?: boolean;
     maxWidth?: string;
     height?: string | number;
+    /** Tailwind z-index class for nested modals (default z-50) */
+    zClass?: string;
 }
 
 export default function Modal(props: ModalProps) {
-    const { edit, addHeader, updateHeader, title, subTitle, isFullWidth, maxWidth, height } = props;
+    const { edit, addHeader, updateHeader, title, subTitle, isFullWidth, maxWidth, height, zClass = 'z-50' } = props;
     const isOpen = props.open !== undefined ? props.open : Boolean(props.show);
+    useModalScrollLock(isOpen);
     const handleClose = () => {
         if (props.close) props.close();
         if (props.setShow) props.setShow(false);
@@ -30,12 +34,12 @@ export default function Modal(props: ModalProps) {
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
-            <Dialog as="div" open={isOpen} onClose={handleClose} className="relative z-50">
+            <Dialog as="div" open={isOpen} onClose={handleClose} className={`relative ${zClass}`}>
                 <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
-                    <div className="fixed inset-0 bg-[black]/60" />
+                    <div className="fixed inset-0 !m-0 bg-[black]/60" />
                 </Transition.Child>
 
-                <div className="fixed inset-0 overflow-y-auto">
+                <div className="fixed inset-0 !m-0 overflow-y-auto">
                     <div className="flex min-h-full items-center justify-center px-4 py-8">
                         <Transition.Child
                             as={Fragment}

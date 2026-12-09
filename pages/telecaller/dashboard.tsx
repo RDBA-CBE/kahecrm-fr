@@ -1,1547 +1,846 @@
-import React, { useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import {
-    Phone,
-    PhoneCall,
-    Clock,
-    Calendar,
-    Users,
-    Search,
-    AlertCircle,
-    RotateCcw,
-    Sparkles,
-    Eye,
-    MessageSquare,
-    Check,
-    X,
-    Send,
-    Edit,
-    CheckCircle2,
-    Share2,
-    CalendarClock,
-    UserCheck,
-    Save,
-} from 'lucide-react';
-import Modal from '@/common_component/modal';
-import Pagination from '@/components/Pagination';
-import useDebounce from '@/common_component/useDebounce';
-import Models from '@/imports/models.import';
+import moment from 'moment';
+import DatePicker from 'react-datepicker';
+import { Calendar, MoreHorizontal, Phone, Plus, X } from 'lucide-react';
+import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import { useSetState } from '@/utils/functions.utils';
 
-interface QueueItem {
-    id: string;
-    contact_id: string;
-    priority: string;
-    priority_type: string;
-    student_name: string;
-    sibling?: boolean;
-    enquiry_id: string;
-    city: string;
-    course_interest: string;
-    institution: string;
-    phone: string;
-    parent_phone?: string;
-    last_outcome: string;
-    last_outcome_date?: string;
-    next_action: string;
-    last_note?: string;
-    scheduled_time: string;
-    scheduled_date?: string;
-    stage: string;
-    date_of_birth?: string;
-    father_name?: string;
-    mother_name?: string;
-}
+const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
+type PeriodOption = (typeof PERIOD_OPTIONS)[number];
 
-const CALL_OUTCOMES = [
-    { label: 'Interested', value: 'Interested', color: 'emerald' },
-    { label: 'Call Later', value: 'Call Later', color: 'blue' },
-    { label: 'No Answer', value: 'No Answer', color: 'amber' },
-    { label: 'Busy', value: 'Busy', color: 'purple' },
-    { label: 'Not Interested', value: 'Not Interested', color: 'rose' },
-    { label: 'Wrong Number', value: 'Wrong Number', color: 'gray' },
-    { label: 'Counselling Needed', value: 'Counselling Needed', color: 'indigo' },
+const CURRENT_TELECALLER = 'Priya Nair';
+
+type DeskContact = {
+    id: string;
+    studentName: string;
+    recordNumber: string;
+    course: string;
+    institution: string;
+    mobile: string;
+    city: string;
+    assignedTime?: string;
+    assignedDate?: string;
+    status: string;
+    stage?: string;
+    followUpStatus?: 'Overdue' | 'Due Today' | 'Scheduled';
+    nextAction?: string;
+    note?: string;
+    callbackAt?: string;
+};
+
+const NEW_ASSIGNED_TODAY: DeskContact[] = [
+    {
+        id: 'n1',
+        studentName: 'Sabarish Narasimhan',
+        recordNumber: 'REC-2026-00122',
+        course: 'B.E. Computer Science & Engineering',
+        institution: 'KCE',
+        mobile: '94432 88519',
+        city: 'Tiruppur',
+        assignedTime: '09:40 AM',
+        status: 'Not Contacted',
+        stage: 'New',
+    },
+    {
+        id: 'n2',
+        studentName: 'Divya Lakshmi',
+        recordNumber: 'REC-2026-00131',
+        course: 'B.Sc Chemistry',
+        institution: 'KAHE',
+        mobile: '90011 22334',
+        city: 'Salem',
+        assignedTime: '10:15 AM',
+        status: 'Not Contacted',
+        stage: 'New',
+    },
+    {
+        id: 'n3',
+        studentName: 'Kumar Venkatesh',
+        recordNumber: 'REC-2026-00118',
+        course: 'MBA Finance & Analytics',
+        institution: 'KAHE',
+        mobile: '90037 64812',
+        city: 'Coimbatore',
+        assignedTime: '11:05 AM',
+        status: 'Contacted',
+        stage: 'Contacted',
+    },
 ];
 
-const TelecallerDashboardPage = () => {
+const SCHEDULED_FOLLOWUPS: DeskContact[] = [
+    {
+        id: 'f1',
+        studentName: 'Rakshitha Mohan',
+        recordNumber: 'REC-2026-00113',
+        course: 'B.Tech. Information Technology',
+        institution: 'KCE',
+        mobile: '93601 77420',
+        city: 'Udumalpet',
+        status: 'Busy',
+        stage: 'Interested',
+        followUpStatus: 'Overdue',
+        nextAction: 'Overdue callback: confirm Pollachi campus visit slot',
+        assignedDate: '2026-12-07',
+    },
+    {
+        id: 'f2',
+        studentName: 'Vasanth Raj',
+        recordNumber: 'REC-2026-00119',
+        course: 'B.E. Computer Science & Engineering',
+        institution: 'KCE',
+        mobile: '98421 98831',
+        city: 'Tiruppur',
+        status: 'Callback',
+        stage: 'Contacted',
+        followUpStatus: 'Due Today',
+        nextAction: 'Share KCE CSE fee structure & hostel brochure',
+        assignedDate: moment().format('YYYY-MM-DD'),
+    },
+    {
+        id: 'f3',
+        studentName: 'Meenakshi Sundaram',
+        recordNumber: 'REC-2026-00125',
+        course: 'B.Pharm',
+        institution: 'KCP',
+        mobile: '97890 11223',
+        city: 'Erode',
+        status: 'Interested',
+        stage: 'Interested',
+        followUpStatus: 'Due Today',
+        nextAction: 'Confirm scholarship document checklist with parent',
+        assignedDate: moment().format('YYYY-MM-DD'),
+    },
+    {
+        id: 'f4',
+        studentName: 'Arjun Krishnan',
+        recordNumber: 'REC-2026-00128',
+        course: 'B.E. ECE',
+        institution: 'KIT',
+        mobile: '96291 55020',
+        city: 'Coimbatore',
+        status: 'No Answer',
+        stage: 'Contacted',
+        followUpStatus: 'Due Today',
+        nextAction: 'Retry alternate number after 6 PM',
+        assignedDate: moment().format('YYYY-MM-DD'),
+    },
+];
+
+const UPCOMING_CALLBACKS: DeskContact[] = [
+    {
+        id: 'u1',
+        studentName: 'Harishankar Balasubramanian',
+        recordNumber: 'REC-2026-00101',
+        course: 'B.E. CSE',
+        institution: 'KCE',
+        mobile: '98421 98210',
+        city: 'Coimbatore',
+        stage: 'Counselling',
+        callbackAt: '2026-12-08 · 11:00 AM',
+        note: 'Campus counselling appointment today at 11:00 AM',
+        status: 'Counselling',
+    },
+    {
+        id: 'u2',
+        studentName: 'Nandhini Selvaraj',
+        recordNumber: 'REC-2026-00102',
+        course: 'Pharm.D',
+        institution: 'KCP',
+        mobile: '97894 22109',
+        city: 'Pollachi',
+        stage: 'Contacted',
+        callbackAt: '2026-12-08 · 04:00 PM',
+        note: 'Call back today after parent discussion on hostel',
+        status: 'Contacted',
+    },
+    {
+        id: 'u3',
+        studentName: 'Sneha Parameswaran',
+        recordNumber: 'REC-2026-00106',
+        course: 'MCA',
+        institution: 'KAHE',
+        mobile: '90012 33445',
+        city: 'Salem',
+        stage: 'Interested',
+        callbackAt: '2026-12-09 · 10:30 AM',
+        note: 'Share MCA syllabus & fee structure PDF',
+        status: 'Interested',
+    },
+    {
+        id: 'u4',
+        studentName: 'Praveen Kumar',
+        recordNumber: 'REC-2026-00103',
+        course: 'MBA Finance & Analytics',
+        institution: 'KAHE',
+        mobile: '90037 64001',
+        city: 'Tiruppur',
+        stage: 'Interested',
+        callbackAt: '2026-12-10 · 02:30 PM',
+        note: 'TANCET score review & specialization counselling',
+        status: 'Interested',
+    },
+];
+
+const EARLIER_ASSIGNED: DeskContact[] = [
+    {
+        id: 'e1',
+        studentName: 'Rakshitha Mohan',
+        recordNumber: 'REC-2026-00113',
+        course: 'B.Tech. Information Technology',
+        institution: 'KCE',
+        mobile: '93601 77420',
+        city: 'Udumalpet',
+        assignedDate: '2026-12-07',
+        stage: 'Interested',
+        status: 'Busy',
+        note: 'Overdue callback: confirm Pollachi campus visit slot',
+    },
+    {
+        id: 'e2',
+        studentName: 'Karthik Subramanian',
+        recordNumber: 'REC-2026-00088',
+        course: 'MBA Finance & Analytics',
+        institution: 'KAHE',
+        mobile: '98421 98211',
+        city: 'Coimbatore',
+        assignedDate: '2026-12-06',
+        stage: 'Interested',
+        status: 'Interested',
+        note: 'TANCET score review & MBA specialization counselling',
+    },
+    {
+        id: 'e3',
+        studentName: 'Anitha R.',
+        recordNumber: 'REC-2026-00141',
+        course: 'B.Com',
+        institution: 'KAHE',
+        mobile: '97890 01122',
+        city: 'Coimbatore',
+        assignedDate: '2026-12-05',
+        stage: 'Contacted',
+        status: 'Busy',
+        note: 'Parent requested weekend callback on fee slab',
+    },
+    {
+        id: 'e4',
+        studentName: 'Pavithra M.',
+        recordNumber: 'REC-2026-00152',
+        course: 'B.Tech AI',
+        institution: 'KIT',
+        mobile: '90033 44556',
+        city: 'Tiruppur',
+        assignedDate: '2026-12-05',
+        stage: 'Applied',
+        status: 'Applied',
+        note: 'Document checklist shared; await upload confirmation',
+    },
+];
+
+const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
+    const today = moment().endOf('day');
+    switch (period) {
+        case 'Today':
+            return { from: moment().startOf('day').toDate(), to: today.toDate() };
+        case 'This Week':
+            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+        case 'This Month':
+            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+        case 'This Year':
+            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+        default:
+            return { from: null, to: null };
+    }
+};
+
+const formatRangeDate = (date: Date | null) =>
+    date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY';
+
+const RangeDateButton = React.forwardRef<
+    HTMLButtonElement,
+    { value?: string; onClick?: () => void; date?: Date | null }
+>(({ onClick, date }, ref) => (
+    <button type="button" ref={ref} onClick={onClick} className="btn-date">
+        <span>{formatRangeDate(date ?? null)}</span>
+        <Calendar />
+    </button>
+));
+RangeDateButton.displayName = 'RangeDateButton';
+
+const outreachBadgeClass = (status: string) => {
+    const key = status.toLowerCase();
+    if (key === 'contacted' || key === 'interested' || key === 'applied') return 'badge-soft-green';
+    if (key === 'not contacted') return 'badge-soft-warning';
+    return 'lead-source-badge';
+};
+
+const followUpBadgeClass = (status?: string) => {
+    const key = String(status || '').toLowerCase();
+    if (key === 'overdue') return 'badge-soft-danger';
+    if (key === 'due today') return 'badge-soft-warning';
+    return 'bg-gray-100 text-secondary';
+};
+
+const stageBadgeClass = (stage?: string) => {
+    const key = String(stage || '').toLowerCase();
+    if (key === 'interested' || key === 'applied' || key === 'admitted') return 'badge-soft-green';
+    if (key === 'counselling') return 'badge-stage-warning badge-stage-warning--compact';
+    return 'lead-source-badge';
+};
+
+const toSidebar = (row: DeskContact): ContactDetailData => ({
+    id: row.id,
+    studentName: row.studentName,
+    recordNumber: row.recordNumber,
+    statusBadge: row.stage || row.status,
+    mobile: row.mobile,
+    city: row.city,
+    institution: row.institution,
+    course: row.course,
+    owner: CURRENT_TELECALLER,
+    assignedOwner: CURRENT_TELECALLER,
+    followUpOwner: CURRENT_TELECALLER,
+    nextAction: row.nextAction || row.note,
+    academicYear: 'AY 2026–27',
+});
+
+export default function TelecallerDashboard() {
     const router = useRouter();
-
+    const [datePeriod, setDatePeriod] = useState<PeriodOption>('All');
     const [state, setState] = useSetState({
-        // Data & Loading
-        queueList: [] as QueueItem[],
-        totalRecords: 0,
-        isLoading: false,
-        stats: {
-            due_today: 1,
-            overdue: 2,
-            retry_queue: 0,
-            new_calls: 0,
-            my_contacts_count: 5,
-            follow_ups_count: 4,
-        },
-        counts: {
-            all: 3,
-            overdue: 2,
-            today: 1,
-            retry: 0,
-            new: 0,
-        },
-
-        // Filters
-        activeTab: 'all',
-        searchQuery: '',
-        currentPage: 1,
-        recordsPerPage: 5,
-
-        // Quick Call Update Modal
+        from_date: null as Date | null,
+        to_date: null as Date | null,
+        isOpenAddContact: false,
         isOpenCallUpdate: false,
-        selectedItem: null as QueueItem | null,
-        callOutcome: 'Interested',
-        callNotes: '',
-        nextActionText: 'Save admission interest & follow-up',
-        scheduleCallback: false,
-        callbackDate: '2026-05-06',
-        callbackTime: '11:00 AM',
-        referToCounsellor: false,
-        updateErrors: {} as Record<string, string>,
-        isSubmittingUpdate: false,
-
-        // Reschedule Modal
-        isOpenReschedule: false,
-        rescheduleItem: null as QueueItem | null,
-        newRescheduleDate: '2026-05-06',
-        newRescheduleTime: '11:30 AM',
-        rescheduleReason: '',
-        isSubmittingReschedule: false,
-
-        // Full Student Drawer Modal (Image 2)
-        isOpenFullDrawer: false,
-        drawerActiveTab: 'personal', // 'personal' | 'education' | 'interest' | 'reference'
-        fullStudent: null as QueueItem | null,
-        fullStudentName: '',
-        fullStudentMobile: '',
-        fullDob: '2008-09-22',
-        fullCity: 'Erode',
-        fullFatherName: '',
-        fullMotherName: '',
-        fullParentMobile: '',
-        fullScheduleCallback: true,
-        fullCallbackDate: '2026-05-06',
-        fullCallbackTime: '11:30 AM',
-        fullNotes: '',
-        fullOutcome: 'Interested',
-        fullSchool10th: 'Govt Higher Secondary School',
-        fullMarks10th: '88%',
-        fullSchool12th: 'Kongu Matriculation School',
-        fullMarks12th: '86%',
-        fullPreferredInstitution: 'Karpagam College of Engineering (KCE)',
-        fullPreferredCourse: 'Information Technology',
-        fullHostelNeeded: 'Yes, Hostel Accommodation Required',
-        fullLeadSource: 'Coimbatore Mega Education Fair',
+        isOpenViewDetails: false,
+        isOpenUpdateStage: false,
+        openRowMenuId: null as string | null,
+        actionRow: null as DeskContact | null,
     });
 
-    const search = useDebounce(state.searchQuery, 400);
+    const stats = useMemo(
+        () => [
+            {
+                id: 'contacts',
+                title: 'My Contacts',
+                value: 13,
+                subtitle: `Assigned to ${CURRENT_TELECALLER}`,
+            },
+            {
+                id: 'new',
+                title: 'New / Not Contacted',
+                value: 2,
+                subtitle: 'Awaiting first outreach call',
+            },
+            {
+                id: 'followups',
+                title: 'Follow-ups Due',
+                value: 4,
+                subtitle: 'Due today & overdue callbacks',
+            },
+            {
+                id: 'interested',
+                title: 'Interested Students',
+                value: 8,
+                subtitle: 'Interested or referred to counselling',
+            },
+        ],
+        []
+    );
 
-    // Build API query params / body containing all active keys with values (zero frontend filtering)
-    const body_data = () => {
-        const body: Record<string, any> = {
-            page: state.currentPage,
-            page_size: state.recordsPerPage,
-            tab: state.activeTab,
-        };
-        if (search && search.trim()) {
-            body.search = search.trim();
-        }
-        return body;
-    };
-
-    // Fetch Work Queue Data from Contact Model Telecaller API
-    const getData = async () => {
-        try {
-            setState({ isLoading: true });
-            const body = body_data();
-            const res: any = await Models.contact.telecaller.dashboard(body);
+    const handlePeriodChange = (period: PeriodOption) => {
+        setDatePeriod(period);
+        if (period === 'Custom') {
+            const today = moment().startOf('day').toDate();
             setState({
-                queueList: res?.data || [],
-                totalRecords: res?.total_records || 0,
-                stats: res?.stats || state.stats,
-                counts: res?.counts || state.counts,
-                isLoading: false,
+                from_date: state.from_date || today,
+                to_date: state.to_date || today,
             });
-        } catch (error) {
-            console.error('Telecaller dashboard error:', error);
-            setState({ isLoading: false });
-        }
-    };
-
-    useEffect(() => {
-        getData();
-    }, [search, state.activeTab, state.currentPage, state.recordsPerPage]);
-
-    // Helper to calculate student age from DOB string
-    const getAgeText = (dob?: string) => {
-        if (!dob) return '18 Yrs';
-        try {
-            const yr = parseInt(dob.split('-')[0] || dob.split('/')[2] || '2008');
-            if (!isNaN(yr)) {
-                return `${2026 - yr} Yrs`;
-            }
-        } catch (e) {}
-        return '18 Yrs';
-    };
-
-    // Open Quick Call Modal ("call thaniya")
-    const handleOpenCallOnly = (item: QueueItem) => {
-        setState({
-            selectedItem: item,
-            callOutcome: item.last_outcome || 'Interested',
-            callNotes: item.last_note || '',
-            nextActionText: 'Save admission interest & follow-up',
-            scheduleCallback: false,
-            callbackDate: '2026-05-06',
-            callbackTime: '11:00 AM',
-            referToCounsellor: false,
-            updateErrors: {},
-            isOpenCallUpdate: true,
-        });
-    };
-    const handleOpenCallUpdate = handleOpenCallOnly;
-
-    // Submit Quick Call Update
-    const handleSubmitCallUpdate = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!state.selectedItem) return;
-
-        if (!state.callNotes || !state.callNotes.trim()) {
-            setState({ updateErrors: { notes: 'Please enter call notes / student feedback' } });
             return;
         }
-
-        try {
-            setState({ isSubmittingUpdate: true });
-            const payload = {
-                outcome: state.callOutcome,
-                notes: state.callNotes.trim(),
-                next_action: state.nextActionText,
-                schedule_callback: state.scheduleCallback,
-                callback_date: state.scheduleCallback ? state.callbackDate : null,
-                callback_time: state.scheduleCallback ? state.callbackTime : null,
-                refer_to_counsellor: state.referToCounsellor,
-                stage: state.referToCounsellor ? 'Counselling Needed' : 'Contacted',
-            };
-
-            await Models.contact.telecaller.update_call(state.selectedItem.id, payload);
-            setState({
-                isOpenCallUpdate: false,
-                isSubmittingUpdate: false,
-                selectedItem: null,
-            });
-            getData();
-        } catch (error) {
-            console.error('Call update error:', error);
-            setState({ isSubmittingUpdate: false });
-        }
+        const { from, to } = getPeriodDates(period);
+        setState({ from_date: from, to_date: to });
     };
 
-    // Open Reschedule Modal (Image 3)
-    const handleOpenReschedule = (item: QueueItem) => {
-        setState({
-            rescheduleItem: item,
-            newRescheduleDate: item.scheduled_date || '2026-05-06',
-            newRescheduleTime: '11:30 AM',
-            rescheduleReason: item.last_note || '',
-            isOpenReschedule: true,
-        });
+    const clearCustomDates = () => {
+        setDatePeriod('All');
+        setState({ from_date: null, to_date: null });
     };
 
-    // Submit Reschedule
-    const handleSubmitReschedule = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!state.rescheduleItem) return;
+    const openCall = (row: DeskContact) =>
+        setState({ actionRow: row, isOpenCallUpdate: true, openRowMenuId: null });
+    const openDetails = (row: DeskContact) =>
+        setState({ actionRow: row, isOpenViewDetails: true, openRowMenuId: null });
+    const openStage = (row: DeskContact) =>
+        setState({ actionRow: row, isOpenUpdateStage: true, openRowMenuId: null });
 
-        try {
-            setState({ isSubmittingReschedule: true });
-            const payload = {
-                date: state.newRescheduleDate,
-                time: state.newRescheduleTime,
-                reason: state.rescheduleReason.trim(),
-            };
-
-            await Models.contact.telecaller.reschedule_call(state.rescheduleItem.id, payload);
-            setState({
-                isOpenReschedule: false,
-                isSubmittingReschedule: false,
-                rescheduleItem: null,
-            });
-            getData();
-        } catch (error) {
-            console.error('Reschedule error:', error);
-            setState({ isSubmittingReschedule: false });
-        }
+    const RowActions = ({ row }: { row: DeskContact }) => {
+        const menuOpen = state.openRowMenuId === row.id;
+        return (
+            <div className="relative flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                <button type="button" className="btn-sm-green" onClick={() => openCall(row)}>
+                    <Phone className="h-3.5 w-3.5" />
+                    <span>Call &amp; Update</span>
+                </button>
+                <button type="button" className="btn-sm-outline" onClick={() => openDetails(row)}>
+                    <span>View Details</span>
+                </button>
+                <div className="relative">
+                    <button
+                        type="button"
+                        className="btn-icon"
+                        aria-label="More actions"
+                        onClick={() => setState({ openRowMenuId: menuOpen ? null : row.id })}
+                    >
+                        <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                    {menuOpen && (
+                        <>
+                            <button
+                                type="button"
+                                className="fixed inset-0 z-30 cursor-default"
+                                aria-label="Close row menu"
+                                onClick={() => setState({ openRowMenuId: null })}
+                            />
+                            <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                                <button
+                                    type="button"
+                                    className="btn-menu-item"
+                                    onClick={() => openStage(row)}
+                                >
+                                    <span>Update Stage</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-menu-item"
+                                    onClick={() => openDetails(row)}
+                                >
+                                    <span>Open Profile</span>
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </div>
+        );
     };
-
-    // Open Full Student Detail & Call Update Modal (Matching user screenshot)
-    const handleOpenFullDrawer = (item: QueueItem) => {
-        setState({
-            fullStudent: item,
-            fullStudentName: item.student_name,
-            fullStudentMobile: item.phone,
-            fullDob: item.date_of_birth || (item.student_name.includes('Vignesh') ? '2008-04-12' : '2008-09-22'),
-            fullCity: item.city,
-            fullFatherName: item.father_name || '',
-            fullMotherName: item.mother_name || '',
-            fullParentMobile: item.parent_phone || (item.student_name.includes('Vignesh') ? '+91 98420 11990' : ''),
-            fullScheduleCallback: true,
-            fullCallbackDate: '2026-05-06',
-            fullCallbackTime: '11:30 AM',
-            fullNotes: item.last_note || (item.student_name.includes('Vignesh') ? 'Interested in B.Tech AI & DS, father requested hostel fee concession...' : ''),
-            fullOutcome: item.last_outcome || 'Interested',
-            fullPreferredCourse: item.course_interest,
-            fullPreferredInstitution: item.institution || 'KAHE',
-            drawerActiveTab: 'personal',
-            isOpenFullDrawer: true,
-        });
-    };
-
-    // Save Full Student Detail Drawer
-    const handleSaveFullDrawer = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!state.fullStudent) return;
-
-        try {
-            const payload = {
-                student_name: state.fullStudentName,
-                phone: state.fullStudentMobile,
-                outcome: state.fullOutcome,
-                notes: state.fullNotes,
-                city: state.fullCity,
-                parent_phone: state.fullParentMobile,
-                schedule_callback: state.fullScheduleCallback,
-                callback_date: state.fullCallbackDate,
-                callback_time: state.fullCallbackTime,
-                next_action: `Follow-up with ${state.fullStudentName} on ${state.fullPreferredCourse}`,
-                stage: 'Contacted',
-            };
-
-            await Models.contact.telecaller.update_call(state.fullStudent.id, payload);
-            setState({ isOpenFullDrawer: false, fullStudent: null });
-            getData();
-        } catch (error) {
-            console.error('Save full drawer error:', error);
-        }
-    };
-
-    const totalPages = Math.ceil(state.totalRecords / state.recordsPerPage) || 1;
-    const startIndex = (state.currentPage - 1) * state.recordsPerPage;
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen dark:bg-[#060818]">
+        <div className="crm-page space-y-5">
             <Head>
-                <title>Telecaller Dashboard - Karpagam Admissions CRM</title>
+                <title>Dashboard - Telecaller Desk</title>
             </Head>
 
-            {/* ============================================================== */}
-            {/* PAGE HEADER (Matching Image 1) */}
-            {/* ============================================================== */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <h1 className="page-title text-2xl font-black tracking-tight text-gray-900 sm:text-3xl dark:text-white">
-                        Telecaller Dashboard
-                    </h1>
-                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 sm:text-sm dark:text-gray-400">
-                        Logged in as{' '}
-                        <span className="font-semibold text-gray-800 dark:text-gray-200">P. Malathi</span> · Academic
-                        Year 2026–27 · Karpagam Admissions CRM
+                    <h1 className="page-title">Telecaller Dashboard</h1>
+                    <p className="page-subtitle">
+                        {CURRENT_TELECALLER} · My Desk · AY 2026–27
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                        {PERIOD_OPTIONS.map((period) => (
+                            <button
+                                key={period}
+                                type="button"
+                                onClick={() => handlePeriodChange(period)}
+                                className={`contacts-period__btn ${datePeriod === period ? 'is-active' : ''}`}
+                                style={datePeriod === period ? { backgroundColor: '#ffffff' } : undefined}
+                            >
+                                {period === 'Custom' && <Calendar />}
+                                <span>{period}</span>
+                            </button>
+                        ))}
+                    </div>
+
                     <button
                         type="button"
-                        onClick={() => router.push('/telecaller/contacts')}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm font-bold text-gray-700 shadow-sm hover:bg-gray-50 hover:border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-750 transition cursor-pointer"
+                        className="btn-action-solid"
+                        onClick={() => setState({ isOpenAddContact: true })}
                     >
-                        <Users className="h-4 w-4 text-gray-500" />
-                        <span>My Contacts ({state.stats.my_contacts_count || 5})</span>
+                        <Plus />
+                        <span>Add Contact</span>
                     </button>
                     <button
                         type="button"
+                        className="btn-action-outline"
                         onClick={() => router.push('/telecaller/follow_ups')}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
                     >
-                        <Clock className="h-4 w-4 text-white" />
-                        <span>Scheduled Follow-ups</span>
+                        <span>Follow-ups</span>
                     </button>
                 </div>
             </div>
 
-            {/* ============================================================== */}
-            {/* TOP 4 STAT CARDS (Matching Image 1 & 4 with Dynamic Active Filter) */}
-            {/* ============================================================== */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {/* 1. Due Today */}
-                <div
-                    onClick={() =>
-                        setState({
-                            activeTab: state.activeTab === 'today' ? 'all' : 'today',
-                            currentPage: 1,
-                        })
-                    }
-                    className={`cursor-pointer rounded-2xl p-5 transition-all duration-200 select-none ${
-                        state.activeTab === 'today'
-                            ? 'border-2 border-[#39854a] bg-emerald-50/40 shadow-md ring-2 ring-[#39854a]/25 dark:border-[#39854a] dark:bg-emerald-950/20 dark:ring-[#39854a]/30'
-                            : 'border border-gray-100 bg-white shadow-sm hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-[#0e1726] dark:hover:border-gray-700'
-                    }`}
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-200">
-                            <Calendar className="h-4 w-4 text-[#39854a]" />
-                            <span>Due Today</span>
-                        </div>
-                        <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                                state.activeTab === 'today'
-                                    ? 'text-[#39854a] font-bold'
-                                    : 'text-gray-400'
-                            }`}
-                        >
-                            {state.activeTab === 'today' && (
-                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#39854a]" />
-                            )}
-                            {state.activeTab === 'today' ? 'Active • 2026-05-05' : '2026-05-05'}
-                        </span>
-                    </div>
-                    <div
-                        className={`mt-3 text-3xl font-black ${
-                            state.activeTab === 'today'
-                                ? 'text-[#39854a]'
-                                : 'text-gray-900 dark:text-white'
-                        }`}
+            {datePeriod === 'Custom' && (
+                <div className="contacts-custom-range">
+                    <DatePicker
+                        selected={state.from_date}
+                        onChange={(date: Date | null) =>
+                            setState({
+                                from_date: date,
+                                to_date:
+                                    state.to_date && date && moment(state.to_date).isBefore(date)
+                                        ? date
+                                        : state.to_date,
+                            })
+                        }
+                        selectsStart
+                        startDate={state.from_date}
+                        endDate={state.to_date}
+                        dateFormat="dd / MM / yyyy"
+                        customInput={<RangeDateButton date={state.from_date} />}
+                        wrapperClassName="!w-auto"
+                        shouldCloseOnSelect
+                        portalId="root-portal"
+                        popperClassName="z-[9999]"
+                    />
+                    <span className="contacts-custom-range__sep">to</span>
+                    <DatePicker
+                        selected={state.to_date}
+                        onChange={(date: Date | null) => setState({ to_date: date })}
+                        selectsEnd
+                        startDate={state.from_date}
+                        endDate={state.to_date}
+                        minDate={state.from_date || undefined}
+                        dateFormat="dd / MM / yyyy"
+                        customInput={<RangeDateButton date={state.to_date} />}
+                        wrapperClassName="!w-auto"
+                        shouldCloseOnSelect
+                        portalId="root-portal"
+                        popperClassName="z-[9999]"
+                    />
+                    <button
+                        type="button"
+                        onClick={clearCustomDates}
+                        className="btn-icon-ghost"
+                        aria-label="Clear custom dates"
                     >
-                        {state.stats.due_today}
-                    </div>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Callback commitments scheduled for today
-                    </p>
+                        <X className="h-4 w-4" />
+                    </button>
                 </div>
+            )}
 
-                {/* 2. Overdue (High Priority Highlight) */}
-                <div
-                    onClick={() =>
-                        setState({
-                            activeTab: state.activeTab === 'overdue' ? 'all' : 'overdue',
-                            currentPage: 1,
-                        })
-                    }
-                    className={`cursor-pointer rounded-2xl p-5 transition-all duration-200 select-none ${
-                        state.activeTab === 'overdue'
-                            ? 'border-2 border-rose-500 bg-rose-50/40 shadow-md ring-2 ring-rose-400/25 dark:border-rose-500 dark:bg-rose-950/30 dark:ring-rose-500/30'
-                            : 'border border-rose-200/70 bg-rose-50/15 shadow-sm hover:border-rose-300 hover:shadow-md dark:border-rose-900/40 dark:bg-rose-950/10 dark:hover:border-rose-800'
-                    }`}
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400">
-                            <AlertCircle className="h-4 w-4 text-rose-500" />
-                            <span>Overdue</span>
-                        </div>
-                        <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide transition ${
-                                state.activeTab === 'overdue'
-                                    ? 'bg-rose-600 text-white shadow-xs'
-                                    : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                            }`}
-                        >
-                            {state.activeTab === 'overdue' ? 'Active • High Priority' : 'High Priority'}
+            {datePeriod !== 'All' && (
+                <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-filters__active !border-t-0 !pt-0">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        <span className="filter-chip">
+                            {datePeriod === 'Custom'
+                                ? `Custom: ${
+                                      state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'
+                                  } – ${state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'}`
+                                : `Period: ${datePeriod}`}
+                            <button type="button" onClick={clearCustomDates}>
+                                <X className="h-3 w-3" />
+                            </button>
                         </span>
+                        <button type="button" className="contacts-filters__clear" onClick={clearCustomDates}>
+                            Clear all
+                        </button>
                     </div>
-                    <div className="mt-3 text-3xl font-black text-rose-600 dark:text-rose-400">
-                        {state.stats.overdue}
-                    </div>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Calls delayed past designated callback slot
-                    </p>
                 </div>
+            )}
 
-                {/* 3. Retry Queue */}
-                <div
-                    onClick={() =>
-                        setState({
-                            activeTab: state.activeTab === 'retry' ? 'all' : 'retry',
-                            currentPage: 1,
-                        })
-                    }
-                    className={`cursor-pointer rounded-2xl p-5 transition-all duration-200 select-none ${
-                        state.activeTab === 'retry'
-                            ? 'border-2 border-purple-500 bg-purple-50/40 shadow-md ring-2 ring-purple-400/25 dark:border-purple-500 dark:bg-purple-950/30 dark:ring-purple-500/30'
-                            : 'border border-gray-100 bg-white shadow-sm hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-[#0e1726] dark:hover:border-gray-700'
-                    }`}
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-200">
-                            <RotateCcw className="h-4 w-4 text-purple-600" />
-                            <span>Retry Queue</span>
-                        </div>
-                        <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold transition ${
-                                state.activeTab === 'retry'
-                                    ? 'bg-purple-600 text-white shadow-xs'
-                                    : 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
-                            }`}
-                        >
-                            {state.activeTab === 'retry' ? 'Active • Busy / No Answer' : 'Busy / No Answer'}
-                        </span>
+            <div className="stat-grid">
+                {stats.map((card) => (
+                    <div key={card.id} className="stat-card">
+                        <span className="stat-card-title is-muted">{card.title}</span>
+                        <div className="stat-card-value is-compact">{card.value}</div>
+                        <p className="stat-card-subtitle m-0">{card.subtitle}</p>
                     </div>
-                    <div
-                        className={`mt-3 text-3xl font-black ${
-                            state.activeTab === 'retry'
-                                ? 'text-purple-600 dark:text-purple-400'
-                                : 'text-gray-900 dark:text-white'
-                        }`}
-                    >
-                        {state.stats.retry_queue}
-                    </div>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Prior attempts requiring second touchpoint
-                    </p>
-                </div>
-
-                {/* 4. New Calls */}
-                <div
-                    onClick={() =>
-                        setState({
-                            activeTab: state.activeTab === 'new' ? 'all' : 'new',
-                            currentPage: 1,
-                        })
-                    }
-                    className={`cursor-pointer rounded-2xl p-5 transition-all duration-200 select-none ${
-                        state.activeTab === 'new'
-                            ? 'border-2 border-blue-500 bg-blue-50/40 shadow-md ring-2 ring-blue-400/25 dark:border-blue-500 dark:bg-blue-950/30 dark:ring-blue-500/30'
-                            : 'border border-gray-100 bg-white shadow-sm hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-[#0e1726] dark:hover:border-gray-700'
-                    }`}
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-gray-200">
-                            <Sparkles className="h-4 w-4 text-blue-600" />
-                            <span>New Calls</span>
-                        </div>
-                        <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold transition ${
-                                state.activeTab === 'new'
-                                    ? 'bg-blue-600 text-white shadow-xs'
-                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            }`}
-                        >
-                            {state.activeTab === 'new' ? 'Active • Uncontacted' : 'Uncontacted'}
-                        </span>
-                    </div>
-                    <div
-                        className={`mt-3 text-3xl font-black ${
-                            state.activeTab === 'new'
-                                ? 'text-blue-600 dark:text-blue-400'
-                                : 'text-gray-900 dark:text-white'
-                        }`}
-                    >
-                        {state.stats.new_calls}
-                    </div>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Fresh assigned contacts awaiting initial reachout
-                    </p>
-                </div>
+                ))}
             </div>
 
-            {/* ============================================================== */}
-            {/* TODAY'S CALLS WORK QUEUE TABLE CONTAINER */}
-            {/* ============================================================== */}
-            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726] overflow-hidden">
-                {/* Header & Tabs */}
-                <div className="p-5 border-b border-gray-100 dark:border-gray-800">
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                        <div>
-                            <div className="flex items-center gap-2.5">
-                                <PhoneCall className="h-5 w-5 text-[#39854a]" />
-                                <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                                    Today's Calls Work Queue
-                                </h2>
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400">
-                                    {state.totalRecords} Pending
-                                </span>
-                            </div>
-                            <p className="mt-1 text-xs text-gray-400">
-                                Priority order:{' '}
-                                <span className="font-semibold text-rose-500">Overdue</span> →{' '}
-                                <span className="font-semibold text-amber-600">Due Today</span> →{' '}
-                                <span className="font-semibold text-purple-600">Retry</span> →{' '}
-                                <span className="font-semibold text-emerald-600">New Calls</span>
-                            </p>
-                        </div>
-
-                        {/* Queue Filter Tabs & Search */}
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                            <div className="flex items-center gap-1.5 p-1 bg-gray-100/70 rounded-xl dark:bg-gray-800/60 overflow-x-auto">
-                                {[
-                                    { key: 'all', label: `All (${state.counts.all})` },
-                                    { key: 'overdue', label: `Overdue (${state.counts.overdue})` },
-                                    { key: 'today', label: `Today (${state.counts.today})` },
-                                    { key: 'retry', label: `Retry (${state.counts.retry})` },
-                                    { key: 'new', label: `New (${state.counts.new})` },
-                                ].map((tab) => (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() => setState({ activeTab: tab.key, currentPage: 1 })}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                                            state.activeTab === tab.key
-                                                ? 'bg-[#39854a] text-white shadow-sm'
-                                                : 'text-gray-600 hover:text-gray-900 hover:bg-white/60 dark:text-gray-300 dark:hover:text-white dark:hover:bg-gray-700/50'
-                                        }`}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Search Box */}
-                            <div className="relative min-w-[200px]">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                <input
-                                    type="text"
-                                    value={state.searchQuery}
-                                    onChange={(e) => setState({ searchQuery: e.target.value, currentPage: 1 })}
-                                    placeholder="Search queue..."
-                                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#39854a] focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                />
-                            </div>
-                        </div>
+            {/* New Contacts Assigned Today */}
+            <div className="overview-panel ">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 className="section-title m-0">New Contacts Assigned Today</h2>
+                        <p className="page-subtitle !mt-1">
+                            <span className="font-semibold text-primary">3 Assigned Today</span>
+                            <span className="detail-meta-sep">·</span>
+                            <span className="font-semibold text-secondary">2 Not Yet Contacted</span>
+                            <span className="detail-meta-sep">·</span>
+                            <span className="font-semibold text-green">1 Contacted</span>
+                        </p>
                     </div>
+                    <button
+                        type="button"
+                        className="detail-action-link"
+                        onClick={() => router.push('/telecaller/contacts')}
+                    >
+                        View All
+                    </button>
                 </div>
 
-                {/* Queue Table */}
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full min-w-[720px] border-collapse">
                         <thead>
-                            <tr className="border-b border-gray-100 bg-gray-50/60 dark:border-gray-800 dark:bg-gray-900/40 text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
-                                <th className="py-4 px-6">Priority / Student Name</th>
-                                <th className="py-4 px-6">Phone</th>
-                                <th className="py-4 px-6">Last Outcome</th>
-                                <th className="py-4 px-6">Next Action</th>
-                                <th className="py-4 px-6">Scheduled Time</th>
-                                <th className="py-4 px-6 text-center">Action</th>
+                            <tr className="border-b border-gray-100 text-left">
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Student</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Mobile</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">City</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Assigned Time</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Status</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-right font-semibold">
+                                    Actions
+                                </th>
                             </tr>
                         </thead>
-
-                        <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs sm:text-sm">
-                            {state.isLoading ? (
-                                <tr>
-                                    <td colSpan={6} className="py-12 text-center text-gray-500">
-                                        <div className="flex items-center justify-center gap-2">
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#39854a] border-t-transparent" />
-                                            <span className="text-sm font-semibold">Loading queue contacts...</span>
+                        <tbody>
+                            {NEW_ASSIGNED_TODAY.map((row) => (
+                                <tr key={row.id} className="border-b border-gray-50 align-top">
+                                    <td className="px-2 py-3">
+                                        <div className="flex flex-col">
+                                            <span className="body-text font-bold text-primary">
+                                                {row.studentName}
+                                            </span>
+                                            <span className="body-sub-text text-secondary">
+                                                {row.recordNumber} · {row.institution} · {row.course}
+                                            </span>
                                         </div>
                                     </td>
-                                </tr>
-                            ) : state.queueList.length === 0 ? (
-                                <tr>
-                                    <td colSpan={6} className="py-12 text-center text-gray-400">
-                                        <p className="font-semibold text-gray-600 dark:text-gray-300">
-                                            No call tasks found
-                                        </p>
-                                        <p className="text-xs text-gray-400 mt-1">
-                                            You are all caught up for this queue tab.
-                                        </p>
+                                    <td className="body-text px-2 py-3 text-primary">{row.mobile}</td>
+                                    <td className="body-text px-2 py-3 text-primary">{row.city}</td>
+                                    <td className="body-text px-2 py-3 text-primary">{row.assignedTime}</td>
+                                    <td className="px-2 py-3">
+                                        <span
+                                            className={`${outreachBadgeClass(row.status)} !py-0.5 !text-[11px] font-semibold`}
+                                        >
+                                            {row.status}
+                                        </span>
+                                    </td>
+                                    <td className="px-2 py-3">
+                                        <RowActions row={row} />
                                     </td>
                                 </tr>
-                            ) : (
-                                state.queueList.map((item) => {
-                                    const isOverdue = item.priority_type === 'overdue';
-
-                                    return (
-                                        <tr
-                                            key={item.id}
-                                            className="transition hover:bg-gray-50/70 dark:hover:bg-gray-800/40"
-                                        >
-                                            {/* Priority & Student Name */}
-                                            <td className="py-4 px-6">
-                                                <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                                        <span
-                                                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide ${
-                                                                isOverdue
-                                                                    ? 'bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
-                                                                    : 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
-                                                            }`}
-                                                        >
-                                                            {item.priority}
-                                                        </span>
-                                                        {item.sibling && (
-                                                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-100 text-cyan-800 border border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300">
-                                                                Sibling
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="font-bold text-gray-900 dark:text-white text-sm sm:text-base">
-                                                            {item.student_name}
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleOpenFullDrawer(item)}
-                                                            title="View Full Profile Details"
-                                                            className="text-gray-400 hover:text-emerald-700 dark:hover:text-emerald-400 transition cursor-pointer p-0.5"
-                                                        >
-                                                            <Eye className="h-3.5 w-3.5" />
-                                                        </button>
-                                                    </div>
-
-                                                    <div className="text-[11px] font-medium text-gray-400 truncate max-w-xs">
-                                                        {item.enquiry_id} · {item.city} · {item.course_interest}
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            {/* Phone Numbers */}
-                                            <td className="py-4 px-6 whitespace-nowrap">
-                                                <div className="font-bold text-gray-900 dark:text-white">
-                                                    {item.phone}
-                                                </div>
-                                                {item.parent_phone && item.parent_phone !== '-' && (
-                                                    <div className="text-xs font-semibold text-gray-400 mt-0.5">
-                                                        P: {item.parent_phone}
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Last Outcome */}
-                                            <td className="py-4 px-6 whitespace-nowrap">
-                                                <span
-                                                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                                                        item.last_outcome === 'Interested'
-                                                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                            : item.last_outcome === 'Call Later'
-                                                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                                                            : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                                                    }`}
-                                                >
-                                                    {item.last_outcome}
-                                                </span>
-                                                {item.last_outcome_date && (
-                                                    <div className="text-[11px] text-gray-400 mt-0.5">
-                                                        {item.last_outcome_date}
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Next Action */}
-                                            <td className="py-4 px-6 max-w-xs">
-                                                <div className="font-semibold text-gray-900 dark:text-gray-100 text-xs">
-                                                    {item.next_action}
-                                                </div>
-                                                {item.last_note && (
-                                                    <div className="text-[11px] italic text-gray-400 mt-1 line-clamp-1">
-                                                        "{item.last_note}"
-                                                    </div>
-                                                )}
-                                            </td>
-
-                                            {/* Scheduled Time */}
-                                            <td className="py-4 px-6 whitespace-nowrap">
-                                                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300">
-                                                    <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                                    <span>{item.scheduled_time}</span>
-                                                </div>
-                                            </td>
-
-                                            {/* Action Buttons: Call (thaniya) + Call & Update (modal from screenshot) + Reschedule */}
-                                            <td className="py-4 px-6 text-center whitespace-nowrap">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    {/* 1. Call (thaniya) */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleOpenCallOnly(item)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-[#39854a] hover:bg-emerald-100 text-xs font-bold transition cursor-pointer dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300 shadow-sm"
-                                                        title={`Quick Call & Log: ${item.student_name}`}
-                                                    >
-                                                        <Phone className="h-3.5 w-3.5" />
-                                                        <span>Call</span>
-                                                    </button>
-
-                                                    {/* 2. Call & Update (thaniya modal from screenshot) */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleOpenFullDrawer(item)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                                                        title={`Complete Student Details & Call Update: ${item.student_name}`}
-                                                    >
-                                                        <Phone className="h-3.5 w-3.5" />
-                                                        <Edit className="h-3.5 w-3.5" />
-                                                        <span>Call & Update</span>
-                                                    </button>
-
-                                                    {/* 3. Reschedule */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleOpenReschedule(item)}
-                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-xs font-bold transition cursor-pointer dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200"
-                                                        title={`Reschedule Callback: ${item.student_name}`}
-                                                    >
-                                                        <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                                        <span>Reschedule</span>
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            )}
+                            ))}
                         </tbody>
                     </table>
                 </div>
+            </div>
 
-                {/* Table Footer & Pagination */}
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        <span>
-                            Showing{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {state.totalRecords === 0 ? 0 : startIndex + 1}
-                            </span>{' '}
-                            to{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {Math.min(startIndex + state.recordsPerPage, state.totalRecords)}
-                            </span>{' '}
-                            of{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">{state.totalRecords}</span>{' '}
-                            calls in queue
-                        </span>
-
-                        <div className="flex items-center gap-1.5 ml-2">
-                            <span className="text-[11px] text-gray-400">Rows:</span>
-                            <select
-                                value={state.recordsPerPage}
-                                onChange={(e) =>
-                                    setState({ recordsPerPage: Number(e.target.value), currentPage: 1 })
-                                }
-                                className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-gray-700 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-                            >
-                                <option value={5}>5</option>
-                                <option value={10}>10</option>
-                                <option value={20}>20</option>
-                            </select>
-                        </div>
+            {/* Scheduled Follow-ups */}
+            <div className="overview-panel">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 className="section-title m-0">Scheduled Follow-ups</h2>
+                        <p className="page-subtitle !mt-1">Due today and overdue callbacks on your desk</p>
                     </div>
+                    <button
+                        type="button"
+                        className="detail-action-link"
+                        onClick={() => router.push('/telecaller/follow_ups')}
+                    >
+                        View All Follow-ups
+                    </button>
+                </div>
 
-                    <Pagination
-                        currentPage={state.currentPage}
-                        totalRecords={state.totalRecords}
-                        recordsPerPage={state.recordsPerPage}
-                        onPageChange={(page) => setState({ currentPage: page })}
-                        hasNext={state.currentPage < totalPages}
-                        hasPrevious={state.currentPage > 1}
-                    />
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] border-collapse">
+                        <thead>
+                            <tr className="border-b border-gray-100 text-left">
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Student</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">
+                                    Interested Course
+                                </th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">
+                                    Follow-up Status
+                                </th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Next Action</th>
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-right font-semibold">
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {SCHEDULED_FOLLOWUPS.map((row) => (
+                                <tr key={row.id} className="border-b border-gray-50 align-top">
+                                    <td className="px-2 py-3">
+                                        <div className="flex flex-col">
+                                            <span className="body-text font-bold text-primary">
+                                                {row.studentName}
+                                            </span>
+                                            <span className="body-sub-text text-secondary">{row.recordNumber}</span>
+                                        </div>
+                                    </td>
+                                    <td className="px-2 py-3">
+                                        <div className="flex flex-col">
+                                            <span className="body-text font-semibold text-primary">
+                                                {row.institution}
+                                            </span>
+                                            <span className="body-sub-text text-secondary">{row.course}</span>
+                                        </div>
+                                    </td>
+                                    <td className="px-2 py-3">
+                                        <span
+                                            className={`${followUpBadgeClass(row.followUpStatus)} !py-0.5 !text-[11px] font-semibold`}
+                                        >
+                                            {row.followUpStatus}
+                                        </span>
+                                    </td>
+                                    <td className="body-sub-text max-w-[240px] px-2 py-3 text-secondary">
+                                        {row.nextAction}
+                                    </td>
+                                    <td className="px-2 py-3">
+                                        <RowActions row={row} />
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
-            {/* ============================================================== */}
-            {/* QUICK CALL MODAL (Matching Image 4 / call thaniya) */}
-            {/* ============================================================== */}
-            <Modal
-                open={state.isOpenCallUpdate}
-                close={() => setState({ isOpenCallUpdate: false, selectedItem: null })}
-                addHeader={
-                    state.selectedItem ? (
-                        <div className="flex items-center gap-2">
-                            <Phone className="h-4 w-4 text-[#39854a]" />
-                            <span>Call: {state.selectedItem.student_name}</span>
-                        </div>
-                    ) : (
-                        'Call'
-                    )
-                }
-                renderComponent={() =>
-                    state.selectedItem && (
-                        <form onSubmit={handleSubmitCallUpdate} className="p-5 space-y-4" noValidate>
-                            {/* Candidate Summary Line with Direct Dial & WhatsApp buttons */}
-                            <div className="flex items-center justify-between gap-3 p-3 bg-emerald-50/70 rounded-xl border border-emerald-100 dark:bg-emerald-950/30 dark:border-emerald-800">
-                                <div className="flex items-center gap-2">
-                                    <a
-                                        href={`tel:${state.selectedItem.phone}`}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#39854a] text-white text-xs font-bold hover:bg-[#2f6f3e] transition shadow-sm"
-                                    >
-                                        <Phone className="h-3.5 w-3.5" />
-                                        <span>Call {state.selectedItem.phone}</span>
-                                    </a>
-                                    <a
-                                        href={`https://wa.me/${state.selectedItem.phone.replace(/[^0-9]/g, '')}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 text-[#39854a] bg-white text-xs font-bold hover:bg-emerald-50 transition dark:bg-gray-800"
-                                    >
-                                        <MessageSquare className="h-3.5 w-3.5" />
-                                        <span>WhatsApp</span>
-                                    </a>
-                                </div>
-                                <div className="text-right">
-                                    <span className="text-[10px] uppercase font-bold text-gray-400 block">Current Stage</span>
-                                    <span className="text-xs font-extrabold text-[#39854a]">{state.selectedItem.stage || 'Contacted'}</span>
-                                </div>
-                            </div>
-
-                            {/* Call Outcome * (Selector Pills) */}
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-2">
-                                    Call Outcome <span className="text-red-500">*</span>
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                    {CALL_OUTCOMES.map((oc) => (
-                                        <button
-                                            key={oc.value}
-                                            type="button"
-                                            onClick={() =>
-                                                setState({
-                                                    callOutcome: oc.value,
-                                                    nextActionText:
-                                                        oc.value === 'Interested'
-                                                            ? 'Save admission interest & follow-up'
-                                                            : oc.value === 'Call Later'
-                                                            ? 'Scheduled next callback commitment'
-                                                            : oc.value === 'Counselling Needed'
-                                                            ? 'Refer to senior academic counsellor'
-                                                            : 'Update status notes',
-                                                })
-                                            }
-                                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                                state.callOutcome === oc.value
-                                                    ? 'bg-[#39854a] text-white border-[#39854a] shadow-sm'
-                                                    : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200'
-                                            }`}
+            {/* Bottom two columns */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="overview-panel !p-0 overflow-hidden">
+                    <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
+                        <h2 className="section-title m-0">Upcoming Callbacks</h2>
+                        <span className="body-sub-text shrink-0 text-muted">
+                            {UPCOMING_CALLBACKS.length} scheduled
+                        </span>
+                    </div>
+                    <div className="divide-y divide-gray-100">
+                        {UPCOMING_CALLBACKS.map((row) => (
+                            <div
+                                key={row.id}
+                                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                            >
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="body-text font-bold text-primary">
+                                            {row.studentName}
+                                        </span>
+                                        <span
+                                            className={`${stageBadgeClass(row.stage)} !py-0.5 !text-[11px] font-semibold`}
                                         >
-                                            {oc.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Next Action */}
-                            <div className="flex items-center justify-between text-xs py-1">
-                                <span className="font-bold text-gray-600 dark:text-gray-400">Next Action:</span>
-                                <span className="font-semibold text-[#39854a] dark:text-green-400">
-                                    {state.nextActionText}
-                                </span>
-                            </div>
-
-                            {/* Call Notes / Student Feedback * */}
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1.5">
-                                    Call Notes / Student Feedback <span className="text-red-500">*</span>
-                                </label>
-                                <textarea
-                                    rows={3}
-                                    value={state.callNotes}
-                                    onChange={(e) => {
-                                        setState({ callNotes: e.target.value });
-                                        if (state.updateErrors.notes) {
-                                            const u = { ...state.updateErrors };
-                                            delete u.notes;
-                                            setState({ updateErrors: u });
-                                        }
-                                    }}
-                                    placeholder="e.g. Student enquired about B.Tech CSE fee concessions and hostel facilities. Parents willing to visit campus this Saturday."
-                                    className={`w-full rounded-xl border p-3 text-xs sm:text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none dark:bg-gray-900 dark:text-white ${
-                                        state.updateErrors.notes
-                                            ? 'border-red-400 bg-red-50/20'
-                                            : 'border-gray-200 bg-white focus:border-[#39854a] focus:ring-1 focus:ring-[#39854a] dark:border-gray-700'
-                                    }`}
-                                />
-                                {state.updateErrors.notes && (
-                                    <p className="text-red-500 text-xs mt-1 font-semibold">
-                                        ⚠ {state.updateErrors.notes}
+                                            {row.stage}
+                                        </span>
+                                    </div>
+                                    <p className="body-sub-text m-0 mt-1 text-secondary">
+                                        {row.callbackAt}
+                                        <span className="detail-meta-sep">·</span>
+                                        {row.note}
                                     </p>
-                                )}
-                            </div>
-
-                            {/* Checkbox 1: Schedule Next Follow-up Callback */}
-                            <div className="space-y-2">
-                                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-gray-50 cursor-pointer dark:border-gray-700 dark:bg-gray-800/40">
-                                    <input
-                                        type="checkbox"
-                                        checked={state.scheduleCallback}
-                                        onChange={(e) => setState({ scheduleCallback: e.target.checked })}
-                                        className="h-4 w-4 rounded border-gray-300 accent-[#39854a] text-[#39854a] cursor-pointer"
-                                    />
-                                    <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                                        Schedule Next Follow-up Callback
-                                    </span>
-                                </label>
-
-                                {state.scheduleCallback && (
-                                    <div className="grid grid-cols-2 gap-3 pl-6 pt-1">
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">
-                                                Callback Date
-                                            </label>
-                                            <input
-                                                type="date"
-                                                value={state.callbackDate}
-                                                onChange={(e) => setState({ callbackDate: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 bg-white p-2 text-xs font-medium text-gray-800 dark:bg-gray-900 dark:text-white"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">
-                                                Callback Time
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.callbackTime}
-                                                onChange={(e) => setState({ callbackTime: e.target.value })}
-                                                placeholder="11:00 AM"
-                                                className="w-full rounded-xl border border-gray-200 bg-white p-2 text-xs font-medium text-gray-800 dark:bg-gray-900 dark:text-white"
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Checkbox 2: Refer to Senior Academic Counsellor */}
-                            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-gray-50 cursor-pointer dark:border-gray-700 dark:bg-gray-800/40">
-                                <input
-                                    type="checkbox"
-                                    checked={state.referToCounsellor}
-                                    onChange={(e) => setState({ referToCounsellor: e.target.checked })}
-                                    className="h-4 w-4 rounded border-gray-300 accent-[#39854a] text-[#39854a] cursor-pointer"
-                                />
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200">
-                                    <UserCheck className="h-4 w-4 text-[#39854a]" />
-                                    <span>Refer to Senior Academic Counsellor</span>
                                 </div>
-                            </label>
-
-                            {/* Footer Buttons */}
-                            <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ isOpenCallUpdate: false, selectedItem: null })}
-                                    className="px-4 py-2 rounded-xl text-xs font-bold text-gray-700 hover:text-gray-900 transition dark:text-gray-300"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={state.isSubmittingUpdate}
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
-                                >
-                                    <Send className="h-4 w-4 text-white" />
-                                    <span>
-                                        {state.isSubmittingUpdate ? 'Saving...' : 'Save Call & Update CRM'}
-                                    </span>
-                                </button>
-                            </div>
-                        </form>
-                    )
-                }
-            />
-
-            {/* ============================================================== */}
-            {/* RESCHEDULE CALLBACK MODAL (Matching Image 3) */}
-            {/* ============================================================== */}
-            <Modal
-                open={state.isOpenReschedule}
-                close={() => setState({ isOpenReschedule: false, rescheduleItem: null })}
-                addHeader={
-                    state.rescheduleItem
-                        ? `Reschedule Callback: ${state.rescheduleItem.student_name}`
-                        : 'Reschedule Callback'
-                }
-                renderComponent={() =>
-                    state.rescheduleItem && (
-                        <form onSubmit={handleSubmitReschedule} className="p-5 space-y-4" noValidate>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1.5">
-                                        New Date <span className="text-red-500">*</span>
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            type="date"
-                                            value={state.newRescheduleDate}
-                                            onChange={(e) => setState({ newRescheduleDate: e.target.value })}
-                                            className="w-full rounded-xl border border-gray-200 bg-white p-2.5 text-xs sm:text-sm font-medium text-gray-800 focus:outline-none focus:border-[#39854a] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1.5">
-                                        New Time <span className="text-red-500">*</span>
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            type="text"
-                                            value={state.newRescheduleTime}
-                                            onChange={(e) => setState({ newRescheduleTime: e.target.value })}
-                                            placeholder="11:30 AM"
-                                            className="w-full rounded-xl border border-gray-200 bg-white p-2.5 text-xs sm:text-sm font-medium text-gray-800 focus:outline-none focus:border-[#39854a] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Reason / Note */}
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1.5">
-                                    Reason / Note
-                                </label>
-                                <textarea
-                                    rows={3}
-                                    value={state.rescheduleReason}
-                                    onChange={(e) => setState({ rescheduleReason: e.target.value })}
-                                    placeholder="Enter reason for rescheduling callback..."
-                                    className="w-full rounded-xl border border-gray-200 bg-white p-3 text-xs sm:text-sm font-medium text-gray-800 focus:outline-none focus:border-[#39854a] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                />
-                            </div>
-
-                            {/* Footer Buttons */}
-                            <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ isOpenReschedule: false, rescheduleItem: null })}
-                                    className="px-4 py-2 rounded-xl text-xs font-bold text-gray-700 hover:text-gray-900 transition dark:text-gray-300"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={state.isSubmittingReschedule}
-                                    className="px-5 py-2.5 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
-                                >
-                                    {state.isSubmittingReschedule ? 'Rescheduling...' : 'Confirm Reschedule'}
-                                </button>
-                            </div>
-                        </form>
-                    )
-                }
-            />
-
-            {/* ============================================================== */}
-            {/* FULL STUDENT DETAILS & CALL UPDATE MODAL (Matching Image 2 / New Screenshot) */}
-            {/* ============================================================== */}
-            <Modal
-                open={state.isOpenFullDrawer}
-                close={() => setState({ isOpenFullDrawer: false, fullStudent: null })}
-                maxWidth="max-w-2xl"
-                addHeader={
-                    state.fullStudent ? (
-                        <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-sm">
-                                {state.fullStudent.student_name.slice(0, 2).toUpperCase()}
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <span className="font-extrabold text-base text-gray-900 dark:text-white">
-                                        {state.fullStudent.student_name}
-                                    </span>
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                                        {state.fullStudent.enquiry_id}
-                                    </span>
-                                </div>
-                                <div className="text-xs text-gray-400 mt-0.5">
-                                    {state.fullStudent.city} · Preferred:{' '}
-                                    <span className="text-emerald-700 font-semibold dark:text-emerald-400">
-                                        {state.fullStudent.course_interest}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        'Student Details'
-                    )
-                }
-                renderComponent={() =>
-                    state.fullStudent && (
-                        <form onSubmit={handleSaveFullDrawer} className="p-5 space-y-4" noValidate>
-                            {/* Call & WhatsApp Quick Buttons */}
-                            <div className="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-                                <div className="flex items-center gap-2">
-                                    <a
-                                        href={`tel:${state.fullStudent.phone}`}
-                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#39854a] text-white text-xs font-bold hover:bg-[#2f6f3e] transition"
+                                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn-sm-green"
+                                        onClick={() => openCall(row)}
                                     >
                                         <Phone className="h-3.5 w-3.5" />
-                                        <span>Call {state.fullStudent.phone}</span>
-                                    </a>
-                                    <a
-                                        href={`https://wa.me/${state.fullStudent.phone.replace(/[^0-9]/g, '')}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 text-[#39854a] bg-emerald-50 text-xs font-bold hover:bg-emerald-100 transition"
-                                    >
-                                        <MessageSquare className="h-3.5 w-3.5" />
-                                        <span>WhatsApp</span>
-                                    </a>
-                                </div>
-                                <div className="text-right">
-                                    <span className="text-[10px] uppercase font-bold text-gray-400 block">
-                                        Admission Stage
-                                    </span>
-                                    <span className="text-xs font-extrabold text-[#39854a] dark:text-green-400">
-                                        {state.fullStudent.stage || 'Contacted'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Call Outcome * Pills */}
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-2">
-                                    Call Outcome <span className="text-red-500">*</span>
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                    {CALL_OUTCOMES.map((oc) => (
-                                        <button
-                                            key={oc.value}
-                                            type="button"
-                                            onClick={() => setState({ fullOutcome: oc.value })}
-                                            className={`px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                                state.fullOutcome === oc.value
-                                                    ? 'bg-[#39854a] text-white border-[#39854a]'
-                                                    : 'bg-white text-gray-700 border-gray-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200'
-                                            }`}
-                                        >
-                                            {oc.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Call Notes input */}
-                            <div>
-                                <input
-                                    type="text"
-                                    value={state.fullNotes}
-                                    onChange={(e) => setState({ fullNotes: e.target.value })}
-                                    placeholder="Call Notes: e.g. Interested in B.Tech AI & DS, father requested hostel fee concession..."
-                                    className="w-full rounded-xl border border-gray-200 bg-white p-2.5 text-xs sm:text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#39854a] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                />
-                            </div>
-
-                            {/* 4 Tabs Bar (Matching Image 2) */}
-                            <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700 pt-2">
-                                {[
-                                    { key: 'personal', label: '1. Personal & Family' },
-                                    { key: 'education', label: '2. Education' },
-                                    { key: 'interest', label: '3. Admission Interest' },
-                                    { key: 'reference', label: '4. Reference' },
-                                ].map((tab) => (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() => setState({ drawerActiveTab: tab.key })}
-                                        className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition cursor-pointer ${
-                                            state.drawerActiveTab === tab.key
-                                                ? 'border-[#39854a] text-[#39854a] dark:text-green-400'
-                                                : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400'
-                                        }`}
-                                    >
-                                        {tab.label}
+                                        <span>Call &amp; Update</span>
                                     </button>
-                                ))}
+                                    <button
+                                        type="button"
+                                        className="btn-sm-outline"
+                                        onClick={() => openDetails(row)}
+                                    >
+                                        <span>View Details</span>
+                                    </button>
+                                </div>
                             </div>
+                        ))}
+                    </div>
+                </div>
 
-                            {/* Tab 1: Personal & Family */}
-                            {state.drawerActiveTab === 'personal' && (
-                                <div className="space-y-3 pt-2">
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                Student Name <span className="text-red-500">*</span>
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullStudentName}
-                                                onChange={(e) => setState({ fullStudentName: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                Student Mobile <span className="text-red-500">*</span>
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullStudentMobile}
-                                                onChange={(e) => setState({ fullStudentMobile: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
+                <div className="overview-panel !p-0 overflow-hidden">
+                    <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
+                        <h2 className="section-title m-0">Earlier Assigned Contacts</h2>
+                        <span className="body-sub-text shrink-0 text-muted">Active ongoing pipeline</span>
+                    </div>
+                    <div className="divide-y divide-gray-100">
+                        {EARLIER_ASSIGNED.map((row) => (
+                            <div
+                                key={row.id}
+                                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                            >
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                        <span className="body-text font-bold text-primary">
+                                            {row.studentName}
+                                        </span>
+                                        <span className="body-sub-text text-secondary">
+                                            Assigned {row.assignedDate}
+                                        </span>
                                     </div>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                Date of Birth (Age: {getAgeText(state.fullDob)})
-                                            </label>
-                                            <input
-                                                type="date"
-                                                value={state.fullDob}
-                                                onChange={(e) => setState({ fullDob: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                City / District <span className="text-red-500">*</span>
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullCity}
-                                                onChange={(e) => setState({ fullCity: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                Father's Name
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullFatherName}
-                                                onChange={(e) => setState({ fullFatherName: e.target.value })}
-                                                placeholder="Enter father name"
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                Mother's Name
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullMotherName}
-                                                onChange={(e) => setState({ fullMotherName: e.target.value })}
-                                                placeholder="Enter mother name"
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                            Parent / Guardian Mobile (Shared Sibling Key)
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={state.fullParentMobile}
-                                            onChange={(e) => setState({ fullParentMobile: e.target.value })}
-                                            placeholder="Enter parent mobile (e.g. +91 9842X XXXXX)"
-                                            className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                        />
-                                        <p className="text-[11px] text-gray-400 mt-1">
-                                            Siblings sharing this number are recognized as family without being
-                                            rejected as duplicates.
-                                        </p>
-                                    </div>
-
-                                    {/* Callback Schedule */}
-                                    <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 dark:bg-gray-800/40 dark:border-gray-700 space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-800 dark:text-gray-200">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={state.fullScheduleCallback}
-                                                    onChange={(e) =>
-                                                        setState({ fullScheduleCallback: e.target.checked })
-                                                    }
-                                                    className="h-4 w-4 rounded accent-[#39854a]"
-                                                />
-                                                <span>Schedule Next Callback</span>
-                                            </label>
-                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                                                Callback Active
-                                            </span>
-                                        </div>
-
-                                        {state.fullScheduleCallback && (
-                                            <div className="grid grid-cols-2 gap-3 pt-1">
-                                                <div>
-                                                    <label className="block text-[11px] font-semibold text-gray-500 mb-1">
-                                                        Callback Date
-                                                    </label>
-                                                    <input
-                                                        type="date"
-                                                        value={state.fullCallbackDate}
-                                                        onChange={(e) =>
-                                                            setState({ fullCallbackDate: e.target.value })
-                                                        }
-                                                        className="w-full rounded-xl border border-gray-200 p-2 text-xs dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="block text-[11px] font-semibold text-gray-500 mb-1">
-                                                        Callback Time
-                                                    </label>
-                                                    <input
-                                                        type="text"
-                                                        value={state.fullCallbackTime}
-                                                        onChange={(e) =>
-                                                            setState({ fullCallbackTime: e.target.value })
-                                                        }
-                                                        className="w-full rounded-xl border border-gray-200 p-2 text-xs dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                                    />
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
+                                    <p className="body-sub-text m-0 mt-1 truncate text-secondary">
+                                        {row.institution}
+                                        <span className="detail-meta-sep">·</span>
+                                        {row.course}
+                                        {row.note ? (
+                                            <>
+                                                <span className="detail-meta-sep">·</span>
+                                                {row.note}
+                                            </>
+                                        ) : null}
+                                    </p>
                                 </div>
-                            )}
-
-                            {/* Tab 2: Education */}
-                            {state.drawerActiveTab === 'education' && (
-                                <div className="space-y-3 pt-2">
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                10th School / Board
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullSchool10th}
-                                                onChange={(e) => setState({ fullSchool10th: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                10th Aggregate %
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullMarks10th}
-                                                onChange={(e) => setState({ fullMarks10th: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                12th Higher Sec School
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullSchool12th}
-                                                onChange={(e) => setState({ fullSchool12th: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                                12th Aggregate Marks %
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={state.fullMarks12th}
-                                                onChange={(e) => setState({ fullMarks12th: e.target.value })}
-                                                className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                            />
-                                        </div>
-                                    </div>
+                                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn-sm-green"
+                                        onClick={() => openCall(row)}
+                                    >
+                                        <Phone className="h-3.5 w-3.5" />
+                                        <span>Call &amp; Update</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-sm-outline"
+                                        onClick={() => openDetails(row)}
+                                    >
+                                        <span>View Details</span>
+                                    </button>
                                 </div>
-                            )}
-
-                            {/* Tab 3: Admission Interest */}
-                            {state.drawerActiveTab === 'interest' && (
-                                <div className="space-y-3 pt-2">
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                            Target Institution
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={state.fullPreferredInstitution}
-                                            onChange={(e) => setState({ fullPreferredInstitution: e.target.value })}
-                                            className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                            Preferred Degree & Course
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={state.fullPreferredCourse}
-                                            onChange={(e) => setState({ fullPreferredCourse: e.target.value })}
-                                            className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                            Accommodation Requirement
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={state.fullHostelNeeded}
-                                            onChange={(e) => setState({ fullHostelNeeded: e.target.value })}
-                                            className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Tab 4: Reference */}
-                            {state.drawerActiveTab === 'reference' && (
-                                <div className="space-y-3 pt-2">
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                            Lead Source Channel
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={state.fullLeadSource}
-                                            onChange={(e) => setState({ fullLeadSource: e.target.value })}
-                                            className="w-full rounded-xl border border-gray-200 p-2.5 text-xs font-medium dark:bg-gray-900 dark:border-gray-700 dark:text-white"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 mb-1">
-                                            Assigned Telecaller
-                                        </label>
-                                        <input
-                                            type="text"
-                                            readOnly
-                                            value="P. Malathi (Telecalling Desk)"
-                                            className="w-full rounded-xl border border-gray-200 bg-gray-50 p-2.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Drawer Footer Buttons */}
-                            <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ isOpenFullDrawer: false, fullStudent: null })}
-                                    className="px-4 py-2 rounded-xl text-xs font-bold text-gray-700 hover:text-gray-900 transition dark:text-gray-300"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
-                                >
-                                    <Save className="h-4 w-4 text-white" />
-                                    <span>Save Details & Update CRM</span>
-                                </button>
                             </div>
-                        </form>
-                    )
-                }
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            <AddStudentContactModal
+                open={state.isOpenAddContact}
+                onClose={() => setState({ isOpenAddContact: false })}
+                mode="telecaller"
+            />
+
+            <CallAndUpdateModal
+                open={state.isOpenCallUpdate}
+                onClose={() => setState({ isOpenCallUpdate: false, actionRow: null })}
+                studentName={state.actionRow?.studentName}
+                recordNumber={state.actionRow?.recordNumber}
+                mobile={state.actionRow?.mobile}
+                statusBadge={state.actionRow?.stage || state.actionRow?.status || 'New'}
+                institutionShort={state.actionRow?.institution || 'KAHE'}
+                course={state.actionRow?.course}
+                city={state.actionRow?.city}
+            />
+
+            <ContactDetailSidebar
+                open={state.isOpenViewDetails}
+                onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
+                contact={state.actionRow ? toSidebar(state.actionRow) : null}
+                mode="telecaller"
+            />
+
+            <UpdateAdmissionStageModal
+                open={state.isOpenUpdateStage}
+                onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
+                studentName={state.actionRow?.studentName}
+                recordNumber={state.actionRow?.recordNumber}
+                institutionShort={state.actionRow?.institution || 'KAHE'}
+                currentStage={state.actionRow?.stage || state.actionRow?.status || 'New'}
+                mode="telecaller"
             />
         </div>
     );
-};
-
-export default TelecallerDashboardPage;
-
+}
