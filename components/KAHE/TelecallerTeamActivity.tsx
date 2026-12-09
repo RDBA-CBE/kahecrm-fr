@@ -61,7 +61,7 @@ const defaultMembers: TeamMemberRow[] = [
         metrics: {
             assigned: 13,
             callsCompleted: 24,
-            interested: { value: 10, className: 'text-[#246B45]' },
+            interested: { value: 10, className: 'text-dgreen' },
             overdue: { value: 1, className: 'text-[#B91C1C]' },
         },
     },
@@ -72,7 +72,7 @@ const defaultMembers: TeamMemberRow[] = [
         metrics: {
             assigned: 8,
             callsCompleted: 18,
-            interested: { value: 6, className: 'text-[#246B45]' },
+            interested: { value: 6, className: 'text-dgreen' },
             overdue: { value: 2, className: 'text-[#B91C1C]' },
         },
     },
@@ -83,7 +83,7 @@ const defaultMembers: TeamMemberRow[] = [
         metrics: {
             assigned: 6,
             callsCompleted: 12,
-            interested: { value: 4, className: 'text-[#246B45]' },
+            interested: { value: 4, className: 'text-dgreen' },
             overdue: { value: 0, className: 'text-gray-400' },
         },
     },
@@ -132,7 +132,7 @@ const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
                     metrics: {
                         assigned: s.assignedCount,
                         callsCompleted: s.callsTodayCount,
-                        interested: { value: 0, className: 'text-[#246B45]' },
+                        interested: { value: 0, className: 'text-dgreen' },
                         overdue: { value: 0, className: 'text-gray-400' },
                     },
                 }))
@@ -172,7 +172,7 @@ const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
                     <button
                         type="button"
                         onClick={handleAction}
-                        className="shrink-0 text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234]"
+                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
                     >
                         {resolvedActionText}
                     </button>
@@ -231,7 +231,7 @@ const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
                         <button
                             type="button"
                             onClick={handleFooterAction}
-                            className="self-start text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234] sm:self-auto"
+                            className="self-start text-[13px] font-medium text-dgreen transition hover:text-[#1a5234] sm:self-auto"
                         >
                             {footerActionText}
                         </button>

@@ -939,7 +939,7 @@ const FollowUpsPage = () => {
             : null;
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Follow-ups - KAHE CRM</title>
             </Head>

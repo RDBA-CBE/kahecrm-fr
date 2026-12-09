@@ -430,7 +430,7 @@ export default function TelecallerDashboard() {
     };
 
     return (
-        <div className="crm-page space-y-5">
+        <div className="main-page space-y-5">
             <Head>
                 <title>Dashboard - Telecaller Desk</title>
             </Head>

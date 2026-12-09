@@ -872,7 +872,7 @@ const MastersPage = () => {
         <span
             className={`inline-flex items-center rounded border px-2 py-0.5 text-[12px] font-medium ${
                 status === 'Active'
-                    ? 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]'
+                    ? 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen'
                     : 'border-[#e2e8f0] bg-[#f8fafc] text-secondary dark:border-gray-700 dark:bg-gray-800'
             }`}
         >
@@ -950,7 +950,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -999,7 +999,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1037,7 +1037,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1068,7 +1068,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-[#246B45] dark:text-white"
+                              className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1107,7 +1107,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1137,7 +1137,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1185,7 +1185,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-semibold text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1215,7 +1215,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1254,7 +1254,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1293,7 +1293,7 @@ const MastersPage = () => {
                               <button
                                   type="button"
                                   onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                                  className="text-left text-[13px] font-semibold text-primary hover:text-[#246B45] dark:text-white"
+                                  className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                               >
                                   {row.name}
                               </button>
@@ -1319,7 +1319,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <span
                               className={`text-[13px] font-medium ${
-                                  row.isApproved !== false ? 'text-[#246B45]' : 'text-amber-600'
+                                  row.isApproved !== false ? 'text-dgreen' : 'text-amber-600'
                               }`}
                           >
                               {row.isApproved !== false ? 'Approved' : 'Pending'}
@@ -1344,7 +1344,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1381,7 +1381,7 @@ const MastersPage = () => {
                       title: activeConfig.codeLabel,
                       width: 92,
                       render: (row: MasterRecord) => (
-                          <span className="font-mono text-[13px] font-semibold text-[#246B45]">{row.code}</span>
+                          <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
                       ),
                   },
                   {
@@ -1391,7 +1391,7 @@ const MastersPage = () => {
                           <button
                               type="button"
                               onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
-                              className="text-left text-[13px] font-medium text-primary hover:text-[#246B45] dark:text-white"
+                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
                           </button>
@@ -1460,7 +1460,7 @@ const MastersPage = () => {
             : null;
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Masters - KAHE CRM</title>
             </Head>
@@ -1493,21 +1493,21 @@ const MastersPage = () => {
                                     onClick={() => handleSelectCategory(cat.key)}
                                     className={`flex w-full items-center justify-between gap-2.5 rounded-md px-3 py-2.5 text-left text-[14.5px] transition ${
                                         isActive
-                                            ? 'bg-[#eaf5ed] font-semibold text-[#246B45] dark:bg-[#14281c] dark:text-emerald-300'
+                                            ? 'bg-[#eaf5ed] font-semibold text-dgreen dark:bg-[#14281c] dark:text-emerald-300'
                                             : 'font-medium text-primary hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800/40'
                                     }`}
                                 >
                                     <span className="flex min-w-0 items-center gap-3">
                                         <Icon
                                             className={`h-5 w-5 shrink-0 ${
-                                                isActive ? 'text-[#246B45]' : 'text-secondary'
+                                                isActive ? 'text-dgreen' : 'text-secondary'
                                             }`}
                                         />
                                         <span className="truncate">{cat.label}</span>
                                     </span>
                                     <span
                                         className={`shrink-0 text-[13.5px] ${
-                                            isActive ? 'font-semibold text-[#246B45]' : 'font-medium text-secondary'
+                                            isActive ? 'font-semibold text-dgreen' : 'font-medium text-secondary'
                                         }`}
                                     >
                                         {count}

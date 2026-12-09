@@ -412,7 +412,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     {stageKey === 'admitted' && !isTelecaller && (
                         <>
                             <div className="flex items-start gap-2.5 rounded-md border border-[#bacfc4] bg-[#eaf5ed] px-4 py-3 dark:border-green-900/40 dark:bg-green-950/30">
-                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#246B45]" />
+                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-dgreen" />
                                 <p className="body-text leading-relaxed text-[#1e5631] dark:text-green-200">
                                     Authorized Admin verification confirms seat allotment and records the official
                                     verification reference.

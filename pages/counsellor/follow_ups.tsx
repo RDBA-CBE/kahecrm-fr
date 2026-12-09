@@ -61,9 +61,9 @@ export interface FollowUpRecord {
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
 const TAB_META: { key: FollowUpTab; label: string; count: number; countClass?: string }[] = [
-    { key: 'overdue', label: 'Overdue', count: 3, countClass: 'text-red-600' },
-    { key: 'due_today', label: 'Due Today', count: 5, countClass: 'text-amber-600' },
-    { key: 'upcoming', label: 'Upcoming', count: 6, countClass: 'text-emerald-700' },
+    { key: 'overdue', label: 'Overdue', count: 3, },
+    { key: 'due_today', label: 'Due Today', count: 5, },
+    { key: 'upcoming', label: 'Upcoming', count: 6, },
     { key: 'retry', label: 'Retry / New Calls', count: 7 },
     { key: 'completed', label: 'Completed', count: 11 },
 ];
@@ -690,7 +690,7 @@ const FollowUpsPage = () => {
             title: 'Student',
             render: (row: FollowUpRecord) => (
                 <button type="button" className="flex flex-col text-left" onClick={() => openViewDetails(row)}>
-                    <span className="text-[13px] font-bold text-gray-900 hover:text-[#246B45]">
+                    <span className="text-[13px] font-bold text-gray-900 hover:text-dgreen">
                         {row.student_name}
                     </span>
                     <span className="mt-0.5 text-[12px] text-gray-500">{row.city}</span>
@@ -821,7 +821,7 @@ const FollowUpsPage = () => {
     ];
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Follow-ups - Counsellor CRM</title>
             </Head>

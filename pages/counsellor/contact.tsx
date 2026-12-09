@@ -130,7 +130,7 @@ const stageBadgeClass = (status: string) => {
     const key = status.toLowerCase();
     if (key === 'counselling') return 'badge-stage-warning badge-stage-warning--compact';
     if (key === 'applied') return 'badge-soft-green';
-    if (key === 'admitted') return 'inline-flex items-center rounded-md border border-[#246B45] bg-[#246B45] px-2.5 py-0.5 body-sub-text font-semibold text-white';
+    if (key === 'admitted') return 'inline-flex items-center rounded-md border border-[#246B45] bg-green px-2.5 py-0.5 body-sub-text font-semibold text-white';
     if (key === 'interested') return 'badge-soft-green';
     return 'inline-flex items-center rounded-md bg-gray-100 px-2.5 py-0.5 body-sub-text font-semibold text-secondary';
 };
@@ -184,7 +184,7 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
         target_course: 'B.E. Computer Science & Engineering',
         assigned_to: 'Unassigned',
         status: 'New',
-        follow_up_kind: 'due_today',
+        follow_up_kind: 'none',
         follow_up_date: moment().format('YYYY-MM-DD'),
         created_at: moment().format('YYYY-MM-DD'),
     },
@@ -203,7 +203,7 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
         target_course: 'B.Sc. Computer Science',
         assigned_to: 'Unassigned',
         status: 'New',
-        follow_up_kind: 'due_today',
+        follow_up_kind: 'none',
         follow_up_date: moment().format('YYYY-MM-DD'),
         created_at: moment().format('YYYY-MM-DD'),
     },
@@ -222,7 +222,7 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
         target_course: 'B.Tech. Artificial Intelligence & Data Science',
         assigned_to: 'Unassigned',
         status: 'New',
-        follow_up_kind: 'due_today',
+        follow_up_kind: 'none',
         follow_up_date: moment().format('YYYY-MM-DD'),
         created_at: moment().format('YYYY-MM-DD'),
     },
@@ -241,7 +241,7 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
         target_course: 'B.Com. Professional Accounting',
         assigned_to: 'Unassigned',
         status: 'New',
-        follow_up_kind: 'due_today',
+        follow_up_kind: 'none',
         follow_up_date: moment().format('YYYY-MM-DD'),
         created_at: moment().format('YYYY-MM-DD'),
     },
@@ -260,7 +260,7 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
         target_course: 'BBA Business Administration',
         assigned_to: 'Unassigned',
         status: 'New',
-        follow_up_kind: 'due_today',
+        follow_up_kind: 'none',
         follow_up_date: moment().format('YYYY-MM-DD'),
         created_at: moment().format('YYYY-MM-DD'),
     },
@@ -355,7 +355,7 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
         target_course: 'B.Arch. Bachelor of Architecture',
         assigned_to: 'Deepika M.',
         status: 'Admitted',
-        follow_up_kind: 'scheduled',
+        follow_up_kind: 'completed',
         follow_up_date: '2026-12-15',
         created_at: '2026-11-15',
     },
@@ -900,7 +900,7 @@ export default function CounsellorContactPage() {
     ];
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Contacts - Counsellor CRM</title>
             </Head>

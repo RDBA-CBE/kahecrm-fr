@@ -240,8 +240,8 @@ const stagePillClass = (stage: string) => {
 
 const outcomeTextClass = (outcome: string) => {
     const lower = outcome.toLowerCase();
-    if (lower === 'interested') return 'text-[#246B45] font-semibold';
-    if (lower === 'callback') return 'text-[#246B45] font-semibold';
+    if (lower === 'interested') return 'text-dgreen font-semibold';
+    if (lower === 'callback') return 'text-dgreen font-semibold';
     return 'text-secondary font-semibold';
 };
 
@@ -349,7 +349,7 @@ const CounsellorAnalyticsReportPage = () => {
             title: 'Record Number',
             width: 150,
             render: (row) => (
-                <span className="body-sub-text font-semibold text-[#246B45]">{row.recordNumber}</span>
+                <span className="body-sub-text font-semibold text-dgreen">{row.recordNumber}</span>
             ),
         },
         {
@@ -386,7 +386,7 @@ const CounsellorAnalyticsReportPage = () => {
     ];
 
     return (
-        <div className="crm-page space-y-5">
+        <div className="main-page space-y-5">
             <Head>
                 <title>Analytics - Report · Counsellor CRM</title>
             </Head>

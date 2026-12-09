@@ -79,7 +79,7 @@ const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
                         }}
                         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
                             isSelected
-                                ? 'border-[#246B45] bg-[#246B45] text-white'
+                                ? 'border-[#246B45] bg-green text-white'
                                 : 'border-gray-300 bg-white hover:border-[#246B45] dark:border-gray-600 dark:bg-gray-800'
                         }`}
                     >
@@ -147,7 +147,7 @@ const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
                     }}
                     className="btn-sm-outline !h-8 flex-1 !px-2.5"
                 >
-                    <ArrowRight className="text-[#246B45]" />
+                    <ArrowRight className="text-dgreen" />
                     <span>Move Stage</span>
                 </button>
                 <button

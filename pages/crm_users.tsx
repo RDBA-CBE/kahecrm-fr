@@ -696,14 +696,14 @@ const CRMUsersPage = () => {
                                     type="button"
                                     onClick={() => handleToggleStatus(row.id, row.status)}
                                     className={`btn-menu-item ${
-                                        row.status === 'Active' ? '!text-[#dc2626]' : '!text-[#246b45]'
+                                        row.status === 'Active' ? '!text-[#dc2626]' : '!text-dgreen'
                                     }`}
                                 >
                                     <Power
                                         className={
                                             row.status === 'Active'
                                                 ? '!text-[#dc2626]'
-                                                : '!text-[#246b45]'
+                                                : '!text-dgreen'
                                         }
                                     />
                                     <span>{row.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
@@ -719,7 +719,7 @@ const CRMUsersPage = () => {
     const workflowRules: WorkflowRule[] = state.workflowRules;
 
     return (
-        <div className="crm-page space-y-5">
+        <div className="main-page space-y-5">
             <Head>
                 <title>Users &amp; Workflow Automation - KAHE Admissions</title>
             </Head>
@@ -1188,7 +1188,7 @@ const CRMUsersPage = () => {
                                                 ],
                                             })
                                         }
-                                        className="border-0 bg-transparent p-0 text-sm font-medium text-[#246b45] hover:underline"
+                                        className="border-0 bg-transparent p-0 text-sm font-medium text-dgreen hover:underline"
                                     >
                                         Reset to{' '}
                                         {ROLE_OPTIONS.find((role) => role.value === state.assignedRole)?.label ||
@@ -1269,7 +1269,7 @@ const CRMUsersPage = () => {
                             </div>
                             <div>
                                 <div className="detail-field-label">Role</div>
-                                <div className="detail-field-value font-semibold text-[#246b45]">
+                                <div className="detail-field-value font-semibold text-dgreen">
                                     {capitalizeFLetter(state.viewingStaff.role.toLowerCase())}
                                 </div>
                             </div>
@@ -1289,7 +1289,7 @@ const CRMUsersPage = () => {
 
                         <div className="border-t border-[#e5e7eb] pt-3">
                             <div className="mb-2 flex items-center gap-2">
-                                <ShieldCheck className="h-4 w-4 text-[#246b45]" />
+                                <ShieldCheck className="h-4 w-4 text-dgreen" />
                                 <span className="detail-section-title">Access Permissions</span>
                             </div>
                             {state.viewingStaff.permissions.length ? (
@@ -1301,7 +1301,7 @@ const CRMUsersPage = () => {
                                             key={permission.key}
                                             className="flex items-center gap-2 rounded border border-[#c6e0d1] bg-[#eff6f2] px-3 py-2 text-sm text-primary"
                                         >
-                                            <Check className="h-4 w-4 shrink-0 text-[#246b45]" />
+                                            <Check className="h-4 w-4 shrink-0 text-dgreen" />
                                             <span>{permission.label}</span>
                                         </div>
                                     ))}

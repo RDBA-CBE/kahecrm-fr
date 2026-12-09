@@ -102,7 +102,7 @@ const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
 const COUNSELLING_BADGE_CLASS: Record<CounsellingStatus, string> = {
     Pending: 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
     'In Progress': 'border-[#cfe0fc] bg-[#eff6ff] text-[#1d4ed8]',
-    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]',
+    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen',
 };
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
@@ -274,7 +274,7 @@ const SAMPLE_TODAY_CALLS: TodayCallRow[] = [
         student_name: 'Sneha Parameswaran',
         time: '9:30 AM',
         outcome: 'Interested',
-        outcomeClass: 'text-[#246B45]',
+        outcomeClass: 'text-dgreen',
         next_action: 'Verify NATA scorecard & issue application link.',
         mobile: '98940 71235',
         city: 'Palakkad',
@@ -656,7 +656,7 @@ export default function CounsellorDashboard() {
                     className="flex flex-col text-left"
                     onClick={() => openViewDetails(row)}
                 >
-                    <span className="text-[13.5px] font-semibold text-primary hover:text-[#246B45] dark:text-white">
+                    <span className="text-[13.5px] font-semibold text-primary hover:text-dgreen dark:text-white">
                         {row.student_name}
                     </span>
                     <span className="mt-0.5 text-[12px] text-secondary">
@@ -743,7 +743,7 @@ export default function CounsellorDashboard() {
                             className="btn-sm-outline"
                             onClick={() => openScheduleModal(row)}
                         >
-                            <CalendarClock className="text-[#246B45]" />
+                            <CalendarClock className="text-dgreen" />
                             <span>Schedule Follow-up</span>
                         </button>
                         <button
@@ -847,7 +847,7 @@ export default function CounsellorDashboard() {
             : null;
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Counsellor Dashboard - KAHE CRM</title>
             </Head>
@@ -1002,7 +1002,7 @@ export default function CounsellorDashboard() {
                         title: 'Calls Made Today',
                         value: (state.todayCalls as TodayCallRow[]).length,
                         subtitle: 'Student & parent calls logged today',
-                        valueClassName: '!text-[#246B45]',
+                        valueClassName: '!text-dgreen',
                     },
                     {
                         id: 'pending_counselling',
@@ -1039,7 +1039,7 @@ export default function CounsellorDashboard() {
                     <h2 className="section-title !text-[15.5px]">Counselling Queue</h2>
                     <Link
                         href="/counsellor/queue"
-                        className="text-[13px] font-semibold text-[#246B45] hover:underline"
+                        className="text-[13px] font-semibold text-dgreen hover:underline"
                     >
                         View All
                     </Link>
@@ -1066,12 +1066,12 @@ export default function CounsellorDashboard() {
                     <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
                         <h2 className="section-title !text-[15.5px]">Today&apos;s Calls</h2>
                         <div className="flex items-center gap-3 text-[12.5px] font-semibold">
-                            <span className="text-[#246B45]">
+                            <span className="text-dgreen">
                                 {(state.todayCalls as TodayCallRow[]).length} logged
                             </span>
                             <Link
                                 href="/counsellor/follow_ups"
-                                className="text-[#246B45] hover:underline"
+                                className="text-dgreen hover:underline"
                             >
                                 Open Calls
                             </Link>
@@ -1102,11 +1102,11 @@ export default function CounsellorDashboard() {
                                         onClick={() => openViewDetails(rowObj)}
                                     >
                                         <div className="flex flex-wrap items-baseline gap-2">
-                                            <span className="text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white">
+                                            <span className="text-[14px] font-semibold text-primary hover:text-dgreen dark:text-white">
                                                 {call.student_name}
                                             </span>
                                             {!call.showInlineRecord && (
-                                                <span className="font-mono text-[12px] font-semibold text-[#246B45]">
+                                                <span className="font-mono text-[12px] font-semibold text-dgreen">
                                                     {call.record_number}
                                                 </span>
                                             )}
@@ -1114,7 +1114,7 @@ export default function CounsellorDashboard() {
                                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-secondary">
                                             {call.showInlineRecord && (
                                                 <>
-                                                    <span className="font-mono font-semibold text-[#246B45]">
+                                                    <span className="font-mono font-semibold text-dgreen">
                                                         {call.record_number}
                                                     </span>
                                                     <span>·</span>
@@ -1160,7 +1160,7 @@ export default function CounsellorDashboard() {
                         <Link
                             href="/counsellor/queue"
                             aria-label="Open appointments in Counselling Queue"
-                            className="text-secondary hover:text-[#246B45]"
+                            className="text-secondary hover:text-dgreen"
                         >
                             <Calendar className="h-4 w-4" />
                         </Link>
@@ -1189,20 +1189,20 @@ export default function CounsellorDashboard() {
                                         onClick={() => openViewDetails(rowObj)}
                                     >
                                         <div className="flex flex-wrap items-baseline gap-2">
-                                            <span className="text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white">
+                                            <span className="text-[14px] font-semibold text-primary hover:text-dgreen dark:text-white">
                                                 {appt.student_name}
                                             </span>
                                             <span className="font-mono text-[12px] text-secondary">
                                                 {appt.record_number}
                                             </span>
                                             {appt.modeInlineWithTitle && (
-                                                <span className="text-[12px] font-semibold text-[#246B45]">
+                                                <span className="text-[12px] font-semibold text-dgreen">
                                                     {appt.mode}
                                                 </span>
                                             )}
                                         </div>
                                         {!appt.modeInlineWithTitle && (
-                                            <div className="mt-0.5 text-[12px] font-semibold text-[#246B45]">
+                                            <div className="mt-0.5 text-[12px] font-semibold text-dgreen">
                                                 {appt.mode}
                                             </div>
                                         )}

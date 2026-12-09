@@ -747,7 +747,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     };
 
     return (
-        <div className="crm-page space-y-5">
+        <div className="main-page space-y-5">
             {/* ── Page Header ───────────────────────────────────────────────── */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>

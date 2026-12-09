@@ -700,7 +700,7 @@ const AllContactsPage = () => {
             const oFilter = state.outreachFilter.toLowerCase();
             result = result.filter((item: any) => {
                 const o = String(item?.outreach_status || item?.status?.status || item?.status || '').toLowerCase();
-                return o.includes(oFilter);
+                return o === oFilter;
             });
         }
 
@@ -1437,7 +1437,7 @@ const AllContactsPage = () => {
     // MAIN PAGE DOM (RETURN)
     // =========================================================================
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>My Contacts - KAHE CRM</title>
             </Head>

@@ -845,10 +845,10 @@ const EmailPage = () => {
                     className="flex items-center gap-2 text-left"
                 >
                     {row.state === 'Unread' && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#246B45]" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-green" />
                     )}
                     <span
-                        className={`text-[14px] text-primary hover:text-[#246B45] dark:text-white ${
+                        className={`text-[14px] text-primary hover:text-dgreen dark:text-white ${
                             row.state === 'Unread' ? 'font-semibold' : 'font-normal'
                         }`}
                     >
@@ -892,7 +892,7 @@ const EmailPage = () => {
                 <span
                     className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-[12.5px] font-semibold ${
                         row.state === 'Unread'
-                            ? 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]'
+                            ? 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen'
                             : 'border-gray-200 bg-gray-50 text-secondary dark:border-gray-700 dark:bg-gray-800'
                     }`}
                 >
@@ -937,7 +937,7 @@ const EmailPage = () => {
                 <button
                     type="button"
                     onClick={() => openProfileByRef(row.student_id, row.to_email, row.student_name)}
-                    className="text-left text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white"
+                    className="text-left text-[14px] font-semibold text-primary hover:text-dgreen dark:text-white"
                 >
                     {row.student_name}
                 </button>
@@ -992,7 +992,7 @@ const EmailPage = () => {
             title: 'Status',
             width: 120,
             render: (row: SentEmail) => (
-                <span className="inline-flex items-center rounded-md border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#246B45]">
+                <span className="inline-flex items-center rounded-md border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-0.5 text-[12.5px] font-semibold text-dgreen">
                     {row.status}
                 </span>
             ),
@@ -1034,7 +1034,7 @@ const EmailPage = () => {
                 <button
                     type="button"
                     onClick={() => openProfileByRef(row.student_id, row.to_email, row.student_name)}
-                    className="text-left text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white"
+                    className="text-left text-[14px] font-semibold text-primary hover:text-dgreen dark:text-white"
                 >
                     {row.student_name}
                 </button>
@@ -1121,7 +1121,7 @@ const EmailPage = () => {
                     className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-[12px] font-semibold ${
                         row.direction === 'Received'
                             ? 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]'
-                            : 'border-[#cce5d5] bg-[#eaf5ed] text-[#246B45]'
+                            : 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen'
                     }`}
                 >
                     {row.direction}
@@ -1136,7 +1136,7 @@ const EmailPage = () => {
                 <button
                     type="button"
                     onClick={() => openProfileByRef(row.student_id, row.email, row.student_name)}
-                    className="text-left text-[14px] font-semibold text-primary hover:text-[#246B45] dark:text-white"
+                    className="text-left text-[14px] font-semibold text-primary hover:text-dgreen dark:text-white"
                 >
                     {row.student_name}
                 </button>
@@ -1400,7 +1400,7 @@ const EmailPage = () => {
     );
 
     return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Email - KAHE CRM</title>
             </Head>
@@ -1428,12 +1428,12 @@ const EmailPage = () => {
                                 state.activeTab === 'inbox' ? 'is-active' : ''
                             }`}
                         >
-                            <Inbox className="h-4 w-4 text-[#246B45]" />
+                            <Inbox className="h-4 w-4 text-dgreen" />
                             <span>
                                 Inbox <span className="contacts-category-tab__count">({state.inbox.length})</span>
                             </span>
                             {unreadCount > 0 && (
-                                <span className="rounded bg-[#246B45] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-white">
+                                <span className="rounded bg-green px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-white">
                                     {unreadCount}
                                 </span>
                             )}
@@ -1446,7 +1446,7 @@ const EmailPage = () => {
                                 state.activeTab === 'sent' ? 'is-active' : ''
                             }`}
                         >
-                            <Send className="h-4 w-4 text-[#246B45]" />
+                            <Send className="h-4 w-4 text-dgreen" />
                             <span>
                                 Sent <span className="contacts-category-tab__count">({state.sent.length})</span>
                             </span>
@@ -1459,7 +1459,7 @@ const EmailPage = () => {
                                 state.activeTab === 'drafts' ? 'is-active' : ''
                             }`}
                         >
-                            <FileEdit className="h-4 w-4 text-[#246B45]" />
+                            <FileEdit className="h-4 w-4 text-dgreen" />
                             <span>
                                 Drafts <span className="contacts-category-tab__count">({state.drafts.length})</span>
                             </span>
@@ -1472,7 +1472,7 @@ const EmailPage = () => {
                                 state.activeTab === 'compose' ? 'is-active' : ''
                             }`}
                         >
-                            <Pencil className="h-4 w-4 text-[#246B45]" />
+                            <Pencil className="h-4 w-4 text-dgreen" />
                             <span>Compose</span>
                         </button>
 
@@ -1483,7 +1483,7 @@ const EmailPage = () => {
                                 state.activeTab === 'templates' ? 'is-active' : ''
                             }`}
                         >
-                            <BookOpen className="h-4 w-4 text-[#246B45]" />
+                            <BookOpen className="h-4 w-4 text-dgreen" />
                             <span>
                                 Templates{' '}
                                 <span className="contacts-category-tab__count">({EMAIL_TEMPLATES.length})</span>
@@ -1497,7 +1497,7 @@ const EmailPage = () => {
                                 state.activeTab === 'history' ? 'is-active' : ''
                             }`}
                         >
-                            <History className="h-4 w-4 text-[#246B45]" />
+                            <History className="h-4 w-4 text-dgreen" />
                             <span>
                                 Email History{' '}
                                 <span className="contacts-category-tab__count">
@@ -1679,7 +1679,7 @@ const EmailPage = () => {
                                         </div>
                                         <div
                                             className={`mt-0.5 truncate text-[12px] font-medium ${
-                                                stu.email ? 'text-[#246B45]' : 'text-[#b45309]'
+                                                stu.email ? 'text-dgreen' : 'text-[#b45309]'
                                             }`}
                                         >
                                             {stu.email || 'No email recorded'}

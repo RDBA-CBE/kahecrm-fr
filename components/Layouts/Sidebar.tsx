@@ -117,13 +117,13 @@ const Sidebar = () => {
     const navItemClass = (active: boolean) =>
         `group flex items-center justify-between rounded-lg px-3 py-2.5 font-inter text-sm font-medium transition ${
             active
-                ? 'bg-[#e8f5eb] !text-[#2f6b3c]'
+                ? 'bg-[#085b352b] !text-dgreen'
                 : '!text-[#26332c] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
         }`;
 
     const navIconClass = (active: boolean) =>
         `inline-flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5 ${
-            active ? 'text-[#2f6b3c]' : 'text-[#6B7280] group-hover:text-[#39854a]'
+            active ? 'text-dgreen' : 'text-[#6B7280] group-hover:text-[#39854a]'
         }`;
 
     const SectionHeader = ({ id, label }: { id: string; label: string }) => (
@@ -408,10 +408,10 @@ const Sidebar = () => {
     return (
         <div className={semidark ? 'dark' : ''}>
             <nav
-                className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen w-[260px] shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
+                className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen w-[260px]    transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
             >
-                <div className="h-full bg-white font-inter dark:bg-black">
-                    <div className="flex items-center justify-between gap-2 px-4 py-3">
+                <div className="h-full bg-gray  font-inter dark:bg-black ">
+                    <div className="flex items-center justify-between gap-2 px-4 py-3 ">
                         <Link href="/" className="main-logo flex min-w-0 shrink items-center gap-2.5">
                             <img className="h-10 w-10 flex-none object-contain" src="/assets/images/kahe-logo.webp" alt="Karpagam" />
                             <div className="min-w-0 leading-tight">

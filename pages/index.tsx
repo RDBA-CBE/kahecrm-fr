@@ -137,7 +137,7 @@ export default function DashboardCustomTabs() {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8]">
+        <div className="main-page">
 
             <div className="overview-panel">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

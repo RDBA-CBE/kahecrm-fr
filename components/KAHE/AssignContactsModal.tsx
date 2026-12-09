@@ -119,7 +119,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
             maxWidth="max-w-xl"
             addHeader={
                 <div className="flex items-center gap-2.5 py-1">
-                    <UserPlus className="h-5 w-5 text-[#246B45]" />
+                    <UserPlus className="h-5 w-5 text-dgreen" />
                     <span className="section-title !text-[16px] sm:!text-[17px]">Assign Contacts</span>
                 </div>
             }
@@ -152,7 +152,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                                 <button
                                     type="button"
                                     onClick={selectAllUnassigned}
-                                    className="font-semibold text-[#246B45] transition hover:text-[#1a5234]"
+                                    className="font-semibold text-dgreen transition hover:text-[#1a5234]"
                                 >
                                     All Unassigned ({unassigned.length})
                                 </button>
@@ -189,7 +189,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                                                 type="checkbox"
                                                 checked={checked}
                                                 onChange={() => toggleContact(contact.id)}
-                                                className="h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-[#246B45] focus:ring-[#246B45]"
+                                                className="h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-dgreen focus:ring-[#246B45]"
                                             />
                                             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                                                 <span className="text-[13px] font-semibold text-gray-900 dark:text-white">

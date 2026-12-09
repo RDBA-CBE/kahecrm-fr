@@ -85,7 +85,7 @@ const RecentActivity: React.FC<RecentActivityProps> = ({
                     <button
                         type="button"
                         onClick={handleAction}
-                        className="shrink-0 text-[13px] font-medium text-[#246B45] transition hover:text-[#1a5234]"
+                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
                     >
                         {actionText}
                     </button>

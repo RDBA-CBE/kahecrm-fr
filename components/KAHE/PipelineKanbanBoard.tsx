@@ -58,7 +58,7 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                             {activeSelectedIds.length} selected
                         </span>
                         <span className="text-muted">·</span>
-                        <span className="font-medium text-[#246B45]">
+                        <span className="font-medium text-dgreen">
                             {whatsappEligibleCount} WhatsApp eligible
                         </span>
                         {onSelectAllMatching && (
@@ -67,7 +67,7 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                                 <button
                                     type="button"
                                     onClick={onSelectAllMatching}
-                                    className="font-semibold text-[#246B45] hover:underline"
+                                    className="font-semibold text-dgreen hover:underline"
                                 >
                                     Select all {matchingCount} matching
                                 </button>
@@ -121,7 +121,7 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                     <span className="font-semibold text-primary dark:text-white">Update Stage</span> to record
                     required confirmation details.
                 </p>
-                <span className="font-medium text-[#246B45]">
+                <span className="font-medium text-dgreen">
                     Admitted stage requires Admin verification
                 </span>
             </div>
@@ -163,7 +163,7 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                                 <span className="text-[14px] font-semibold text-primary dark:text-white">
                                     {stage.label}
                                 </span>
-                                <span className="rounded bg-[#eaf5ed] px-2 py-0.5 font-mono text-[12px] font-semibold text-[#246B45]">
+                                <span className="rounded bg-[#eaf5ed] px-2 py-0.5 font-mono text-[12px] font-semibold text-dgreen">
                                     {stageItems.length}
                                 </span>
                             </div>

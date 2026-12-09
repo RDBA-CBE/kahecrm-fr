@@ -639,7 +639,7 @@ const AssignContactPage = () => {
                         if (allPageSelected) setState({ selectedIds: [] });
                         else selectCurrentPageRows();
                     }}
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-[#246B45] focus:ring-[#246B45]"
+                    className="h-3.5 w-3.5 rounded border-gray-300 text-dgreen focus:ring-[#246B45]"
                     aria-label="Select all rows on page"
                 />
             ),
@@ -650,7 +650,7 @@ const AssignContactPage = () => {
                     checked={state.selectedIds.includes(row.id)}
                     onChange={() => toggleRowSelection(row.id)}
                     onClick={(e) => e.stopPropagation()}
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-[#246B45] focus:ring-[#246B45]"
+                    className="h-3.5 w-3.5 rounded border-gray-300 text-dgreen focus:ring-[#246B45]"
                     aria-label={`Select ${row.student_name}`}
                 />
                 ),
@@ -826,7 +826,7 @@ const AssignContactPage = () => {
     ];
 
                                             return (
-        <div className="min-h-screen space-y-5 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
                 <title>Contact Assignments - KAHE CRM</title>
             </Head>
@@ -884,7 +884,7 @@ const AssignContactPage = () => {
                                 </div>
                                 <span
                                     className={`shrink-0 text-[28px] font-bold leading-none tracking-tight ${
-                                        selected ? 'text-[#246B45]' : 'text-gray-900 dark:text-white'
+                                        selected ? 'text-dgreen' : 'text-gray-900 dark:text-white'
                                     }`}
                                 >
                                     {staff.total}
@@ -921,9 +921,7 @@ const AssignContactPage = () => {
                 })}
             </div>
 
-            {/* Filters */}
-            <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                <div className="contacts-category-tabs">
+            <div className="contacts-category-tabs">
                     {CATEGORY_TABS.map((tab) => (
                             <button
                             key={tab.key}
@@ -938,6 +936,10 @@ const AssignContactPage = () => {
                             </button>
                     ))}
                         </div>
+
+            {/* Filters */}
+            <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+               
 
                 <div className="contacts-filters__row contacts-filters__row--4 items-center">
                     <TextInput
@@ -1129,7 +1131,7 @@ const AssignContactPage = () => {
             {/* Multi-select assign bar — above table */}
             {state.selectedIds.length > 0 && (
                 <div className="flex flex-col gap-3 rounded-lg border border-[#d5e5db] bg-[#F0F4F2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="m-0 text-[14px] font-semibold text-[#246B45]">
+                    <p className="m-0 text-[14px] font-semibold text-dgreen">
                         {state.selectedIds.length} student contact
                         {state.selectedIds.length === 1 ? '' : 's'} selected
                     </p>
@@ -1262,7 +1264,7 @@ const FilterRowSpacer = () => <div className="hidden lg:block" aria-hidden />;
 
 const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => void }) => (
     <button type="button" onClick={onView} className="flex flex-col text-left">
-        <span className="text-[13px] font-bold text-gray-900 hover:text-[#246B45]">{row.student_name}</span>
+        <span className="text-[13px] font-bold text-gray-900 hover:text-dgreen">{row.student_name}</span>
         <span className="mt-0.5 text-[12px] text-gray-500">
             Record No. {row.record_number} · {row.phone_number}
                         </span>
