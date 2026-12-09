@@ -119,7 +119,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]['id']>('interested');
     const [remarks, setRemarks] = useState('');
     const [nextAction, setNextAction] = useState<(typeof NEXT_ACTIONS)[number]['id']>('schedule');
-    const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th / UG Admission');
+    const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th Completed / UG Admission');
     const [resultPending, setResultPending] = useState(true);
     const [entryType, setEntryType] = useState<'regular' | 'lateral'>('regular');
     const [followUpDate, setFollowUpDate] = useState<Date | null>(initialSchedule.date);
@@ -166,7 +166,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         setOutcome('interested');
         setRemarks('');
         setNextAction(nextActionForOutcome('interested'));
-        setAcademicTrack('12th / UG Admission');
+        setAcademicTrack('12th Completed / UG Admission');
         setResultPending(true);
         setEntryType('regular');
         setFollowUpDate(parsed.date);
@@ -192,9 +192,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     const selectedOutcome = OUTCOMES.find((o) => o.id === outcome);
 
     const pendingLabel =
-        academicTrack === '12th / UG Admission'
+        academicTrack === '12th Completed / UG Admission'
             ? '12th Result Pending'
-            : academicTrack === 'UG / PG Admission'
+            : academicTrack === 'UG Completed / PG Admission'
               ? 'UG Result Pending'
               : 'Diploma Result Pending';
 
@@ -291,7 +291,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                         <CheckboxInput checked={resultPending} onChange={setResultPending} label={pendingLabel} />
                                     </div>
 
-                                    {academicTrack === 'Diploma / Lateral' && (
+                                    {academicTrack === 'Diploma / Lateral Entry' && (
                                         <div className="mb-4 flex flex-col gap-2 rounded-md border border-gray-200 bg-[#F8FAF9] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700">
                                             <span className="text-[13px] font-medium text-gray-700">Admission Entry Type</span>
                                             <div className="inline-flex gap-1 rounded-md bg-[#F1F5F3] p-0.5">
@@ -318,7 +318,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     )}
 
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        {academicTrack === '12th / UG Admission' && (
+                                        {academicTrack === '12th Completed / UG Admission' && (
                                             <>
                                                 <TextInput title="Qualification / Exam" value={form.qualification} onChange={(v: string) => setForm((p) => ({ ...p, qualification: v }))} />
                                                 <TextInput title="School Name" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />
@@ -335,7 +335,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             </>
                                         )}
 
-                                        {academicTrack === 'UG / PG Admission' && (
+                                        {academicTrack === 'UG Completed / PG Admission' && (
                                             <>
                                                 <TextInput title="UG Qualification / Degree" value={form.qualification} onChange={(v: string) => setForm((p) => ({ ...p, qualification: v }))} />
                                                 <TextInput title="UG Institution / College" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />
@@ -355,7 +355,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             </>
                                         )}
 
-                                        {academicTrack === 'Diploma / Lateral' && (
+                                        {academicTrack === 'Diploma / Lateral Entry' && (
                                             <>
                                                 <TextInput title="Diploma Programme" value={form.qualification} onChange={(v: string) => setForm((p) => ({ ...p, qualification: v }))} />
                                                 <TextInput title="Diploma Institution / Polytechnic" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />

@@ -145,7 +145,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     };
 
     const handleCourseChange = (opt: Option | null) => {
-        const nextCourse = opt || courseOptions[0];
+        const nextCourse = opt
+            ? { value: String(opt.value), label: opt.label }
+            : courseOptions[0];
         const nextSpecs = getContactSpecializationOptions(institutionKey, String(nextCourse?.value ?? ''));
         const stillValid = nextSpecs.some((s) => s.value === form.specialization?.value);
         setField({
@@ -429,7 +431,11 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 specializationOptions[0]
                             }
                             onChange={(opt) =>
-                                setField({ specialization: opt || specializationOptions[0] })
+                                setField({
+                                    specialization: opt
+                                        ? { value: String(opt.value), label: opt.label }
+                                        : specializationOptions[0],
+                                })
                             }
                         />
                     </CollapsibleSection>

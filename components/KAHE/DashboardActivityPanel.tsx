@@ -338,7 +338,11 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                             options={counsellorSelectOptions}
                             value={counsellorFilter}
                             onChange={(opt) => {
-                                setCounsellorFilter(opt || { value: 'all', label: 'All Counsellors' });
+                                setCounsellorFilter(
+                                    opt
+                                        ? { value: String(opt.value), label: opt.label }
+                                        : { value: 'all', label: 'All Counsellors' }
+                                );
                                 setCallPage(1);
                             }}
                             placeholder="All Counsellors"
