@@ -34,7 +34,7 @@ import {
     MoreHorizontal,
     ArrowRightFromLine,
 } from 'lucide-react';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
@@ -1114,7 +1114,7 @@ const AllContactsPage = () => {
     }, [state.contactList]);
 
     // ── DataTable Columns (My Contacts — telecaller / counsellor) ────────────
-    const columns = [
+    const columns: DataTableColumn<AdmissionContact>[] = [
         {
             accessor: 'record_number',
             title: 'Record Number',

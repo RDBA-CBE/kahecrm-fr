@@ -397,7 +397,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const [editAcademic, setEditAcademic] = useState(false);
     const [editAdmission, setEditAdmission] = useState(false);
     const [editReference, setEditReference] = useState(false);
-    const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th / UG Admission');
+    const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th Completed / UG Admission');
     const [resultPending, setResultPending] = useState(true);
     const [entryType, setEntryType] = useState<'regular' | 'lateral'>('lateral');
     const [docType, setDocType] = useState(DOCUMENT_OPTIONS[0]);
@@ -499,9 +499,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     if (!open) return null;
 
     const pendingLabel =
-        academicTrack === '12th / UG Admission'
+        academicTrack === '12th Completed / UG Admission'
             ? '12th Result Pending'
-            : academicTrack === 'UG / PG Admission'
+            : academicTrack === 'UG Completed / PG Admission'
               ? 'UG Final Result Pending'
               : 'Diploma Result Pending';
 
@@ -1319,7 +1319,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         )}
 
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            {academicTrack === '12th / UG Admission' && (
+                                            {academicTrack === '12th Completed / UG Admission' && (
                                                 <>
                                                     <TextInput title="Qualifying Exam / Stream" value={academicForm.qualification} onChange={(v: string) => setAcademicForm((p) => ({ ...p, qualification: v }))} />
                                                     <TextInput title="School Name" value={academicForm.school} onChange={(v: string) => setAcademicForm((p) => ({ ...p, school: v }))} />
@@ -1329,7 +1329,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <TextInput title="Passing Year" value={academicForm.batch} onChange={(v: string) => setAcademicForm((p) => ({ ...p, batch: v }))} />
                                                 </>
                                             )}
-                                            {academicTrack === 'UG / PG Admission' && (
+                                            {academicTrack === 'UG Completed / PG Admission' && (
                                                 <>
                                                     <TextInput title="UG Qualification / Degree" value={academicForm.qualification} onChange={(v: string) => setAcademicForm((p) => ({ ...p, qualification: v }))} />
                                                     <TextInput title="UG Institution / College" value={academicForm.school} onChange={(v: string) => setAcademicForm((p) => ({ ...p, school: v }))} />
