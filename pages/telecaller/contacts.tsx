@@ -1412,12 +1412,15 @@ const AllContactsPage = () => {
                                             className="btn-menu-item"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
-                                                const email = (row as any).email;
-                                                if (email) {
-                                                    window.open(`mailto:${email}`, '_blank');
-                                                } else {
-                                                    Failure('No email found for this contact');
-                                                }
+                                                const email =
+                                                    (row as any).email ||
+                                                    (row as any).student_email ||
+                                                    (row as any).email_id ||
+                                                    '';
+                                                router.push({
+                                                    pathname: '/telecaller/email',
+                                                    query: { tab: 'compose', to: email },
+                                                });
                                             }}
                                         >
                                             <Mail />

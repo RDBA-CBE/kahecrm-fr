@@ -882,8 +882,13 @@ export default function CounsellorContactPage() {
                                             className="btn-menu-item"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
-                                                if (row.email) window.open(`mailto:${row.email}`, '_blank');
-                                                else Failure('No email found for this contact');
+                                                router.push({
+                                                    pathname: '/counsellor/email',
+                                                    query: {
+                                                        tab: 'compose',
+                                                        to: row.email || '',
+                                                    },
+                                                });
                                             }}
                                         >
                                             <Mail />

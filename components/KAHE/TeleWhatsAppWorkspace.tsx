@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { useRouter } from 'next/router';
 import {
     ArrowLeft,
     ArrowLeftRight,
@@ -82,6 +83,9 @@ export interface WhatsAppWorkspaceProps {
     templates?: WhatsAppTemplateOption[];
     initialSelectedId?: string;
 }
+
+const getRouteQueryValue = (value?: string | string[]) =>
+    Array.isArray(value) ? value[0] || '' : value || '';
 
 export const DEFAULT_WHATSAPP_TEMPLATES: WhatsAppTemplateOption[] = [
     {
@@ -498,8 +502,10 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     templates = DEFAULT_WHATSAPP_TEMPLATES,
     initialSelectedId = 'WA-CONV-6',
 }) => {
+    const router = useRouter();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const processedContactKey = useRef<string | null>(null);
 
     const [state, setState] = useSetState({
         conversations: initialConversations,
@@ -518,6 +524,87 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     });
 
     const conversations: WhatsAppConversation[] = state.conversations;
+    const routeContactId = getRouteQueryValue(router.query.contactId);
+    const routePhone = getRouteQueryValue(router.query.phone).replace(/\D/g, '');
+    const routeContactName = getRouteQueryValue(router.query.contactName);
+    const routeRecordNumber = getRouteQueryValue(router.query.recordNumber);
+    const routeEmail = getRouteQueryValue(router.query.email);
+    const routeCity = getRouteQueryValue(router.query.city);
+    const routeInstitution = getRouteQueryValue(router.query.institution);
+    const routeCourse = getRouteQueryValue(router.query.course);
+    const routeStage = getRouteQueryValue(router.query.stage);
+    const routeOwner = getRouteQueryValue(router.query.owner);
+
+    useEffect(() => {
+        if (!router.isReady || !routePhone) return;
+
+        const contactKey = `${routeContactId}|${routePhone}|${routeRecordNumber}`;
+        if (processedContactKey.current === contactKey) return;
+        processedContactKey.current = contactKey;
+
+        const existingConversation = conversations.find(
+            (conversation) =>
+                conversation.id === routeContactId ||
+                conversation.mobile.replace(/\D/g, '') === routePhone
+        );
+        const selectedId = existingConversation?.id || `CRM-${routeContactId || routePhone}`;
+        const nextConversations = existingConversation
+            ? conversations.map((conversation) =>
+                  conversation.id === selectedId ? { ...conversation, unreadCount: 0 } : conversation
+              )
+            : [
+                  ...conversations,
+                  {
+                      id: selectedId,
+                      initials:
+                          routeContactName
+                              .split(/\s+/)
+                              .filter(Boolean)
+                              .map((part) => part.charAt(0))
+                              .slice(0, 2)
+                              .join('')
+                              .toUpperCase() || 'ST',
+                      studentName: routeContactName || 'Contact',
+                      recordNumber: routeRecordNumber || routeContactId || `CRM-${routePhone}`,
+                      mobile: routePhone,
+                      email: routeEmail,
+                      city: routeCity || '—',
+                      institutionShort: routeInstitution || '—',
+                      institutionFull: routeInstitution || undefined,
+                      course: routeCourse || '—',
+                      stage: routeStage || 'New',
+                      owner: routeOwner || currentSenderName,
+                      lastTime: 'Just now',
+                      period: 'today' as const,
+                      unreadCount: 0,
+                      permitted: true,
+                      messages: [],
+                  },
+              ];
+
+        setState({
+            conversations: nextConversations,
+            selectedId,
+            searchQuery: '',
+            scopeTab: 'permitted',
+            periodFilter: 'all',
+            mobileShowThread: true,
+        });
+        // useSetState creates a new setter on each render; route parameters drive this effect.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        router.isReady,
+        routeContactId,
+        routePhone,
+        routeContactName,
+        routeRecordNumber,
+        routeEmail,
+        routeCity,
+        routeInstitution,
+        routeCourse,
+        routeStage,
+        routeOwner,
+    ]);
 
     const filteredConversations = useMemo(() => {
         const q = String(state.searchQuery || '').trim().toLowerCase();
