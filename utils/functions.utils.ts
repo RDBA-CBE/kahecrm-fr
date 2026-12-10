@@ -378,6 +378,94 @@ export const showDeleteAlert = (onConfirm, onCancel, title) => {
         });
 };
 
+export const confirmAction = ({
+    title,
+    text,
+    confirmButtonText = 'Yes, confirm',
+    cancelButtonText = 'Cancel',
+    onConfirm,
+}: {
+    title: string;
+    text?: string;
+    confirmButtonText?: string;
+    cancelButtonText?: string;
+    onConfirm: () => void;
+}) => {
+    const isDestructive = /delete|remove|deactivate/i.test(`${title} ${confirmButtonText}`);
+
+    Swal.fire({
+        title,
+        text,
+        icon: 'warning',
+        iconColor: isDestructive ? '#dc2626' : '#39854a',
+        showCancelButton: true,
+        confirmButtonText,
+        cancelButtonText,
+        reverseButtons: true,
+        buttonsStyling: false,
+        didOpen: (popup) => {
+            popup.style.borderRadius = '12px';
+            popup.style.padding = '24px';
+            popup.style.width = '420px';
+            popup.style.maxWidth = '92vw';
+            popup.style.fontFamily = 'Inter, sans-serif';
+            popup.style.boxShadow = '0 20px 25px -5px rgba(0,0,0,0.12), 0 8px 10px -6px rgba(0,0,0,0.08)';
+
+            const titleEl = popup.querySelector('.swal2-title') as HTMLElement | null;
+            if (titleEl) {
+                titleEl.style.fontSize = '16px';
+                titleEl.style.fontWeight = '600';
+                titleEl.style.color = '#111827';
+                titleEl.style.padding = '8px 0 0 0';
+                titleEl.style.lineHeight = '1.4';
+            }
+
+            const htmlEl = popup.querySelector('.swal2-html-container') as HTMLElement | null;
+            if (htmlEl) {
+                htmlEl.style.fontSize = '13.5px';
+                htmlEl.style.color = '#6b7280';
+                htmlEl.style.margin = '8px 0 0 0';
+                htmlEl.style.padding = '0';
+                htmlEl.style.lineHeight = '1.5';
+            }
+
+            const actionsEl = popup.querySelector('.swal2-actions') as HTMLElement | null;
+            if (actionsEl) {
+                actionsEl.style.marginTop = '20px';
+                actionsEl.style.gap = '10px';
+            }
+
+            const confirmBtn = popup.querySelector('.swal2-confirm') as HTMLElement | null;
+            if (confirmBtn) {
+                confirmBtn.style.backgroundColor = isDestructive ? '#dc2626' : '#39854a';
+                confirmBtn.style.color = '#ffffff';
+                confirmBtn.style.border = 'none';
+                confirmBtn.style.borderRadius = '6px';
+                confirmBtn.style.padding = '8px 18px';
+                confirmBtn.style.fontSize = '13px';
+                confirmBtn.style.fontWeight = '600';
+                confirmBtn.style.cursor = 'pointer';
+            }
+
+            const cancelBtn = popup.querySelector('.swal2-cancel') as HTMLElement | null;
+            if (cancelBtn) {
+                cancelBtn.style.backgroundColor = '#ffffff';
+                cancelBtn.style.color = '#374151';
+                cancelBtn.style.border = '1px solid #d1d5db';
+                cancelBtn.style.borderRadius = '6px';
+                cancelBtn.style.padding = '8px 18px';
+                cancelBtn.style.fontSize = '13px';
+                cancelBtn.style.fontWeight = '600';
+                cancelBtn.style.cursor = 'pointer';
+            }
+        },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            onConfirm();
+        }
+    });
+};
+
 export const convertToFormData = (body) => {
     const formData = new FormData();
 

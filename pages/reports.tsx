@@ -808,7 +808,7 @@ const ReportsPage = () => {
                             </h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={PIPELINE_SNAPSHOT_ROWS}
                             columns={snapshotColumns}
                             withBorder={false}
@@ -864,7 +864,7 @@ const ReportsPage = () => {
                                     </h3>
                                 </div>
                                 <DataTable
-                                    className="contacts-data-table table-responsive"
+                                    className="contacts-data-table table-responsive  no-rounded"
                                     records={paginatedDateRows}
                                     columns={dateAssignmentColumns}
                                     withBorder={false}
@@ -892,7 +892,7 @@ const ReportsPage = () => {
                             </h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={filteredAssignmentStaff}
                             columns={staffCoverageColumns}
                             withBorder={false}
@@ -955,7 +955,7 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Telecaller Productivity Breakdown</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={filteredTelecallers}
                             columns={telecallerBreakdownColumns}
                             withBorder={false}
@@ -1016,7 +1016,7 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Counsellor Calling &amp; Counselling Breakdown</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={filteredCounsellors}
                             columns={counsellorBreakdownColumns}
                             withBorder={false}
@@ -1031,7 +1031,7 @@ const ReportsPage = () => {
                             </h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={filteredCounsellorLogs}
                             columns={counsellorLogColumns}
                             withBorder={false}
@@ -1098,7 +1098,7 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Staff Follow-up Compliance</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={filteredCompliance}
                             columns={staffComplianceColumns}
                             withBorder={false}
@@ -1162,7 +1162,7 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Institution-wise Admission Summary</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={filteredInstitutions}
                             columns={institutionSummaryColumns}
                             withBorder={false}
@@ -1235,7 +1235,7 @@ const ReportsPage = () => {
                             </h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded  no-rounded"
                             records={filteredWhatsAppRows}
                             columns={whatsappColumns}
                             withBorder={false}

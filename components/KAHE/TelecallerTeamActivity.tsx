@@ -29,6 +29,7 @@ export interface TelecallerTeamActivityProps {
     nameColumnLabel?: string;
     columns?: TeamColumn[];
     members?: TeamMemberRow[];
+    headerRight?: React.ReactNode;
     className?: string;
     /** @deprecated legacy — mapped into members when members not provided */
     staffList?: Array<{
@@ -109,6 +110,7 @@ const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
     nameColumnLabel = 'Telecaller',
     columns,
     members,
+    headerRight,
     className = '',
     staffList,
     manageStaffText,
@@ -159,7 +161,7 @@ const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
     };
 
     return (
-        <div className={`overview-panel flex flex-col !rounded-md !p-0 overflow-hidden ${className}`}>
+        <div className={`overview-panel flex flex-col  !p-0 overflow-hidden ${className}`}>
             {/* Header */}
             <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
                 <div className="min-w-0">
@@ -168,19 +170,22 @@ const TelecallerTeamActivity: React.FC<TelecallerTeamActivityProps> = ({
                         <p className="mt-0.5 text-[13px] font-normal leading-snug text-gray-500 dark:text-gray-400">{description}</p>
                     )}
                 </div>
-                {resolvedActionText && (
-                    <button
-                        type="button"
-                        onClick={handleAction}
-                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
-                    >
-                        {resolvedActionText}
-                    </button>
-                )}
+                <div className="flex shrink-0 items-center gap-3">
+                    {headerRight}
+                    {resolvedActionText && (
+                        <button
+                            type="button"
+                            onClick={handleAction}
+                            className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                        >
+                            {resolvedActionText}
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* Table */}
-            <div className="overflow-x-auto px-2 sm:px-3">
+            <div className="contacts-data-table table-responsive no-rounded overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left">
                     <thead>
                         <tr className="border-b border-gray-100 text-gray-500 dark:border-gray-800 dark:text-gray-400">

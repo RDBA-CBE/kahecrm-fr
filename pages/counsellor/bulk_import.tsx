@@ -955,7 +955,7 @@ const BulkImportPage = () => {
 
                                 <button
                                     type="button"
-                                    onClick={() => router.push('/counsellor/queue')}
+                                    onClick={() => router.push('/admin/counsellor/queue')}
                                     className="flex items-center gap-2 rounded-xl bg-[#39854a] hover:bg-[#2f6f3e] text-white px-6 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer"
                                 >
                                     <span>Open Counselling Queue</span>

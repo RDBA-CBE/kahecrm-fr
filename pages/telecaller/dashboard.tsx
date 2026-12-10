@@ -8,6 +8,12 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
+import TelecallerTeamActivity from '@/components/KAHE/TelecallerTeamActivity';
+import {
+    ChartTableToggle,
+    ComboActivityChart,
+    TelecallerDashboardCharts,
+} from '@/components/KAHE/DashboardCharts';
 import { useSetState } from '@/utils/functions.utils';
 
 const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
@@ -311,6 +317,7 @@ const toSidebar = (row: DeskContact): ContactDetailData => ({
 export default function TelecallerDashboard() {
     const router = useRouter();
     const [datePeriod, setDatePeriod] = useState<PeriodOption>('All');
+    const [telecallerView, setTelecallerView] = useState<'chart' | 'table'>('chart');
     const [state, setState] = useSetState({
         from_date: null as Date | null,
         to_date: null as Date | null,
@@ -555,6 +562,147 @@ export default function TelecallerDashboard() {
                     </div>
                 ))}
             </div>
+
+            <TelecallerDashboardCharts
+                myContacts={13}
+                notContacted={2}
+                followUpsDue={4}
+                interested={8}
+                institutionCounts={[
+                    ...NEW_ASSIGNED_TODAY,
+                    ...SCHEDULED_FOLLOWUPS,
+                    ...UPCOMING_CALLBACKS,
+                    ...EARLIER_ASSIGNED,
+                ].reduce<Record<string, number>>((acc, item) => {
+                    acc[item.institution] = (acc[item.institution] || 0) + 1;
+                    return acc;
+                }, {})}
+                followUpBreakdown={{
+                    overdue: SCHEDULED_FOLLOWUPS.filter((f) => f.followUpStatus === 'Overdue').length,
+                    dueToday: SCHEDULED_FOLLOWUPS.filter((f) => f.followUpStatus === 'Due Today').length,
+                    scheduled: UPCOMING_CALLBACKS.length,
+                }}
+            />
+
+            {/* My Call Activity */}
+            {telecallerView === 'chart' ? (
+                <ComboActivityChart
+                    title="My Call Activity"
+                    subtitle={`${CURRENT_TELECALLER} · Monthly outreach volume, conversions, and overdue follow-ups`}
+                    categories={['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}
+                    xAxisTitle="Month"
+                    yAxisTitle="Contacts / Calls"
+                    rightSlot={
+                        <div className="flex shrink-0 items-center gap-3">
+                            <ChartTableToggle
+                                viewMode={telecallerView}
+                                onChange={setTelecallerView}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => router.push('/telecaller/contacts')}
+                                className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                            >
+                                View Contacts
+                            </button>
+                        </div>
+                    }
+                    series={[
+                        { name: 'Assigned Contacts', type: 'line', data: [2, 3, 2, 3, 2, 1], color: '#39854a' },
+                        { name: 'Calls Completed', type: 'line', data: [4, 5, 4, 5, 4, 2], color: '#1b5e3a' },
+                        { name: 'Interested / Applied', type: 'line', data: [2, 2, 1, 2, 2, 1], color: '#0ea5e9' },
+                        { name: 'Overdue Follow-ups', type: 'line', data: [0, 0, 1, 0, 0, 0], color: '#dc2626' },
+                    ]}
+                />
+            ) : (
+                <TelecallerTeamActivity
+                    title="My Call Activity"
+                    description={`${CURRENT_TELECALLER} · Monthly workload, outreach volume, and follow-up discipline`}
+                    actionText="View Contacts"
+                    actionUrl="/telecaller/contacts"
+                    nameColumnLabel="Month"
+                    headerRight={
+                        <ChartTableToggle
+                            viewMode={telecallerView}
+                            onChange={setTelecallerView}
+                        />
+                    }
+                    columns={[
+                        { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
+                        { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
+                        { key: 'interested', label: 'Interested / Applied', align: 'center' },
+                        { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
+                    ]}
+                    members={[
+                        {
+                            id: 'jul',
+                            name: 'Jul 2026',
+                            role: CURRENT_TELECALLER,
+                            metrics: {
+                                assigned: 2,
+                                callsCompleted: 4,
+                                interested: { value: 2, className: 'text-dgreen' },
+                                overdue: { value: 0, className: 'text-gray-400' },
+                            },
+                        },
+                        {
+                            id: 'aug',
+                            name: 'Aug 2026',
+                            role: CURRENT_TELECALLER,
+                            metrics: {
+                                assigned: 3,
+                                callsCompleted: 5,
+                                interested: { value: 2, className: 'text-dgreen' },
+                                overdue: { value: 0, className: 'text-gray-400' },
+                            },
+                        },
+                        {
+                            id: 'sep',
+                            name: 'Sep 2026',
+                            role: CURRENT_TELECALLER,
+                            metrics: {
+                                assigned: 2,
+                                callsCompleted: 4,
+                                interested: { value: 1, className: 'text-dgreen' },
+                                overdue: { value: 1, className: 'text-[#B91C1C]' },
+                            },
+                        },
+                        {
+                            id: 'oct',
+                            name: 'Oct 2026',
+                            role: CURRENT_TELECALLER,
+                            metrics: {
+                                assigned: 3,
+                                callsCompleted: 5,
+                                interested: { value: 2, className: 'text-dgreen' },
+                                overdue: { value: 0, className: 'text-gray-400' },
+                            },
+                        },
+                        {
+                            id: 'nov',
+                            name: 'Nov 2026',
+                            role: CURRENT_TELECALLER,
+                            metrics: {
+                                assigned: 2,
+                                callsCompleted: 4,
+                                interested: { value: 2, className: 'text-dgreen' },
+                                overdue: { value: 0, className: 'text-gray-400' },
+                            },
+                        },
+                        {
+                            id: 'dec',
+                            name: 'Dec 2026',
+                            role: CURRENT_TELECALLER,
+                            metrics: {
+                                assigned: 1,
+                                callsCompleted: 2,
+                                interested: { value: 1, className: 'text-dgreen' },
+                                overdue: { value: 0, className: 'text-gray-400' },
+                            },
+                        },
+                    ]}
+                />
+            )}
 
             {/* New Contacts Assigned Today */}
             <div className="overview-panel ">

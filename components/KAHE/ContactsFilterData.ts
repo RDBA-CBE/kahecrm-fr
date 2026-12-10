@@ -138,6 +138,71 @@ export const CONTACT_SORT_OPTIONS: ContactSelectOption[] = [
     opt('Admission Stage (Highest)'),
 ];
 
+const STAGE_RANK: Record<string, number> = {
+    admitted: 6,
+    applied: 5,
+    counselling: 4,
+    'counselling needed': 4,
+    interested: 3,
+    contacted: 2,
+    new: 1,
+    'new lead': 1,
+};
+
+const toTimeMs = (val?: string | null): number => {
+    if (!val) return 0;
+    const ms = Date.parse(String(val));
+    return Number.isNaN(ms) ? 0 : ms;
+};
+
+export function sortContactsList<T extends Record<string, any>>(
+    rows: T[],
+    sortValue?: string | null
+): T[] {
+    const sortKey = String(sortValue || 'Newest Enquiry');
+    const copy = [...rows];
+    copy.sort((a, b) => {
+        if (sortKey === 'Student Name (A-Z)' || sortKey === 'Student Name (A–Z)' || sortKey === 'Student Name A–Z') {
+            return String(a.student_name || '').localeCompare(String(b.student_name || ''));
+        }
+        if (sortKey === 'Student Name Z–A') {
+            return String(b.student_name || '').localeCompare(String(a.student_name || ''));
+        }
+        if (sortKey === 'Assignment Date (Newest)') {
+            const aTime = toTimeMs(a.assigned_date || a.created_at);
+            const bTime = toTimeMs(b.assigned_date || b.created_at);
+            return bTime - aTime;
+        }
+        if (sortKey === 'Assignment Date (Oldest)') {
+            const aTime = toTimeMs(a.assigned_date || a.created_at) || Number.MAX_SAFE_INTEGER;
+            const bTime = toTimeMs(b.assigned_date || b.created_at) || Number.MAX_SAFE_INTEGER;
+            return aTime - bTime;
+        }
+        if (sortKey === 'Oldest Enquiry') {
+            const aTime = toTimeMs(a.created_at || a.assigned_date) || Number.MAX_SAFE_INTEGER;
+            const bTime = toTimeMs(b.created_at || b.assigned_date) || Number.MAX_SAFE_INTEGER;
+            return aTime - bTime;
+        }
+        if (sortKey === 'Next Follow-up (Soonest)') {
+            const aFollow = a.follow_up_date || a.next_follow_up || a.next_followup || a.callback_date;
+            const bFollow = b.follow_up_date || b.next_follow_up || b.next_followup || b.callback_date;
+            const aTime = toTimeMs(aFollow) || Number.MAX_SAFE_INTEGER;
+            const bTime = toTimeMs(bFollow) || Number.MAX_SAFE_INTEGER;
+            return aTime - bTime;
+        }
+        if (sortKey === 'Admission Stage (Highest)') {
+            const aRank = STAGE_RANK[String(a.status || '').toLowerCase()] || 0;
+            const bRank = STAGE_RANK[String(b.status || '').toLowerCase()] || 0;
+            return bRank - aRank;
+        }
+        // Default: Newest Enquiry
+        const aTime = toTimeMs(a.created_at || a.assigned_date);
+        const bTime = toTimeMs(b.created_at || b.assigned_date);
+        return bTime - aTime;
+    });
+    return copy;
+}
+
 // ── Academic Year ───────────────────────────────────────────────────────────
 export const CONTACT_ACADEMIC_YEAR_OPTIONS: ContactSelectOption[] = [
     opt('AY 2025-26', 'AY 2025–26'),

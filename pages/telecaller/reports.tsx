@@ -498,7 +498,7 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Logged Calls in Period</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={paginatedCallLogs}
                             columns={callLogColumns}
                             minHeight={240}

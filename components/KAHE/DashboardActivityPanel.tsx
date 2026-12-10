@@ -302,7 +302,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
     ];
 
     return (
-        <div className={`overview-panel !rounded-md !p-0 overflow-hidden ${className}`}>
+        <div className={`overview-panel  !p-0 overflow-hidden ${className}`}>
             {/* Pill tabs left · filter / links right */}
             <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-gray-800">
                 <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-md bg-[#F1F5F3] p-1 dark:bg-gray-800">

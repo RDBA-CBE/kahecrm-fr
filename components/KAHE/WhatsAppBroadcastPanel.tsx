@@ -35,7 +35,7 @@ import {
     CONTACT_STAGE_OPTIONS,
     getFilterCourseOptionsForInstitution,
 } from '@/components/KAHE/ContactsFilterData';
-import { Success, useSetState } from '@/utils/functions.utils';
+import { confirmAction, Success, useSetState } from '@/utils/functions.utils';
 
 export interface BroadcastTemplateItem {
     id: string;
@@ -729,10 +729,18 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     };
 
     const handleDeleteBroadcast = (id: string) => {
-        const updated = broadcasts.filter((b) => b.id !== id);
-        onUpdateBroadcasts(updated);
-        setState({ openHistoryMenuId: null, viewingBroadcast: null });
-        Success('Broadcast removed from history.');
+        setState({ openHistoryMenuId: null });
+        confirmAction({
+            title: 'Delete broadcast?',
+            text: 'Are you sure you want to remove this broadcast from history?',
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: () => {
+                const updated = broadcasts.filter((b) => b.id !== id);
+                onUpdateBroadcasts(updated);
+                setState({ viewingBroadcast: null });
+                Success('Broadcast removed from history.');
+            },
+        });
     };
 
     const handleEditBroadcast = (row: WhatsAppBroadcastItem) => {
@@ -1619,7 +1627,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 </div>
 
                                 <DataTable
-                                    className="contacts-data-table table-responsive"
+                                    className="contacts-data-table table-responsive no-rounded"
                                     records={paginatedAudience}
                                     columns={audienceColumns}
                                     minHeight={240}
@@ -1746,10 +1754,10 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             </div>
 
                             {/* Recipients Compact Preview Table */}
-                            <div className="summary-table-box">
+                            <div className="summary-table-box !rounded-2xl">
                                 <div className="max-h-60 overflow-y-auto">
                                     <DataTable
-                                        className="contacts-data-table table-responsive"
+                                        className="contacts-data-table table-responsive "
                                         records={selectedContacts.slice(0, 12)}
                                         columns={recipientPreviewColumns}
                                         minHeight={120}
@@ -2054,7 +2062,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                     )}
 
                     <DataTable
-                        className="contacts-data-table table-responsive"
+                        className="contacts-data-table table-responsive  no-rounded"
                         records={paginatedHistory}
                         columns={historyColumns}
                         minHeight={220}

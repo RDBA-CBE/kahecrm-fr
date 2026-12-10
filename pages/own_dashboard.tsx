@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import OverviewStatCards from '@/components/KAHE/OverviewStatCards';
+import { ChartTableToggle, ComboActivityChart, PillBarChart } from '@/components/KAHE/DashboardCharts';
 import AdmissionsContactsTable from '@/components/KAHE/AdmissionsContactsTable';
 import TelecallerTeamActivity from '@/components/KAHE/TelecallerTeamActivity';
 import RecentActivity from '@/components/KAHE/RecentActivity';
@@ -60,6 +61,10 @@ export default function DashboardCustomTabs() {
     const [isMount, setIsMount] = useState(false);
     const [selectedStatCard, setSelectedStatCard] = useState<string | null>(null);
     const [datePeriod, setDatePeriod] = useState<PeriodOption>('All');
+    const [todayWorkView, setTodayWorkView] = useState<'chart' | 'table'>('chart');
+    const [counsellingSummaryView, setCounsellingSummaryView] = useState<'chart' | 'table'>('chart');
+    const [telecallerView, setTelecallerView] = useState<'chart' | 'table'>('chart');
+    const [counsellorView, setCounsellorView] = useState<'chart' | 'table'>('chart');
 
     const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
 
@@ -321,7 +326,7 @@ export default function DashboardCustomTabs() {
 
             <OverviewStatCards
                 title="Contacts Overview"
-                className='rounded-md'
+                className='rounded-2xl'
                 count={4}
                 selectedCard={selectedStatCard}
                 onCardClick={(card) => {
@@ -406,69 +411,137 @@ export default function DashboardCustomTabs() {
             {/* ============================================================== */}
             <div className="space-y-4">
                 <h2 className="section-title">Daily Operations</h2>
+
                 <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-5">
-                    <RecentActivity
-                        title="Today's Work"
-                        subtitle="Immediate outreach & assignment tasks"
-                        actionText="View Follow-ups"
-                        actionUrl="/admin/telecaller/follow_ups"
-                        items={[
-                            {
-                                id: 'unassigned',
-                                title: 'Unassigned Contacts',
-                                description: 'New or imported contacts awaiting first owner',
-                                value: 5,
-                                linkUrl: '/contacts/assign_contact',
-                            },
-                            {
-                                id: 'overdue',
-                                title: 'Overdue Follow-ups',
-                                description: 'Scheduled callbacks missed past target date',
-                                value: 3,
-                                valueClassName: 'text-[#B91C1C]',
-                                linkUrl: '/admin/telecaller/follow_ups',
-                            },
-                            {
-                                id: 'due_today',
-                                title: 'Follow-ups Due Today',
-                                description: 'Callbacks scheduled for completion today',
-                                value: 5,
-                                valueClassName: 'text-[#92400E]',
-                                linkUrl: '/admin/telecaller/follow_ups',
-                            },
-                        ]}
-                    />
-                    <RecentActivity
-                        title="Counselling Summary"
-                        subtitle="Guidance queue & scheduled sessions"
-                        actionText="Open Counselling"
-                        actionUrl="/counsellor/queue"
-                        items={[
-                            {
-                                id: 'pending_counselling',
-                                title: 'Pending Counselling',
-                                description: 'Referred students awaiting or in guidance',
-                                value: 5,
-                                valueClassName: 'text-[#92400E]',
-                                linkUrl: '/counsellor/queue',
-                            },
-                            {
-                                id: 'today_appointments',
-                                title: "Today's Appointments",
-                                description: 'Campus, video, and phone sessions today',
-                                value: 3,
-                                valueClassName: 'text-dgreen',
-                                linkUrl: '/counsellor/queue',
-                            },
-                            {
-                                id: 'completed_counselling',
-                                title: 'Completed Counselling',
-                                description: 'Sessions finished with guidance notes logged',
-                                value: 8,
-                                linkUrl: '/counsellor/queue',
-                            },
-                        ]}
-                    />
+                    {todayWorkView === 'chart' ? (
+                        <PillBarChart
+                            title="Today's Work"
+                            subtitle="Immediate outreach & assignment tasks"
+                            rightSlot={
+                                <div className="flex shrink-0 items-center gap-3">
+                                    <ChartTableToggle
+                                        viewMode={todayWorkView}
+                                        onChange={setTodayWorkView}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => router.push('/admin/telecaller/follow_ups')}
+                                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                                    >
+                                        View Follow-ups
+                                    </button>
+                                </div>
+                            }
+                            items={[
+                                { label: 'Unassigned', value: 5, striped: true },
+                                { label: 'Overdue', value: 3, striped: true },
+                                { label: 'Due Today', value: 5 },
+                            ]}
+                        />
+                    ) : (
+                        <RecentActivity
+                            title="Today's Work"
+                            subtitle="Immediate outreach & assignment tasks"
+                            actionText="View Follow-ups"
+                            actionUrl="/admin/telecaller/follow_ups"
+                            headerRight={
+                                <ChartTableToggle
+                                    viewMode={todayWorkView}
+                                    onChange={setTodayWorkView}
+                                />
+                            }
+                            items={[
+                                {
+                                    id: 'unassigned',
+                                    title: 'Unassigned Contacts',
+                                    description: 'New or imported contacts awaiting first owner',
+                                    value: 5,
+                                    linkUrl: '/contacts/assign_contact',
+                                },
+                                {
+                                    id: 'overdue',
+                                    title: 'Overdue Follow-ups',
+                                    description: 'Scheduled callbacks missed past target date',
+                                    value: 3,
+                                    valueClassName: 'text-[#B91C1C]',
+                                    linkUrl: '/admin/telecaller/follow_ups',
+                                },
+                                {
+                                    id: 'due_today',
+                                    title: 'Follow-ups Due Today',
+                                    description: 'Callbacks scheduled for completion today',
+                                    value: 5,
+                                    valueClassName: 'text-[#92400E]',
+                                    linkUrl: '/admin/telecaller/follow_ups',
+                                },
+                            ]}
+                        />
+                    )}
+
+                    {counsellingSummaryView === 'chart' ? (
+                        <PillBarChart
+                            title="Counselling Summary"
+                            subtitle="Guidance queue & scheduled sessions"
+                            rightSlot={
+                                <div className="flex shrink-0 items-center gap-3">
+                                    <ChartTableToggle
+                                        viewMode={counsellingSummaryView}
+                                        onChange={setCounsellingSummaryView}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => router.push('/admin/counsellor/queue')}
+                                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                                    >
+                                        Open Counselling
+                                    </button>
+                                </div>
+                            }
+                            items={[
+                                { label: 'Pending', value: 5 },
+                                { label: 'Today Appts', value: 3, striped: true },
+                                { label: 'Completed', value: 8 },
+                            ]}
+                        />
+                    ) : (
+                        <RecentActivity
+                            title="Counselling Summary"
+                            subtitle="Guidance queue & scheduled sessions"
+                            actionText="Open Counselling"
+                            actionUrl="/counsellor/queue"
+                            headerRight={
+                                <ChartTableToggle
+                                    viewMode={counsellingSummaryView}
+                                    onChange={setCounsellingSummaryView}
+                                />
+                            }
+                            items={[
+                                {
+                                    id: 'pending_counselling',
+                                    title: 'Pending Counselling',
+                                    description: 'Referred students awaiting or in guidance',
+                                    value: 5,
+                                    valueClassName: 'text-[#92400E]',
+                                    linkUrl: '/counsellor/queue',
+                                },
+                                {
+                                    id: 'today_appointments',
+                                    title: "Today's Appointments",
+                                    description: 'Campus, video, and phone sessions today',
+                                    value: 3,
+                                    valueClassName: 'text-dgreen',
+                                    linkUrl: '/counsellor/queue',
+                                },
+                                {
+                                    id: 'completed_counselling',
+                                    title: 'Completed Counselling',
+                                    description: 'Sessions finished with guidance notes logged',
+                                    value: 8,
+                                    linkUrl: '/counsellor/queue',
+                                },
+                            ]}
+                        />
+                    )}
                 </div>
             </div>
 
@@ -484,92 +557,166 @@ export default function DashboardCustomTabs() {
                 </div>
 
                 <div className="space-y-4 lg:space-y-5">
-                    <TelecallerTeamActivity
-                        title="Telecaller Team Activity"
-                        description="Click any telecaller to view their assigned contacts"
-                        actionText="Manage Workload"
-                        actionUrl="/contacts/assign_contact"
-                        nameColumnLabel="Telecaller"
-                        columns={[
-                            { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
-                            { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
-                            { key: 'interested', label: 'Interested / Applied', align: 'center' },
-                            { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
-                        ]}
-                        members={[
-                            {
-                                id: '1',
-                                name: 'Priya Nair',
-                                role: 'Engineering & KAHE Desk',
-                                metrics: {
-                                    assigned: 13,
-                                    callsCompleted: 24,
-                                    interested: { value: 10, className: 'text-dgreen' },
-                                    overdue: { value: 1, className: 'text-[#B91C1C]' },
+                    {telecallerView === 'chart' ? (
+                        <ComboActivityChart
+                            title="Telecaller Team Activity"
+                            subtitle="Assigned contacts, calls completed, conversions, and overdue follow-ups"
+                            categories={['Priya Nair', 'Arunachalam S.', 'Deepika M.']}
+                            xAxisTitle="Telecaller"
+                            yAxisTitle="Contacts / Calls"
+                            rightSlot={
+                                <div className="flex shrink-0 items-center gap-3">
+                                    <ChartTableToggle
+                                        viewMode={telecallerView}
+                                        onChange={setTelecallerView}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => router.push('/contacts/assign_contact')}
+                                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                                    >
+                                        Manage Workload
+                                    </button>
+                                </div>
+                            }
+                            series={[
+                                { name: 'Assigned Contacts', type: 'line', data: [13, 8, 6], color: '#39854a' },
+                                { name: 'Calls Completed', type: 'line', data: [24, 18, 12], color: '#1b5e3a' },
+                                { name: 'Interested / Applied', type: 'line', data: [10, 6, 4], color: '#0ea5e9' },
+                                { name: 'Overdue Follow-ups', type: 'line', data: [1, 2, 0], color: '#dc2626' },
+                            ]}
+                        />
+                    ) : (
+                        <TelecallerTeamActivity
+                            title="Telecaller Team Activity"
+                            description="Click any telecaller to view their assigned contacts"
+                            actionText="Manage Workload"
+                            actionUrl="/contacts/assign_contact"
+                            nameColumnLabel="Telecaller"
+                            headerRight={
+                                <ChartTableToggle
+                                    viewMode={telecallerView}
+                                    onChange={setTelecallerView}
+                                />
+                            }
+                            columns={[
+                                { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
+                                { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
+                                { key: 'interested', label: 'Interested / Applied', align: 'center' },
+                                { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
+                            ]}
+                            members={[
+                                {
+                                    id: '1',
+                                    name: 'Priya Nair',
+                                    role: 'Engineering & KAHE Desk',
+                                    metrics: {
+                                        assigned: 13,
+                                        callsCompleted: 24,
+                                        interested: { value: 10, className: 'text-dgreen' },
+                                        overdue: { value: 1, className: 'text-[#B91C1C]' },
+                                    },
                                 },
-                            },
-                            {
-                                id: '2',
-                                name: 'Arunachalam S.',
-                                role: 'Arts, Science & Pharmacy Desk',
-                                metrics: {
-                                    assigned: 8,
-                                    callsCompleted: 18,
-                                    interested: { value: 6, className: 'text-dgreen' },
-                                    overdue: { value: 2, className: 'text-[#B91C1C]' },
+                                {
+                                    id: '2',
+                                    name: 'Arunachalam S.',
+                                    role: 'Arts, Science & Pharmacy Desk',
+                                    metrics: {
+                                        assigned: 8,
+                                        callsCompleted: 18,
+                                        interested: { value: 6, className: 'text-dgreen' },
+                                        overdue: { value: 2, className: 'text-[#B91C1C]' },
+                                    },
                                 },
-                            },
-                            {
-                                id: '3',
-                                name: 'Deepika M.',
-                                role: 'Regional Outreach Desk',
-                                metrics: {
-                                    assigned: 6,
-                                    callsCompleted: 12,
-                                    interested: { value: 4, className: 'text-dgreen' },
-                                    overdue: { value: 0, className: 'text-gray-400' },
+                                {
+                                    id: '3',
+                                    name: 'Deepika M.',
+                                    role: 'Regional Outreach Desk',
+                                    metrics: {
+                                        assigned: 6,
+                                        callsCompleted: 12,
+                                        interested: { value: 4, className: 'text-dgreen' },
+                                        overdue: { value: 0, className: 'text-gray-400' },
+                                    },
                                 },
-                            },
-                        ]}
-                    />
+                            ]}
+                        />
+                    )}
 
-                    <TelecallerTeamActivity
-                        title="Counsellor Call Activity"
-                        description="Click a counsellor to filter the call log below"
-                        actionText="View Counselling Queue"
-                        actionUrl="/counsellor/queue"
-                        nameColumnLabel="Counsellor"
-                        columns={[
-                            { key: 'callsMade', label: 'Calls Made', align: 'center' },
-                            { key: 'studentsContacted', label: 'Students Contacted', align: 'center' },
-                            { key: 'pendingFollowUps', label: 'Pending Follow-ups', align: 'center' },
-                            { key: 'completed', label: 'Completed Counselling', align: 'center' },
-                        ]}
-                        members={[
-                            {
-                                id: 'c1',
-                                name: 'Prof. Rajesh Kumar',
-                                role: 'Engineering & Technology Counselling',
-                                metrics: {
-                                    callsMade: { value: 4, className: 'text-dgreen' },
-                                    studentsContacted: 4,
-                                    pendingFollowUps: { value: 3, className: 'text-[#92400E]' },
-                                    completed: 4,
+                    {counsellorView === 'chart' ? (
+                        <ComboActivityChart
+                            title="Counsellor Call Activity"
+                            subtitle="Calls made, students contacted, pending follow-ups, and completed counselling"
+                            categories={['Prof. Rajesh Kumar', 'Dr. Meenakshi V.']}
+                            xAxisTitle="Counsellor"
+                            yAxisTitle="Sessions / Calls"
+                            rightSlot={
+                                <div className="flex shrink-0 items-center gap-3">
+                                    <ChartTableToggle
+                                        viewMode={counsellorView}
+                                        onChange={setCounsellorView}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => router.push('/counsellor/queue')}
+                                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                                    >
+                                        View Counselling Queue
+                                    </button>
+                                </div>
+                            }
+                            series={[
+                                { name: 'Calls Made', type: 'line', data: [4, 2], color: '#1b5e3a' },
+                                { name: 'Students Contacted', type: 'line', data: [4, 2], color: '#39854a' },
+                                { name: 'Pending Follow-ups', type: 'line', data: [3, 1], color: '#d97706' },
+                                { name: 'Completed Counselling', type: 'line', data: [4, 4], color: '#0ea5e9' },
+                            ]}
+                        />
+                    ) : (
+                        <TelecallerTeamActivity
+                            title="Counsellor Call Activity"
+                            description="Click a counsellor to filter the call log below"
+                            actionText="View Counselling Queue"
+                            actionUrl="/counsellor/queue"
+                            nameColumnLabel="Counsellor"
+                            headerRight={
+                                <ChartTableToggle
+                                    viewMode={counsellorView}
+                                    onChange={setCounsellorView}
+                                />
+                            }
+                            columns={[
+                                { key: 'callsMade', label: 'Calls Made', align: 'center' },
+                                { key: 'studentsContacted', label: 'Students Contacted', align: 'center' },
+                                { key: 'pendingFollowUps', label: 'Pending Follow-ups', align: 'center' },
+                                { key: 'completed', label: 'Completed Counselling', align: 'center' },
+                            ]}
+                            members={[
+                                {
+                                    id: 'c1',
+                                    name: 'Prof. Rajesh Kumar',
+                                    role: 'Engineering & Technology Counselling',
+                                    metrics: {
+                                        callsMade: { value: 4, className: 'text-dgreen' },
+                                        studentsContacted: 4,
+                                        pendingFollowUps: { value: 3, className: 'text-[#92400E]' },
+                                        completed: 4,
+                                    },
                                 },
-                            },
-                            {
-                                id: 'c2',
-                                name: 'Dr. Meenakshi V.',
-                                role: 'PG, Pharmacy & Management Counselling',
-                                metrics: {
-                                    callsMade: { value: 2, className: 'text-dgreen' },
-                                    studentsContacted: 2,
-                                    pendingFollowUps: { value: 1, className: 'text-[#92400E]' },
-                                    completed: 4,
+                                {
+                                    id: 'c2',
+                                    name: 'Dr. Meenakshi V.',
+                                    role: 'PG, Pharmacy & Management Counselling',
+                                    metrics: {
+                                        callsMade: { value: 2, className: 'text-dgreen' },
+                                        studentsContacted: 2,
+                                        pendingFollowUps: { value: 1, className: 'text-[#92400E]' },
+                                        completed: 4,
+                                    },
                                 },
-                            },
-                        ]}
-                    />
+                            ]}
+                        />
+                    )}
                 </div>
             </div>
 

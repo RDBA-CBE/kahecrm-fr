@@ -22,6 +22,12 @@ import CustomSelect from '@/components/Select';
 import TextArea from '@/components/TextArea';
 import Modal from '@/common_component/modal';
 import OverviewStatCards from '@/components/KAHE/OverviewStatCards';
+import TelecallerTeamActivity from '@/components/KAHE/TelecallerTeamActivity';
+import {
+    ChartTableToggle,
+    ComboActivityChart,
+    CounsellorDashboardCharts,
+} from '@/components/KAHE/DashboardCharts';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
@@ -369,6 +375,7 @@ const SAMPLE_APPOINTMENTS: AppointmentRow[] = [
 
 export default function CounsellorDashboard() {
     const router = useRouter();
+    const [counsellorActivityView, setCounsellorActivityView] = React.useState<'chart' | 'table'>('chart');
 
     const [state, setState] = useSetState({
         counsellorName: 'Prof. Rajesh Kumar',
@@ -1032,6 +1039,137 @@ export default function CounsellorDashboard() {
             />
 
             {/* ============================================================== */}
+            {/* ANALYTICS CHARTS                                               */}
+            {/* ============================================================== */}
+            <CounsellorDashboardCharts
+                queueRows={filteredQueueRows}
+                appointments={state.appointments as AppointmentRow[]}
+                todayCalls={state.todayCalls as TodayCallRow[]}
+            />
+
+            {/* ============================================================== */}
+            {/* MY COUNSELLING CALL ACTIVITY                                   */}
+            {/* ============================================================== */}
+            {counsellorActivityView === 'chart' ? (
+                <ComboActivityChart
+                    title="My Counselling Call Activity"
+                    subtitle={`${state.counsellorName} · Monthly calls made, students contacted, pending follow-ups, and completed sessions`}
+                    categories={['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}
+                    xAxisTitle="Month"
+                    yAxisTitle="Sessions / Calls"
+                    rightSlot={
+                        <div className="flex shrink-0 items-center gap-3">
+                            <ChartTableToggle
+                                viewMode={counsellorActivityView}
+                                onChange={setCounsellorActivityView}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => router.push('/counsellor/queue')}
+                                className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                            >
+                                View Counselling Queue
+                            </button>
+                        </div>
+                    }
+                    series={[
+                        { name: 'Calls Made', type: 'line', data: [3, 4, 2, 4, 3, 2], color: '#1b5e3a' },
+                        { name: 'Students Contacted', type: 'line', data: [2, 4, 2, 3, 3, 2], color: '#39854a' },
+                        { name: 'Pending Follow-ups', type: 'line', data: [1, 2, 1, 3, 2, 1], color: '#d97706' },
+                        { name: 'Completed Counselling', type: 'line', data: [2, 3, 2, 4, 3, 2], color: '#0ea5e9' },
+                    ]}
+                />
+            ) : (
+                <TelecallerTeamActivity
+                    title="My Counselling Call Activity"
+                    description={`${state.counsellorName} · Monthly counselling sessions and follow-up summary`}
+                    actionText="View Counselling Queue"
+                    actionUrl="/counsellor/queue"
+                    nameColumnLabel="Month"
+                    headerRight={
+                        <ChartTableToggle
+                            viewMode={counsellorActivityView}
+                            onChange={setCounsellorActivityView}
+                        />
+                    }
+                    columns={[
+                        { key: 'callsMade', label: 'Calls Made', align: 'center' },
+                        { key: 'studentsContacted', label: 'Students Contacted', align: 'center' },
+                        { key: 'pendingFollowUps', label: 'Pending Follow-ups', align: 'center' },
+                        { key: 'completed', label: 'Completed Counselling', align: 'center' },
+                    ]}
+                    members={[
+                        {
+                            id: 'jul',
+                            name: 'Jul 2026',
+                            role: state.counsellorName,
+                            metrics: {
+                                callsMade: { value: 3, className: 'text-dgreen' },
+                                studentsContacted: 2,
+                                pendingFollowUps: { value: 1, className: 'text-[#92400E]' },
+                                completed: 2,
+                            },
+                        },
+                        {
+                            id: 'aug',
+                            name: 'Aug 2026',
+                            role: state.counsellorName,
+                            metrics: {
+                                callsMade: { value: 4, className: 'text-dgreen' },
+                                studentsContacted: 4,
+                                pendingFollowUps: { value: 2, className: 'text-[#92400E]' },
+                                completed: 3,
+                            },
+                        },
+                        {
+                            id: 'sep',
+                            name: 'Sep 2026',
+                            role: state.counsellorName,
+                            metrics: {
+                                callsMade: { value: 2, className: 'text-dgreen' },
+                                studentsContacted: 2,
+                                pendingFollowUps: { value: 1, className: 'text-[#92400E]' },
+                                completed: 2,
+                            },
+                        },
+                        {
+                            id: 'oct',
+                            name: 'Oct 2026',
+                            role: state.counsellorName,
+                            metrics: {
+                                callsMade: { value: 4, className: 'text-dgreen' },
+                                studentsContacted: 3,
+                                pendingFollowUps: { value: 3, className: 'text-[#92400E]' },
+                                completed: 4,
+                            },
+                        },
+                        {
+                            id: 'nov',
+                            name: 'Nov 2026',
+                            role: state.counsellorName,
+                            metrics: {
+                                callsMade: { value: 3, className: 'text-dgreen' },
+                                studentsContacted: 3,
+                                pendingFollowUps: { value: 2, className: 'text-[#92400E]' },
+                                completed: 3,
+                            },
+                        },
+                        {
+                            id: 'dec',
+                            name: 'Dec 2026',
+                            role: state.counsellorName,
+                            metrics: {
+                                callsMade: { value: 2, className: 'text-dgreen' },
+                                studentsContacted: 2,
+                                pendingFollowUps: { value: 1, className: 'text-[#92400E]' },
+                                completed: 2,
+                            },
+                        },
+                    ]}
+                />
+            )}
+
+            {/* ============================================================== */}
             {/* COUNSELLING QUEUE TABLE PANEL                                  */}
             {/* ============================================================== */}
             <div className="overview-panel contacts-data-table-wrap !p-0">
@@ -1046,7 +1184,7 @@ export default function CounsellorDashboard() {
                 </div>
 
                 <DataTable
-                    className="contacts-data-table table-responsive"
+                    className="contacts-data-table table-responsive no-rounded"
                     records={filteredQueueRows}
                     columns={columns as any}
                     minHeight={220}
@@ -1062,7 +1200,7 @@ export default function CounsellorDashboard() {
             {/* ============================================================== */}
             <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-5">
                 {/* Today's Calls */}
-                <div className="overview-panel flex h-full flex-col overflow-hidden !rounded-md !p-0">
+                <div className="overview-panel flex h-full flex-col overflow-hidden  !p-0">
                     <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
                         <h2 className="section-title !text-[15.5px]">Today&apos;s Calls</h2>
                         <div className="flex items-center gap-3 text-[12.5px] font-semibold">
@@ -1154,7 +1292,7 @@ export default function CounsellorDashboard() {
                 </div>
 
                 {/* Upcoming Appointments */}
-                <div className="overview-panel flex h-full flex-col overflow-hidden !rounded-md !p-0">
+                <div className="overview-panel flex h-full flex-col overflow-hidden  !p-0">
                     <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
                         <h2 className="section-title !text-[15.5px]">Upcoming Appointments</h2>
                         <Link

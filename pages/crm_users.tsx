@@ -21,7 +21,7 @@ import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
 import TextInput from '@/components/TextInput';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, confirmAction, Failure, Success, useSetState } from '@/utils/functions.utils';
 import * as Validation from '@/utils/validation.utils';
 
 export interface StaffMember {
@@ -311,19 +311,28 @@ const CRMUsersPage = () => {
         Success(`Role updated to ${capitalizeFLetter(normalized.toLowerCase())}.`);
     };
 
-    const handleToggleStatus = async (id: string, currentStatus: 'Active' | 'Inactive') => {
+    const handleToggleStatus = (id: string, currentStatus: 'Active' | 'Inactive') => {
         const nextStatus: 'Active' | 'Inactive' = currentStatus === 'Active' ? 'Inactive' : 'Active';
-        try {
-            await Models.user.updateUser({ is_active: nextStatus === 'Active' }, id).catch(() => null);
-            const updated = (state.staffList as StaffMember[]).map((s) =>
-                s.id === id ? { ...s, status: nextStatus } : s
-            );
-            setState({ staffList: updated, openMenuId: null });
-            Success(`User status updated to ${nextStatus}.`);
-        } catch (error) {
-            console.error('handleToggleStatus error:', error);
-            Failure('Failed to update status.');
-        }
+        const actionWord = nextStatus === 'Active' ? 'Activate' : 'Deactivate';
+        setState({ openMenuId: null });
+        confirmAction({
+            title: `${actionWord} this user?`,
+            text: `Are you sure you want to ${actionWord.toLowerCase()} this staff account?`,
+            confirmButtonText: `Yes, ${actionWord}`,
+            onConfirm: async () => {
+                try {
+                    await Models.user.updateUser({ is_active: nextStatus === 'Active' }, id).catch(() => null);
+                    const updated = (state.staffList as StaffMember[]).map((s) =>
+                        s.id === id ? { ...s, status: nextStatus } : s
+                    );
+                    setState({ staffList: updated });
+                    Success(`User status updated to ${nextStatus}.`);
+                } catch (error) {
+                    console.error('handleToggleStatus error:', error);
+                    Failure('Failed to update status.');
+                }
+            },
+        });
     };
 
     const handleOpenAddModal = () => {

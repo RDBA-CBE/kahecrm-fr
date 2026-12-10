@@ -29,7 +29,7 @@ import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
-import { Failure, Success, useSetState } from '@/utils/functions.utils';
+import { confirmAction, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -843,29 +843,42 @@ const MastersPage = () => {
 
     const handleToggleStatus = (row: MasterRecord) => {
         const nextStatus = row.status === 'Active' ? 'Inactive' : 'Active';
-        setState({
-            recordsByCategory: {
-                ...state.recordsByCategory,
-                [state.activeCategory]: categoryRows.map((r) =>
-                    r.id === row.id ? { ...r, status: nextStatus } : r
-                ),
+        const actionWord = nextStatus === 'Active' ? 'Activate' : 'Deactivate';
+        setState({ openMenuId: null, menuPos: null });
+        confirmAction({
+            title: `${actionWord} "${row.name}"?`,
+            text: `Are you sure you want to ${actionWord.toLowerCase()} this record?`,
+            confirmButtonText: `Yes, ${actionWord}`,
+            onConfirm: () => {
+                setState({
+                    recordsByCategory: {
+                        ...state.recordsByCategory,
+                        [state.activeCategory]: categoryRows.map((r) =>
+                            r.id === row.id ? { ...r, status: nextStatus } : r
+                        ),
+                    },
+                });
+                Success(`${row.name} marked ${nextStatus}`);
             },
-            openMenuId: null,
-            menuPos: null,
         });
-        Success(`${row.name} marked ${nextStatus}`);
     };
 
     const handleDeleteRecord = (row: MasterRecord) => {
-        setState({
-            recordsByCategory: {
-                ...state.recordsByCategory,
-                [state.activeCategory]: categoryRows.filter((r) => r.id !== row.id),
+        setState({ openMenuId: null, menuPos: null });
+        confirmAction({
+            title: `Delete "${row.name}"?`,
+            text: 'This action cannot be undone.',
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: () => {
+                setState({
+                    recordsByCategory: {
+                        ...state.recordsByCategory,
+                        [state.activeCategory]: categoryRows.filter((r) => r.id !== row.id),
+                    },
+                });
+                Success(`${row.name} removed`);
             },
-            openMenuId: null,
-            menuPos: null,
         });
-        Success(`${row.name} removed`);
     };
 
     const statusBadge = (status: 'Active' | 'Inactive') => (
@@ -1600,7 +1613,7 @@ const MastersPage = () => {
 
                     {/* Table */}
                     <DataTable
-                        className="contacts-data-table masters-data-table table-responsive"
+                        className="contacts-data-table masters-data-table table-responsive no-rounded"
                         records={paginatedRows}
                         columns={columns as any}
                         minHeight={220}

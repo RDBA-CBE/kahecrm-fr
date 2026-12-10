@@ -24,6 +24,7 @@ interface SelectProps {
     loading?: boolean;
     bgColor?: string;
     compact?: boolean;
+    menuPlacement?: 'auto' | 'bottom' | 'top';
 }
 
 // Custom clear indicator — small X shown when a value is selected
@@ -56,6 +57,7 @@ const CustomSelect = (props: SelectProps) => {
         loading,
         bgColor = '#ffffff',
         compact = false,
+        menuPlacement = 'auto',
     } = props;
 
     const customStyles = {
@@ -178,6 +180,9 @@ const CustomSelect = (props: SelectProps) => {
                 onMenuClose={() => menuOpen && menuOpen(false)}
                 onMenuScrollToBottom={loadMore}
                 isLoading={loading ?? false}
+                menuPlacement={menuPlacement}
+                menuPosition="fixed"
+                maxMenuHeight={220}
                 menuPortalTarget={typeof window !== 'undefined' ? document.body : undefined}
             />
             {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}

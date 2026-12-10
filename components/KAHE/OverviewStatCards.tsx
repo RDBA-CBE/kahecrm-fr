@@ -102,7 +102,7 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
                                 if (card.onClick) card.onClick();
                                 if (onCardClick) onCardClick(card, index);
                             }}
-                            className={`stat-card ${isSelected ? 'active' : ''} ${
+                            className={`stat-card rounded-2xl ${isSelected ? 'active' : ''} ${
                                 isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
                             } ${card.className || ''}`}
                         >
