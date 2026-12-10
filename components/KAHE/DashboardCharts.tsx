@@ -395,7 +395,7 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
                 fontSize: '12px',
                 fontFamily: baseFontFamily,
                 labels: { colors: textColor },
-                markers: { width: 10, height: 10, radius: 2 },
+                markers: { size: 10, shape: 'square' },
             },
             tooltip: {
                 shared: true,
