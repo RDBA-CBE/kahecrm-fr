@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import moment from 'moment';
 import {
     Inbox,
@@ -384,6 +385,7 @@ RangeDateButton.displayName = 'RangeDateButton';
 // =============================================================================
 
 const EmailPage = () => {
+    const router = useRouter();
     const [state, setState] = useSetState({
         activeTab: 'inbox' as EmailTab,
         datePeriod: 'All' as PeriodOption,
@@ -421,6 +423,18 @@ const EmailPage = () => {
         editingDraftId: null as string | null,
         isOpenPreview: false,
     });
+
+    // useSetState recreates its setter, so only route changes should rerun this effect.
+    useEffect(() => {
+        const recipient = router.query.to;
+        if (!router.isReady || router.query.tab !== 'compose') return;
+
+        setState({
+            activeTab: 'compose',
+            ...(typeof recipient === 'string' ? { composeTo: recipient } : {}),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router.isReady, router.query.tab, router.query.to]);
 
     const debouncedSearch = useDebounce(state.search, 250);
     const debouncedStudentSearch = useDebounce(state.studentSearch, 200);

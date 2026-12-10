@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { MessageCircle, MessageSquare } from 'lucide-react';
 import PipelineKanbanCard, { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
+import WhatsAppSelectionBar from '@/components/KAHE/WhatsAppSelectionBar';
 
 export interface PipelineStageConfig {
     key: string;
@@ -52,64 +52,15 @@ const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
         <div className="space-y-3">
             {/* Bulk Selection Bar (shown when 1+ cards selected) */}
             {selectionEnabled && activeSelectedIds.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-4 py-2.5 dark:border-[#246B45]/40 dark:bg-[#132a1d]">
-                    <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                        <span className="font-semibold text-primary dark:text-white">
-                            {activeSelectedIds.length} selected
-                        </span>
-                        <span className="text-muted">·</span>
-                        <span className="font-medium text-dgreen">
-                            {whatsappEligibleCount} WhatsApp eligible
-                        </span>
-                        {onSelectAllMatching && (
-                            <>
-                                <span className="text-muted">·</span>
-                                <button
-                                    type="button"
-                                    onClick={onSelectAllMatching}
-                                    className="font-semibold text-dgreen hover:underline"
-                                >
-                                    Select all {matchingCount} matching
-                                </button>
-                            </>
-                        )}
-                        {onClearSelection && (
-                            <>
-                                <span className="text-muted">·</span>
-                                <button
-                                    type="button"
-                                    onClick={onClearSelection}
-                                    className="font-medium text-secondary hover:text-primary dark:hover:text-white"
-                                >
-                                    Clear
-                                </button>
-                            </>
-                        )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        {onOpenChat && (
-                            <button
-                                type="button"
-                                onClick={onOpenChat}
-                                className="btn-sm-outline !h-9 !px-3.5"
-                            >
-                                <MessageSquare />
-                                <span>Open Chat</span>
-                            </button>
-                        )}
-                        {onWhatsAppBroadcast && (
-                            <button
-                                type="button"
-                                onClick={onWhatsAppBroadcast}
-                                className="btn-action-solid !h-9 !px-3.5 !py-0 !text-[13px]"
-                            >
-                                <MessageCircle />
-                                <span>WhatsApp Broadcast ({activeSelectedIds.length})</span>
-                            </button>
-                        )}
-                    </div>
-                </div>
+                <WhatsAppSelectionBar
+                    selectedCount={activeSelectedIds.length}
+                    whatsappEligibleCount={whatsappEligibleCount}
+                    matchingCount={matchingCount}
+                    onSelectAllMatching={onSelectAllMatching}
+                    onClearSelection={onClearSelection}
+                    onOpenChat={onOpenChat}
+                    onWhatsAppBroadcast={onWhatsAppBroadcast}
+                />
             )}
 
             {/* Pipeline Guidance Banner */}

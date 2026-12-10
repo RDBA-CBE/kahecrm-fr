@@ -866,13 +866,13 @@ export default function CounsellorDashboard() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="contacts-period">
+                        <div className="contacts-category-tabs">
                             {PERIOD_OPTIONS.map((period) => (
                                 <button
                                     key={period}
                                     type="button"
                                     onClick={() => handlePeriodChange(period)}
-                                    className={`contacts-period__btn whitespace-nowrap ${
+                                    className={`contacts-category-tab whitespace-nowrap ${
                                         state.datePeriod === period ? 'is-active' : ''
                                     }`}
                                 >

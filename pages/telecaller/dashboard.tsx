@@ -444,14 +444,13 @@ export default function TelecallerDashboard() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                    <div className="contacts-category-tabs">
                         {PERIOD_OPTIONS.map((period) => (
                             <button
                                 key={period}
                                 type="button"
                                 onClick={() => handlePeriodChange(period)}
-                                className={`contacts-period__btn ${datePeriod === period ? 'is-active' : ''}`}
-                                style={datePeriod === period ? { backgroundColor: '#ffffff' } : undefined}
+                                className={`contacts-category-tab ${datePeriod === period ? 'is-active' : ''}`}
                             >
                                 {period === 'Custom' && <Calendar />}
                                 <span>{period}</span>

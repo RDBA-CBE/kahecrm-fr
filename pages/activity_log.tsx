@@ -244,14 +244,18 @@ const ActivityLogPage = () => {
         ];
     }, [state.entries]);
 
-    const moduleOptions = useMemo(() => {
-        const entries = state.entries as AuditEntry[];
-        const uniqueModules = Array.from(new Set(entries.map((e) => e.module)));
-        return [
-            { value: 'All', label: 'Module: All' },
-            ...uniqueModules.map((mod) => ({ value: mod, label: `Module: ${mod}` })),
-        ];
-    }, [state.entries]);
+    const moduleOptions = [
+        { value: 'All', label: 'Module: All' },
+        { value: 'Contacts', label: 'Module: Contacts' },
+        { value: 'Import', label: 'Module: Import' },
+        { value: 'Assignments', label: 'Module: Assignments' },
+        { value: 'Pipeline', label: 'Module: Pipeline' },
+        { value: 'Counselling', label: 'Module: Counselling' },
+        { value: 'Admissions', label: 'Module: Admissions' },
+        { value: 'Users', label: 'Module: Users' },
+        { value: 'Masters', label: 'Module: Masters' },
+        { value: 'Communication', label: 'Module: Communication' },
+    ];
 
     const handlePeriodChange = (period: PeriodOption) => {
         if (period === 'Custom') {

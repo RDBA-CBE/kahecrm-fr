@@ -197,25 +197,18 @@ export default function DashboardCustomTabs() {
 
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     {/* Period filter */}
-                    <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-md bg-[#F1F5F3] p-1 dark:bg-gray-800">
-                        {PERIOD_OPTIONS.map((period) => {
-                            const isActive = datePeriod === period;
-                            return (
-                                <button
-                                    key={period}
-                                    type="button"
-                                    onClick={() => handlePeriodChange(period)}
-                                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                                        isActive
-                                            ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
-                                            : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                                    }`}
-                                >
-                                    {period === 'Custom' && <Calendar className="h-3.5 w-3.5 text-dgreen" />}
-                                    <span>{period}</span>
-                                </button>
-                            );
-                        })}
+                    <div className="contacts-category-tabs">
+                        {PERIOD_OPTIONS.map((period) => (
+                            <button
+                                key={period}
+                                type="button"
+                                onClick={() => handlePeriodChange(period)}
+                                className={`contacts-category-tab ${datePeriod === period ? 'is-active' : ''}`}
+                            >
+                                {period === 'Custom' && <Calendar />}
+                                <span>{period}</span>
+                            </button>
+                        ))}
                     </div>
 
                     {/* Actions — common btn-action classes */}

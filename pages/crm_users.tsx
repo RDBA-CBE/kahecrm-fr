@@ -42,9 +42,8 @@ export interface StaffMember {
 interface WorkflowRule {
     id: string;
     title: string;
-    trigger: string;
-    channel: string;
-    recipients: string;
+    audience: string;
+    description: string;
     enabled: boolean;
 }
 
@@ -164,35 +163,35 @@ const DEFAULT_STAFF_LIST: StaffMember[] = [
 const DEFAULT_WORKFLOW_RULES: WorkflowRule[] = [
     {
         id: 'WF-01',
-        title: 'New Enquiry Assignment Alert',
-        trigger: 'When imported or manual student contacts are assigned to a telecaller',
-        channel: 'In-App Notification + Email Digest',
-        recipients: 'Assigned Telecaller',
+        title: 'Notify Telecaller on Contact Assignment',
+        audience: 'Telecaller',
+        description:
+            'Show actionable alerts in the header notification bell when Admin assigns or reassigns student contacts to a Telecaller.',
         enabled: true,
     },
     {
         id: 'WF-02',
-        title: 'Callback Due Today Escalation',
-        trigger: 'Follow-up scheduled for today remains untouched past 4:00 PM',
-        channel: 'CRM Alert + WhatsApp Summary',
-        recipients: 'Follow-up Owner & Admissions Admin',
+        title: 'Follow-up Due & Overdue Reminders',
+        audience: 'Telecaller & Admin',
+        description:
+            'Surface due-today and overdue callback alerts so scheduled student follow-ups are completed on time.',
         enabled: true,
     },
     {
         id: 'WF-03',
-        title: 'Counselling Referral Handoff',
-        trigger: 'Telecaller marks outcome as Counselling Needed',
-        channel: 'Queue Assignment + Instant Notification',
-        recipients: 'Department Admission Counsellor',
+        title: 'Notify Counsellor on Referral',
+        audience: 'Counsellor',
+        description:
+            'Alert Counsellors immediately when a student enquiry is referred to Counselling for academic guidance.',
         enabled: true,
     },
     {
         id: 'WF-04',
-        title: 'Duplicate Batch Review Notification',
-        trigger: 'Bulk CSV import detects sibling or phone conflict requiring approval',
-        channel: 'In-App Notification',
-        recipients: 'Director of Admissions',
-        enabled: false,
+        title: 'Counselling Appointment Reminders',
+        audience: 'Counsellor & Admin',
+        description:
+            'Display reminders for today and upcoming on-campus, video, or phone counselling appointments.',
+        enabled: true,
     },
 ];
 
@@ -761,14 +760,16 @@ const CRMUsersPage = () => {
                         </button>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={handleOpenAddModal}
-                        className="btn-action-solid rounded-md"
-                    >
-                        <Plus />
-                        <span>Add User</span>
-                    </button>
+                    {state.activeView === 'staff' && (
+                        <button
+                            type="button"
+                            onClick={handleOpenAddModal}
+                            className="btn-action-solid rounded-md"
+                        >
+                            <Plus />
+                            <span>Add User</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -950,79 +951,60 @@ const CRMUsersPage = () => {
                 </>
             ) : (
                 /* ── WORKFLOW AUTOMATION TAB ───────────────────────────────── */
-                <div className="space-y-5">
-                    <div className="stat-grid">
-                        <div className="stat-card">
-                            <span className="stat-card-title is-muted">Configured Rules</span>
-                            <div className="stat-card-value is-compact">{workflowRules.length}</div>
-                            <p className="stat-card-subtitle m-0">Admission &amp; follow-up triggers</p>
-                        </div>
-                        <div className="stat-card is-soft-green">
-                            <span className="stat-card-title is-success">Active Automations</span>
-                            <div className="stat-card-value is-compact is-success">
-                                {workflowRules.filter((r) => r.enabled).length}
-                            </div>
-                            <p className="stat-card-subtitle m-0">Running for AY 2026–27</p>
-                        </div>
-                        <div className="stat-card is-soft-amber">
-                            <span className="stat-card-title is-warning">Paused Rules</span>
-                            <div className="stat-card-value is-compact is-warning">
-                                {workflowRules.filter((r) => !r.enabled).length}
-                            </div>
-                            <p className="stat-card-subtitle m-0">Awaiting activation</p>
-                        </div>
-                        <div className="stat-card">
-                            <span className="stat-card-title is-muted">Staff Covered</span>
-                            <div className="stat-card-value is-compact">
-                                {staffList.filter((s) => s.status === 'Active').length}
-                            </div>
-                            <p className="stat-card-subtitle m-0">Active CRM user accounts</p>
-                        </div>
-                    </div>
+                <section className="overflow-hidden rounded-md border border-[#dfe5e1] bg-white dark:border-[#374151] dark:bg-[#0e1726]">
+                    <header className="border-b border-[#dfe5e1] px-5 py-4 dark:border-[#374151]">
+                        <h2 className="m-0 text-base font-semibold leading-6 text-[#111827] dark:text-white">
+                            Admission Notification &amp; Reminder Rules
+                        </h2>
+                        <p className="m-0 mt-1 text-[13px] leading-5 text-[#475569] dark:text-[#cbd5e1]">
+                            Admin-controlled operational alerts displayed in the CRM notification bell for each role.
+                        </p>
+                    </header>
 
-                    <div className="overview-panel space-y-4">
-                        <div>
-                            <h2 className="section-title m-0">Admission Notification Rules</h2>
-                            <p className="section-sub-title m-0">
-                                Automated alerts for enquiries, callbacks, counselling handoffs, and duplicate reviews.
-                            </p>
-                        </div>
-
-                        <div className="review-list">
-                            {workflowRules.map((rule) => (
-                                <div key={rule.id} className="review-row">
-                                    <div className="review-row__main">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="record-number">{rule.id}</span>
-                                            <span className="font-bold body-text text-primary">{rule.title}</span>
-                                        </div>
-                                        <div className="mt-1 body-sub-text text-secondary">
-                                            Trigger: {rule.trigger} · Channel: {rule.channel} · Recipients:{' '}
-                                            {rule.recipients}
-                                        </div>
-                                    </div>
-
-                                    <div className="review-row__actions">
-                                        <span
-                                            className={`status-pill ${
-                                                rule.enabled ? 'status-pill--success' : 'status-pill--warning'
-                                            }`}
-                                        >
-                                            {rule.enabled ? 'Active' : 'Paused'}
+                    <div>
+                        {workflowRules.map((rule, index) => (
+                            <div
+                                key={rule.id}
+                                className={`flex items-start justify-between gap-5 px-5 py-4 sm:items-center ${
+                                    index < workflowRules.length - 1
+                                        ? 'border-b border-[#dfe5e1] dark:border-[#374151]'
+                                        : ''
+                                }`}
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <h3 className="m-0 text-[14px] font-semibold leading-5 text-[#111827] dark:text-white">
+                                            {rule.title}
+                                        </h3>
+                                        <span className="inline-flex rounded bg-[#edf4f0] px-2.5 py-1 text-[11px] font-semibold leading-4 text-[#246b45] dark:bg-[#14532d]/30 dark:text-[#86efac]">
+                                            {rule.audience}
                                         </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleToggleWorkflowRule(rule.id)}
-                                            className="btn-sm-outline"
-                                        >
-                                            <span>{rule.enabled ? 'Pause Rule' : 'Enable Rule'}</span>
-                                        </button>
                                     </div>
+                                    <p className="m-0 mt-1 max-w-[720px] text-[13px] leading-5 text-[#475569] dark:text-[#cbd5e1]">
+                                        {rule.description}
+                                    </p>
                                 </div>
-                            ))}
-                        </div>
+
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={rule.enabled}
+                                    aria-label={`${rule.enabled ? 'Disable' : 'Enable'} ${rule.title}`}
+                                    onClick={() => handleToggleWorkflowRule(rule.id)}
+                                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#246b45] focus-visible:ring-offset-2 ${
+                                        rule.enabled ? 'bg-[#246b45]' : 'bg-[#cbd5e1]'
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${
+                                            rule.enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                                        }`}
+                                    />
+                                </button>
+                            </div>
+                        ))}
                     </div>
-                </div>
+                </section>
             )}
 
             {/* ── ADD / EDIT STAFF MODAL (Common Modal) ─────────────────────── */}

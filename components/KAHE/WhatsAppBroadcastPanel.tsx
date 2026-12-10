@@ -109,6 +109,7 @@ export interface WhatsAppBroadcastPanelProps {
     currentSenderName?: string;
     broadcasts: WhatsAppBroadcastItem[];
     templates: BroadcastTemplateItem[];
+    initialAudienceContacts?: AudienceStudentOption[];
     initialSubTab?: 'create' | 'templates' | 'history';
     createSignal?: number;
     onCreateBroadcast: (item: WhatsAppBroadcastItem) => void;
@@ -342,6 +343,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     currentSenderName = 'Prof. Rajesh Kumar',
     broadcasts,
     templates,
+    initialAudienceContacts,
     initialSubTab = 'create',
     createSignal = 0,
     onCreateBroadcast,
@@ -458,7 +460,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     const matchingContacts = useMemo(() => {
         const normDash = (v: string) => v.replace(/[–—]/g, '-').trim().toLowerCase();
         const isAll = (v?: string) => !v || v.startsWith('All ');
-        return ALL_AUDIENCE_CONTACTS.filter((c) => {
+        const audienceDirectory = initialAudienceContacts ?? ALL_AUDIENCE_CONTACTS;
+        return audienceDirectory.filter((c) => {
             if (!isAll(state.campaignLocation?.value) && c.city !== state.campaignLocation.value) {
                 return false;
             }
@@ -503,6 +506,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         state.qualificationFilter,
         state.stageFilter,
         state.sourceFilter,
+        initialAudienceContacts,
     ]);
 
     const eligibleContacts = useMemo(

@@ -46,6 +46,9 @@ import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
+import WhatsAppSelectionBar from '@/components/KAHE/WhatsAppSelectionBar';
+import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastPanel';
+import { storeFilteredWhatsAppAudience } from '@/components/KAHE/WhatsAppBroadcastAudience';
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
     CONTACT_CITY_OPTIONS,
@@ -855,17 +858,17 @@ const AllContactsPage = () => {
                         r.assigned_to.toLowerCase() === 'unassigned' ||
                         r.categories?.includes('unassigned')
                 );
+            } else if (state.activeCategory === 'new') {
+                rows = rows.filter((r) => {
+                    const s = String(r.status?.status || r.status || '').toLowerCase();
+                    return s === 'new' || s === 'new lead';
+                });
             } else if (state.activeCategory !== 'all') {
                 rows = rows.filter((r) => r.categories?.includes(state.activeCategory));
             }
             const res = { results: rows, count: rows.length, next: null, previous: null };
             tableData(res);
-            setState({
-                isLoading: false,
-                next: null,
-                previous: null,
-                currentPage: page,
-            });
+            setState({ isLoading: false, next: null, previous: null, currentPage: page });
         } catch (error) {
             setState({ isLoading: false });
             console.error('getContactList error:', error);
@@ -919,16 +922,46 @@ const AllContactsPage = () => {
         setState({ isOpenViewDetails: false, viewingContact: null });
     };
 
-    // ── 9. WhatsApp Direct Action ────────────────────────────────────────────
-    const handleWhatsAppClick = (phoneNum?: string) => {
+    // ── 9. Open an in-app WhatsApp conversation ──────────────────────────────
+    const handleWhatsAppClick = (phoneNum?: string, selectedContact?: AdmissionContact) => {
+        const contact = selectedContact || state.actionContact || state.viewingContact;
         const cleanPhone = String(
-            phoneNum || state.actionContact?.phone_number || state.viewingContact?.phone_number || ''
+            phoneNum || contact?.phone_number || ''
         ).replace(/[^0-9]/g, '');
-        if (cleanPhone) {
-            window.open(`https://wa.me/${cleanPhone}`, '_blank');
-        } else {
+        if (!cleanPhone) {
             Failure('No valid phone number found for WhatsApp');
+            return;
         }
+
+        const assignedTo = contact?.assigned_to;
+        const city =
+            typeof contact?.city === 'object' ? contact.city?.city_name || '' : contact?.city || '';
+        const institution =
+            typeof contact?.institution === 'object'
+                ? contact.institution?.name || ''
+                : contact?.institution || '';
+
+        router.push({
+            pathname: '/apps/chat',
+            query: {
+                contactId: String(contact?.id || contact?.enquiry_id || ''),
+                phone: cleanPhone,
+                contactName: contact?.student_name || '',
+                recordNumber: contact?.record_number || contact?.record_no || contact?.enquiry_id || '',
+                email: contact?.email || contact?.student_email || contact?.email_id || '',
+                city,
+                institution,
+                course: contact?.target_course || '',
+                stage:
+                    typeof contact?.status === 'object'
+                        ? contact.status?.status || ''
+                        : contact?.status || '',
+                owner:
+                    typeof assignedTo === 'object'
+                        ? `${assignedTo?.first_name || ''} ${assignedTo?.last_name || ''}`.trim()
+                        : assignedTo || '',
+            },
+        });
     };
 
     // ── 10. Call & Update → CallAndUpdateModal ───────────────────────────────
@@ -1030,6 +1063,47 @@ const AllContactsPage = () => {
         setState({ selectedIds: ids, showWhatsAppMenu: false });
     };
 
+    const selectAllMatchingRows = () => {
+        const ids = (state.contactList || []).map((row) => String(row.id || row.enquiry_id));
+        setState({ selectedIds: Array.from(new Set(ids)) });
+    };
+
+    const handleBroadcastFilteredContacts = () => {
+        const audience: AudienceStudentOption[] = (state.contactList || []).map((contact) => {
+            const phone = String(contact.phone_number || '');
+            const city =
+                typeof contact.city === 'object' && contact.city
+                    ? contact.city.city_name || contact.city.name || '—'
+                    : contact.city || '—';
+
+            return {
+                id: String(contact.id || contact.enquiry_id),
+                recordNumber: contact.record_number || contact.record_no || contact.enquiry_id || '—',
+                studentName: contact.student_name || 'Contact',
+                mobile: phone,
+                city: String(city),
+                institution: String(contact.institution || 'KAHE'),
+                course: contact.target_course || 'Course not collected',
+                qualification: contact.qualification || '—',
+                stage: contact.status || 'New',
+                source: contact.lead_source || 'Website',
+                academicYear: contact.academic_year || 'AY 2026–27',
+                consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
+            };
+        });
+
+        try {
+            storeFilteredWhatsAppAudience(audience);
+        } catch (error) {
+            console.error('Failed to store filtered WhatsApp audience:', error);
+            Failure('Unable to open WhatsApp Broadcasts for the filtered contacts.');
+            return;
+        }
+
+        setState({ showWhatsAppMenu: false });
+        router.push('/apps/chat?view=broadcasts&audience=filtered');
+    };
+
     // =========================================================================
     // DATA PROCESSING: FILTERING, SORTING & PAGINATION
     // =========================================================================
@@ -1055,7 +1129,15 @@ const AllContactsPage = () => {
         state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
-    const pageRowCount = state.contactList?.length || 0;
+    const pagedContactList = (state.contactList || []).slice(
+        (state.currentPage - 1) * state.recordsPerPage,
+        state.currentPage * state.recordsPerPage
+    );
+    const pageRowCount = pagedContactList.length;
+    const selectedWhatsAppEligibleCount = (state.contactList || []).filter((row) => {
+        const id = String(row.id || row.enquiry_id);
+        return state.selectedIds.includes(id) && Boolean(String(row.phone_number || '').replace(/\D/g, ''));
+    }).length;
     const allPageSelected =
         pageRowCount > 0 &&
         state.contactList.every((r) => state.selectedIds.includes(String(r.id || r.enquiry_id)));
@@ -1148,6 +1230,7 @@ const AllContactsPage = () => {
                         type="checkbox"
                         checked={state.selectedIds.includes(id)}
                         onChange={() => toggleRowSelection(id)}
+                        onClick={(event) => event.stopPropagation()}
                         className="h-3.5 w-3.5 rounded border-gray-300"
                         aria-label={`Select ${row.student_name}`}
                     />
@@ -1438,7 +1521,7 @@ const AllContactsPage = () => {
                                             className="btn-menu-item"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
-                                                handleWhatsAppClick(row.phone_number);
+                                                handleWhatsAppClick(row.phone_number, row);
                                             }}
                                         >
                                             <MessageCircle />
@@ -1449,12 +1532,15 @@ const AllContactsPage = () => {
                                             className="btn-menu-item"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
-                                                const email = (row as any).email;
-                                                if (email) {
-                                                    window.open(`mailto:${email}`, '_blank');
-                                                } else {
-                                                    Failure('No email found for this contact');
-                                                }
+                                                const email =
+                                                    (row as any).email ||
+                                                    (row as any).student_email ||
+                                                    (row as any).email_id ||
+                                                    '';
+                                                router.push({
+                                                    pathname: '/email',
+                                                    query: { tab: 'compose', to: email },
+                                                });
                                             }}
                                         >
                                             <Mail />
@@ -1544,8 +1630,7 @@ const AllContactsPage = () => {
                                         type="button"
                                         className="wa-actions-menu__item"
                                         onClick={() => {
-                                            setState({ showWhatsAppMenu: false });
-                                            Success(`Broadcast queued for ${filteredCount} filtered contacts`);
+                                            handleBroadcastFilteredContacts();
                                         }}
                                     >
                                         <span>Broadcast to Filtered Contacts</span>
@@ -1566,7 +1651,7 @@ const AllContactsPage = () => {
                                         className="wa-actions-menu__link"
                                         onClick={() => {
                                             setState({ showWhatsAppMenu: false });
-                                            router.push('/whatsapp');
+                                            router.push('/apps/chat?view=broadcasts');
                                         }}
                                     >
                                         <span>Open WhatsApp Broadcasts</span>
@@ -1966,9 +2051,9 @@ const AllContactsPage = () => {
                             state.selectedIds.includes(String(c.id || c.enquiry_id))
                         );
                         if (firstSelected?.phone_number) {
-                            handleWhatsAppClick(firstSelected.phone_number);
+                            handleWhatsAppClick(firstSelected.phone_number, firstSelected);
                         } else {
-                            router.push('/whatsapp');
+                            router.push('/apps/chat');
                         }
                     }}
                     onWhatsAppBroadcast={() => {
@@ -1982,65 +2067,75 @@ const AllContactsPage = () => {
                     }}
                 />
             ) : (
-                <div className="overview-panel contacts-data-table-wrap">
-                    <DataTable
-                        className="contacts-data-table table-responsive"
-                        records={state.contactList}
-                        columns={columns}
-                        fetching={state.isLoading}
-                        minHeight={280}
-                        withBorder={false}
-                        highlightOnHover
-                        noRecordsText="No contacts found matching criteria."
-                        sortStatus={state.sortStatus}
-                        onSortStatusChange={(s) => setState({ sortStatus: s })}
-                        onRowClick={(row: any) =>
-                            handleViewContact((row?.record || row) as AdmissionContact)
-                        }
-                    />
-
-                    <div className="contacts-data-table-footer">
-                        <Pagination
-                            totalPage={Math.max(
-                                totalRecords,
-                                state.contactList?.length || 0,
-                                CONTACT_CATEGORY_TABS[0].count
-                            )}
-                            pageSize={state.recordsPerPage}
-                            currentPages={state.currentPage || 1}
-                            activeNumber={(page: number) => getContactList(page)}
-                            infoLabel="contacts"
-                            showInfo
-                            leftExtra={
-                                <div className="pagination__rows">
-                                    <span className="pagination__rows-label">Rows:</span>
-                                    <div className="pagination__rows-select">
-                                        <CustomSelect
-                                            options={[10, 20, 50, 100].map((n) => ({
-                                                value: String(n),
-                                                label: String(n),
-                                            }))}
-                                            value={{
-                                                value: String(state.recordsPerPage),
-                                                label: String(state.recordsPerPage),
-                                            }}
-                                            onChange={(opt) =>
-                                                setState({
-                                                    recordsPerPage: Number(opt?.value || 10),
-                                                    currentPage: 1,
-                                                })
-                                            }
-                                            isClearable={false}
-                                            isSearchable={false}
-                                            bgColor="#ffffff"
-                                            compact
-                                        />
-                                    </div>
-                                </div>
+                <>
+                    {state.selectedIds.length > 0 && (
+                        <div className="mt-3 mb-4">
+                            <WhatsAppSelectionBar
+                                selectedCount={state.selectedIds.length}
+                                whatsappEligibleCount={selectedWhatsAppEligibleCount}
+                                matchingCount={filteredCount}
+                                onSelectAllMatching={selectAllMatchingRows}
+                                onClearSelection={() => setState({ selectedIds: [] })}
+                                onWhatsAppBroadcast={() => router.push('/apps/chat?view=broadcasts')}
+                            />
+                        </div>
+                    )}
+                    <div className="overview-panel contacts-data-table-wrap">
+                        <DataTable
+                            className="contacts-data-table table-responsive"
+                            records={pagedContactList}
+                            columns={columns}
+                            fetching={state.isLoading}
+                            minHeight={280}
+                            withBorder={false}
+                            highlightOnHover
+                            noRecordsText="No contacts found matching criteria."
+                            sortStatus={state.sortStatus}
+                            onSortStatusChange={(s) => setState({ sortStatus: s })}
+                            onRowClick={(row: any) =>
+                                handleViewContact((row?.record || row) as AdmissionContact)
                             }
                         />
+
+                        <div className="contacts-data-table-footer">
+                            <Pagination
+                                totalPage={filteredCount}
+                                pageSize={state.recordsPerPage}
+                                currentPages={state.currentPage || 1}
+                                activeNumber={(page: number) => setState({ currentPage: page })}
+                                infoLabel="contacts"
+                                showInfo
+                                leftExtra={
+                                    <div className="pagination__rows">
+                                        <span className="pagination__rows-label">Rows:</span>
+                                        <div className="pagination__rows-select">
+                                            <CustomSelect
+                                                options={[10, 20, 50, 100].map((n) => ({
+                                                    value: String(n),
+                                                    label: String(n),
+                                                }))}
+                                                value={{
+                                                    value: String(state.recordsPerPage),
+                                                    label: String(state.recordsPerPage),
+                                                }}
+                                                onChange={(opt) =>
+                                                    setState({
+                                                        recordsPerPage: Number(opt?.value || 10),
+                                                        currentPage: 1,
+                                                    })
+                                                }
+                                                isClearable={false}
+                                                isSearchable={false}
+                                                bgColor="#ffffff"
+                                                compact
+                                            />
+                                        </div>
+                                    </div>
+                                }
+                            />
+                        </div>
                     </div>
-                </div>
+                </>
             )}
 
             <AddStudentContactModal
