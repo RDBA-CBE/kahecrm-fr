@@ -2226,7 +2226,7 @@ const BulkImportPage = () => {
                                 <div className="stat-card">
                                     <span className="stat-card-title ">Total Contacts</span>
                                     <div className="stat-card-value is-compact">{totalPreviewRows}</div>
-                                    <div className="stat-card-subtitle">
+                                    <div className="stat-card-subtitle break-words">
                                         {state.uploadedFileName || 'Sample_Outreach_Batch_2_6rows.csv'}
                                     </div>
                                 </div>

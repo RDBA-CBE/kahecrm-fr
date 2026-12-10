@@ -19,6 +19,7 @@ export interface RecentActivityProps {
     actionUrl?: string;
     onAction?: () => void;
     items?: OperationMetricItem[];
+    headerRight?: React.ReactNode;
     className?: string;
 }
 
@@ -29,6 +30,7 @@ const RecentActivity: React.FC<RecentActivityProps> = ({
     actionUrl,
     onAction,
     items,
+    headerRight,
     className = '',
 }) => {
     const router = useRouter();
@@ -72,7 +74,7 @@ const RecentActivity: React.FC<RecentActivityProps> = ({
     };
 
     return (
-        <div className={`overview-panel flex h-full flex-col !rounded-md !p-0 overflow-hidden ${className}`}>
+        <div className={`overview-panel flex h-full flex-col !p-0 overflow-hidden ${className}`}>
             {/* Header */}
             <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
                 <div className="min-w-0">
@@ -81,15 +83,18 @@ const RecentActivity: React.FC<RecentActivityProps> = ({
                         <p className="mt-0.5 text-[13px] font-normal leading-snug text-gray-500 dark:text-gray-400">{subtitle}</p>
                     )}
                 </div>
-                {actionText && (
-                    <button
-                        type="button"
-                        onClick={handleAction}
-                        className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
-                    >
-                        {actionText}
-                    </button>
-                )}
+                <div className="flex shrink-0 items-center gap-3">
+                    {headerRight}
+                    {actionText && (
+                        <button
+                            type="button"
+                            onClick={handleAction}
+                            className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                        >
+                            {actionText}
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* Metric rows */}

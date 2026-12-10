@@ -56,6 +56,7 @@ import {
     CONTACT_OUTREACH_OPTIONS,
     CONTACT_QUALIFICATION_OPTIONS,
     CONTACT_SORT_OPTIONS,
+    sortContactsList,
     CONTACT_STAGE_OPTIONS,
     CONTACT_INSTITUTION_OPTIONS,
     CONTACT_STAFF_OPTIONS,
@@ -863,6 +864,21 @@ const AllContactsPage = () => {
                     const s = String(r.status || '').toLowerCase();
                     return s === 'new' || s === 'new lead';
                 });
+            } else if (state.activeCategory === 'overdue') {
+                const today = moment().startOf('day');
+                rows = rows.filter((r) => {
+                    const stage = normalizePipelineStage(r.status);
+                    if (stage === 'Applied' || stage === 'Admitted') return false;
+                    const followDate =
+                        (r as any).follow_up_date ||
+                        (r as any).next_follow_up ||
+                        (r as any).next_followup ||
+                        (r as any).callback_date ||
+                        '';
+                    return Boolean(followDate) && moment(followDate).isValid() && moment(followDate).startOf('day').isBefore(today, 'day');
+                });
+            } else if (state.activeCategory === 'counselling') {
+                rows = rows.filter((r) => normalizePipelineStage(r.status) === 'Counselling');
             } else if (state.activeCategory !== 'all') {
                 rows = rows.filter((r) => r.categories?.includes(state.activeCategory));
             }
@@ -1129,7 +1145,11 @@ const AllContactsPage = () => {
         state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
-    const pagedContactList = (state.contactList || []).slice(
+    const sortedContactList = useMemo(
+        () => sortContactsList(state.contactList || [], state.sortBy?.value),
+        [state.contactList, state.sortBy]
+    );
+    const pagedContactList = sortedContactList.slice(
         (state.currentPage - 1) * state.recordsPerPage,
         state.currentPage * state.recordsPerPage
     );
@@ -1437,23 +1457,43 @@ const AllContactsPage = () => {
                 </span>
             ),
             render: (row: AdmissionContact) => {
+                const stage = normalizePipelineStage(row.status);
+                if (stage === 'Applied' || stage === 'Admitted') {
+                    return (
+                        <div className="flex flex-col">
+                            <span className="badge-soft-green body-sub-text w-fit font-semibold">
+                                Completed
+                            </span>
+                        </div>
+                    );
+                }
                 const followDate =
                     (row as any).follow_up_date ||
                     (row as any).next_follow_up ||
+                    (row as any).next_followup ||
                     (row as any).callback_date ||
                     '';
-                if (!followDate) {
+                if (!followDate || !moment(followDate).isValid()) {
                     return <span className="body-text font-medium text-secondary">Not scheduled</span>;
                 }
+                const today = moment().startOf('day');
+                const follow = moment(followDate).startOf('day');
+                const label = follow.isBefore(today, 'day')
+                    ? 'Overdue'
+                    : follow.isSame(today, 'day')
+                      ? 'Due Today'
+                      : 'Scheduled';
+                const badgeCls =
+                    label === 'Overdue'
+                        ? 'badge-soft-danger body-sub-text w-fit font-semibold'
+                        : label === 'Due Today'
+                          ? 'badge-stage-warning badge-stage-warning--compact w-fit'
+                          : 'inline-flex w-fit items-center rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-0.5 body-sub-text font-semibold text-secondary';
                 return (
                     <div className="flex flex-col">
-                        <span className="badge-soft-green body-sub-text w-fit">
-                            Scheduled
-                        </span>
-                        <span className="body-sub-text mt-0.5 font-medium text-secondary">
-                            {moment(followDate).isValid()
-                                ? moment(followDate).format('YYYY-MM-DD')
-                                : String(followDate)}
+                        <span className={badgeCls}>{label}</span>
+                        <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
+                            {moment(followDate).format('YYYY-MM-DD')}
                         </span>
                     </div>
                 );
@@ -2160,6 +2200,33 @@ const AllContactsPage = () => {
                         ? (state.actionContact?.city as any)?.city_name
                         : state.actionContact?.city
                 }
+                referredCounsellor={
+                    (state.actionContact as any)?.referred_counsellor ||
+                    (normalizePipelineStage(state.actionContact?.status) === 'Counselling'
+                        ? 'Prof. Rajesh Kumar'
+                        : undefined)
+                }
+                onSave={(payload) => {
+                    const targetId = String(state.actionContact?.id || state.actionContact?.enquiry_id || '');
+                    if (!targetId) return;
+                    setState({
+                        contactList: state.contactList.map((c) => {
+                            if (String(c.id || c.enquiry_id) !== targetId) return c;
+                            return {
+                                ...c,
+                                ...(payload.nextAction === 'refer'
+                                    ? {
+                                          status: 'Counselling',
+                                          referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
+                                      }
+                                    : {}),
+                                ...(payload.nextAction === 'schedule' && payload.followUpDate
+                                    ? { follow_up_date: moment(payload.followUpDate).format('YYYY-MM-DD') }
+                                    : {}),
+                            };
+                        }),
+                    });
+                }}
             />
 
             <ContactDetailSidebar

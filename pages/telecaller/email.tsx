@@ -30,7 +30,7 @@ import TextArea from '@/components/TextArea';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { Failure, Success, useSetState } from '@/utils/functions.utils';
+import { confirmAction, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -761,11 +761,18 @@ const EmailPage = () => {
     };
 
     const handleDeleteDraft = (id: string) => {
-        setState({
-            drafts: state.drafts.filter((d) => d.id !== id),
-            editingDraftId: state.editingDraftId === id ? null : state.editingDraftId,
+        confirmAction({
+            title: 'Delete email draft?',
+            text: 'This draft will be permanently removed.',
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: () => {
+                setState({
+                    drafts: state.drafts.filter((d) => d.id !== id),
+                    editingDraftId: state.editingDraftId === id ? null : state.editingDraftId,
+                });
+                Success('Draft deleted');
+            },
         });
-        Success('Draft deleted');
     };
 
     const handleSendEmail = () => {
@@ -1447,7 +1454,13 @@ const EmailPage = () => {
                                 Inbox <span className="contacts-category-tab__count">({state.inbox.length})</span>
                             </span>
                             {unreadCount > 0 && (
-                                <span className="rounded bg-green px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-white">
+                                <span
+                                    className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none ${
+                                        state.activeTab === 'inbox'
+                                            ? 'bg-white text-dgreen'
+                                            : 'bg-green text-white'
+                                    }`}
+                                >
                                     {unreadCount}
                                 </span>
                             )}
@@ -1562,7 +1575,7 @@ const EmailPage = () => {
                     </div>
 
                     <DataTable
-                        className="contacts-data-table email-data-table table-responsive"
+                        className="contacts-data-table email-data-table table-responsive no-rounded"
                         records={paginatedInbox}
                         columns={inboxColumns as any}
                         minHeight={220}
@@ -1603,7 +1616,7 @@ const EmailPage = () => {
                     </div>
 
                     <DataTable
-                        className="contacts-data-table email-data-table table-responsive"
+                        className="contacts-data-table email-data-table table-responsive no-rounded"
                         records={paginatedSent}
                         columns={sentColumns as any}
                         minHeight={220}
@@ -1637,7 +1650,7 @@ const EmailPage = () => {
                     </div>
 
                     <DataTable
-                        className="contacts-data-table email-data-table table-responsive"
+                        className="contacts-data-table email-data-table table-responsive no-rounded"
                         records={paginatedDrafts}
                         columns={draftColumns as any}
                         minHeight={220}
@@ -1941,7 +1954,7 @@ const EmailPage = () => {
                     </div>
 
                     <DataTable
-                        className="contacts-data-table email-data-table table-responsive"
+                        className="contacts-data-table email-data-table table-responsive no-rounded"
                         records={paginatedHistory}
                         columns={historyColumns as any}
                         minHeight={220}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import {
     CalendarClock,
@@ -23,6 +23,7 @@ import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import { confirmAction, Failure, Success } from '@/utils/functions.utils';
 import {
     CONTACT_CITY_OPTIONS,
     CONTACT_COUNSELLOR_OPTIONS,
@@ -187,15 +188,53 @@ const SAMPLE_WHATSAPP = [
     },
 ];
 
-const SAMPLE_STAGE_HISTORY = [
-    {
-        id: 'stage-1',
-        title: 'Started at Interested',
-        subtitle: 'Current admission stage',
-        date: '2026-12-05',
-        by: 'Dr. Kavitha Rajan',
-    },
-];
+interface StageHistoryEntry {
+    id: string;
+    title: string;
+    subtitle: string;
+    date: string;
+    by: string;
+    isCurrent?: boolean;
+}
+
+const ORDERED_ADMISSION_STAGES = [
+    'New',
+    'Contacted',
+    'Interested',
+    'Counselling',
+    'Applied',
+    'Admitted',
+] as const;
+
+const STAGE_TRANSITION_NOTES: Record<string, string> = {
+    Contacted: 'Initial outreach call connected',
+    Interested: 'Student expressed interest in programme',
+    Counselling: 'Referred to academic counsellor for guidance',
+    Applied: 'Application submitted & documents received',
+    Admitted: 'Admission confirmed & seat allotted',
+};
+
+const buildStageHistory = (
+    currentStageRaw: string | undefined,
+    owner: string | undefined
+): StageHistoryEntry[] => {
+    const raw = String(currentStageRaw || 'New').trim();
+    const actor = owner && owner !== 'Unassigned' ? owner : 'Dr. Kavitha Rajan';
+    const normalized =
+        ORDERED_ADMISSION_STAGES.find((s) => s.toLowerCase() === raw.toLowerCase()) ||
+        (raw.toLowerCase().includes('counsell') ? 'Counselling' : raw);
+
+    return [
+        {
+            id: 'stage-current',
+            title: normalized,
+            subtitle: 'Current admission stage',
+            date: new Date().toISOString().slice(0, 10),
+            by: actor,
+            isCurrent: true,
+        },
+    ];
+};
 
 const SAMPLE_TIMELINE = [
     {
@@ -383,14 +422,36 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
               { id: 'emails', label: 'Emails', count: 0 },
           ] as const)
         : TABS;
-    const statusKey = String(data.statusBadge || '').toLowerCase();
+    const [currentStage, setCurrentStage] = useState<string>(
+        data.statusBadge || (isTelecaller ? 'Interested' : 'Counselling')
+    );
+    const [stageHistory, setStageHistory] = useState<StageHistoryEntry[]>(() =>
+        buildStageHistory(data.statusBadge, data.owner)
+    );
+    const [timelineItems, setTimelineItems] = useState(SAMPLE_TIMELINE);
+
+    useEffect(() => {
+        const nextStage = data.statusBadge || (isTelecaller ? 'Interested' : 'Counselling');
+        setCurrentStage(nextStage);
+        setStageHistory(buildStageHistory(nextStage, data.owner));
+        setTimelineItems(SAMPLE_TIMELINE);
+        setDocuments(data.documents || []);
+        if (nextStage.toLowerCase() === 'admitted') {
+            const suffix = String(data.recordNumber || '9041').replace(/\D/g, '').slice(-4) || '9041';
+            setVerifyReceiptId(`KAHE-2026-${suffix}`);
+        } else {
+            setVerifyReceiptId('');
+        }
+    }, [contact?.id, contact?.recordNumber, data.statusBadge, data.owner, data.recordNumber, isTelecaller]);
+
+    const statusKey = String(currentStage || '').toLowerCase();
     const statusBadgeClass =
-        statusKey === 'interested'
+        statusKey === 'interested' || statusKey === 'applied' || statusKey === 'admitted'
             ? 'badge-soft-green'
             : statusKey === 'contacted'
-              ? 'bg-[#ede9fe] text-[#6d28d9]'
+              ? 'inline-flex items-center rounded-md border border-[#ddd6fe] bg-[#ede9fe] px-2.5 text-[#6d28d9]'
               : statusKey === 'new'
-                ? 'bg-gray-100 text-secondary'
+                ? 'inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2.5 text-secondary'
                 : 'badge-stage-warning';
     const [activeTab, setActiveTab] = useState<ContactDetailTab>(initialTab);
     const [editPersonal, setEditPersonal] = useState(false);
@@ -402,6 +463,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const [entryType, setEntryType] = useState<'regular' | 'lateral'>('lateral');
     const [docType, setDocType] = useState(DOCUMENT_OPTIONS[0]);
     const [docNote, setDocNote] = useState('Attested copy');
+    const [documents, setDocuments] = useState(data.documents || []);
+    const docFileInputRef = useRef<HTMLInputElement | null>(null);
     const [timelineNote, setTimelineNote] = useState('');
     const [showUpdateStage, setShowUpdateStage] = useState(false);
     const [showCallUpdate, setShowCallUpdate] = useState(false);
@@ -496,6 +559,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         setVerifyReceiptId('');
     }, [open, initialTab]);
 
+    useEffect(() => {
+        if (!open) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [open]);
+
     if (!open) return null;
 
     const pendingLabel =
@@ -518,7 +590,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="detail-contact-name">{data.studentName}</h2>
                                 <span className={`${statusBadgeClass} !py-0.5 !text-[11px] font-semibold`}>
-                                    {data.statusBadge || (isTelecaller ? 'Interested' : 'Counselling')}
+                                    {currentStage}
                                 </span>
                                 {!isTelecaller && (
                                     <span className="badge-stage-warning !py-0.5 !text-[11px]">Pending</span>
@@ -584,7 +656,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </div>
                                 <button type="button" className="btn-soft-green" onClick={() => setShowVerifyAdmission((v) => !v)}>
                                     <ShieldCheck className="h-3.5 w-3.5" />
-                                    Verify Admission
+                                    {currentStage.toLowerCase() === 'admitted' ? 'Admission Verified' : 'Verify Admission'}
                                 </button>
                             </div>
                         )}
@@ -612,18 +684,48 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     type="button"
                                     className="btn-modal-solid shrink-0"
                                     onClick={() => {
+                                        const trimmed = verifyReceiptId.trim();
+                                        if (!trimmed) {
+                                            Failure('Please enter Fee Receipt / Verification ID');
+                                            return;
+                                        }
+                                        const wasAdmitted = currentStage.toLowerCase() === 'admitted';
+                                        setCurrentStage('Admitted');
+                                        setStageHistory([
+                                            {
+                                                id: `stage-${Date.now()}`,
+                                                title: 'Admitted',
+                                                subtitle: `Current admission stage · Verified (${trimmed})`,
+                                                date: new Date().toISOString().slice(0, 10),
+                                                by: data.owner || 'Dr. Kavitha Rajan',
+                                                isCurrent: true,
+                                            },
+                                        ]);
+                                        setTimelineItems((prev) => [
+                                            {
+                                                id: `act-${Date.now()}`,
+                                                title: wasAdmitted ? 'Verification Updated' : 'Admission Confirmed',
+                                                body: `Fee Receipt / Verification ID: ${trimmed}`,
+                                                by: 'Dr. Kavitha Rajan (admin)',
+                                                when: 'Just now',
+                                            },
+                                            ...prev,
+                                        ]);
                                         setShowVerifyAdmission(false);
-                                        setVerifyReceiptId('');
+                                        Success(
+                                            wasAdmitted
+                                                ? 'Admission verification updated'
+                                                : 'Admission confirmed — stage moved to Admitted'
+                                        );
                                     }}
                                 >
-                                    Confirm Admitted
+                                    {currentStage.toLowerCase() === 'admitted' ? 'Update Verification' : 'Confirm Admitted'}
                                 </button>
                                 <button
                                     type="button"
                                     className="shrink-0 text-[13px] font-semibold text-gray-500 hover:text-gray-800"
                                     onClick={() => {
                                         setShowVerifyAdmission(false);
-                                        setVerifyReceiptId('');
                                     }}
                                 >
                                     Cancel
@@ -794,7 +896,28 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         placeholder="Add an internal remark or observation to student timeline..."
                                     />
                                 </div>
-                                <button type="button" className="btn-modal-outline shrink-0 !text-gray-900">
+                                <button
+                                    type="button"
+                                    className="btn-modal-outline shrink-0 !text-gray-900"
+                                    onClick={() => {
+                                        const trimmed = timelineNote.trim();
+                                        if (!trimmed) return;
+                                        const actor = isTelecaller
+                                            ? `${data.owner || 'Priya Nair'} (telecaller)`
+                                            : 'Dr. Kavitha Rajan (admin)';
+                                        setTimelineItems((prev) => [
+                                            {
+                                                id: `act-${Date.now()}`,
+                                                title: 'Internal Note',
+                                                body: trimmed,
+                                                by: actor,
+                                                when: 'Just now',
+                                            },
+                                            ...prev,
+                                        ]);
+                                        setTimelineNote('');
+                                    }}
+                                >
                                     Add Note
                                 </button>
                             </div>
@@ -808,14 +931,26 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </button>
                                 </div>
                                 <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                                    {SAMPLE_STAGE_HISTORY.map((stage) => (
-                                        <div key={stage.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
+                                    {stageHistory.map((stage, idx) => (
+                                        <div
+                                            key={stage.id}
+                                            className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 ${
+                                                idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                                            }`}
+                                        >
                                             <div className="min-w-0">
-                                                <div className="detail-timeline-stage">{stage.title}</div>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="detail-timeline-stage">{stage.title}</span>
+                                                    {stage.isCurrent && (
+                                                        <span className="badge-soft-green !py-0.5 !text-[10.5px] font-semibold">
+                                                            Current
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="detail-field-label mt-0.5">{stage.subtitle}</div>
                                             </div>
                                             <div className="detail-field-label text-right">
-                                                <div>{stage.date}</div>
+                                                <div className="font-mono">{stage.date}</div>
                                                 <div className="mt-0.5">{stage.by}</div>
                                             </div>
                                         </div>
@@ -826,7 +961,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="space-y-2">
                                 <h3 className="detail-section-title">Chronological Activity History</h3>
                                 <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                                    {SAMPLE_TIMELINE.map((item, idx) => (
+                                    {timelineItems.map((item, idx) => (
                                         <div
                                             key={item.id}
                                             className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 ${
@@ -1038,6 +1173,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <CustomSelect
                                     options={WHATSAPP_TEMPLATE_OPTIONS}
                                     value={waTemplate}
+                                    menuPlacement="top"
                                     onChange={(o) => {
                                         const next = o || WHATSAPP_TEMPLATE_OPTIONS[0];
                                         setWaTemplate(next);
@@ -1463,7 +1599,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             {/* Documents */}
                             <div className="space-y-2">
                                 <div>
-                                    <h3 className="detail-section-title">Documents ({data.documents?.length || 0})</h3>
+                                    <h3 className="detail-section-title">Documents ({documents.length})</h3>
                                     <p className="detail-section-helper">
                                         Optional · Upload 10th/12th/Diploma/UG Marksheet, Aadhaar Card, Transfer Certificate, or Other Documents
                                     </p>
@@ -1476,12 +1612,57 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <div className="min-w-0 flex-1">
                                             <TextInput value={docNote} onChange={setDocNote} placeholder="Optional note (e.g. Attested...)" />
                                         </div>
-                                        <button type="button" className="btn-modal-solid shrink-0">
+                                        <input
+                                            ref={docFileInputRef}
+                                            type="file"
+                                            accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                                            className="hidden"
+                                            onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (!file) return;
+                                                const sizeLabel =
+                                                    file.size >= 1024 * 1024
+                                                        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+                                                        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+                                                const uploadedBy = isTelecaller
+                                                    ? data.owner || 'Priya Nair'
+                                                    : 'Dr. Kavitha Rajan';
+                                                const nowDate = new Date().toISOString().slice(0, 10);
+                                                const newDoc = {
+                                                    id: `doc-${Date.now()}`,
+                                                    type: docType.label,
+                                                    fileName: file.name,
+                                                    size: sizeLabel,
+                                                    uploadedAt: `${nowDate} · Just now`,
+                                                    uploadedBy,
+                                                };
+                                                setDocuments((prev) => [newDoc, ...prev]);
+                                                setTimelineItems((prev) => [
+                                                    {
+                                                        id: `act-${Date.now()}`,
+                                                        title: 'Document Uploaded',
+                                                        body: `Uploaded ${docType.label} (${file.name})${docNote.trim() ? ` — ${docNote.trim()}` : ''}.`,
+                                                        by: isTelecaller
+                                                            ? `${uploadedBy} (telecaller)`
+                                                            : `${uploadedBy} (admin)`,
+                                                        when: 'Just now',
+                                                    },
+                                                    ...prev,
+                                                ]);
+                                                Success('Document uploaded successfully');
+                                                e.target.value = '';
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            className="btn-modal-solid shrink-0"
+                                            onClick={() => docFileInputRef.current?.click()}
+                                        >
                                             <Upload />
                                             Upload Document
                                         </button>
                                     </div>
-                                    {(data.documents || []).map((doc) => (
+                                    {documents.map((doc) => (
                                         <div key={doc.id} className="flex items-center gap-3 rounded-md border border-gray-100 px-3 py-2.5 dark:border-gray-800">
                                             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-soft-green text-[#125d3b]">
                                                 <FileText className="h-4 w-4" />
@@ -1494,7 +1675,34 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     Uploaded {doc.uploadedAt} by {doc.uploadedBy}
                                                 </div>
                                             </div>
-                                            <button type="button" className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500">
+                                            <button
+                                                type="button"
+                                                aria-label={`Remove ${doc.fileName}`}
+                                                onClick={() => {
+                                                    confirmAction({
+                                                        title: `Delete "${doc.fileName}"?`,
+                                                        text: 'Are you sure you want to remove this document?',
+                                                        confirmButtonText: 'Yes, Delete',
+                                                        onConfirm: () => {
+                                                            setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+                                                            setTimelineItems((prev) => [
+                                                                {
+                                                                    id: `act-${Date.now()}`,
+                                                                    title: 'Document Removed',
+                                                                    body: `Removed ${doc.type} (${doc.fileName}).`,
+                                                                    by: isTelecaller
+                                                                        ? `${data.owner || 'Priya Nair'} (telecaller)`
+                                                                        : 'Dr. Kavitha Rajan (admin)',
+                                                                    when: 'Just now',
+                                                                },
+                                                                ...prev,
+                                                            ]);
+                                                            Success('Document removed');
+                                                        },
+                                                    });
+                                                }}
+                                                className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                                            >
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
                                         </div>
@@ -1512,8 +1720,25 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 studentName={data.studentName}
                 recordNumber={data.recordNumber}
                 institutionShort={(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'}
-                currentStage={data.statusBadge || 'Interested'}
+                currentStage={currentStage}
                 mode={mode}
+                onConfirm={({ stage, reason }) => {
+                    const nextLabel = String(stage.label || '').trim();
+                    if (!nextLabel || nextLabel === currentStage) return;
+                    setCurrentStage(nextLabel);
+                    setStageHistory([
+                        {
+                            id: `stage-${Date.now()}`,
+                            title: nextLabel,
+                            subtitle: reason?.trim()
+                                ? `Current admission stage · ${reason.trim()}`
+                                : 'Current admission stage',
+                            date: new Date().toISOString().slice(0, 10),
+                            by: data.owner || 'Dr. Kavitha Rajan',
+                            isCurrent: true,
+                        },
+                    ]);
+                }}
             />
 
             <CallAndUpdateModal
@@ -1522,7 +1747,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 studentName={data.studentName}
                 recordNumber={data.recordNumber}
                 mobile={data.mobile}
-                statusBadge="Counselling"
+                statusBadge={currentStage}
+                referredCounsellor={
+                    currentStage.toLowerCase().includes('counsell') ? 'Prof. Rajesh Kumar' : undefined
+                }
                 institutionShort={(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'}
                 course={data.course}
                 city={data.city}

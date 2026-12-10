@@ -599,7 +599,7 @@ const CounsellorAnalyticsReportPage = () => {
                             <h3 className="section-title m-0">Counselling Cases in Selected Period</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={paginatedCases}
                             columns={caseColumns}
                             withBorder={false}
@@ -673,7 +673,7 @@ const CounsellorAnalyticsReportPage = () => {
                             <h3 className="section-title m-0">Logged Calls in Selected Period</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive"
+                            className="contacts-data-table table-responsive  no-rounded"
                             records={paginatedCalls}
                             columns={callColumns}
                             withBorder={false}

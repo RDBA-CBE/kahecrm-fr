@@ -36,6 +36,7 @@ import {
     CONTACT_INSTITUTION_OPTIONS,
     CONTACT_LEAD_SOURCE_OPTIONS,
     CONTACT_SORT_OPTIONS,
+    sortContactsList,
     CONTACT_STAGE_OPTIONS,
     CONTACT_STAFF_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
@@ -77,6 +78,7 @@ const CONTACT_CATEGORY_TABS = [
     { key: 'counselling', label: 'In Counselling', count: 2 },
     { key: 'applied', label: 'Applied', count: 2 },
     { key: 'admitted', label: 'Admitted', count: 1 },
+    { key: 'overdue', label: 'Overdue Follow-ups', count: 0 },
     { key: 'follow_ups', label: 'Follow-ups Due', count: 2 },
 ];
 
@@ -136,21 +138,31 @@ const stageBadgeClass = (status: string) => {
 };
 
 const followUpBadge = (kind: FollowUpKind, date: string) => {
-    if (kind === 'none' || !date) {
-        return <span className="body-text font-medium text-muted">Not scheduled</span>;
-    }
-    if (kind === 'due_today') {
-        return (
-            <div className="flex flex-col">
-                <span className="badge-stage-warning badge-stage-warning--compact w-fit">Due Today</span>
-                <span className="body-sub-text mt-0.5 font-medium text-muted">{date}</span>
-            </div>
-        );
-    }
     if (kind === 'completed') {
         return (
             <div className="flex flex-col">
                 <span className="badge-soft-green w-fit">Completed</span>
+            </div>
+        );
+    }
+    if (kind === 'none' || !date || !moment(date).isValid()) {
+        return <span className="body-text font-medium text-muted">Not scheduled</span>;
+    }
+    const today = moment().startOf('day');
+    const follow = moment(date).startOf('day');
+    if (follow.isBefore(today, 'day')) {
+        return (
+            <div className="flex flex-col">
+                <span className="badge-soft-danger body-sub-text w-fit font-semibold">Overdue</span>
+                <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{date}</span>
+            </div>
+        );
+    }
+    if (follow.isSame(today, 'day') || kind === 'due_today') {
+        return (
+            <div className="flex flex-col">
+                <span className="badge-stage-warning badge-stage-warning--compact w-fit">Due Today</span>
+                <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{date}</span>
             </div>
         );
     }
@@ -159,7 +171,7 @@ const followUpBadge = (kind: FollowUpKind, date: string) => {
             <span className="inline-flex w-fit items-center rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-0.5 body-sub-text font-semibold text-secondary">
                 Scheduled
             </span>
-            <span className="body-sub-text mt-0.5 font-medium text-muted">{date}</span>
+            <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{date}</span>
         </div>
     );
 };
@@ -488,6 +500,16 @@ export default function CounsellorContactPage() {
             rows = rows.filter((r) => r.status === 'Applied');
         } else if (state.activeCategory === 'admitted') {
             rows = rows.filter((r) => r.status === 'Admitted');
+        } else if (state.activeCategory === 'overdue') {
+            const today = moment().startOf('day');
+            rows = rows.filter(
+                (r) =>
+                    r.follow_up_kind !== 'completed' &&
+                    r.follow_up_kind !== 'none' &&
+                    Boolean(r.follow_up_date) &&
+                    moment(r.follow_up_date).isValid() &&
+                    moment(r.follow_up_date).startOf('day').isBefore(today, 'day')
+            );
         } else if (state.activeCategory === 'follow_ups') {
             rows = rows.filter((r) => r.follow_up_kind === 'due_today' || r.follow_up_kind === 'scheduled');
         }
@@ -523,15 +545,7 @@ export default function CounsellorContactPage() {
             });
         }
 
-        const sortLabel = String(state.sortBy?.value || 'Newest Enquiry');
-        rows.sort((a, b) => {
-            if (sortLabel === 'Student Name A–Z') return a.student_name.localeCompare(b.student_name);
-            if (sortLabel === 'Student Name Z–A') return b.student_name.localeCompare(a.student_name);
-            if (sortLabel === 'Oldest Enquiry') return a.created_at.localeCompare(b.created_at);
-            return b.created_at.localeCompare(a.created_at);
-        });
-
-        return rows;
+        return sortContactsList(rows, state.sortBy?.value);
     }, [
         state.contacts,
         state.activeCategory,
@@ -582,6 +596,20 @@ export default function CounsellorContactPage() {
             return {
                 ...tab,
                 count: (state.contacts as CounsellorContact[]).filter((r) => r.status === 'Admitted').length,
+            };
+        }
+        if (tab.key === 'overdue') {
+            const today = moment().startOf('day');
+            return {
+                ...tab,
+                count: (state.contacts as CounsellorContact[]).filter(
+                    (r) =>
+                        r.follow_up_kind !== 'completed' &&
+                        r.follow_up_kind !== 'none' &&
+                        Boolean(r.follow_up_date) &&
+                        moment(r.follow_up_date).isValid() &&
+                        moment(r.follow_up_date).startOf('day').isBefore(today, 'day')
+                ).length,
             };
         }
         return {
@@ -1478,8 +1506,38 @@ export default function CounsellorContactPage() {
                 institutionShort={state.actionRow?.institution || 'KAHE'}
                 course={state.actionRow?.target_course}
                 city={state.actionRow?.city}
+                referredCounsellor={
+                    (state.actionRow as any)?.referred_counsellor ||
+                    (state.actionRow?.status === 'Counselling' ? 'Prof. Rajesh Kumar' : undefined)
+                }
                 submitLabel="Save Call & Update CRM"
-                onSave={() => Success('Call logged & CRM updated')}
+                onSave={(payload) => {
+                    if (state.actionRow) {
+                        setState({
+                            contacts: (state.contacts as CounsellorContact[]).map((c) =>
+                                c.id === state.actionRow?.id
+                                    ? {
+                                          ...c,
+                                          ...(payload.nextAction === 'refer'
+                                              ? {
+                                                    status: 'Counselling',
+                                                    referred_counsellor:
+                                                        payload.referredCounsellor || 'Prof. Rajesh Kumar',
+                                                }
+                                              : {}),
+                                          ...(payload.nextAction === 'schedule' && payload.followUpDate
+                                              ? {
+                                                    follow_up_kind: 'scheduled' as FollowUpKind,
+                                                    follow_up_date: moment(payload.followUpDate).format('YYYY-MM-DD'),
+                                                }
+                                              : {}),
+                                      }
+                                    : c
+                            ),
+                        });
+                    }
+                    Success('Call logged & CRM updated');
+                }}
             />
 
             <UpdateAdmissionStageModal

@@ -70,6 +70,7 @@ export interface CallAndUpdateModalProps {
     callsAttempted?: number;
     callsConnected?: number;
     scheduledAt?: string;
+    referredCounsellor?: string;
     /** Submit button label — page can override (default: Save Activity & Update) */
     submitLabel?: string;
     onSave?: (payload: {
@@ -80,6 +81,7 @@ export interface CallAndUpdateModalProps {
         followUpDate: Date | null;
         followUpTime: string;
         countsConnected: boolean;
+        referredCounsellor?: string;
     }) => void;
 }
 
@@ -111,6 +113,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     callsAttempted = 3,
     callsConnected = 3,
     scheduledAt = '2026-12-07 11:00 AM',
+    referredCounsellor,
     submitLabel = 'Save Activity & Update',
     onSave,
 }) => {
@@ -118,6 +121,12 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     const [infoOpen, setInfoOpen] = useState(false);
     const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]['id']>('interested');
     const [remarks, setRemarks] = useState('');
+    const [errors, setErrors] = useState<{
+        remarks?: string;
+        nextAction?: string;
+        followUpDate?: string;
+        followUpTime?: string;
+    }>({});
     const [nextAction, setNextAction] = useState<(typeof NEXT_ACTIONS)[number]['id']>('schedule');
     const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th Completed / UG Admission');
     const [resultPending, setResultPending] = useState(true);
@@ -165,6 +174,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         setInfoOpen(false);
         setOutcome('interested');
         setRemarks('');
+        setErrors({});
         setNextAction(nextActionForOutcome('interested'));
         setAcademicTrack('12th Completed / UG Admission');
         setResultPending(true);
@@ -174,7 +184,12 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         setApptDate(parsed.date);
         setApptTime('03:00 PM');
         setReferralReason('');
-        setCounsellor(COUNSELLOR_OPTIONS[0]);
+        const matchedCounsellor = referredCounsellor
+            ? COUNSELLOR_OPTIONS.find((c) =>
+                  c.label.toLowerCase().includes(referredCounsellor.toLowerCase())
+              ) || { value: referredCounsellor, label: referredCounsellor }
+            : COUNSELLOR_OPTIONS[0];
+        setCounsellor(matchedCounsellor);
         setSessionMode(SESSION_OPTIONS[0]);
         setForm((p) => ({
             ...p,
@@ -225,6 +240,11 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="detail-meta-strong text-[14px]">{studentName}</span>
                             <span className="badge-stage-warning !py-0.5 !text-[11px]">{statusBadge}</span>
+                            {referredCounsellor && (
+                                <span className="badge-soft-green !py-0.5 !text-[11px] font-semibold">
+                                    Referred Counsellor: {referredCounsellor}
+                                </span>
+                            )}
                         </div>
                         <p className="detail-field-label mt-1">
                             {institutionShort} · {course} · {city}
@@ -433,7 +453,11 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         title="Call Remarks"
                         required
                         value={remarks}
-                        onChange={setRemarks}
+                        onChange={(v: string) => {
+                            setRemarks(v);
+                            if (errors.remarks) setErrors((prev) => ({ ...prev, remarks: undefined }));
+                        }}
+                        error={errors.remarks}
                         rows={3}
                         placeholder="Summarize call attempt or conversation with student/parent..."
                     />
@@ -450,7 +474,15 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     <button
                                         key={action.id}
                                         type="button"
-                                        onClick={() => setNextAction(action.id)}
+                                        onClick={() => {
+                                            setNextAction(action.id);
+                                            setErrors((prev) => ({
+                                                ...prev,
+                                                nextAction: undefined,
+                                                followUpDate: undefined,
+                                                followUpTime: undefined,
+                                            }));
+                                        }}
                                         className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                             active
                                                 ? 'border-[#246B45] bg-green text-white'
@@ -462,6 +494,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                 );
                             })}
                         </div>
+                        {errors.nextAction && (
+                            <p className="mt-1 text-xs text-red-600">{errors.nextAction}</p>
+                        )}
 
                         {nextAction === 'schedule' && (
                             <div className="mt-3 grid grid-cols-1 gap-4 rounded-md border border-gray-200 p-4 sm:grid-cols-2 dark:border-gray-700">
@@ -469,13 +504,31 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     title="Follow-up Date"
                                     required
                                     value={followUpDate}
-                                    onChange={setFollowUpDate}
+                                    onChange={(d: Date | null) => {
+                                        setFollowUpDate(d);
+                                        if (errors.followUpDate) {
+                                            setErrors((prev) => ({ ...prev, followUpDate: undefined }));
+                                        }
+                                    }}
+                                    error={errors.followUpDate}
                                     placeholder="07-12-2026"
                                     showTimeSelect={false}
                                     dateFormat="dd-MM-yyyy"
                                     showCalendarIcon
                                 />
-                                <TextInput title="Preferred Time" required value={followUpTime} onChange={setFollowUpTime} placeholder="11:00 AM" />
+                                <TextInput
+                                    title="Preferred Time"
+                                    required
+                                    value={followUpTime}
+                                    onChange={(v: string) => {
+                                        setFollowUpTime(v);
+                                        if (errors.followUpTime) {
+                                            setErrors((prev) => ({ ...prev, followUpTime: undefined }));
+                                        }
+                                    }}
+                                    error={errors.followUpTime}
+                                    placeholder="11:00 AM"
+                                />
                             </div>
                         )}
 
@@ -505,15 +558,42 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         <button
                             type="button"
                             onClick={() => {
+                                const nextErrors: {
+                                    remarks?: string;
+                                    nextAction?: string;
+                                    followUpDate?: string;
+                                    followUpTime?: string;
+                                } = {};
+                                if (!remarks.trim()) {
+                                    nextErrors.remarks = 'Please enter call remarks';
+                                }
+                                if (!nextAction) {
+                                    nextErrors.nextAction = 'Please select a next action';
+                                }
+                                if (nextAction === 'schedule') {
+                                    if (!followUpDate) {
+                                        nextErrors.followUpDate = 'Please select a follow-up date';
+                                    }
+                                    if (!followUpTime.trim()) {
+                                        nextErrors.followUpTime = 'Please enter preferred time';
+                                    }
+                                }
+                                if (Object.keys(nextErrors).length > 0) {
+                                    setErrors(nextErrors);
+                                    return;
+                                }
+                                setErrors({});
                                 const countsConnected = ['interested', 'counselling', 'not_interested'].includes(outcome);
                                 onSave?.({
                                     outcome,
                                     outcomeLabel: selectedOutcome?.label || 'Interested',
-                                    remarks,
+                                    remarks: remarks.trim(),
                                     nextAction,
                                     followUpDate,
-                                    followUpTime,
+                                    followUpTime: followUpTime.trim(),
                                     countsConnected,
+                                    referredCounsellor:
+                                        nextAction === 'refer' ? counsellor.label : referredCounsellor,
                                 });
                                 onClose();
                             }}
