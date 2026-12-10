@@ -860,7 +860,7 @@ const AllContactsPage = () => {
                 );
             } else if (state.activeCategory === 'new') {
                 rows = rows.filter((r) => {
-                    const s = String(r.status?.status || r.status || '').toLowerCase();
+                    const s = String(r.status || '').toLowerCase();
                     return s === 'new' || s === 'new lead';
                 });
             } else if (state.activeCategory !== 'all') {
