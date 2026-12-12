@@ -1525,12 +1525,6 @@ const AllContactsPage = () => {
                                     setState({
                                         activeCategory: tab.key,
                                         currentPage: 1,
-                                        contactType:
-                                            tab.key === 'created'
-                                                ? 'created'
-                                                : tab.key === 'assigned'
-                                                  ? 'assigned'
-                                                  : state.contactType,
                                     })
                                 }
                             >

@@ -1280,10 +1280,19 @@ export default function CounsellorContactPage() {
                         assigned_to: row.assigned_to,
                         calls_count: 1,
                         followup_badge:
-                            row.follow_up_kind === 'due_today'
+                            row.follow_up_kind === 'completed'
+                                ? ('Completed' as const)
+                                : row.follow_up_kind === 'due_today' ||
+                                  (row.follow_up_date &&
+                                    moment(row.follow_up_date).isValid() &&
+                                    moment(row.follow_up_date).isSame(moment(), 'day'))
                                 ? ('Due Today' as const)
+                                : row.follow_up_date &&
+                                  moment(row.follow_up_date).isValid() &&
+                                  moment(row.follow_up_date).isBefore(moment(), 'day')
+                                ? ('Overdue' as const)
                                 : row.follow_up_kind === 'scheduled'
-                                ? ('Scheduled' as const)
+                                ? ('Upcoming' as const)
                                 : undefined,
                         followup_date: row.follow_up_date || undefined,
                         stage: row.status,
