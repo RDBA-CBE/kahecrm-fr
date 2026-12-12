@@ -22,8 +22,11 @@ import call_outcomes from '@/models/kahe/call_outcomes.model';
 import reference_types from '@/models/kahe/reference_types.model';
 import contacts from '@/models/Kahe_crm/contacts.model';
 import masters from '@/models/Kahe_crm/masters.model';
+import whatsapp from '@/models/Kahe_crm/whatsapp.model';
+import email from '@/models/Kahe_crm/email.model';
 
 export const Models = {
+    email,
     
     test,
     user,
@@ -44,6 +47,7 @@ export const Models = {
     tellecaller,
     contacts,
     masters,
+    whatsapp,
 
     // kahe masters
     admission_stage,

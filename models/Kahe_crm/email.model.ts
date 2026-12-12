@@ -1,0 +1,115 @@
+import instance from '@/utils/axios.utils';
+
+const email = {
+    // =========================================================================
+    // INSTITUTIONS
+    // =========================================================================
+    email_contact_list: (
+       
+    ) => {
+        let promise = new Promise((resolve, reject) => {
+         
+            let url =  `email-templates?pagination=false`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    message_list: (contact_id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (contact_id != null && contact_id !== '') {
+                params.append('contact_id', String(contact_id));
+            }
+            params.append('pagination', 'false');
+            let url = `whatsapp/messages?${params.toString()}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    template_list: (page?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url =  `email-templates?pagination=false`;
+
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    send_msg: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `whatsapp/messages/send`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    read_msg: (contact_id: any) => {
+        console.log(contact_id);
+        let promise = new Promise((resolve, reject) => {
+            let url = `whatsapp/messages/chats/${contact_id}/read`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    
+};
+
+export default email;
