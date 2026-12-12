@@ -138,6 +138,8 @@ export const createLog = Yup.object().shape({
     focus_segment: Yup.string().required('Focus Segment is required'),
 });
 
+
+
 export const createContact = Yup.object().shape({
     student_name: Yup.string().required('Student name is required'),
     email: Yup.string().required('Email is required').email('Must be a valid email'),
@@ -534,6 +536,28 @@ export const crmUserValidation = Yup.object().shape({
         .required('Please enter institutional email')
         .email('Please enter a valid email format'),
 });
+
+
+// KAHE MASTERS VALIDATIONS
+
+export const createStudentContactValidation = Yup.object().shape({
+    studentName: Yup.string().trim().required('Student name is required'),
+    mobile: Yup.string()
+        .trim()
+        .required('Mobile number is required')
+        .matches(/^\d{10}$/, 'Enter a valid 10-digit mobile number'),
+    email: Yup.string()
+        .trim()
+        .transform((value) => (value === '' ? null : value))
+        .nullable()
+        .email('Enter a valid email address'),
+    parentMobile: Yup.string()
+        .trim()
+        .transform((value) => (value === '' ? null : value))
+        .nullable()
+        .matches(/^\d{10}$/, 'Enter a valid 10-digit parent mobile number'),
+});
+
 export const crm_users = crmUserValidation;
 
 

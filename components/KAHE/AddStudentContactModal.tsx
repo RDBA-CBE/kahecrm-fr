@@ -1,42 +1,41 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, Upload, UserPlus } from 'lucide-react';
+import React, { useEffect } from 'react';
+import * as Yup from 'yup';
+import { ChevronDown, ChevronUp, Pencil, Plus, Upload, UserPlus } from 'lucide-react';
 import Modal from '@/common_component/modal';
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
-import {
-    CONTACT_DOCUMENT_OPTIONS,
-    CONTACT_FORM_COURSE_OPTIONS,
-    CONTACT_FORM_CITY_OPTIONS,
-    CONTACT_FORM_INSTITUTION_OPTIONS,
-    CONTACT_FORM_LEAD_SOURCE_OPTIONS,
-    CONTACT_FORM_SPECIALIZATION_OPTIONS,
-    CONTACT_QUALIFYING_BOARD_OPTIONS,
-    CONTACT_REFERENCE_OPTIONS,
-    CONTACT_RELATION_OPTIONS,
-    CONTACT_TELECALLER_OPTIONS,
-    getContactCourseOptionsForInstitution,
-    getContactSpecializationOptions,
-} from '@/components/KAHE/ContactsFilterData';
+import Models from '@/imports/models.import';
+import { capitalizeFLetter, Dropdown, Failure, useSetState } from '@/utils/functions.utils';
+import { Validation } from '@/utils/imports.utils';
 
 type Option = { value: string | number; label: string };
 
-const LEAD_SOURCE_OPTIONS: Option[] = CONTACT_FORM_LEAD_SOURCE_OPTIONS;
-const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
-const CITY_OPTIONS: Option[] = CONTACT_FORM_CITY_OPTIONS;
-const INSTITUTION_OPTIONS: Option[] = CONTACT_FORM_INSTITUTION_OPTIONS;
-const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
-const DOCUMENT_OPTIONS: Option[] = CONTACT_DOCUMENT_OPTIONS;
-const TELECALLER_OPTIONS: Option[] = CONTACT_TELECALLER_OPTIONS;
-const QUALIFYING_BOARD_OPTIONS: Option[] = CONTACT_QUALIFYING_BOARD_OPTIONS;
+const RELATION_OPTIONS: Option[] = [
+    { value: 'Father', label: 'Father' },
+    { value: 'Mother', label: 'Mother' },
+    { value: 'Guardian', label: 'Guardian' },
+];
+
+const DOCUMENT_OPTIONS: Option[] = [
+    { value: '10th Marksheet', label: '10th Marksheet' },
+    { value: '12th Marksheet', label: '12th Marksheet' },
+    { value: 'Diploma Certificate', label: 'Diploma Certificate' },
+    { value: 'UG Marksheet / Degree', label: 'UG Marksheet / Degree' },
+    { value: 'Aadhaar Card', label: 'Aadhaar Card' },
+    { value: 'Transfer Certificate', label: 'Transfer Certificate' },
+    { value: 'Other Documents', label: 'Other Documents' },
+];
 
 const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
 
 interface AddStudentContactModalProps {
     open: boolean;
     onClose: () => void;
-    onSave?: (payload: Record<string, any>) => void;
+    onSave?: (payload: Record<string, any>) => void | Promise<void>;
+    /** When set, modal prefills and updates this contact instead of creating. */
+    editContact?: Record<string, any> | null;
     /** Admin keeps assignment controls; telecaller saves into My Contacts. */
     mode?: 'admin' | 'telecaller';
 }
@@ -67,146 +66,692 @@ const CollapsibleSection: React.FC<{
 const emptyForm = () => ({
     studentName: '',
     mobile: '',
-    leadSource: LEAD_SOURCE_OPTIONS[0],
+    leadSource: null as Option | null,
     email: '',
-    city: '',
+    city: null as Option | null,
     parentName: '',
-    relation: RELATION_OPTIONS[0],
+    relation: null as Option | null,
     parentMobile: '',
-    academicTrack: ACADEMIC_TRACKS[0] as (typeof ACADEMIC_TRACKS)[number],
-    resultPending: true,
+    academicTrack: null as (typeof ACADEMIC_TRACKS)[number] | null,
+    resultPending: false,
     admissionEntryType: 'regular' as 'regular' | 'lateral',
-    qualifyingBoard: '12th / HSC',
+    qualifyingBoard: '',
     schoolName: '',
     board: '',
     stream: '',
     tenthMarks: '',
     twelfthMarks: '',
-    passingYear: '2026',
-    institution: INSTITUTION_OPTIONS[0],
-    course: CONTACT_FORM_COURSE_OPTIONS[0],
-    specialization: CONTACT_FORM_SPECIALIZATION_OPTIONS[0],
-    reference: REFERENCE_OPTIONS[0],
-    documentType: DOCUMENT_OPTIONS[0],
+    passingYear: '',
+    institution: null as Option | null,
+    course: null as Option | null,
+    specialization: null as Option | null,
+    reference: null as Option | null,
+    documentType: null as Option | null,
     documentFile: null as File | null,
     notes: '',
     assignment: 'telecaller' as 'telecaller' | 'unassigned',
-    telecaller: TELECALLER_OPTIONS[0],
+    telecaller: null as Option | null,
+    whatsappOptIn: true,
     errors: {} as Record<string, string>,
 });
+
+const toOption = (value: any, label?: any): Option | null => {
+    if (value === null || value === undefined || value === '') return null;
+    const resolvedLabel = label === null || label === undefined || label === '' ? String(value) : String(label);
+    return { value, label: capitalizeFLetter(resolvedLabel) };
+};
+
+const educationLevelToTrack = (level: any): (typeof ACADEMIC_TRACKS)[number] | null => {
+    const raw = String(level || '').trim().toLowerCase();
+    if (!raw) return null;
+    if (raw.includes('pg') || raw.includes('post')) return 'UG Completed / PG Admission';
+    if (raw.includes('diploma')) return 'Diploma / Lateral Entry';
+    if (raw.includes('ug') || raw.includes('12') || raw.includes('hsc')) return '12th Completed / UG Admission';
+    return null;
+};
+
+const formFromContact = (contact: Record<string, any> | null | undefined) => {
+    if (!contact) return emptyForm();
+
+    const cityObj = typeof contact.city === 'object' && contact.city ? contact.city : null;
+    const cityName =
+        cityObj?.name || cityObj?.city_name || (typeof contact.city === 'string' ? contact.city : '');
+    const cityId = contact.cityId ?? cityObj?.id ?? null;
+    const relationRaw = contact.parentRelation || contact.parent_relation || '';
+    const relation =
+        RELATION_OPTIONS.find((o : any) => o.value.toLowerCase() === String(relationRaw).toLowerCase()) ||
+        (relationRaw ? toOption(relationRaw, relationRaw) : null);
+
+    const institutionId = contact.interestedInstitutionId ?? contact.interested_institution_id ?? null;
+    const institutionLabel = contact.interestedInstitution || contact.institution || '';
+    const courseId = contact.interestedCourseId ?? contact.interested_course_id ?? null;
+    const courseLabel = contact.interestedCourse || contact.target_course || '';
+    const specializationId =
+        contact.interestedSpecializationId ?? contact.interested_specialization_id ?? null;
+    const specializationLabel = contact.interestedSpecialization || contact.specialization || '';
+    const sourceId = contact.enquirySourceId ?? contact.enquiry_source_id ?? null;
+    const sourceLabel = contact.enquirySource || contact.lead_source || '';
+    const refRaw = contact.refSourceType || contact.referenceType || '';
+    const assignedToId = contact.assignedToId ?? contact.assigned_to_id ?? null;
+    const assignedLabel =
+        contact.assignedToName ||
+        contact.assigned_to ||
+        (assignedToId ? `Staff #${assignedToId}` : '');
+
+    const academicTrack =
+        educationLevelToTrack(contact.educationLevel) ||
+        educationLevelToTrack(contact.qualification) ||
+        null;
+
+    return {
+        ...emptyForm(),
+        studentName: contact.studentName || contact.student_name || '',
+        mobile: String(contact.mobile || contact.phone_number || '')
+            .replace(/\D/g, '')
+            .slice(0, 10),
+        leadSource: toOption(sourceId, sourceLabel),
+        email: contact.email || '',
+        city: cityId ? toOption(cityId, cityName) : cityName ? toOption(cityName, cityName) : null,
+        parentName: contact.parentName || contact.parent_name || '',
+        relation,
+        parentMobile: String(contact.parentMobile || contact.parent_phone || '')
+            .replace(/\D/g, '')
+            .slice(0, 10),
+        academicTrack,
+        resultPending: Boolean(contact.resultPending ?? contact.result_pending),
+        admissionEntryType: (contact.admissionEntryType === 'lateral' ? 'lateral' : 'regular') as
+            | 'regular'
+            | 'lateral',
+        qualifyingBoard: contact.currentQualification || contact.qualification || '',
+        schoolName: contact.schoolOrCollege || contact.school || '',
+        board: contact.boardOrUniversity || contact.board || '',
+        stream: contact.streamOrDegree || contact.stream || '',
+        tenthMarks: contact.tenthPercentage || contact.marks10th || '',
+        twelfthMarks: contact.twelfthPercentage || contact.twelfthMarks || '',
+        passingYear: contact.passingYear || contact.passing_year || contact.batch || '',
+        institution: toOption(institutionId, institutionLabel),
+        course: courseId
+            ? toOption(courseId, courseLabel)
+            : courseLabel
+              ? toOption(courseLabel, courseLabel)
+              : null,
+        specialization: specializationId
+            ? toOption(specializationId, specializationLabel)
+            : specializationLabel
+              ? toOption(specializationLabel, specializationLabel)
+              : null,
+        reference: refRaw ? toOption(refRaw, refRaw) : null,
+        notes: contact.notes || contact.admissionNotes || '',
+        assignment: assignedToId ? ('telecaller' as const) : ('unassigned' as const),
+        telecaller: assignedToId ? toOption(assignedToId, assignedLabel) : null,
+        whatsappOptIn: contact.whatsappOptIn ?? true,
+        errors: {},
+    };
+};
 
 const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     open,
     onClose,
     onSave,
+    editContact = null,
     mode = 'admin',
 }) => {
     const isTelecaller = mode === 'telecaller';
-    const [form, setForm] = useState(emptyForm);
-    const [leadSourceOptions, setLeadSourceOptions] = useState<Option[]>(LEAD_SOURCE_OPTIONS);
-    const [isOpenAddLeadSource, setIsOpenAddLeadSource] = useState(false);
-    const [newLeadSourceName, setNewLeadSourceName] = useState('');
-    const [newLeadSourceError, setNewLeadSourceError] = useState('');
-    const [sections, setSections] = useState({
-        emailCity: false,
-        parent: false,
-        academic: false,
-        interest: false,
-        reference: false,
-        documents: false,
+    const isEdit = Boolean(editContact?.id);
+    const [state, setState] = useSetState({
+        form: emptyForm(),
+        cityOptions: [] as Option[],
+        cityPage: 1,
+        cityHasNext: null as any,
+        cityLoading: false,
+        institutionOptions: [] as Option[],
+        institutionPage: 1,
+        institutionHasNext: null as any,
+        institutionLoading: false,
+        courseOptions: [] as Option[],
+        coursePage: 1,
+        courseHasNext: null as any,
+        courseLoading: false,
+        specializationOptions: [] as Option[],
+        specializationPage: 1,
+        specializationHasNext: null as any,
+        specializationLoading: false,
+        leadSourceOptions: [] as Option[],
+        leadSourcePage: 1,
+        leadSourceHasNext: null as any,
+        leadSourceLoading: false,
+        telecallerOptions: [] as Option[],
+        telecallerPage: 1,
+        telecallerHasNext: null as any,
+        telecallerLoading: false,
+        referenceOptions: [] as Option[],
+        referencePage: 1,
+        referenceHasNext: null as any,
+        referenceLoading: false,
+        isOpenAddLeadSource: false,
+        newLeadSourceName: '',
+        newLeadSourceError: '',
+        sections: {
+            emailCity: false,
+            parent: false,
+            academic: false,
+            interest: false,
+            reference: false,
+            documents: false,
+        },
     });
 
-    const setField = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((prev) => ({ ...prev, ...patch }));
+    const form = state.form;
+    const sections = state.sections;
 
-    const institutionKey = String(form.institution?.value ?? '');
-    const courseKey = String(form.course?.value ?? '');
+    const setField = (patch: Partial<ReturnType<typeof emptyForm>>) => {
+        setState({ form: { ...state.form, ...patch } });
+    };
 
-    const courseOptions = useMemo(
-        () => getContactCourseOptionsForInstitution(institutionKey),
-        [institutionKey]
-    );
+    const loadCityList = async () => {
+        try {
+            setState({ cityLoading: true });
+            const res: any = await Models.masters.city_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadCityList error:', error);
+        }
+    };
 
-    const specializationOptions = useMemo(
-        () => getContactSpecializationOptions(institutionKey, courseKey),
-        [institutionKey, courseKey]
-    );
+    const loadMoreCityList = async () => {
+        if (!state.cityHasNext || state.cityLoading) return;
+        try {
+            setState({ cityLoading: true });
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                cityOptions: [...state.cityOptions, ...opts],
+                cityPage: nextPage,
+                cityHasNext: hasNext,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadMoreCityList error:', error);
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            setState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            setState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: [...state.institutionOptions, ...opts],
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadCourseList = async (institutionId?: string | number | null) => {
+        if (!institutionId) {
+            setState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+            return;
+        }
+        try {
+            setState({ courseLoading: true });
+            const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
+        } catch (error) {
+            setState({ courseOptions: [], courseLoading: false });
+            console.error('loadCourseList error:', error);
+        }
+    };
+
+    const loadMoreCourseList = async () => {
+        if (!state.courseHasNext || state.courseLoading) return;
+        const institutionId = state.form?.institution?.value;
+        if (!institutionId) return;
+        try {
+            setState({ courseLoading: true });
+            const nextPage = (state.coursePage || 1) + 1;
+            const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                courseOptions: [...state.courseOptions, ...opts],
+                coursePage: nextPage,
+                courseHasNext: hasNext,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.error('loadMoreCourseList error:', error);
+        }
+    };
+
+    const loadSpecializationList = async () => {
+        try {
+            setState({ specializationLoading: true });
+            const res: any = await Models.masters.specialization_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                specializationOptions: opts,
+                specializationPage: 1,
+                specializationHasNext: hasNext,
+                specializationLoading: false,
+            });
+        } catch (error) {
+            setState({ specializationLoading: false });
+            console.error('loadSpecializationList error:', error);
+        }
+    };
+
+    const loadMoreSpecializationList = async () => {
+        if (!state.specializationHasNext || state.specializationLoading) return;
+        try {
+            setState({ specializationLoading: true });
+            const nextPage = (state.specializationPage || 1) + 1;
+            const res: any = await Models.masters.specialization_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                specializationOptions: [...state.specializationOptions, ...opts],
+                specializationPage: nextPage,
+                specializationHasNext: hasNext,
+                specializationLoading: false,
+            });
+        } catch (error) {
+            setState({ specializationLoading: false });
+            console.error('loadMoreSpecializationList error:', error);
+        }
+    };
+
+    const loadLeadSourceList = async () => {
+        try {
+            setState({ leadSourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: opts,
+                leadSourcePage: 1,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.error('loadLeadSourceList error:', error);
+        }
+    };
+
+    const loadMoreLeadSourceList = async () => {
+        if (!state.leadSourceHasNext || state.leadSourceLoading) return;
+        try {
+            setState({ leadSourceLoading: true });
+            const nextPage = (state.leadSourcePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: [...state.leadSourceOptions, ...opts],
+                leadSourcePage: nextPage,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.error('loadMoreLeadSourceList error:', error);
+        }
+    };
+
+    const loadTelecallerList = async () => {
+        try {
+            setState({ telecallerLoading: true });
+            const res: any = await Models.user.userList(1, {});
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                telecallerOptions: opts,
+                telecallerPage: 1,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadTelecallerList error:', error);
+        }
+    };
+
+    const loadMoreTelecallerList = async () => {
+        if (!state.telecallerHasNext || state.telecallerLoading) return;
+        try {
+            setState({ telecallerLoading: true });
+            const nextPage = (state.telecallerPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, {});
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                telecallerOptions: [...state.telecallerOptions, ...opts],
+                telecallerPage: nextPage,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadMoreTelecallerList error:', error);
+        }
+    };
+
+    const loadReferenceList = async () => {
+        try {
+            setState({ referenceLoading: true });
+            const res: any = await Models.reference_types.list(1, { page_size: 50 });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id ?? item?.source_name ?? item?.name,
+                label: capitalizeFLetter(item?.source_name || item?.name || String(item?.id || '')),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                referenceOptions: opts,
+                referencePage: 1,
+                referenceHasNext: hasNext,
+                referenceLoading: false,
+            });
+        } catch (error) {
+            setState({ referenceLoading: false });
+            console.error('loadReferenceList error:', error);
+        }
+    };
+
+    const loadMoreReferenceList = async () => {
+        if (!state.referenceHasNext || state.referenceLoading) return;
+        try {
+            setState({ referenceLoading: true });
+            const nextPage = (state.referencePage || 1) + 1;
+            const res: any = await Models.reference_types.list(nextPage, { page_size: 50 });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id ?? item?.source_name ?? item?.name,
+                label: capitalizeFLetter(item?.source_name || item?.name || String(item?.id || '')),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                referenceOptions: [...state.referenceOptions, ...opts],
+                referencePage: nextPage,
+                referenceHasNext: hasNext,
+                referenceLoading: false,
+            });
+        } catch (error) {
+            setState({ referenceLoading: false });
+            console.error('loadMoreReferenceList error:', error);
+        }
+    };
+
+    useEffect(() => {
+        if (!open) return;
+
+        const nextForm = isEdit ? formFromContact(editContact) : emptyForm();
+        const hasEmailCity = Boolean(nextForm.email || nextForm.city);
+        const hasParent = Boolean(nextForm.parentName || nextForm.parentMobile || nextForm.relation);
+        const hasAcademic = Boolean(
+            nextForm.academicTrack ||
+                nextForm.qualifyingBoard ||
+                nextForm.schoolName ||
+                nextForm.board ||
+                nextForm.stream ||
+                nextForm.tenthMarks ||
+                nextForm.passingYear
+        );
+        const hasInterest = Boolean(nextForm.institution || nextForm.course || nextForm.specialization);
+        const hasReference = Boolean(nextForm.reference);
+
+        setState({
+            form: nextForm,
+            courseOptions: [],
+            coursePage: 1,
+            courseHasNext: null,
+            sections: {
+                emailCity: isEdit ? hasEmailCity : false,
+                parent: isEdit ? hasParent : false,
+                academic: isEdit ? hasAcademic : false,
+                interest: isEdit ? hasInterest : false,
+                reference: isEdit ? hasReference : false,
+                documents: false,
+            },
+            isOpenAddLeadSource: false,
+            newLeadSourceName: '',
+            newLeadSourceError: '',
+        });
+
+        loadCityList();
+        loadInstitutionList();
+        loadSpecializationList();
+        loadLeadSourceList();
+        loadTelecallerList();
+        loadReferenceList();
+        if (nextForm.institution?.value) {
+            loadCourseList(nextForm.institution.value);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, editContact?.id, isEdit]);
+
+    const rematchOption = (current: Option | null, options: Option[]) => {
+        if (!current || !options?.length) return current;
+        const byValue = options.find((o) => String(o.value) === String(current.value));
+        if (byValue) return byValue;
+        const byLabel = options.find(
+            (o) => String(o.label).toLowerCase() === String(current.label).toLowerCase()
+        );
+        return byLabel || current;
+    };
+
+    const optionChanged = (prev: Option | null, next: Option | null) => {
+        if (!prev && !next) return false;
+        if (!prev || !next) return true;
+        return String(prev.value) !== String(next.value) || String(prev.label) !== String(next.label);
+    };
+
+    useEffect(() => {
+        if (!open || !isEdit) return;
+        const nextCity = rematchOption(state.form.city, state.cityOptions);
+        const nextLead = rematchOption(state.form.leadSource, state.leadSourceOptions);
+        const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
+        const nextCourse = rematchOption(state.form.course, state.courseOptions);
+        const nextSpec = rematchOption(state.form.specialization, state.specializationOptions);
+        const nextRef = rematchOption(state.form.reference, state.referenceOptions);
+        const nextTelecaller = rematchOption(state.form.telecaller, state.telecallerOptions);
+
+        const changed =
+            optionChanged(state.form.city, nextCity) ||
+            optionChanged(state.form.leadSource, nextLead) ||
+            optionChanged(state.form.institution, nextInstitution) ||
+            optionChanged(state.form.course, nextCourse) ||
+            optionChanged(state.form.specialization, nextSpec) ||
+            optionChanged(state.form.reference, nextRef) ||
+            optionChanged(state.form.telecaller, nextTelecaller);
+
+        if (!changed) return;
+        setState({
+            form: {
+                ...state.form,
+                city: nextCity,
+                leadSource: nextLead,
+                institution: nextInstitution,
+                course: nextCourse,
+                specialization: nextSpec,
+                reference: nextRef,
+                telecaller: nextTelecaller,
+            },
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        open,
+        isEdit,
+        state.cityOptions,
+        state.leadSourceOptions,
+        state.institutionOptions,
+        state.courseOptions,
+        state.specializationOptions,
+        state.referenceOptions,
+        state.telecallerOptions,
+    ]);
 
     const handleInstitutionChange = (opt: Option | null) => {
-        const nextInstitution = opt || INSTITUTION_OPTIONS[0];
-        const nextCourses = getContactCourseOptionsForInstitution(String(nextInstitution.value ?? ''));
-        const nextCourse = nextCourses[0];
-        const nextSpecs = getContactSpecializationOptions(
-            String(nextInstitution.value ?? ''),
-            String(nextCourse?.value ?? '')
-        );
-        setField({
-            institution: nextInstitution,
-            course: nextCourse,
-            specialization: nextSpecs[0],
-        });
+        setField({ institution: opt, course: null });
+        loadCourseList(opt?.value ?? null);
     };
 
     const handleCourseChange = (opt: Option | null) => {
-        const nextCourse = opt
-            ? { value: String(opt.value), label: opt.label }
-            : courseOptions[0];
-        const nextSpecs = getContactSpecializationOptions(institutionKey, String(nextCourse?.value ?? ''));
-        const stillValid = nextSpecs.some((s) => s.value === form.specialization?.value);
-        setField({
-            course: nextCourse,
-            specialization: stillValid ? form.specialization : nextSpecs[0],
-        });
+        setField({ course: opt });
     };
 
-    const toggleSection = (key: keyof typeof sections) => setSections((prev) => ({ ...prev, [key]: !prev[key] }));
+    const toggleSection = (key: keyof typeof sections) =>
+        setState({ sections: { ...state.sections, [key]: !state.sections[key] } });
 
     const resetAndClose = () => {
-        setForm(emptyForm());
-        setLeadSourceOptions(LEAD_SOURCE_OPTIONS);
-        setIsOpenAddLeadSource(false);
-        setNewLeadSourceName('');
-        setNewLeadSourceError('');
+        setState({
+            form: emptyForm(),
+            isOpenAddLeadSource: false,
+            newLeadSourceName: '',
+            newLeadSourceError: '',
+            courseOptions: [],
+            coursePage: 1,
+            courseHasNext: null,
+        });
         onClose();
     };
 
-    const handleSaveLeadSource = (e: React.FormEvent) => {
+    const handleSaveLeadSource = async (e: React.FormEvent) => {
         e.preventDefault();
-        const name = newLeadSourceName.trim();
+        const name = state.newLeadSourceName.trim();
         if (!name) {
-            setNewLeadSourceError('Lead source category name is required');
+            setState({ newLeadSourceError: 'Lead source category name is required' });
             return;
         }
-        const exists = leadSourceOptions.some((o) => o.label.toLowerCase() === name.toLowerCase());
+        const exists = state.leadSourceOptions.some((o) => o.label.toLowerCase() === name.toLowerCase());
         if (exists) {
-            setNewLeadSourceError('This lead source already exists');
+            setState({ newLeadSourceError: 'This lead source already exists' });
             return;
         }
-        const option: Option = { value: name.toLowerCase().replace(/\s+/g, '_'), label: name };
-        setLeadSourceOptions((prev) => [...prev, option]);
-        setField({ leadSource: option });
-        setNewLeadSourceName('');
-        setNewLeadSourceError('');
-        setIsOpenAddLeadSource(false);
+        try {
+            const res: any = await Models.masters.source_create({ name, isActive: true });
+            const created = res?.data ?? res;
+            const option: Option = {
+                value: created?.id ?? name.toLowerCase().replace(/\s+/g, '_'),
+                label: capitalizeFLetter(created?.name || name),
+            };
+            setState({
+                leadSourceOptions: [...state.leadSourceOptions, option],
+                form: { ...state.form, leadSource: option },
+                newLeadSourceName: '',
+                newLeadSourceError: '',
+                isOpenAddLeadSource: false,
+            });
+        } catch (error) {
+            const option: Option = { value: name.toLowerCase().replace(/\s+/g, '_'), label: name };
+            setState({
+                leadSourceOptions: [...state.leadSourceOptions, option],
+                form: { ...state.form, leadSource: option },
+                newLeadSourceName: '',
+                newLeadSourceError: '',
+                isOpenAddLeadSource: false,
+            });
+        }
     };
 
-    const handleSave = (e: React.FormEvent) => {
+    const handleMobileChange = (v: string) => {
+        const digits = v.replace(/\D/g, '').slice(0, 10);
+        setField({ mobile: digits, errors: { ...form.errors, mobile: '' } });
+    };
+
+    const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        const errors: Record<string, string> = {};
-        if (!form.studentName.trim()) errors.studentName = 'Student name is required';
-        if (!form.mobile.trim()) errors.mobile = 'Mobile number is required';
-        else if (!/^\d{10}$/.test(form.mobile.replace(/\D/g, '').slice(-10))) errors.mobile = 'Enter a valid 10-digit mobile';
+        try {
+            await Validation.createStudentContactValidation.validate(
+                {
+                    studentName: form.studentName?.trim() || '',
+                    mobile: form.mobile?.trim() || '',
+                    email: form.email?.trim() || '',
+                    parentMobile: form.parentMobile?.trim() || '',
+                },
+                { abortEarly: false }
+            );
 
-        if (Object.keys(errors).length) {
-            setField({ errors });
-            return;
+            const payload = isTelecaller
+                ? { ...form, assignment: 'telecaller' as const, assignToSelf: true, saveTo: 'my_contacts' }
+                : form;
+
+            await Promise.resolve(onSave?.(payload));
+            resetAndClose();
+        } catch (error) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                setField({ errors: validationErrors });
+                Failure('Please enter all required fields');
+            }
         }
-
-        const payload = isTelecaller
-            ? { ...form, assignment: 'telecaller' as const, assignToSelf: true, saveTo: 'my_contacts' }
-            : form;
-
-        onSave?.(payload);
-        resetAndClose();
     };
 
     return (
@@ -214,26 +759,31 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         <Modal
             open={open}
             close={() => {
-                // Keep parent modal open while lead-source modal is showing
-                if (isOpenAddLeadSource) return;
+                if (state.isOpenAddLeadSource) return;
                 resetAndClose();
             }}
             maxWidth="max-w-3xl"
+            zClass="z-[80]"
             addHeader={
                 <div className="flex items-start gap-3 py-1">
                     <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#EAF5ED] text-dgreen">
-                        <UserPlus className="h-4.5 w-4.5 h-5 w-5" />
+                        {isEdit ? <Pencil className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
                     </div>
                     <div>
-                        <div className="section-title !text-[16px] sm:!text-[18px]">Add Student Contact</div>
-                        <p className="page-subtitle !mt-0.5">AY 2026–27 · A unique Record Number will be generated automatically</p>
+                        <div className="section-title !text-[16px] sm:!text-[18px]">
+                            {isEdit ? 'Edit Student Contact' : 'Add Student Contact'}
+                        </div>
+                        <p className="page-subtitle !mt-0.5">
+                            {isEdit
+                                ? `${editContact?.enquiryId || editContact?.enquiry_id || editContact?.record_number || 'Contact'} · Update enquiry details`
+                                : 'AY 2026–27 · A unique Record Number will be generated automatically'}
+                        </p>
                     </div>
                 </div>
             }
             renderComponent={() => (
                 <>
                 <form onSubmit={handleSave} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1" noValidate>
-                    {/* Student Name + Mobile */}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <TextInput
                             title="Student Name"
@@ -246,23 +796,27 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         <TextInput
                             title="Mobile Number"
                             required
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
                             value={form.mobile}
-                            onChange={(v: string) => setField({ mobile: v, errors: { ...form.errors, mobile: '' } })}
+                            onChange={handleMobileChange}
                             placeholder="10-digit mobile number"
                             error={form.errors.mobile}
                         />
                     </div>
 
-                    {/* Lead Source */}
                     <div className="rounded-md border border-gray-200 bg-[#F8F9F8] p-4 dark:border-gray-700 dark:bg-gray-800/50">
                         <div className="mb-2 flex items-center justify-between gap-3">
                             <span className="field-label !mb-0">Lead Source Category</span>
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setNewLeadSourceName('');
-                                    setNewLeadSourceError('');
-                                    setIsOpenAddLeadSource(true);
+                                    setState({
+                                        newLeadSourceName: '',
+                                        newLeadSourceError: '',
+                                        isOpenAddLeadSource: true,
+                                    });
                                 }}
                                 className="inline-flex items-center gap-1 text-[13px] font-medium text-dgreen hover:text-[#1a5234]"
                             >
@@ -271,35 +825,40 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             </button>
                         </div>
                         <CustomSelect
-                            options={leadSourceOptions}
+                            options={state.leadSourceOptions}
                             value={form.leadSource}
-                            onChange={(opt) => setField({ leadSource: opt || leadSourceOptions[0] })}
+                            onChange={(opt) => setField({ leadSource: opt })}
                             placeholder="Select lead source"
                             isClearable={false}
+                            loadMore={loadMoreLeadSourceList}
+                            loading={state.leadSourceLoading}
                         />
                     </div>
 
-                    {/* Email & City */}
                     <CollapsibleSection title="Email & City / District" open={sections.emailCity} onToggle={() => toggleSection('emailCity')}>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <TextInput
                                 title="Email Address"
                                 value={form.email}
-                                onChange={(v: string) => setField({ email: v })}
+                                onChange={(v: string) =>
+                                    setField({ email: v, errors: { ...form.errors, email: '' } })
+                                }
                                 placeholder="student@email.com"
+                                error={form.errors.email}
                             />
                             <CustomSelect
                                 title="City / District"
-                                options={CITY_OPTIONS}
-                                value={CITY_OPTIONS.find((o) => o.value === form.city) || null}
-                                onChange={(opt) => setField({ city: opt ? String(opt.value) : '' })}
+                                options={state.cityOptions}
+                                value={form.city}
+                                onChange={(opt) => setField({ city: opt })}
                                 placeholder="Select or type city"
                                 isClearable
+                                loadMore={loadMoreCityList}
+                                loading={state.cityLoading}
                             />
                         </div>
                     </CollapsibleSection>
 
-                    {/* Parent / Guardian */}
                     <CollapsibleSection title="Parent / Guardian Details" open={sections.parent} onToggle={() => toggleSection('parent')}>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <TextInput
@@ -312,18 +871,26 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 title="Relation"
                                 options={RELATION_OPTIONS}
                                 value={form.relation}
-                                onChange={(opt) => setField({ relation: opt || RELATION_OPTIONS[0] })}
+                                onChange={(opt) => setField({ relation: opt })}
                             />
                             <TextInput
                                 title="Parent Mobile"
+                                type="tel"
+                                inputMode="numeric"
+                                maxLength={10}
                                 value={form.parentMobile}
-                                onChange={(v: string) => setField({ parentMobile: v })}
+                                onChange={(v: string) =>
+                                    setField({
+                                        parentMobile: v.replace(/\D/g, '').slice(0, 10),
+                                        errors: { ...form.errors, parentMobile: '' },
+                                    })
+                                }
                                 placeholder="10-digit mobile"
+                                error={form.errors.parentMobile}
                             />
                         </div>
                     </CollapsibleSection>
 
-                    {/* Academic Details */}
                     <CollapsibleSection
                         title="Academic Details"
                         badge="Optional · Editable later"
@@ -337,18 +904,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     <button
                                         key={track}
                                         type="button"
-                                        onClick={() => {
-                                            const defaultQualification =
-                                                track === 'UG Completed / PG Admission'
-                                                    ? 'B.Sc. / B.E.'
-                                                    : track === 'Diploma / Lateral Entry'
-                                                    ? 'Diploma in Engineering'
-                                                    : '12th / HSC';
-                                            setField({
-                                                academicTrack: track,
-                                                qualifyingBoard: defaultQualification,
-                                            });
-                                        }}
+                                        onClick={() => setField({ academicTrack: track })}
                                         className={`rounded-md px-3 py-1.5 text-[12px] transition sm:text-[13px] ${
                                             active
                                                 ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
@@ -361,6 +917,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             })}
                         </div>
 
+                        {form.academicTrack && (
                         <CheckboxInput
                             checked={form.resultPending}
                             onChange={(checked) => setField({ resultPending: checked })}
@@ -372,6 +929,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     : '12th Result Pending'
                             }
                         />
+                        )}
 
                         {form.academicTrack === 'Diploma / Lateral Entry' && (
                             <div className="rounded-lg border border-gray-200 bg-[#F8FAF9] p-3.5 dark:border-gray-700 dark:bg-gray-800/40">
@@ -412,6 +970,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             </div>
                         )}
 
+                        {form.academicTrack && (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <TextInput
                                 title={
@@ -505,9 +1064,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 onChange={(v: string) => setField({ passingYear: v })}
                             />
                         </div>
+                        )}
                     </CollapsibleSection>
 
-                    {/* Institution & Course */}
                     <CollapsibleSection
                         title="Interested Institution & Course"
                         open={sections.interest}
@@ -516,48 +1075,42 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <CustomSelect
                                 title="Institution / College"
-                                options={INSTITUTION_OPTIONS}
+                                options={state.institutionOptions}
                                 value={form.institution}
                                 onChange={handleInstitutionChange}
+                                loadMore={loadMoreInstitutionList}
+                                loading={state.institutionLoading}
                             />
                             <CustomSelect
                                 title="Course"
-                                options={courseOptions}
-                                value={
-                                    courseOptions.find((o) => o.value === form.course?.value) ||
-                                    courseOptions[0]
-                                }
+                                options={state.courseOptions}
+                                value={form.course}
                                 onChange={handleCourseChange}
+                                loadMore={loadMoreCourseList}
+                                loading={state.courseLoading}
                             />
                         </div>
                         <CustomSelect
                             title="Specialization"
-                            options={specializationOptions}
-                            value={
-                                specializationOptions.find((o) => o.value === form.specialization?.value) ||
-                                specializationOptions[0]
-                            }
-                            onChange={(opt) =>
-                                setField({
-                                    specialization: opt
-                                        ? { value: String(opt.value), label: opt.label }
-                                        : specializationOptions[0],
-                                })
-                            }
+                            options={state.specializationOptions}
+                            value={form.specialization}
+                            onChange={(opt) => setField({ specialization: opt })}
+                            loadMore={loadMoreSpecializationList}
+                            loading={state.specializationLoading}
                         />
                     </CollapsibleSection>
 
-                    {/* Reference */}
                     <CollapsibleSection title="Reference Details" open={sections.reference} onToggle={() => toggleSection('reference')}>
                         <CustomSelect
                             title="Reference Source"
-                            options={REFERENCE_OPTIONS}
+                            options={state.referenceOptions}
                             value={form.reference}
-                            onChange={(opt) => setField({ reference: opt || REFERENCE_OPTIONS[0] })}
+                            onChange={(opt) => setField({ reference: opt })}
+                            loadMore={loadMoreReferenceList}
+                            loading={state.referenceLoading}
                         />
                     </CollapsibleSection>
 
-                    {/* Documents */}
                     <CollapsibleSection
                         title="Documents"
                         badge="Optional · Can upload later"
@@ -569,7 +1122,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 <CustomSelect
                                     options={DOCUMENT_OPTIONS}
                                     value={form.documentType}
-                                    onChange={(opt) => setField({ documentType: opt || DOCUMENT_OPTIONS[0] })}
+                                    onChange={(opt) => setField({ documentType: opt })}
                                 />
                             </div>
                             <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 text-[13px] font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200">
@@ -591,7 +1144,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         </p>
                     </CollapsibleSection>
 
-                    {/* Notes */}
                     <TextArea
                         title="Notes (Optional)"
                         value={form.notes}
@@ -639,35 +1191,37 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             {form.assignment === 'telecaller' && (
                                 <CustomSelect
                                     title="Select Telecaller"
-                                    options={TELECALLER_OPTIONS}
+                                    options={state.telecallerOptions}
                                     value={form.telecaller}
-                                    onChange={(opt) => setField({ telecaller: opt || TELECALLER_OPTIONS[0] })}
+                                    onChange={(opt) => setField({ telecaller: opt })}
+                                    loadMore={loadMoreTelecallerList}
+                                    loading={state.telecallerLoading}
                                 />
                             )}
                         </div>
                     )}
 
-                    {/* Footer actions */}
                     <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                         <button type="button" onClick={resetAndClose} className="btn-modal-outline">
                             Cancel
                         </button>
                         <button type="submit" className="btn-modal-solid">
-                            Save Contact
+                            {isEdit ? 'Update Contact' : 'Save Contact'}
                         </button>
                     </div>
                 </form>
 
-                    {/* Nested Dialog inside parent Dialog — parent stays open */}
                     <Modal
-                        open={isOpenAddLeadSource}
+                        open={state.isOpenAddLeadSource}
                         close={() => {
-                            setIsOpenAddLeadSource(false);
-                            setNewLeadSourceName('');
-                            setNewLeadSourceError('');
+                            setState({
+                                isOpenAddLeadSource: false,
+                                newLeadSourceName: '',
+                                newLeadSourceError: '',
+                            });
                         }}
                         maxWidth="max-w-md"
-                        zClass="z-[60]"
+                        zClass="z-[90]"
                         addHeader={
                             <div className="py-1">
                                 <div className="section-title !text-[16px]">Add New Lead Source Category</div>
@@ -679,13 +1233,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 <TextInput
                                     title="Lead Source Category Name"
                                     required
-                                    value={newLeadSourceName}
+                                    value={state.newLeadSourceName}
                                     onChange={(v: string) => {
-                                        setNewLeadSourceName(v);
-                                        setNewLeadSourceError('');
+                                        setState({ newLeadSourceName: v, newLeadSourceError: '' });
                                     }}
                                     placeholder="e.g. Digital Marketing, School Campaign, Instagram Ads"
-                                    error={newLeadSourceError}
+                                    error={state.newLeadSourceError}
                                     className="!border-[#246B45] focus:!border-[#246B45]"
                                     autoFocus
                                 />
@@ -693,9 +1246,11 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            setIsOpenAddLeadSource(false);
-                                            setNewLeadSourceName('');
-                                            setNewLeadSourceError('');
+                                            setState({
+                                                isOpenAddLeadSource: false,
+                                                newLeadSourceName: '',
+                                                newLeadSourceError: '',
+                                            });
                                         }}
                                         className="btn-modal-outline"
                                     >

@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
+import * as Yup from 'yup';
+import { Validation } from '@/utils/imports.utils';
 import {
     UserPlus,
     CloudUpload,
@@ -33,13 +35,14 @@ import {
     ArrowUpDown,
     MoreHorizontal,
     ArrowRightFromLine,
+    Trash2,
 } from 'lucide-react';
 import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, confirmAction, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
@@ -51,15 +54,9 @@ import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastP
 import { storeFilteredWhatsAppAudience } from '@/components/KAHE/WhatsAppBroadcastAudience';
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
-    CONTACT_CITY_OPTIONS,
-    CONTACT_LEAD_SOURCE_OPTIONS,
     CONTACT_OUTREACH_OPTIONS,
-    CONTACT_QUALIFICATION_OPTIONS,
     CONTACT_SORT_OPTIONS,
     sortContactsList,
-    CONTACT_STAGE_OPTIONS,
-    CONTACT_INSTITUTION_OPTIONS,
-    CONTACT_STAFF_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
 import DatePicker from 'react-datepicker';
 
@@ -151,7 +148,6 @@ const CONTACT_CATEGORY_TABS = [
 ] as const;
 
 const SORT_OPTIONS = CONTACT_SORT_OPTIONS;
-const LEAD_SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS;
 const OUTREACH_OPTIONS = CONTACT_OUTREACH_OPTIONS;
 
 const statusBadgeClasses: Record<string, string> = {
@@ -216,8 +212,8 @@ const AllContactsPage = () => {
         from_date: null as Date | null,
         to_date: null as Date | null,
         sortBy: toOpt('Newest Enquiry'),
-        leadSourceFilter: 'All Lead Sources',
-        outreachFilter: 'All Outreach Statuses',
+        leadSourceFilter: null as any,
+        outreachFilter: null as any,
         selectedIds: [] as string[],
         targetStageForModal: undefined as string | undefined,
 
@@ -232,43 +228,51 @@ const AllContactsPage = () => {
 
         // Filters & Search
         search: '',
-        cityFilter: 'All Cities',
-        institutionFilter: 'All Institutions',
-        qualificationFilter: 'All Qualifications',
-        telecallerFilter: 'All Telecallers',
-        stageFilter: 'All Stages',
+        cityFilter: null as any,
+        institutionFilter: null as any,
+        qualificationFilter: null as any,
+        telecallerFilter: null as any,
+        stageFilter: null as any,
 
         // Dropdown Lists & Pagination
-        cityOptions: [toOpt('All Cities')],
+        cityOptions: [{ value: 'All Cities', label: 'All Cities / Districts' }],
         cityPage: 1,
         cityHasNext: false,
         cityLoading: false,
 
-        institutionOptions: [toOpt('All Institutions')],
+        institutionOptions: [{ value: 'All Institutions', label: 'All Karpagam Institutions' }],
         institutionPage: 1,
         institutionHasNext: false,
         institutionLoading: false,
 
-        qualificationOptions: [toOpt('All Qualifications')],
+        qualificationOptions: [
+            { value: 'All Qualifications', label: 'All Qualifications (UG / PG / Diploma)' },
+        ],
         qualificationPage: 1,
         qualificationHasNext: false,
         qualificationLoading: false,
 
-        telecallerOptions: [toOpt('All Telecallers')],
+        telecallerOptions: [{ value: 'All Telecallers', label: 'All Assigned Staff' }],
         telecallerPage: 1,
         telecallerHasNext: false,
         telecallerLoading: false,
 
-        stageOptions: [toOpt('All Stages')],
+        stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }],
         stageHasNext: false,
+
+        leadSourceOptions: [{ value: 'All Lead Sources', label: 'All Lead Sources' }],
+        leadSourcePage: 1,
+        leadSourceHasNext: false,
+        leadSourceLoading: false,
 
         // Table Pagination & Sorting
         currentPage: 1,
         recordsPerPage: 10,
         sortStatus: { columnAccessor: 'student_name', direction: 'asc' } as DataTableSortStatus,
 
-        // Add Contact Modal State
+        // Add / Edit Contact Modal State
         isOpenAddContact: false,
+        editingContact: null as any | null,
         formData: DEFAULT_ADD_FORM,
         formErrors: {} as Record<string, any>,
         submitLoading: false,
@@ -306,17 +310,18 @@ const AllContactsPage = () => {
         if (!router.isReady) return;
         const { outreach, stage, category, city, institution, staff } = router.query;
         const updates: Record<string, any> = {};
-        if (typeof outreach === 'string' && outreach) updates.outreachFilter = outreach;
-        if (typeof stage === 'string' && stage) updates.stageFilter = stage;
+        if (typeof outreach === 'string' && outreach) updates.outreachFilter = { value: outreach, label: outreach };
+        if (typeof stage === 'string' && stage) updates.stageFilter = { value: stage, label: stage };
         if (
             typeof category === 'string' &&
             ['all', 'new', 'unassigned', 'overdue', 'counselling'].includes(category)
         ) {
             updates.activeCategory = category;
         }
-        if (typeof city === 'string' && city) updates.cityFilter = city;
-        if (typeof institution === 'string' && institution) updates.institutionFilter = institution;
-        if (typeof staff === 'string' && staff) updates.telecallerFilter = staff;
+        if (typeof city === 'string' && city) updates.cityFilter = { value: city, label: city };
+        if (typeof institution === 'string' && institution)
+            updates.institutionFilter = { value: institution, label: institution };
+        if (typeof staff === 'string' && staff) updates.telecallerFilter = { value: staff, label: staff };
         if (Object.keys(updates).length > 0) {
             setState({ ...updates, currentPage: 1 });
         }
@@ -376,13 +381,12 @@ const AllContactsPage = () => {
 
     // ── Mount: Load Master Dropdowns ─────────────────────────────────────────
     useEffect(() => {
-        
         loadCityList();
         loadInstitutionList();
         loadQualificationList();
         loadTelecallerList();
         loadStageList();
-        
+        loadLeadSourceList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -405,9 +409,12 @@ const AllContactsPage = () => {
         try {
             setState({ cityLoading: true });
             const res: any = await Models.masters.city_list(1);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-            const opts = [toOpt('All Cities'), ...Dropdown(list, 'name')];
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Cities', label: 'All Cities / Districts' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
@@ -420,9 +427,9 @@ const AllContactsPage = () => {
             setState({ cityLoading: true });
             const nextPage = (state.cityPage || 1) + 1;
             const res: any = await Models.masters.city_list(nextPage);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const list = res?.data ?? [];
             const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 cityOptions: [...state.cityOptions, ...opts],
                 cityPage: nextPage,
@@ -440,10 +447,18 @@ const AllContactsPage = () => {
         try {
             setState({ institutionLoading: true });
             const res: any = await Models.masters.institute_list(1);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-            const opts = [toOpt('All Institutions'), ...Dropdown(list, 'name')];
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
-            setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: hasNext, institutionLoading: false });
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Institutions', label: 'All Karpagam Institutions' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
         } catch (error) {
             setState({ institutionLoading: false });
             console.error('loadInstitutionList error:', error);
@@ -455,9 +470,9 @@ const AllContactsPage = () => {
             setState({ institutionLoading: true });
             const nextPage = (state.institutionPage || 1) + 1;
             const res: any = await Models.masters.institute_list(nextPage);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const list = res?.data ?? [];
             const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 institutionOptions: [...state.institutionOptions, ...opts],
                 institutionPage: nextPage,
@@ -475,10 +490,18 @@ const AllContactsPage = () => {
         try {
             setState({ qualificationLoading: true });
             const res: any = await Models.masters.qualification_list(1);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-            const opts = [toOpt('All Qualifications'), ...Dropdown(list, 'name')];
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
-            setState({ qualificationOptions: opts, qualificationPage: 1, qualificationHasNext: hasNext, qualificationLoading: false });
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Qualifications', label: 'All Qualifications (UG / PG / Diploma)' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                qualificationOptions: opts,
+                qualificationPage: 1,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
         } catch (error) {
             setState({ qualificationLoading: false });
             console.error('loadQualificationList error:', error);
@@ -490,9 +513,9 @@ const AllContactsPage = () => {
             setState({ qualificationLoading: true });
             const nextPage = (state.qualificationPage || 1) + 1;
             const res: any = await Models.masters.qualification_list(nextPage);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const list = res?.data ?? [];
             const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 qualificationOptions: [...state.qualificationOptions, ...opts],
                 qualificationPage: nextPage,
@@ -505,15 +528,23 @@ const AllContactsPage = () => {
         }
     };
 
-    // ── 4. Telecaller Dropdown API Functions ─────────────────────────────────
+    // ── 4. Telecaller / Assigned Staff Dropdown API Functions ────────────────
     const loadTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.contact.dropdowns('telecaller');
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-            const opts = [toOpt('All Telecallers'), ...Dropdown(list, 'name')];
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
-            setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: hasNext, telecallerLoading: false });
+            const res: any = await Models.user.userList(1, {});
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Telecallers', label: 'All Assigned Staff' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                telecallerOptions: opts,
+                telecallerPage: 1,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
         } catch (error) {
             setState({ telecallerLoading: false });
             console.error('loadTelecallerList error:', error);
@@ -523,13 +554,14 @@ const AllContactsPage = () => {
     const loadMoreTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.contact.dropdowns('telecaller');
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const nextPage = (state.telecallerPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, {});
+            const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 telecallerOptions: [...state.telecallerOptions, ...opts],
-                telecallerPage: state.telecallerPage + 1,
+                telecallerPage: nextPage,
                 telecallerHasNext: hasNext,
                 telecallerLoading: false,
             });
@@ -543,20 +575,40 @@ const AllContactsPage = () => {
     const loadStageList = async () => {
         try {
             const res: any = await Models.masters.stage_list(1);
-            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const list = res?.data ?? [];
             const opts = [
-                toOpt('All Stages'),
-                ...list.map((item: any) => ({
-                    value: item?.name ?? item?.id,
-                    label: capitalizeFLetter(item?.name ?? item?.label ?? ''),
-                })),
+                { value: 'All Stages', label: 'All Admission Stages' },
+                ...Dropdown(list, 'name'),
             ];
-            setState({ stageOptions: opts, stageHasNext: false });
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
             console.error('loadStageList error:', error);
         }
     };
 
+    // ── 5b. Lead Source Dropdown API Functions ───────────────────────────────
+    const loadLeadSourceList = async () => {
+        try {
+            setState({ leadSourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Lead Sources', label: 'All Lead Sources' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: opts,
+                leadSourcePage: 1,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.error('loadLeadSourceList error:', error);
+        }
+    };
 
     // ── 6. Filter Body Builder ───────────────────────────────────────────────
     const bodyData = () => {
@@ -577,7 +629,7 @@ const AllContactsPage = () => {
             body.quick_tab = state.activeCategory;
         }
 
-        if (state.outreachFilter && state.outreachFilter !== 'All Outreach Statuses') {
+        if (state.outreachFilter?.value) {
             const outreachMap: Record<string, string> = {
                 'Newly Assigned (Today)': 'newly_assigned',
                 'Not Contacted': 'not_contacted',
@@ -585,36 +637,36 @@ const AllContactsPage = () => {
                 Interested: 'interested',
                 'Follow-up Required': 'followup_required',
             };
-            body.outreach_filter =
-                outreachMap[state.outreachFilter] ||
-                state.outreachFilter.toLowerCase().replace(/\s+/g, '_');
+            const key = String(state.outreachFilter.value);
+            body.outreach_filter = outreachMap[key] || key.toLowerCase().replace(/\s+/g, '_');
         }
 
-        if (state.cityFilter && state.cityFilter !== 'All Cities') {
-            body.city = state.cityFilter;
+        if (state.cityFilter?.value) {
+            body.city = state.cityFilter.value;
         }
 
-        if (state.institutionFilter && state.institutionFilter !== 'All Institutions') {
-            body.institution = state.institutionFilter;
+        if (state.institutionFilter?.value) {
+            body.institution = state.institutionFilter.value;
         }
 
-        if (state.qualificationFilter && state.qualificationFilter !== 'All Qualifications') {
-            const q = state.qualificationFilter.toLowerCase();
+        if (state.qualificationFilter?.value) {
+            const q = String(state.qualificationFilter.label || state.qualificationFilter.value).toLowerCase();
             if (q.includes('ug')) body.qualification_level = 'UG';
             else if (q.includes('pg')) body.qualification_level = 'PG';
             else if (q.includes('diploma')) body.qualification_level = 'Diploma';
+            else body.qualification_level = state.qualificationFilter.value;
         }
 
-        if (state.stageFilter && state.stageFilter !== 'All Stages') {
-            body.stage = state.stageFilter;
+        if (state.stageFilter?.value) {
+            body.stage = state.stageFilter.value;
         }
 
-        if (state.telecallerFilter && state.telecallerFilter !== 'All Telecallers') {
-            body.assigned_to_id = state.telecallerFilter;
+        if (state.telecallerFilter?.value) {
+            body.assigned_to_id = state.telecallerFilter.value;
         }
 
-        if (state.leadSourceFilter && state.leadSourceFilter !== 'All Lead Sources') {
-            body.source = state.leadSourceFilter;
+        if (state.leadSourceFilter?.value) {
+            body.source = state.leadSourceFilter.value;
         }
 
         if (state.datePeriod && state.datePeriod !== 'All') {
@@ -700,22 +752,19 @@ const AllContactsPage = () => {
                 institution:
                     item?.interestedInstitution ||
                     capitalizeFLetter(item?.preferred_institution?.name) ||
-                    capitalizeFLetter(item?.institution) ||
-                    'KAHE',
+                    capitalizeFLetter(item?.institution) ,
                 lead_source:
                     item?.enquirySource ||
                     capitalizeFLetter(item?.lead_source_category?.name) ||
                     capitalizeFLetter(item?.lead_source?.source) ||
-                    capitalizeFLetter(item?.lead_source) ||
-                    'Website',
+                    capitalizeFLetter(item?.lead_source) ,
                 outreach_status: item?.callOutcome || item?.outreach_status || '',
                 assigned_to: assignedName,
-                assigned_role: item?.assigned_role || 'Telecaller',
+                assigned_role: item?.assigned_role,
                 status:
                     item?.admissionStage ||
                     capitalizeFLetter(item?.status?.status) ||
-                    capitalizeFLetter(item?.status) ||
-                    'New',
+                    capitalizeFLetter(item?.status) ,
                 follow_up_status: item?.followUpStatus || item?.follow_up_status || null,
                 follow_up_date: item?.nextFollowUpDate || item?.follow_up_date || item?.next_followup || '',
                 next_followup: item?.nextFollowUpDate || item?.next_followup || '',
@@ -757,30 +806,115 @@ const AllContactsPage = () => {
         }
     };
 
+    const handleDeleteContact = (contact: any) => {
+        const id = contact?.id;
+        if (!id) {
+            Failure('Contact id not found');
+            return;
+        }
+        setState({ openRowMenuId: null });
+        confirmAction({
+            title: 'Delete this contact?',
+            text: `Delete ${contact?.student_name || contact?.enquiry_id || 'this contact'}? This cannot be undone.`,
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: async () => {
+                try {
+                    await Models.contacts.delete(id);
+                    Success('Contact deleted successfully');
+                    getContactList(state.currentPage || 1);
+                } catch (error: any) {
+                    Failure(typeof error === 'string' ? error : error?.message || 'Failed to delete contact');
+                }
+            },
+        });
+    };
 
+
+
+    const dash = (value: any) => {
+        if (value === null || value === undefined) return '-';
+        if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+        const text = String(value).trim();
+        return text ? text : '-';
+    };
 
     const mapContactToSidebar = (contact: any | null): ContactDetailData | null => {
         if (!contact) return null;
         const cityStr =
             typeof contact.city === 'object' && contact.city
-                ? (contact.city as any).city_name || (contact.city as any).name
+                ? contact.city?.city_name || contact.city?.name
                 : contact.city;
+        const assigned =
+            contact.assigned_to ||
+            contact.assignedToName ||
+            contact.assignedByName ||
+            contact.assignmentStatus ||
+            '';
+
         return {
             id: contact.id,
-            studentName: contact.student_name,
-            statusBadge: String(contact.status || 'New'),
-            recordNumber: (contact as any).record_number || contact.enquiry_id || '—',
-            leadSource: (contact as any).lead_source || 'Website',
-            assignedOwner: String(contact.assigned_to || 'Unassigned'),
-            followUpOwner: String(contact.assigned_to || 'Unassigned'),
-            owner: String(contact.assigned_to || 'Unassigned'),
-            mobile: contact.phone_number,
-            city: cityStr || '—',
-            qualification: contact.qualification,
-            institution: contact.institution,
-            course: contact.target_course,
-            parentMobile: contact.parent_phone !== '-' ? contact.parent_phone : undefined,
-            parentName: (contact as any).parent_name,
+            studentName: dash(contact.student_name || contact.studentName),
+            statusBadge: dash(contact.status || contact.admissionStage),
+            recordNumber: dash(contact.record_number || contact.enquiry_id || contact.enquiryId),
+            academicYear: dash(contact.academicYear || contact.academic_year),
+            leadSource: dash(contact.lead_source || contact.enquirySource),
+            assignedOwner: dash(assigned),
+            followUpOwner: dash(assigned),
+            owner: dash(assigned),
+            assignedDate: dash(contact.assignedDate || contact.assigned_date),
+            createdDate: dash(
+                contact.createdAt || contact.created_at
+                    ? moment(contact.createdAt || contact.created_at).format('YYYY-MM-DD')
+                    : ''
+            ),
+            mobile: dash(contact.phone_number || contact.mobile),
+            email: dash(contact.email),
+            city: dash(cityStr),
+            parentName: dash(contact.parent_name || contact.parentName),
+            parentRelation: dash(contact.parentRelation || contact.parent_relation),
+            parentMobile: dash(
+                contact.parent_phone === '-'
+                    ? ''
+                    : contact.parent_phone || contact.parentMobile
+            ),
+            address: dash(contact.address),
+            qualification: dash(
+                contact.qualification ||
+                    contact.currentQualification ||
+                    contact.educationLevel
+            ),
+            resultMarks: dash(
+                contact.resultPending || contact.result_pending ? 'Result Pending' : contact.resultMarks
+            ),
+            batch: dash(contact.passingYear || contact.passing_year || contact.batch),
+            school: dash(contact.schoolOrCollege || contact.school),
+            board: dash(contact.boardOrUniversity || contact.board),
+            stream: dash(contact.streamOrDegree || contact.stream),
+            marks10th: dash(contact.tenthPercentage || contact.marks10th),
+            specialization: dash(contact.interestedSpecialization || contact.specialization),
+            institution: dash(contact.institution || contact.interestedInstitution),
+            course: dash(contact.target_course || contact.interestedCourse),
+            applicationNo: dash(contact.applicationNumber || contact.application_no),
+            hostel: dash(
+                contact.hostelRequired === undefined && contact.hostel === undefined
+                    ? ''
+                    : contact.hostel ?? contact.hostelRequired
+            ),
+            transport: dash(
+                contact.transportRequired === undefined && contact.transport === undefined
+                    ? ''
+                    : contact.transport ?? contact.transportRequired
+            ),
+            scholarship: dash(
+                contact.scholarshipInterest === undefined && contact.scholarship === undefined
+                    ? ''
+                    : contact.scholarship ?? contact.scholarshipInterest
+            ),
+            referenceType: dash(contact.refSourceType || contact.referenceType),
+            callsAttempted: contact.callAttempts ?? contact.calls_count ?? contact.callsAttempted,
+            callsConnected: contact.successfulContacts ?? contact.calls_connected ?? contact.callsConnected,
+            lastOutcome: dash(contact.callOutcome || contact.outreach_status || contact.lastOutcome),
+            nextAction: dash(contact.nextActionText || contact.next_action || contact.nextAction),
         };
     };
 
@@ -799,31 +933,77 @@ const AllContactsPage = () => {
             const d = res?.data;
             if (!d) return;
 
+            const assignedName =
+                d.assignedToName ||
+                d.assignedByName ||
+                (d.assignmentStatus && String(d.assignmentStatus).trim()) ||
+                '';
+
             const detailedContact: any = {
                 ...d,
-                id: d.id ,
-                student_name: capitalizeFLetter(d.studentName) ,
-                enquiry_id: d.enquiryId ,
-                record_number: d.enquiryId ,
-                phone_number: d.mobile ,
-                email: d.email ,
-                parent_name: capitalizeFLetter(d.parentName)  || '',
-                parent_phone: d.parentMobile ||'-',
-                city: capitalizeFLetter(d.city) ,
-                qualification:
-                    capitalizeFLetter(d.currentQualification) ||
-                    capitalizeFLetter(d.educationLevel),
-                institution: d.interestedInstitution ,
-                target_course: d.interestedCourse,
-                lead_source: d.enquirySource ,
-                status: d.admissionStage ,
-                assigned_to:
-                    d.assignedToName ||
-                    d.assignedByName ||
-                    (d.assignmentStatus === 'Unassigned' || !d.assignedToId ) && 'Unassigned',
-                follow_up_status: d.followUpStatus ?? d.follow_up_status,
+                id: d.id,
+                student_name: d.studentName || '',
+                studentName: d.studentName || '',
+                enquiry_id: d.enquiryId || '',
+                enquiryId: d.enquiryId || '',
+                record_number: d.enquiryId || '',
+                phone_number: d.mobile || '',
+                mobile: d.mobile || '',
+                email: d.email || '',
+                parent_name: d.parentName || '',
+                parentName: d.parentName || '',
+                parent_phone: d.parentMobile || '',
+                parentMobile: d.parentMobile || '',
+                parentRelation: d.parentRelation || '',
+                city: d.city || '',
+                cityId: d.cityId ?? null,
+                qualification: d.currentQualification || d.educationLevel || '',
+                currentQualification: d.currentQualification || '',
+                educationLevel: d.educationLevel || '',
+                schoolOrCollege: d.schoolOrCollege || '',
+                boardOrUniversity: d.boardOrUniversity || '',
+                streamOrDegree: d.streamOrDegree || '',
+                tenthPercentage: d.tenthPercentage || '',
+                passingYear: d.passingYear || '',
+                resultPending: Boolean(d.resultPending),
+                institution: d.interestedInstitution || '',
+                interestedInstitution: d.interestedInstitution || '',
+                interestedInstitutionId: d.interestedInstitutionId ?? null,
+                target_course: d.interestedCourse || '',
+                interestedCourse: d.interestedCourse || '',
+                interestedCourseId: d.interestedCourseId ?? null,
+                interestedSpecialization: d.interestedSpecialization || '',
+                interestedSpecializationId: d.interestedSpecializationId ?? null,
+                lead_source: d.enquirySource || '',
+                enquirySource: d.enquirySource || '',
+                enquirySourceId: d.enquirySourceId ?? null,
+                refSourceType: d.refSourceType || '',
+                status: d.admissionStage || '',
+                admissionStage: d.admissionStage || '',
+                assigned_to: assignedName,
+                assignedToName: assignedName,
+                assignedToId: d.assignedToId ?? null,
+                assignmentStatus: d.assignmentStatus || '',
+                assignedDate: d.assignedDate || '',
+                follow_up_status: d.followUpStatus ?? null,
+                followUpStatus: d.followUpStatus ?? null,
                 follow_up_date: d.nextFollowUpDate || '',
-                counselling_status: d.counsellingStatus,
+                nextFollowUpDate: d.nextFollowUpDate || '',
+                nextActionText: d.nextActionText || '',
+                counselling_status: d.counsellingStatus ?? null,
+                counsellingStatus: d.counsellingStatus ?? null,
+                callOutcome: d.callOutcome ?? null,
+                callAttempts: d.callAttempts ?? 0,
+                successfulContacts: d.successfulContacts ?? 0,
+                hostelRequired: Boolean(d.hostelRequired),
+                transportRequired: Boolean(d.transportRequired),
+                scholarshipInterest: Boolean(d.scholarshipInterest),
+                whatsappOptIn: d.whatsappOptIn ?? true,
+                applicationNumber: d.applicationNumber || '',
+                academicYear: d.academicYear || '',
+                address: d.address || '',
+                createdAt: d.createdAt || '',
+                updatedAt: d.updatedAt || '',
             };
 
             setState({
@@ -836,23 +1016,23 @@ const AllContactsPage = () => {
     };
 
     const buildContactPayload = (payload: Record<string, any>) => {
-        const track = String(payload.academicTrack || '');
-        const educationLevel =
-            payload.educationLevel ||
-            (track.includes('PG') ? 'PG' : track.includes('Diploma') ? 'Diploma' : 'UG');
+        const track = payload.academicTrack ? String(payload.academicTrack) : '';
+        let educationLevel: string | null = payload.educationLevel || null;
+        if (!educationLevel && track) {
+            if (track.includes('PG')) educationLevel = 'PG';
+            else if (track.includes('Diploma')) educationLevel = 'Diploma';
+            else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+        }
 
         return {
-            academicYear: payload.academicYear || state.academicYear?.value || 'AY 2026–27',
+            academicYear: payload.academicYear || state.academicYear?.value || null,
             studentName: payload.studentName?.trim() || '',
             mobile: payload.mobile?.trim() || '',
             email: payload.email?.trim() || '',
             parentName: payload.parentName?.trim() || '',
-            parentRelation:
-                typeof payload.relation === 'object'
-                    ? payload.relation?.label || payload.relation?.value || 'Father'
-                    : payload.parentRelation || 'Father',
+            parentRelation: payload.relation?.value ?? null,
             parentMobile: payload.parentMobile?.trim() || '',
-            city: payload.city?.trim() || '',
+            city: payload.city?.value ?? null,
             educationLevel,
             currentQualification: payload.qualifyingBoard?.trim() || '',
             schoolOrCollege: payload.schoolName?.trim() || '',
@@ -861,26 +1041,13 @@ const AllContactsPage = () => {
             resultPending: Boolean(payload.resultPending),
             tenthPercentage: payload.tenthMarks?.trim() || '',
             passingYear: payload.passingYear?.trim() || '',
-            interestedInstitution:
-                typeof payload.institution === 'object'
-                    ? payload.institution?.label || ''
-                    : payload.interestedInstitution || '',
-            interestedCourse:
-                typeof payload.course === 'object'
-                    ? payload.course?.label || ''
-                    : payload.interestedCourse || '',
-            interestedSpecialization:
-                typeof payload.specialization === 'object'
-                    ? payload.specialization?.label || ''
-                    : payload.interestedSpecialization || '',
-            enquirySource:
-                typeof payload.leadSource === 'object'
-                    ? payload.leadSource?.label || 'Website'
-                    : payload.enquirySource || 'Website',
-            refSourceType:
-                typeof payload.reference === 'object'
-                    ? payload.reference?.label || ''
-                    : payload.refSourceType || '',
+            interestedInstitution: payload.institution?.value ?? null,
+            interestedCourse: payload.course?.value ?? null,
+            interestedSpecialization: payload.specialization?.value ?? null,
+            enquirySource: payload.leadSource?.value ?? null,
+            refSourceType: payload.reference?.value ?? null,
+            assignedToId:
+                payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
         };
     };
@@ -894,12 +1061,16 @@ const AllContactsPage = () => {
     const handleCreateContact = async (payload: Record<string, any>) => {
         try {
             const body = buildContactPayload(payload);
+
+            
+            await Validation.createStudentContactValidation.validate( body, { abortEarly: false });
+
             const res: any = await Models.contacts.create(body);
             const contactId = res?.data?.id ?? res?.id;
 
             if (contactId && payload.documentFile instanceof File) {
                 const file: File = payload.documentFile;
-                await Models.contacts.upload_document({
+                const documentBody = {
                     contactId,
                     docType:
                         typeof payload.documentType === 'object'
@@ -910,25 +1081,80 @@ const AllContactsPage = () => {
                     fileSizeLabel: formatFileSizeLabel(file.size),
                     mimeType: file.type || 'application/octet-stream',
                     notes: payload.notes?.trim() || '',
-                });
+                };
+
+                await Models.contacts.upload_document(documentBody);
             }
 
             Success('Contact created successfully');
             getContactList(1);
         } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
+                throw error;
+            }
             Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            throw error;
         }
     };
 
     const handleUpdateContact = async (id: string | number, payload: Record<string, any>) => {
         try {
             const body = buildContactPayload(payload);
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
             await Models.contacts.update(body, id);
+
+            if (payload.documentFile instanceof File) {
+                const file: File = payload.documentFile;
+                const documentBody = {
+                    contactId: id,
+                    docType:
+                        typeof payload.documentType === 'object'
+                            ? payload.documentType?.label || ''
+                            : payload.documentType || '',
+                    fileName: file.name,
+                    storagePath: `/uploads/${file.name}`,
+                    fileSizeLabel: formatFileSizeLabel(file.size),
+                    mimeType: file.type || 'application/octet-stream',
+                    notes: payload.notes?.trim() || '',
+                };
+                await Models.contacts.upload_document(documentBody);
+            }
+
             Success('Contact updated successfully');
             getContactList(state.currentPage || 1);
+            if (state.isOpenViewDetails) {
+                await handleViewContact({ id });
+            }
         } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
+                throw error;
+            }
             Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            throw error;
         }
+    };
+
+    const handleEditContact = (contact?: any) => {
+        const target = contact || state.actionContact || state.viewingContact;
+        if (!target?.id) {
+            Failure('Contact not found');
+            return;
+        }
+        setState({
+            editingContact: target,
+            isOpenAddContact: true,
+            openRowMenuId: null,
+        });
     };
 
     const handleCloseViewContact = () => {
@@ -1022,29 +1248,27 @@ const AllContactsPage = () => {
     const handleResetAllFilters = () => {
         setState({
             search: '',
-            cityFilter: 'All Cities',
-            institutionFilter: 'All Institutions',
-            qualificationFilter: 'All Qualifications',
-            telecallerFilter: 'All Telecallers',
-            stageFilter: 'All Stages',
-            leadSourceFilter: 'All Lead Sources',
-            outreachFilter: 'All Outreach Statuses',
+            cityFilter: null,
+            institutionFilter: null,
+            qualificationFilter: null,
+            telecallerFilter: null,
+            stageFilter: null,
+            leadSourceFilter: null,
+            outreachFilter: null,
             datePeriod: 'All',
             from_date: null,
             to_date: null,
             activeCategory: 'all',
             currentPage: 1,
         });
-        getContactList(1);
     };
 
     const handlePeriodChange = (period: PeriodOption) => {
         if (period === 'Custom') {
-            const today = moment().startOf('day').toDate();
             setState({
                 datePeriod: period,
-                from_date: state.from_date || today,
-                to_date: state.to_date || today,
+                from_date: null,
+                to_date: null,
                 currentPage: 1,
             });
             return;
@@ -1120,11 +1344,6 @@ const AllContactsPage = () => {
     // =========================================================================
     // DATA PROCESSING: FILTERING, SORTING & PAGINATION
     // =========================================================================
-    const citySelectOptions = CONTACT_CITY_OPTIONS;
-    const qualificationSelectOptions = CONTACT_QUALIFICATION_OPTIONS;
-    const telecallerSelectOptions = CONTACT_STAFF_OPTIONS;
-    const stageSelectOptions = CONTACT_STAGE_OPTIONS;
-
     const totalRecords = state.totalRecords ?? state.contactList?.length ?? 0;
     const totalPages = Math.ceil(totalRecords / state.recordsPerPage) || 1;
     const startIndex = (state.currentPage - 1) * state.recordsPerPage;
@@ -1132,24 +1351,22 @@ const AllContactsPage = () => {
 
     const hasActiveFilters =
         state.search.trim() !== '' ||
-        state.cityFilter !== 'All Cities' ||
-        state.institutionFilter !== 'All Institutions' ||
-        state.qualificationFilter !== 'All Qualifications' ||
-        state.telecallerFilter !== 'All Telecallers' ||
-        state.stageFilter !== 'All Stages' ||
-        state.leadSourceFilter !== 'All Lead Sources' ||
-        state.outreachFilter !== 'All Outreach Statuses' ||
+        !!state.cityFilter?.value ||
+        !!state.institutionFilter?.value ||
+        !!state.qualificationFilter?.value ||
+        !!state.telecallerFilter?.value ||
+        !!state.stageFilter?.value ||
+        !!state.leadSourceFilter?.value ||
+        !!state.outreachFilter?.value ||
         state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
+    // API already returns the current page — do not slice again client-side
     const sortedContactList = useMemo(
         () => sortContactsList(state.contactList || [], state.sortBy?.value),
         [state.contactList, state.sortBy]
     );
-    const pagedContactList = sortedContactList.slice(
-        (state.currentPage - 1) * state.recordsPerPage,
-        state.currentPage * state.recordsPerPage
-    );
+    const pagedContactList = sortedContactList;
     const pageRowCount = pagedContactList.length;
     const selectedWhatsAppEligibleCount = (state.contactList || []).filter((row) => {
         const id = String(row.id || row.enquiry_id);
@@ -1583,6 +1800,14 @@ const AllContactsPage = () => {
                                             <Mail />
                                             <span>Send Email</span>
                                         </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item text-red-600 hover:bg-red-50 hover:text-red-700"
+                                            onClick={() => handleDeleteContact(row)}
+                                        >
+                                            <Trash2 />
+                                            <span>Delete</span>
+                                        </button>
                                     </div>
                                 </>
                             )}
@@ -1702,7 +1927,7 @@ const AllContactsPage = () => {
                     <button
                         type="button"
                         className="btn-action-solid"
-                        onClick={() => setState({ isOpenAddContact: true })}
+                        onClick={() => setState({ isOpenAddContact: true, editingContact: null })}
                     >
                         <Plus />
                         <span>Add Contact</span>
@@ -1763,105 +1988,116 @@ const AllContactsPage = () => {
                             className="!font-medium"
                         />
                         <CustomSelect
-                            options={citySelectOptions}
+                            options={state.cityOptions}
                             value={
-                                citySelectOptions.find((o) => o.value === state.cityFilter) ?? citySelectOptions[0]
+                                state.cityFilter ??
+                                state.cityOptions.find((o) => o.value === 'All Cities') ??
+                                null
                             }
                             placeholder="All Cities / Districts"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    cityFilter: opt ? String(opt.value) : 'All Cities',
+                                    cityFilter: e?.value === 'All Cities' ? null : e,
                                     currentPage: 1,
                                 })
                             }
+                            loadMore={loadMoreCityList}
                         />
                         <CustomSelect
-                            options={CONTACT_INSTITUTION_OPTIONS}
+                            options={state.institutionOptions}
                             value={
-                                CONTACT_INSTITUTION_OPTIONS.find((o) => o.value === state.institutionFilter) ??
-                                CONTACT_INSTITUTION_OPTIONS[0]
+                                state.institutionFilter ??
+                                state.institutionOptions.find((o) => o.value === 'All Institutions') ??
+                                null
                             }
                             placeholder="All Karpagam Institutions"
                             isClearable={false}
-                            isSearchable={false}
+                            isSearchable
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                    institutionFilter: e?.value === 'All Institutions' ? null : e,
                                     currentPage: 1,
                                 })
                             }
+                            loadMore={loadMoreInstitutionList}
                         />
                         <CustomSelect
-                            options={qualificationSelectOptions}
+                            options={state.qualificationOptions}
                             value={
-                                qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ??
-                                qualificationSelectOptions[0]
+                                state.qualificationFilter ??
+                                state.qualificationOptions.find((o) => o.value === 'All Qualifications') ??
+                                null
                             }
                             placeholder="All Qualifications (UG / PG / Diploma)"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    qualificationFilter: opt ? String(opt.value) : 'All Qualifications',
+                                    qualificationFilter: e?.value === 'All Qualifications' ? null : e,
                                     currentPage: 1,
                                 })
                             }
+                            loadMore={loadMoreQualificationList}
                         />
-                       
                     </div>
 
                     <div className="contacts-filters__row contacts-filters__row--4 items-center">
-                    <CustomSelect
-                            options={stageSelectOptions}
+                        <CustomSelect
+                            options={state.stageOptions}
                             value={
-                                stageSelectOptions.find((o) => o.value === state.stageFilter) ?? stageSelectOptions[0]
+                                state.stageFilter ??
+                                state.stageOptions.find((o) => o.value === 'All Stages') ??
+                                null
                             }
                             placeholder="All Admission Stages"
                             isClearable={false}
-                            isSearchable={false}
+                            isSearchable
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    stageFilter: opt ? String(opt.value) : 'All Stages',
+                                    stageFilter: e?.value === 'All Stages' ? null : e,
                                     currentPage: 1,
                                 })
                             }
                         />
                         <CustomSelect
-                            options={telecallerSelectOptions}
+                            options={state.telecallerOptions}
                             value={
-                                telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ??
-                                telecallerSelectOptions[0]
+                                state.telecallerFilter ??
+                                state.telecallerOptions.find((o) => o.value === 'All Telecallers') ??
+                                null
                             }
                             placeholder="All Assigned Staff"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    telecallerFilter: opt ? String(opt.value) : 'All Telecallers',
+                                    telecallerFilter: e?.value === 'All Telecallers' ? null : e,
                                     currentPage: 1,
                                 })
                             }
+                            loadMore={loadMoreTelecallerList}
                         />
                         <CustomSelect
-                            options={LEAD_SOURCE_OPTIONS}
+                            options={state.leadSourceOptions}
                             value={
-                                LEAD_SOURCE_OPTIONS.find((o) => o.value === state.leadSourceFilter) ??
-                                LEAD_SOURCE_OPTIONS[0]
+                                state.leadSourceFilter ??
+                                state.leadSourceOptions.find((o) => o.value === 'All Lead Sources') ??
+                                null
                             }
                             placeholder="All Lead Sources"
                             isClearable={false}
-                            isSearchable={false}
+                            isSearchable
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    leadSourceFilter: opt ? String(opt.value) : 'All Lead Sources',
+                                    leadSourceFilter: e?.value === 'All Lead Sources' ? null : e,
                                     currentPage: 1,
                                 })
                             }
@@ -1869,15 +2105,17 @@ const AllContactsPage = () => {
                         <CustomSelect
                             options={OUTREACH_OPTIONS}
                             value={
-                                OUTREACH_OPTIONS.find((o) => o.value === state.outreachFilter) ?? OUTREACH_OPTIONS[0]
+                                state.outreachFilter ??
+                                OUTREACH_OPTIONS.find((o) => o.value === 'All Outreach Statuses') ??
+                                OUTREACH_OPTIONS[0]
                             }
                             placeholder="All Outreach Statuses"
                             isClearable={false}
                             isSearchable={false}
                             bgColor="#f7f9f7"
-                            onChange={(opt) =>
+                            onChange={(e) =>
                                 setState({
-                                    outreachFilter: opt ? String(opt.value) : 'All Outreach Statuses',
+                                    outreachFilter: e?.value === 'All Outreach Statuses' ? null : e,
                                     currentPage: 1,
                                 })
                             }
@@ -1980,72 +2218,72 @@ const AllContactsPage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.cityFilter !== 'All Cities' && (
+                        {state.cityFilter?.value && (
                             <span className="filter-chip">
-                                City: {state.cityFilter}
-                                <button type="button" onClick={() => setState({ cityFilter: 'All Cities', currentPage: 1 })}>
+                                City: {state.cityFilter.label}
+                                <button type="button" onClick={() => setState({ cityFilter: null, currentPage: 1 })}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.institutionFilter !== 'All Institutions' && (
+                        {state.institutionFilter?.value && (
                             <span className="filter-chip">
-                                Institution: {state.institutionFilter}
+                                Institution: {state.institutionFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ institutionFilter: 'All Institutions', currentPage: 1 })}
+                                    onClick={() => setState({ institutionFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.qualificationFilter !== 'All Qualifications' && (
+                        {state.qualificationFilter?.value && (
                             <span className="filter-chip">
-                                Qualification: {state.qualificationFilter}
+                                Qualification: {state.qualificationFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ qualificationFilter: 'All Qualifications', currentPage: 1 })}
+                                    onClick={() => setState({ qualificationFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.telecallerFilter !== 'All Telecallers' && (
+                        {state.telecallerFilter?.value && (
                             <span className="filter-chip">
-                                Staff: {state.telecallerFilter}
+                                Staff: {state.telecallerFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ telecallerFilter: 'All Telecallers', currentPage: 1 })}
+                                    onClick={() => setState({ telecallerFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.stageFilter !== 'All Stages' && (
+                        {state.stageFilter?.value && (
                             <span className="filter-chip">
-                                Stage: {state.stageFilter}
-                                <button type="button" onClick={() => setState({ stageFilter: 'All Stages', currentPage: 1 })}>
+                                Stage: {state.stageFilter.label}
+                                <button type="button" onClick={() => setState({ stageFilter: null, currentPage: 1 })}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.leadSourceFilter !== 'All Lead Sources' && (
+                        {state.leadSourceFilter?.value && (
                             <span className="filter-chip">
-                                Lead Source: {state.leadSourceFilter}
+                                Lead Source: {state.leadSourceFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ leadSourceFilter: 'All Lead Sources', currentPage: 1 })}
+                                    onClick={() => setState({ leadSourceFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.outreachFilter !== 'All Outreach Statuses' && (
+                        {state.outreachFilter?.value && (
                             <span className="filter-chip">
-                                Outreach: {state.outreachFilter}
+                                Outreach: {state.outreachFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ outreachFilter: 'All Outreach Statuses', currentPage: 1 })}
+                                    onClick={() => setState({ outreachFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
@@ -2176,8 +2414,15 @@ const AllContactsPage = () => {
 
             <AddStudentContactModal
                 open={state.isOpenAddContact}
-                onClose={() => setState({ isOpenAddContact: false })}
-                onSave={handleCreateContact}
+                onClose={() => setState({ isOpenAddContact: false, editingContact: null })}
+                editContact={state.editingContact}
+                onSave={async (payload) => {
+                    if (state.editingContact?.id) {
+                        await handleUpdateContact(state.editingContact.id, payload);
+                    } else {
+                        await handleCreateContact(payload);
+                    }
+                }}
                 mode="admin"
             />
 
@@ -2231,6 +2476,7 @@ const AllContactsPage = () => {
                 onClose={handleCloseViewContact}
                 contact={mapContactToSidebar(state.actionContact)}
                 mode="admin"
+                onEditContact={() => handleEditContact(state.actionContact)}
             />
 
             <UpdateAdmissionStageModal

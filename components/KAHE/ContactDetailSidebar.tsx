@@ -104,6 +104,8 @@ export interface ContactDetailSidebarProps {
     onClose: () => void;
     contact?: ContactDetailData | null;
     initialTab?: ContactDetailTab;
+    /** Opens the shared create/edit contact modal (same flow as Add Contact). */
+    onEditContact?: () => void;
     /** Admin keeps assignment/verify tools; telecaller sees simplified actions + counselling. */
     mode?: 'admin' | 'telecaller';
 }
@@ -218,8 +220,8 @@ const buildStageHistory = (
     currentStageRaw: string | undefined,
     owner: string | undefined
 ): StageHistoryEntry[] => {
-    const raw = String(currentStageRaw || 'New').trim();
-    const actor = owner && owner !== 'Unassigned' ? owner : 'Dr. Kavitha Rajan';
+    const raw = String(currentStageRaw || '-').trim();
+    const actor = owner && owner !== '-' && owner !== 'Unassigned' ? owner : '-';
     const normalized =
         ORDERED_ADMISSION_STAGES.find((s) => s.toLowerCase() === raw.toLowerCase()) ||
         (raw.toLowerCase().includes('counsell') ? 'Counselling' : raw);
@@ -286,68 +288,51 @@ const SAMPLE_CALL_LOG = [
     },
 ];
 
-const defaultContact: ContactDetailData = {
-    studentName: 'Sabarish Narasimhan',
-    statusBadge: 'Counselling',
-    recordNumber: 'REC-2026-00122',
-    academicYear: 'AY 2026–27',
-    leadSource: 'School Outreach',
-    owner: 'Arunachalam S.',
-    callsAttempted: 1,
-    callsConnected: 1,
-    lastOutcome: 'Interested',
-    nextAction: 'New bulk import contact allocated to Regional Outreach Desk.',
-    assignedOwner: 'Priya Nair',
-    followUpOwner: 'Priya Nair',
-    assignedDate: '2026-12-05',
-    createdDate: '2026-12-05',
-    mobile: '94432 88519',
-    email: 'sabarish.n2026@gmail.com',
-    city: 'Tiruppur',
+const emptyContact: ContactDetailData = {
+    studentName: '-',
+    statusBadge: '-',
+    recordNumber: '-',
+    academicYear: '-',
+    leadSource: '-',
+    owner: '-',
+    callsAttempted: 0,
+    callsConnected: 0,
+    lastOutcome: '-',
+    nextAction: '-',
+    assignedOwner: '-',
+    followUpOwner: '-',
+    assignedDate: '-',
+    createdDate: '-',
+    mobile: '-',
+    email: '-',
+    city: '-',
     dob: null,
-    age: '—',
-    gender: '—',
-    parentName: 'Narasimhan K.',
-    parentRelation: 'Father',
-    parentMobile: '98422 33190',
-    address: 'Not recorded',
-    qualification: 'UG · 12th / HSC',
-    resultMarks: 'Result Pending',
-    batch: '2026',
-    school: 'Kongu Vellalar Matric Hr. Sec. School',
-    board: 'Tamil Nadu State Board',
-    stream: 'Maths, Physics, Chemistry, Computer Science',
-    marks10th: '92%',
-    specialization: 'General / Not specified',
-    institution: 'KCE — Karpagam College of Engineering',
-    course: 'B.E. Computer Science & Engineering',
-    applicationNo: 'Not applied yet',
-    hostel: 'No',
-    transport: 'No',
-    scholarship: 'No',
-    admissionNotes: 'Interested in CSE; asked for scholarship slab & hostel brochure.',
-    referenceType: 'School',
-    referrerName: 'Kongu Vellalar Career Cell',
-    referrerContact: '0421-2345678',
-    referenceNotes: 'Referred during Dec 2025 school outreach camp.',
-    documents: [
-        {
-            id: '1',
-            type: '12th Marksheet',
-            fileName: 'Dummy.pdf',
-            size: '1018 KB',
-            uploadedAt: '2026-12-05 · 4:09 pm',
-            uploadedBy: 'Dr. Kavitha Rajan',
-        },
-        {
-            id: '2',
-            type: 'Aadhaar Card',
-            fileName: 'Aadhaar_Sabarish.pdf',
-            size: '420 KB',
-            uploadedAt: '2026-12-05 · 4:12 pm',
-            uploadedBy: 'Priya Nair',
-        },
-    ],
+    age: '-',
+    gender: '-',
+    parentName: '-',
+    parentRelation: '-',
+    parentMobile: '-',
+    address: '-',
+    qualification: '-',
+    resultMarks: '-',
+    batch: '-',
+    school: '-',
+    board: '-',
+    stream: '-',
+    marks10th: '-',
+    specialization: '-',
+    institution: '-',
+    course: '-',
+    applicationNo: '-',
+    hostel: '-',
+    transport: '-',
+    scholarship: '-',
+    admissionNotes: '-',
+    referenceType: '-',
+    referrerName: '-',
+    referrerContact: '-',
+    referenceNotes: '-',
+    documents: [],
 };
 
 const FieldView = ({ label, value, valueClassName = '' }: { label: string; value?: React.ReactNode; valueClassName?: string }) => (
@@ -398,20 +383,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     onClose,
     contact,
     initialTab = 'overview',
+    onEditContact,
     mode = 'admin',
 }) => {
     const isTelecaller = mode === 'telecaller';
-    // Merge so sample record fields always show when partial contact is passed
     const data: ContactDetailData = {
-        ...defaultContact,
-        ...(isTelecaller
-            ? {
-                  owner: 'Priya Nair',
-                  nextAction: 'Share KCE CSE scholarship slab & hostel brochure',
-              }
-            : {}),
+        ...emptyContact,
         ...(contact || {}),
     };
+    const beginEdit = onEditContact || (() => undefined);
     const visibleTabs = isTelecaller
         ? ([
               { id: 'overview', label: 'Overview' },
@@ -422,27 +402,20 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
               { id: 'emails', label: 'Emails', count: 0 },
           ] as const)
         : TABS;
-    const [currentStage, setCurrentStage] = useState<string>(
-        data.statusBadge || (isTelecaller ? 'Interested' : 'Counselling')
-    );
+    const [currentStage, setCurrentStage] = useState<string>(data.statusBadge || '-');
     const [stageHistory, setStageHistory] = useState<StageHistoryEntry[]>(() =>
         buildStageHistory(data.statusBadge, data.owner)
     );
-    const [timelineItems, setTimelineItems] = useState(SAMPLE_TIMELINE);
+    const [timelineItems, setTimelineItems] = useState<typeof SAMPLE_TIMELINE>([]);
 
     useEffect(() => {
-        const nextStage = data.statusBadge || (isTelecaller ? 'Interested' : 'Counselling');
+        const nextStage = data.statusBadge && data.statusBadge !== '-' ? data.statusBadge : '-';
         setCurrentStage(nextStage);
         setStageHistory(buildStageHistory(nextStage, data.owner));
-        setTimelineItems(SAMPLE_TIMELINE);
+        setTimelineItems([]);
         setDocuments(data.documents || []);
-        if (nextStage.toLowerCase() === 'admitted') {
-            const suffix = String(data.recordNumber || '9041').replace(/\D/g, '').slice(-4) || '9041';
-            setVerifyReceiptId(`KAHE-2026-${suffix}`);
-        } else {
-            setVerifyReceiptId('');
-        }
-    }, [contact?.id, contact?.recordNumber, data.statusBadge, data.owner, data.recordNumber, isTelecaller]);
+        setVerifyReceiptId('');
+    }, [contact?.id, contact?.recordNumber, data.statusBadge, data.owner, data.recordNumber]);
 
     const statusKey = String(currentStage || '').toLowerCase();
     const statusBadgeClass =
@@ -597,18 +570,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 )}
                             </div>
                             <p className="text-[12px] leading-relaxed text-gray-600 dark:text-gray-400">
-                                Record No. <span className="font-bold text-gray-900 dark:text-white">{data.recordNumber}</span>
+                                Record No. <span className="font-bold text-gray-900 dark:text-white">{data.recordNumber || '-'}</span>
                                 <span className="detail-meta-sep">·</span>
-                                {data.academicYear || 'AY 2026–27'}
+                                {data.academicYear || '-'}
                                 <span className="detail-meta-sep">·</span>
-                                Lead Source: <span className="font-bold text-gray-900 dark:text-white">{data.leadSource || '—'}</span>
+                                Lead Source: <span className="font-bold text-gray-900 dark:text-white">{data.leadSource || '-'}</span>
                                 <span className="detail-meta-sep">·</span>
-                                Owner: <span className="font-bold text-gray-900 dark:text-white">{data.owner || '—'}</span>
+                                Owner: <span className="font-bold text-gray-900 dark:text-white">{data.owner || '-'}</span>
                             </p>
                             <p className="text-[12px] font-medium leading-relaxed text-dgreen">
                                 Calls: {data.callsAttempted ?? 0} att / {data.callsConnected ?? 0} conn
                                 <span className="mx-1.5 text-dgreen/50">·</span>
-                                Last: {data.lastOutcome || 'Interested'}
+                                Last: {data.lastOutcome || '-'}
                             </p>
                         </div>
                         <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
@@ -619,7 +592,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                         <p className="text-[13px] leading-snug text-gray-700 dark:text-gray-300">
                             <span className="font-semibold text-gray-900 dark:text-white">Next Action:</span>{' '}
-                            {data.nextAction || 'New bulk import contact allocated to Regional Outreach Desk.'}
+                            {data.nextAction || '-'}
                         </p>
                     </div>
 
@@ -634,6 +607,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <LogIn className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
                                 Update Stage
                             </button>
+                            {onEditContact && (
+                                <button type="button" className="btn-soft-green" onClick={onEditContact}>
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    Edit Contact
+                                </button>
+                            )}
                             <button type="button" className="btn-soft-green" onClick={() => setActiveTab('whatsapp')}>
                                 <MessageCircle className="h-3.5 w-3.5" />
                                 WhatsApp Chat
@@ -1312,45 +1291,57 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </div>
                     ) : (
                         <div className="space-y-5">
-                            {/* Sample assignment record strip */}
+                            {/* Assignment record strip */}
                             <div className="detail-strip grid grid-cols-2 gap-4 rounded-md border border-gray-200 p-4 sm:grid-cols-4 dark:border-gray-700">
-                                <FieldView label="Assigned Owner" value={data.assignedOwner || 'Priya Nair'} />
-                                <FieldView label="Follow-up Owner" value={data.followUpOwner || 'Priya Nair'} />
-                                <FieldView label="Assigned Date" value={data.assignedDate || '2026-12-05'} />
+                                <FieldView label="Assigned Owner" value={data.assignedOwner || '-'} />
+                                <FieldView label="Follow-up Owner" value={data.followUpOwner || '-'} />
+                                <FieldView label="Assigned Date" value={data.assignedDate || '-'} />
                                 <FieldView
                                     label="Created / Source"
-                                    value={`${data.createdDate || '2026-12-05'} · ${data.leadSource || 'School Outreach'}`}
+                                    value={`${data.createdDate || '-'} · ${data.leadSource || '-'}`}
                                 />
                             </div>
 
                             {/* Personal & Parent */}
-                            <SectionCard title="Personal & Parent Information" editing={editPersonal} onEdit={() => setEditPersonal(true)}>
+                            <SectionCard
+                                title="Personal & Parent Information"
+                                editing={editPersonal}
+                                onEdit={onEditContact ? beginEdit : () => setEditPersonal(true)}
+                            >
                                 {!editPersonal ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
-                                                <FieldView label="Student Mobile" value={data.mobile || '94432  88519'} />
+                                                <FieldView label="Student Mobile" value={data.mobile || '-'} />
                                                 <FieldView
                                                     label="Date of Birth / Age"
-                                                    value={`${data.dob ? data.dob : '—'} · ${data.age || '—'}`}
+                                                    value={`${data.dob ? data.dob : '-'} · ${data.age || '-'}`}
                                                 />
                                             </div>
                                             <div className="space-y-5">
-                                                <FieldView label="Email" value={data.email || 'sabarish.n2026@gmail.com'} />
-                                                <FieldView label="Gender" value={data.gender || '—'} />
+                                                <FieldView label="Email" value={data.email || '-'} />
+                                                <FieldView label="Gender" value={data.gender || '-'} />
                                             </div>
                                             <div className="space-y-5">
-                                                <FieldView label="City / District" value={data.city || 'Tiruppur'} />
+                                                <FieldView label="City / District" value={data.city || '-'} />
                                                 <FieldView
                                                     label="Parent / Guardian"
-                                                    value={`${data.parentName || 'Narasimhan K.'} (${data.parentRelation || 'Father'})`}
+                                                    value={
+                                                        data.parentName && data.parentName !== '-'
+                                                            ? `${data.parentName}${
+                                                                  data.parentRelation && data.parentRelation !== '-'
+                                                                      ? ` (${data.parentRelation})`
+                                                                      : ''
+                                                              }`
+                                                            : '-'
+                                                    }
                                                 />
                                             </div>
                                         </div>
                                         <div className="detail-strip border-t border-gray-100 px-5 py-4 dark:border-gray-800">
                                             <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
-                                                <FieldView label="Parent Mobile" value={data.parentMobile || '98422  33190'} />
-                                                <FieldView label="Residential Address" value={data.address || 'Not recorded'} />
+                                                <FieldView label="Parent Mobile" value={data.parentMobile || '-'} />
+                                                <FieldView label="Residential Address" value={data.address || '-'} />
                                             </div>
                                         </div>
                                     </div>
@@ -1391,7 +1382,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             </SectionCard>
 
                             {/* Academic */}
-                            <SectionCard title="Academic Background (UG)" editing={editAcademic} onEdit={() => setEditAcademic(true)}>
+                            <SectionCard
+                                title="Academic Background (UG)"
+                                editing={editAcademic}
+                                onEdit={onEditContact ? beginEdit : () => setEditAcademic(true)}
+                            >
                                 {!editAcademic ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
@@ -1507,7 +1502,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             </SectionCard>
 
                             {/* Admission Interest */}
-                            <SectionCard title="Admission Interest & Application Details" editing={editAdmission} onEdit={() => setEditAdmission(true)}>
+                            <SectionCard
+                                title="Admission Interest & Application Details"
+                                editing={editAdmission}
+                                onEdit={onEditContact ? beginEdit : () => setEditAdmission(true)}
+                            >
                                 {!editAdmission ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
@@ -1564,7 +1563,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             </SectionCard>
 
                             {/* Reference */}
-                            <SectionCard title="Reference Source" editing={editReference} onEdit={() => setEditReference(true)}>
+                            <SectionCard
+                                title="Reference Source"
+                                editing={editReference}
+                                onEdit={onEditContact ? beginEdit : () => setEditReference(true)}
+                            >
                                 {!editReference ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
