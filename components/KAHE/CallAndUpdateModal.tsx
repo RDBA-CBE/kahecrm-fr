@@ -22,9 +22,8 @@ type Option = { value: string | number; label: string };
 const OUTCOMES = [
     { id: 'interested', label: 'Interested', hint: 'Counts as Attempt + Successful Contact' },
     { id: 'callback', label: 'Callback', hint: 'Counts as Call Attempt only' },
-    { id: 'counselling', label: 'Counselling Needed', hint: 'Counts as Attempt + Successful Contact' },
-    { id: 'no_answer', label: 'No Answer', hint: 'Counts as Call Attempt only' },
     { id: 'busy', label: 'Busy', hint: 'Counts as Call Attempt only' },
+    { id: 'no_answer', label: 'No Answer', hint: 'Counts as Call Attempt only' },
     { id: 'not_interested', label: 'Not Interested', hint: 'Counts as Attempt + Successful Contact' },
     { id: 'wrong', label: 'Wrong Number', hint: 'Counts as Call Attempt only' },
 ] as const;
@@ -36,7 +35,6 @@ const NEXT_ACTIONS = [
 ] as const;
 
 const nextActionForOutcome = (outcomeId: (typeof OUTCOMES)[number]['id']): (typeof NEXT_ACTIONS)[number]['id'] => {
-    if (outcomeId === 'counselling') return 'refer';
     if (outcomeId === 'interested' || outcomeId === 'callback') return 'schedule';
     return 'complete';
 };
@@ -417,11 +415,11 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         )}
                     </div>
 
-                    {/* Call Outcome */}
+                    {/* Call Result */}
                     <div>
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <label className="field-label !mb-0">
-                                Call Outcome <span className="text-red-500">*</span>
+                                Call Result <span className="text-red-500">*</span>
                             </label>
                             <span className="detail-field-label">{selectedOutcome?.hint}</span>
                         </div>

@@ -20,11 +20,10 @@ const BASE_STAGE_OPTIONS: Option[] = CONTACT_FORM_STAGE_OPTIONS;
 const CALL_OUTCOME_OPTIONS: Option[] = [
     { value: 'Interested', label: 'Interested' },
     { value: 'Callback', label: 'Callback' },
-    { value: 'No Answer', label: 'No Answer' },
     { value: 'Busy', label: 'Busy' },
+    { value: 'No Answer', label: 'No Answer' },
     { value: 'Not Interested', label: 'Not Interested' },
     { value: 'Wrong Number', label: 'Wrong Number' },
-    { value: 'Counselling Needed', label: 'Counselling Needed' },
 ];
 
 const COURSE_OPTIONS: Option[] = CONTACT_COURSE_OPTIONS;
@@ -154,7 +153,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
 
     const handleConfirm = () => {
         if (stageKey === 'contacted' && !callOutcome) {
-            setError('Call outcome is required');
+            setError('Call result is required');
             return;
         }
         if (stageKey === 'counselling') {
@@ -279,7 +278,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     {stageKey === 'contacted' && (
                         <>
                             <CustomSelect
-                                title="Call Outcome"
+                                title="Call Result"
                                 required
                                 options={CALL_OUTCOME_OPTIONS}
                                 value={callOutcome}

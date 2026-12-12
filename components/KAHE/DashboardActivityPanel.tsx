@@ -37,6 +37,12 @@ export interface DashboardActivityPanelProps {
     callLogs?: CallLogRow[];
     teamUpdates?: TeamUpdateItem[];
     counsellorOptions?: string[];
+    /** When set, filter call log by counsellor and team updates by staff name. */
+    staffNameFilter?: string | null;
+    /** When set (and no single staffNameFilter), keep rows matching any of these names. */
+    staffNamesFilter?: string[] | null;
+    /** Hide Counsellor Call Log tab (e.g. telecaller context). */
+    hideCallLog?: boolean;
     className?: string;
     defaultTab?: ActivityPanelTab;
     pageSize?: number;
@@ -232,12 +238,16 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
     callLogs,
     teamUpdates,
     counsellorOptions,
+    staffNameFilter = null,
+    staffNamesFilter = null,
+    hideCallLog = false,
     className = '',
     defaultTab = 'call_log',
     pageSize = 5,
 }) => {
     const router = useRouter();
-    const [activeTab, setActiveTab] = useState<ActivityPanelTab>(defaultTab);
+    const resolvedDefaultTab: ActivityPanelTab = hideCallLog ? 'team_updates' : defaultTab;
+    const [activeTab, setActiveTab] = useState<ActivityPanelTab>(resolvedDefaultTab);
     const [counsellorFilter, setCounsellorFilter] = useState<{ value: string; label: string }>({
         value: 'all',
         label: 'All Counsellors',
@@ -262,8 +272,35 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
         setSidebarOpen(true);
     };
 
-    const logs = callLogs && callLogs.length > 0 ? callLogs : defaultCallLogs;
-    const updates = teamUpdates && teamUpdates.length > 0 ? teamUpdates : defaultTeamUpdates;
+    const allowedStaffNames = useMemo(() => {
+        if (staffNameFilter) return [staffNameFilter];
+        if (staffNamesFilter && staffNamesFilter.length > 0) return staffNamesFilter;
+        return null;
+    }, [staffNameFilter, staffNamesFilter]);
+
+    const logs = useMemo(() => {
+        const base = callLogs && callLogs.length > 0 ? callLogs : defaultCallLogs;
+        if (!allowedStaffNames) return base;
+        return base.filter((r) => allowedStaffNames.includes(r.counsellor));
+    }, [callLogs, allowedStaffNames]);
+
+    const updates = useMemo(() => {
+        const base = teamUpdates && teamUpdates.length > 0 ? teamUpdates : defaultTeamUpdates;
+        if (!allowedStaffNames) return base;
+        return base.filter((r) => allowedStaffNames.includes(r.staffName));
+    }, [teamUpdates, allowedStaffNames]);
+
+    React.useEffect(() => {
+        setCallPage(1);
+        setUpdatesPage(1);
+        setCounsellorFilter({ value: 'all', label: 'All Counsellors' });
+    }, [staffNameFilter, staffNamesFilter]);
+
+    React.useEffect(() => {
+        if (hideCallLog && activeTab === 'call_log') {
+            setActiveTab('team_updates');
+        }
+    }, [hideCallLog, activeTab]);
 
     const counsellorSelectOptions = useMemo(() => {
         const names =
@@ -287,12 +324,16 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
     const pagedUpdates = updates.slice(updatesStart, updatesStart + pageSize);
 
     const tabs: { id: ActivityPanelTab; label: string; count: number; icon: React.ReactNode }[] = [
-        {
-            id: 'call_log',
-            label: 'Counsellor Call Log',
-            count: logs.length,
-            icon: <Headset className="h-3.5 w-3.5" />,
-        },
+        ...(!hideCallLog
+            ? [
+                  {
+                      id: 'call_log' as ActivityPanelTab,
+                      label: 'Counsellor Call Log',
+                      count: filteredLogs.length,
+                      icon: <Headset className="h-3.5 w-3.5" />,
+                  },
+              ]
+            : []),
         {
             id: 'team_updates',
             label: 'Recent Team Updates',
@@ -352,20 +393,20 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                     </div>
                 ) : (
                     <div className="flex flex-wrap items-center gap-4 self-end sm:ml-auto">
-                        <button
+                        {/* <button
                             type="button"
                             onClick={() => router.push('/notifications')}
                             className="text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
                         >
                             Full Audit Log
-                        </button>
-                        <button
+                        </button> */}
+                        {/* <button
                             type="button"
                             onClick={() => router.push('/contacts/all_contacts')}
                             className="text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
                         >
                             All Contacts
-                        </button>
+                        </button> */}
                     </div>
                 )}
             </div>
@@ -373,29 +414,29 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
             {/* Tab content */}
             {activeTab === 'call_log' ? (
                 <>
-                    <div className="overflow-x-auto">
+                    <div className="contacts-data-table no-rounded table-responsive overflow-x-auto">
                         <table className="w-full min-w-[900px] text-left">
                             <thead>
-                                <tr className="border-b border-gray-100 text-[12px] font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                                <tr>
                                     <th className="px-4 py-3 sm:px-5">Record Number</th>
                                     <th className="px-3 py-3">Student</th>
                                     <th className="px-3 py-3">Counsellor</th>
                                     <th className="px-3 py-3">Date &amp; Time</th>
-                                    <th className="px-3 py-3">Call Outcome</th>
+                                    <th className="px-3 py-3">Call Result</th>
                                     <th className="px-3 py-3">Counselling Status</th>
                                     <th className="px-4 py-3 sm:px-5">Remarks</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                            <tbody>
                                 {pagedLogs.map((row, index) => (
-                                    <tr key={row.id || index} className="hover:bg-gray-50/60 dark:hover:bg-gray-800/30">
-                                        <td className="px-4 py-3.5 text-[13px] font-semibold text-dgreen sm:px-5">{row.recordNumber}</td>
-                                        <td className="px-3 py-3.5 text-[13px] font-medium text-gray-900 dark:text-white">{row.student}</td>
-                                        <td className="px-3 py-3.5 text-[13px] font-medium text-gray-800 dark:text-gray-200">{row.counsellor}</td>
-                                        <td className="px-3 py-3.5 text-[13px] font-normal text-gray-500">
+                                    <tr key={row.id || index}>
+                                        <td className="px-4 py-3.5 font-semibold text-dgreen sm:px-5">{row.recordNumber}</td>
+                                        <td className="px-3 py-3.5 font-medium">{row.student}</td>
+                                        <td className="px-3 py-3.5 font-medium">{row.counsellor}</td>
+                                        <td className="px-3 py-3.5 text-secondary">
                                             {row.dateLabel} · {row.timeLabel}
                                         </td>
-                                        <td className={`px-3 py-3.5 text-[13px] font-medium ${row.callOutcomeClassName || 'text-gray-700'}`}>
+                                        <td className={`px-3 py-3.5 font-medium ${row.callOutcomeClassName || ''}`}>
                                             {row.callOutcome}
                                         </td>
                                         <td className="px-3 py-3.5">
@@ -407,14 +448,14 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                                                 {row.counsellingStatus}
                                             </span>
                                         </td>
-                                        <td className="max-w-[220px] truncate px-4 py-3.5 text-[13px] font-normal text-gray-500 sm:px-5">
+                                        <td className="max-w-[220px] truncate px-4 py-3.5 text-secondary sm:px-5">
                                             {row.remarks}
                                         </td>
                                     </tr>
                                 ))}
                                 {pagedLogs.length === 0 && (
                                     <tr>
-                                        <td colSpan={7} className="px-5 py-10 text-center text-[13px] text-gray-400">
+                                        <td colSpan={7} className="px-5 py-10 text-center text-secondary">
                                             No call logs found
                                         </td>
                                     </tr>
@@ -424,7 +465,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                     </div>
 
                     {callTotal > pageSize && (
-                        <div className="border-t border-gray-100 px-4 py-3 sm:px-5 dark:border-gray-800">
+                        <div className="contacts-data-table-footer">
                             <Pagination
                                 totalPage={callTotal}
                                 pageSize={pageSize}
@@ -451,7 +492,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                                     <span className="text-[14px] font-semibold text-gray-900 dark:text-white">{item.studentName}</span>
-                                    <span className="text-[12px] font-normal text-gray-400">Record No. {item.recordNumber}</span>
+                                    <span className="text-[12px] font-normal text-secondary">Record No. {item.recordNumber}</span>
                                     <span className="text-[13px] font-semibold text-dgreen">{item.actionLabel}</span>
                                 </div>
                                 <p className="mt-1 text-[13px] font-normal leading-snug text-gray-500 dark:text-gray-400">{item.description}</p>

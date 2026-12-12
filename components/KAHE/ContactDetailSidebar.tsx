@@ -29,6 +29,7 @@ import {
     CONTACT_COUNSELLOR_OPTIONS,
     CONTACT_COURSE_OPTIONS,
     CONTACT_DOCUMENT_OPTIONS,
+    CONTACT_FORM_COUNSELLING_STATUS_OPTIONS,
     CONTACT_FORM_INSTITUTION_OPTIONS,
     CONTACT_FORM_LEAD_SOURCE_OPTIONS,
     CONTACT_FORM_SPECIALIZATION_OPTIONS,
@@ -117,12 +118,7 @@ const SPECIALIZATION_OPTIONS: Option[] = CONTACT_FORM_SPECIALIZATION_OPTIONS;
 const LEAD_SOURCE_OPTIONS: Option[] = CONTACT_FORM_LEAD_SOURCE_OPTIONS;
 const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
 
-const COUNSELLING_STATUS_OPTIONS: Option[] = [
-    { value: 'Pending', label: 'Pending' },
-    { value: 'In Progress', label: 'In Progress' },
-    { value: 'Completed', label: 'Completed' },
-    { value: 'No Show', label: 'No Show' },
-];
+const COUNSELLING_STATUS_OPTIONS: Option[] = CONTACT_FORM_COUNSELLING_STATUS_OPTIONS;
 
 const ADMISSION_STAGE_OPTIONS: Option[] = CONTACT_FORM_STAGE_OPTIONS;
 const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
@@ -773,7 +769,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <div className="mt-1 text-[20px] font-bold leading-tight text-dgreen">{data.callsConnected ?? 1}</div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
-                                    <div className="detail-field-label">Last Call Outcome</div>
+                                    <div className="detail-field-label">Last Call Result</div>
                                     <div className="mt-1.5 text-[15px] font-bold leading-tight text-dgreen">
                                         {data.lastOutcome || 'Interested'}
                                     </div>

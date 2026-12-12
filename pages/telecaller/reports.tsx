@@ -40,11 +40,12 @@ const MY_CALL_GROUPS = [
 ];
 
 const MY_CALL_OUTCOMES = [
-    { id: 'interested', label: 'Interested', value: 5, pct: 38, color: '#246b45' },
-    { id: 'counselling', label: 'Counselling Needed', value: 5, pct: 38, color: '#408f65' },
-    { id: 'busy', label: 'Busy', value: 1, pct: 8, color: '#1e3a5f' },
-    { id: 'callback', label: 'Callback', value: 1, pct: 8, color: '#b45309' },
-    { id: 'no-answer', label: 'No Answer', value: 1, pct: 8, color: '#0f766e' },
+    { id: 'interested', label: 'Interested', value: 5, pct: 28, color: '#246b45' },
+    { id: 'callback', label: 'Callback', value: 3, pct: 17, color: '#b45309' },
+    { id: 'busy', label: 'Busy', value: 2, pct: 11, color: '#1e3a5f' },
+    { id: 'no-answer', label: 'No Answer', value: 3, pct: 17, color: '#0f766e' },
+    { id: 'not-interested', label: 'Not Interested', value: 2, pct: 11, color: '#b91c1c' },
+    { id: 'wrong', label: 'Wrong Number', value: 3, pct: 16, color: '#64748b' },
 ];
 
 const MY_CALL_LOG_ROWS = [
@@ -59,7 +60,7 @@ const MY_CALL_LOG_ROWS = [
         id: 'cl-2',
         student: 'Harishankar Balasubramanian',
         date: '2026-12-07',
-        outcome: 'Counselling Needed',
+        outcome: 'Callback',
         remarks: 'Scheduled On-Campus appointment with Prof. Rajesh Kumar.',
     },
     {
@@ -87,7 +88,7 @@ const MY_CALL_LOG_ROWS = [
         id: 'cl-6',
         student: 'Divya Lakshmi',
         date: '2026-12-05',
-        outcome: 'Counselling Needed',
+        outcome: 'Interested',
         remarks: 'Referred for PG counselling after result clarification.',
     },
     {
@@ -115,14 +116,14 @@ const MY_CALL_LOG_ROWS = [
         id: 'cl-10',
         student: 'Karthik Subramanian',
         date: '2026-12-03',
-        outcome: 'Counselling Needed',
+        outcome: 'Not Interested',
         remarks: 'Needs counsellor for lateral entry credit mapping.',
     },
     {
         id: 'cl-11',
         student: 'Sneha Parameswaran',
         date: '2026-12-03',
-        outcome: 'Counselling Needed',
+        outcome: 'Wrong Number',
         remarks: 'Campus visit scheduled; documents checklist shared.',
     },
     {
@@ -484,7 +485,7 @@ const ReportsPage = () => {
                             ]}
                         />
                         <ReportHorizontalBars
-                            title="My Call Outcome Breakdown"
+                            title="My Call Result Breakdown"
                             subtitle="Share of logged outcomes in selected period"
                             items={MY_CALL_OUTCOMES.map((item) => ({
                                 ...item,

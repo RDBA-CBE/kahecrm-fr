@@ -24,6 +24,10 @@ interface SelectProps {
     loading?: boolean;
     bgColor?: string;
     compact?: boolean;
+    /** Larger control height/padding (e.g. dashboard filters). */
+    size?: 'default' | 'lg';
+    /** Control + menu corner radius. */
+    rounded?: 'md' | '2xl';
     menuPlacement?: 'auto' | 'bottom' | 'top';
 }
 
@@ -57,26 +61,32 @@ const CustomSelect = (props: SelectProps) => {
         loading,
         bgColor = '#ffffff',
         compact = false,
+        size = 'default',
+        rounded = 'md',
         menuPlacement = 'auto',
     } = props;
+
+    const isLg = size === 'lg';
+    const radius = rounded === '2xl' ? '1rem' : '0.375rem';
+    const fontSize = compact ? '0.75rem' : isLg ? '0.875rem' : '0.8125rem';
 
     const customStyles = {
         control: (provided: any, state: any) => ({
             ...provided,
-            borderRadius: '0.375rem', // rounded-md
+            borderRadius: radius,
             borderWidth: '1px',
             borderColor: error ? '#ef4444' : state.isFocused ? '#246B45' : '#e5e7eb',
             backgroundColor: bgColor,
             boxShadow: 'none',
-            fontSize: compact ? '0.75rem' : '0.8125rem', // 12px / 13px
-            fontWeight: 500,
+            fontSize,
+            fontWeight: isLg ? 600 : 500,
             color: '#26332c',
-            minHeight: compact ? '30px' : 'unset',
-            height: compact ? '30px' : 'auto',
-            paddingTop: compact ? '0.2rem' : '0.55rem',
-            paddingBottom: compact ? '0.2rem' : '0.55rem',
-            paddingLeft: '0.5rem',
-            paddingRight: '0.25rem',
+            minHeight: compact ? '30px' : isLg ? '44px' : 'unset',
+            height: compact ? '30px' : isLg ? '44px' : 'auto',
+            paddingTop: compact ? '0.2rem' : isLg ? '0.65rem' : '0.55rem',
+            paddingBottom: compact ? '0.2rem' : isLg ? '0.65rem' : '0.55rem',
+            paddingLeft: isLg ? '0.85rem' : '0.5rem',
+            paddingRight: isLg ? '0.5rem' : '0.25rem',
             '&:hover': {
                 borderColor: error ? '#ef4444' : '#246B45',
             },
@@ -89,40 +99,40 @@ const CustomSelect = (props: SelectProps) => {
             ...provided,
             margin: '0',
             padding: '0',
-            fontSize: '0.8125rem',
-            fontWeight: 500,
+            fontSize,
+            fontWeight: isLg ? 600 : 500,
         }),
         singleValue: (provided: any) => ({
             ...provided,
-            fontSize: '0.8125rem',
-            fontWeight: 500,
+            fontSize,
+            fontWeight: isLg ? 600 : 500,
             color: '#26332c',
         }),
         placeholder: (provided: any) => ({
             ...provided,
-            fontSize: '0.8125rem',
+            fontSize,
             fontWeight: 400,
             color: '#9ca3af',
         }),
         indicatorSeparator: () => ({ display: 'none' }),
         dropdownIndicator: (provided: any, state: any) => ({
             ...provided,
-            padding: '0 4px',
+            padding: isLg ? '0 8px' : '0 4px',
             color: '#9ca3af',
             // When clearable + has value, show X instead of arrow; otherwise keep chevron
             display: (isClearable ?? true) && state.hasValue ? 'none' : 'flex',
         }),
         clearIndicator: (provided: any) => ({
             ...provided,
-            padding: '0 4px',
+            padding: isLg ? '0 8px' : '0 4px',
             color: '#9ca3af',
             cursor: 'pointer',
             '&:hover': { color: '#ef4444' },
         }),
         menu: (provided: any) => ({
             ...provided,
-            borderRadius: '0.375rem',
-            fontSize: '0.8125rem',
+            borderRadius: radius,
+            fontSize,
             fontWeight: 400,
             zIndex: 9999,
             overflow: 'hidden',
@@ -130,8 +140,9 @@ const CustomSelect = (props: SelectProps) => {
         menuPortal: (base: any) => ({ ...base, zIndex: 9999 }),
         option: (provided: any, state: any) => ({
             ...provided,
-            fontSize: '0.8125rem',
+            fontSize,
             fontWeight: 400,
+            padding: isLg ? '10px 14px' : provided.padding,
             backgroundColor: state.isSelected
                 ? '#39854a'
                 : state.isFocused

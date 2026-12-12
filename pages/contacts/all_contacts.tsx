@@ -192,22 +192,20 @@ const statusBadgeClasses: Record<string, string> = {
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
-    'Call Later': 'Schedule callback at student requested time',
-    'No Answer': 'Retry call in afternoon slot',
+    Callback: 'Schedule callback at student requested time',
     Busy: 'Schedule callback in evening slot',
+    'No Answer': 'Retry call in afternoon slot',
     'Not Interested': 'Archive enquiry & update pipeline',
     'Wrong Number': 'Flag number for verification with master lead list',
-    'Counselling Needed': 'Escalate to Senior Academic Counsellor',
 };
 
 const CALL_OUTCOMES = [
     'Interested',
-    'Call Later',
-    'No Answer',
+    'Callback',
     'Busy',
+    'No Answer',
     'Not Interested',
     'Wrong Number',
-    'Counselling Needed',
 ];
 
 const DEFAULT_ADD_FORM = {
@@ -243,7 +241,7 @@ const AllContactsPage = () => {
         to_date: null as Date | null,
         sortBy: toOpt('Newest Enquiry'),
         leadSourceFilter: 'All Lead Sources',
-        outreachFilter: 'All Outreach Statuses',
+        outreachFilter: 'All Call Result Statuses',
         selectedIds: [] as string[],
         targetStageForModal: undefined as string | undefined,
 
@@ -720,7 +718,7 @@ const AllContactsPage = () => {
             });
         }
 
-        if (state.outreachFilter && state.outreachFilter !== 'All Outreach Statuses') {
+        if (state.outreachFilter && state.outreachFilter !== 'All Call Result Statuses') {
             const oFilter = state.outreachFilter.toLowerCase();
             result = result.filter((item: any) => {
                 const o = String(item?.outreach_status || item?.status?.status || item?.status || '').toLowerCase();
@@ -826,7 +824,7 @@ const AllContactsPage = () => {
                 state.telecallerFilter !== 'All Telecallers' ||
                 state.stageFilter !== 'All Stages' ||
                 state.leadSourceFilter !== 'All Lead Sources' ||
-                state.outreachFilter !== 'All Outreach Statuses' ||
+                state.outreachFilter !== 'All Call Result Statuses' ||
                 state.datePeriod !== 'All'
             )
                 ? data.length
@@ -839,7 +837,7 @@ const AllContactsPage = () => {
                 state.telecallerFilter !== 'All Telecallers' ||
                 state.stageFilter !== 'All Stages' ||
                 state.leadSourceFilter !== 'All Lead Sources' ||
-                state.outreachFilter !== 'All Outreach Statuses' ||
+                state.outreachFilter !== 'All Call Result Statuses' ||
                 state.datePeriod !== 'All'
             )
                 ? data.length
@@ -1031,7 +1029,7 @@ const AllContactsPage = () => {
             telecallerFilter: 'All Telecallers',
             stageFilter: 'All Stages',
             leadSourceFilter: 'All Lead Sources',
-            outreachFilter: 'All Outreach Statuses',
+            outreachFilter: 'All Call Result Statuses',
             datePeriod: 'All',
             from_date: null,
             to_date: null,
@@ -1141,7 +1139,7 @@ const AllContactsPage = () => {
         state.telecallerFilter !== 'All Telecallers' ||
         state.stageFilter !== 'All Stages' ||
         state.leadSourceFilter !== 'All Lead Sources' ||
-        state.outreachFilter !== 'All Outreach Statuses' ||
+        state.outreachFilter !== 'All Call Result Statuses' ||
         state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
@@ -1192,7 +1190,7 @@ const AllContactsPage = () => {
                 const today = moment().format('YYYY-MM-DD');
                 if (parsedFollow === today) followupBadge = 'Due Today';
                 else if (moment(parsedFollow).isBefore(today, 'day')) followupBadge = 'Overdue';
-                else followupBadge = 'Scheduled';
+                else followupBadge = 'Upcoming';
             }
             const stage = normalizePipelineStage(row.status);
             const callsCount = Number(
@@ -1482,7 +1480,7 @@ const AllContactsPage = () => {
                     ? 'Overdue'
                     : follow.isSame(today, 'day')
                       ? 'Due Today'
-                      : 'Scheduled';
+                      : 'Upcoming';
                 const badgeCls =
                     label === 'Overdue'
                         ? 'badge-soft-danger body-sub-text w-fit font-semibold'
@@ -1875,13 +1873,13 @@ const AllContactsPage = () => {
                             value={
                                 OUTREACH_OPTIONS.find((o) => o.value === state.outreachFilter) ?? OUTREACH_OPTIONS[0]
                             }
-                            placeholder="All Outreach Statuses"
+                            placeholder="All Call Result Statuses"
                             isClearable={false}
                             isSearchable={false}
                             bgColor="#f7f9f7"
                             onChange={(opt) =>
                                 setState({
-                                    outreachFilter: opt ? String(opt.value) : 'All Outreach Statuses',
+                                    outreachFilter: opt ? String(opt.value) : 'All Call Result Statuses',
                                     currentPage: 1,
                                 })
                             }
@@ -2044,12 +2042,12 @@ const AllContactsPage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.outreachFilter !== 'All Outreach Statuses' && (
+                        {state.outreachFilter !== 'All Call Result Statuses' && (
                             <span className="filter-chip">
-                                Outreach: {state.outreachFilter}
+                                Call Result: {state.outreachFilter}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ outreachFilter: 'All Outreach Statuses', currentPage: 1 })}
+                                    onClick={() => setState({ outreachFilter: 'All Call Result Statuses', currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
@@ -2626,10 +2624,10 @@ const renderLogCallModal = ({
 
                 {/* Body */}
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Outcome */}
+                    {/* Call Result */}
                     <div>
                         <label className="body-sub-text mb-2 block font-bold text-primary">
-                            Call Outcome <span className="text-red-500">*</span>
+                            Call Result <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {CALL_OUTCOMES.map((item) => {

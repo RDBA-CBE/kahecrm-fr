@@ -866,10 +866,13 @@ export default function CounsellorDashboard() {
             <div className="space-y-3">
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                     <div className="shrink-0">
+                    <div className="flex items-center gap-2">
+                    <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
                         <h1 className="page-title whitespace-nowrap">Dashboard</h1>
                         <p className="page-subtitle !mt-1">
                             {state.counsellorName} · AY 2026–27
                         </p>
+                    </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
