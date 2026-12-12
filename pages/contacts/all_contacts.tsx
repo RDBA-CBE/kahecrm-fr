@@ -60,31 +60,8 @@ import {
     CONTACT_STAGE_OPTIONS,
     CONTACT_INSTITUTION_OPTIONS,
     CONTACT_STAFF_OPTIONS,
-    CONTACTS_SAMPLE_LIST,
 } from '@/components/KAHE/ContactsFilterData';
 import DatePicker from 'react-datepicker';
-
-// =============================================================================
-// TYPES & DATA INTERFACES
-// =============================================================================
-export interface AdmissionContact {
-    id: string;
-    student_name: string;
-    badge?: string;
-    enquiry_id: string;
-    qualification: string;
-    phone_number: string;
-    parent_phone: string;
-    city: string;
-    area: string;
-    target_course: string;
-    institution: string;
-    assigned_to: string;
-    assigned_role?: string;
-    status: string;
-    categories?: string[];
-    [key: string]: any;
-}
 
 type StudentDetailsTab = 'personal' | 'academic' | 'preferences' | 'assessment';
 
@@ -230,9 +207,6 @@ const AllContactsPage = () => {
 
     // ── Unified State ────────────────────────────────────────────────────────
     const [state, setState] = useSetState({
-        // Contact View Toggle: 'created' vs 'assigned' (kept for API body)
-        contactType: 'assigned' as 'created' | 'assigned',
-
         // UI: Table / Kanban, filters visibility, WhatsApp menu, category tab
         viewMode: 'table' as 'table' | 'kanban',
         showFilters: true,
@@ -248,7 +222,7 @@ const AllContactsPage = () => {
         targetStageForModal: undefined as string | undefined,
 
         // Contacts Table Data & API Loading
-        contactList: [] as AdmissionContact[],
+        contactList: [] as any[],
         allData: null as any,
         isLoading: false,
         totalRecords: 0,
@@ -301,19 +275,19 @@ const AllContactsPage = () => {
         importLoading: false,
 
         // Row action modals / menu
-        actionContact: null as AdmissionContact | null,
+        actionContact: null as any | null,
         isOpenCallUpdate: false,
         isOpenViewDetails: false,
         isOpenUpdateStage: false,
         openRowMenuId: null as string | null,
 
         // Student Details Modal State (legacy keep for now)
-        viewingContact: null as AdmissionContact | null,
+        viewingContact: null as any | null,
         loadingDetails: false,
         detailsActiveTab: 'personal' as StudentDetailsTab,
 
         // Log Call Modal State
-        callingContact: null as AdmissionContact | null,
+        callingContact: null as any | null,
         callOutcome: 'Interested',
         callNotes: 'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
         callScheduleFollowUp: true,
@@ -352,7 +326,7 @@ const AllContactsPage = () => {
     const deps = useMemo(
         () => ({
             search: debouncedSearch,
-            contactType: state.contactType,
+            academicYear: state.academicYear?.value,
             activeCategory: state.activeCategory,
             cityFilter: state.cityFilter,
             institutionFilter: state.institutionFilter,
@@ -369,7 +343,7 @@ const AllContactsPage = () => {
         }),
         [
             debouncedSearch,
-            state.contactType,
+            state.academicYear,
             state.activeCategory,
             state.cityFilter,
             state.institutionFilter,
@@ -402,11 +376,13 @@ const AllContactsPage = () => {
 
     // ── Mount: Load Master Dropdowns ─────────────────────────────────────────
     useEffect(() => {
+        
         loadCityList();
         loadInstitutionList();
         loadQualificationList();
         loadTelecallerList();
         loadStageList();
+        
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -428,9 +404,11 @@ const AllContactsPage = () => {
     const loadCityList = async () => {
         try {
             setState({ cityLoading: true });
-            const res: any = await Models.contact.dropdowns('city');
-            const opts = [toOpt('All Cities'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ cityOptions: opts, cityPage: 1, cityHasNext: !!res?.next, cityLoading: false });
+            const res: any = await Models.masters.city_list(1);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = [toOpt('All Cities'), ...Dropdown(list, 'name')];
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
             console.error('loadCityList error:', error);
@@ -440,12 +418,15 @@ const AllContactsPage = () => {
     const loadMoreCityList = async () => {
         try {
             setState({ cityLoading: true });
-            const res: any = await Models.contact.dropdowns('city');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
             setState({
                 cityOptions: [...state.cityOptions, ...opts],
-                cityPage: state.cityPage + 1,
-                cityHasNext: !!res?.next,
+                cityPage: nextPage,
+                cityHasNext: hasNext,
                 cityLoading: false,
             });
         } catch (error) {
@@ -458,9 +439,11 @@ const AllContactsPage = () => {
     const loadInstitutionList = async () => {
         try {
             setState({ institutionLoading: true });
-            const res: any = await Models.contact.dropdowns('institution');
-            const opts = [toOpt('All Institutions'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: !!res?.next, institutionLoading: false });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = [toOpt('All Institutions'), ...Dropdown(list, 'name')];
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: hasNext, institutionLoading: false });
         } catch (error) {
             setState({ institutionLoading: false });
             console.error('loadInstitutionList error:', error);
@@ -470,12 +453,15 @@ const AllContactsPage = () => {
     const loadMoreInstitutionList = async () => {
         try {
             setState({ institutionLoading: true });
-            const res: any = await Models.contact.dropdowns('institution');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
             setState({
                 institutionOptions: [...state.institutionOptions, ...opts],
-                institutionPage: state.institutionPage + 1,
-                institutionHasNext: !!res?.next,
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
                 institutionLoading: false,
             });
         } catch (error) {
@@ -488,9 +474,11 @@ const AllContactsPage = () => {
     const loadQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
-            const res: any = await Models.contact.dropdowns('qualification');
-            const opts = [toOpt('All Qualifications'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ qualificationOptions: opts, qualificationPage: 1, qualificationHasNext: !!res?.next, qualificationLoading: false });
+            const res: any = await Models.masters.qualification_list(1);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = [toOpt('All Qualifications'), ...Dropdown(list, 'name')];
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            setState({ qualificationOptions: opts, qualificationPage: 1, qualificationHasNext: hasNext, qualificationLoading: false });
         } catch (error) {
             setState({ qualificationLoading: false });
             console.error('loadQualificationList error:', error);
@@ -500,12 +488,15 @@ const AllContactsPage = () => {
     const loadMoreQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
-            const res: any = await Models.contact.dropdowns('qualification');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const nextPage = (state.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
             setState({
                 qualificationOptions: [...state.qualificationOptions, ...opts],
-                qualificationPage: state.qualificationPage + 1,
-                qualificationHasNext: !!res?.next,
+                qualificationPage: nextPage,
+                qualificationHasNext: hasNext,
                 qualificationLoading: false,
             });
         } catch (error) {
@@ -519,8 +510,10 @@ const AllContactsPage = () => {
         try {
             setState({ telecallerLoading: true });
             const res: any = await Models.contact.dropdowns('telecaller');
-            const opts = [toOpt('All Telecallers'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: !!res?.next, telecallerLoading: false });
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = [toOpt('All Telecallers'), ...Dropdown(list, 'name')];
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
+            setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: hasNext, telecallerLoading: false });
         } catch (error) {
             setState({ telecallerLoading: false });
             console.error('loadTelecallerList error:', error);
@@ -531,11 +524,13 @@ const AllContactsPage = () => {
         try {
             setState({ telecallerLoading: true });
             const res: any = await Models.contact.dropdowns('telecaller');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta ? res.meta.page < res.meta.totalPages : !!res?.next;
             setState({
                 telecallerOptions: [...state.telecallerOptions, ...opts],
                 telecallerPage: state.telecallerPage + 1,
-                telecallerHasNext: !!res?.next,
+                telecallerHasNext: hasNext,
                 telecallerLoading: false,
             });
         } catch (error) {
@@ -547,10 +542,11 @@ const AllContactsPage = () => {
     // ── 5. Admission Stage Dropdown API Function ─────────────────────────────
     const loadStageList = async () => {
         try {
-            const res: any = await Models.contact.status();
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
             const opts = [
                 toOpt('All Stages'),
-                ...(res ?? []).map((item: any) => ({
+                ...list.map((item: any) => ({
                     value: item?.name ?? item?.id,
                     label: capitalizeFLetter(item?.name ?? item?.label ?? ''),
                 })),
@@ -562,327 +558,197 @@ const AllContactsPage = () => {
     };
 
 
-    // ── 6. Filter Body Builder (Same pattern as /leads bodyData) ────────────
+    // ── 6. Filter Body Builder ───────────────────────────────────────────────
     const bodyData = () => {
-        const body: any = {};
+        const body: any = {
+            page_size: state.recordsPerPage || 10,
+            pagination: true,
+        };
 
-        // Toggle Filter: Created Contacts vs Assigned Contacts
-        body.contact_type = state.contactType;
-        body.filter_type = state.contactType;
-
-        if (state.contactType === 'created') {
-            body.created_contacts = 'Yes';
-            body.my_contacts = 'Yes';
-            body.my_leads = 'Yes';
-            try {
-                const userString = typeof window !== 'undefined' ? localStorage.getItem('crmUser') : null;
-                const user = userString ? JSON.parse(userString) : null;
-                if (user?.id) {
-                    body.created_by = user.id;
-                }
-            } catch (e) {
-                // Ignore parse errors
-            }
-        } else if (state.contactType === 'assigned') {
-            body.assigned_contacts = 'Yes';
-            body.assigned_leads = 'Yes';
-            try {
-                const userString = typeof window !== 'undefined' ? localStorage.getItem('crmUser') : null;
-                const user = userString ? JSON.parse(userString) : null;
-                if (user?.id) {
-                    body.assigned_to_user = user.id;
-                }
-            } catch (e) {
-                // Ignore parse errors
-            }
+        if (state.academicYear?.value) {
+            body.academic_year = state.academicYear.value;
         }
 
         if (state.search?.trim()) {
             body.search = state.search.trim();
         }
 
-        if (state.stageFilter && state.stageFilter !== 'All Stages') {
-            body.status = state.stageFilter;
+        if (state.activeCategory && state.activeCategory !== 'all') {
+            body.quick_tab = state.activeCategory;
+        }
+
+        if (state.outreachFilter && state.outreachFilter !== 'All Outreach Statuses') {
+            const outreachMap: Record<string, string> = {
+                'Newly Assigned (Today)': 'newly_assigned',
+                'Not Contacted': 'not_contacted',
+                Contacted: 'contacted',
+                Interested: 'interested',
+                'Follow-up Required': 'followup_required',
+            };
+            body.outreach_filter =
+                outreachMap[state.outreachFilter] ||
+                state.outreachFilter.toLowerCase().replace(/\s+/g, '_');
         }
 
         if (state.cityFilter && state.cityFilter !== 'All Cities') {
             body.city = state.cityFilter;
         }
 
+        if (state.institutionFilter && state.institutionFilter !== 'All Institutions') {
+            body.institution = state.institutionFilter;
+        }
+
+        if (state.qualificationFilter && state.qualificationFilter !== 'All Qualifications') {
+            const q = state.qualificationFilter.toLowerCase();
+            if (q.includes('ug')) body.qualification_level = 'UG';
+            else if (q.includes('pg')) body.qualification_level = 'PG';
+            else if (q.includes('diploma')) body.qualification_level = 'Diploma';
+        }
+
+        if (state.stageFilter && state.stageFilter !== 'All Stages') {
+            body.stage = state.stageFilter;
+        }
+
         if (state.telecallerFilter && state.telecallerFilter !== 'All Telecallers') {
-            body.userId = state.telecallerFilter;
-            body.assigned_to = state.telecallerFilter;
+            body.assigned_to_id = state.telecallerFilter;
+        }
+
+        if (state.leadSourceFilter && state.leadSourceFilter !== 'All Lead Sources') {
+            body.source = state.leadSourceFilter;
+        }
+
+        if (state.datePeriod && state.datePeriod !== 'All') {
+            const periodMap: Record<string, string> = {
+                Today: 'today',
+                'This Week': 'this_week',
+                'This Month': 'this_month',
+                'This Year': 'this_year',
+                Custom: 'custom',
+            };
+            body.date_preset = periodMap[state.datePeriod] || 'all';
+            if (state.datePeriod === 'Custom') {
+                if (state.from_date) body.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                if (state.to_date) body.date_to = moment(state.to_date).format('YYYY-MM-DD');
+            }
         }
 
         if (state.sortStatus?.columnAccessor && state.sortStatus?.direction) {
-            const prefix = state.sortStatus.direction === 'desc' ? '-' : '';
-            const columnMapping: Record<string, string> = {
-                student_name: 'student_name',
-                phone_number: 'phone_number',
-                city: 'city__city_name',
-                target_course: 'target_course',
-                assigned_to: 'assigned_to__first_name',
-                status: 'status__status',
-            };
-            const field = columnMapping[state.sortStatus.columnAccessor] || state.sortStatus.columnAccessor;
-            body.ordering = `${prefix}${field}`;
+            body.sort_field = state.sortStatus.columnAccessor;
+            body.sort_dir = state.sortStatus.direction;
         }
 
         return body;
     };
 
-    // ── 7. Client-side Search & Param Filter Fallback ────────────────────────
-    const filterContactListByParams = (list: any[]) => {
-        let result = [...list];
-        const query = (state.search || '').trim().toLowerCase();
-        if (query) {
-            result = result.filter((item: any) => {
-                const sName = String(item?.student_name || '').toLowerCase();
-                const pName = String(item?.parent_name || item?.father_name || item?.mother_name || item?.name || item?.contact_person || '').toLowerCase();
-                const phone = String(item?.phone_number || item?.mobile || item?.contact_number || '').toLowerCase();
-                const pPhone = String(item?.secondary_phone_number || item?.parent_phone || '').toLowerCase();
-                const enqId = String(item?.enquiry_id || item?.id || '').toLowerCase();
-                const course = String(item?.target_course || item?.course || item?.education_qualification?.qualification || '').toLowerCase();
-                const city = String(item?.city?.city_name || item?.city || '').toLowerCase();
-                const area = String(item?.preferred_location || item?.address || item?.location || item?.area || item?.batch || '').toLowerCase();
-                const assigned = String(
-                    item?.assigned_to?.first_name ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}` : (item?.assigned_to || '')
-                ).toLowerCase();
-
-                return (
-                    sName.includes(query) ||
-                    pName.includes(query) ||
-                    phone.includes(query) ||
-                    pPhone.includes(query) ||
-                    enqId.includes(query) ||
-                    course.includes(query) ||
-                    city.includes(query) ||
-                    area.includes(query) ||
-                    assigned.includes(query)
-                );
-            });
-        }
-
-        if (state.cityFilter && state.cityFilter !== 'All Cities') {
-            const cFilter = state.cityFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const c = String(item?.city?.city_name || item?.city || '').toLowerCase();
-                return c.includes(cFilter);
-            });
-        }
-
-        if (state.institutionFilter && state.institutionFilter !== 'All Institutions') {
-            const instFilter = state.institutionFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const inst = String(item?.preferred_institution?.name || item?.institution || '').toLowerCase();
-                return inst.includes(instFilter);
-            });
-        }
-
-        if (state.qualificationFilter && state.qualificationFilter !== 'All Qualifications') {
-            const qFilter = state.qualificationFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const q = String(item?.education_qualification?.qualification || item?.qualification || '').toLowerCase();
-                return q.includes(qFilter);
-            });
-        }
-
-        if (state.telecallerFilter && state.telecallerFilter !== 'All Telecallers') {
-            const tFilter = state.telecallerFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const t = String(
-                    item?.assigned_to?.first_name
-                        ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}`
-                        : item?.assigned_to || ''
-                ).toLowerCase();
-                if (tFilter === 'unassigned') {
-                    return !t || t === 'unassigned';
-                }
-                return t.includes(tFilter);
-            });
-        }
-
-        if (state.stageFilter && state.stageFilter !== 'All Stages') {
-            const sFilter = state.stageFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const s = String(item?.status?.status || item?.status || '').toLowerCase();
-                return s.includes(sFilter);
-            });
-        }
-
-        if (state.leadSourceFilter && state.leadSourceFilter !== 'All Lead Sources') {
-            const lsFilter = state.leadSourceFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const ls = String(
-                    item?.lead_source_category?.name || item?.lead_source?.source || item?.lead_source || ''
-                ).toLowerCase();
-                return ls.includes(lsFilter);
-            });
-        }
-
-        if (state.outreachFilter && state.outreachFilter !== 'All Outreach Statuses') {
-            const oFilter = state.outreachFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const o = String(item?.outreach_status || item?.status?.status || item?.status || '').toLowerCase();
-                return o === oFilter;
-            });
-        }
-
-        if (state.datePeriod !== 'All' && (state.from_date || state.to_date)) {
-            result = result.filter((item: any) => {
-                const raw =
-                    item?.created_at ||
-                    item?.assigned_date ||
-                    item?.updated_at ||
-                    item?.enquiry_date ||
-                    item?.date ||
-                    '';
-                const d = moment(raw);
-                if (!d.isValid()) return true;
-                if (state.from_date && d.isBefore(moment(state.from_date).startOf('day'))) return false;
-                if (state.to_date && d.isAfter(moment(state.to_date).endOf('day'))) return false;
-                return true;
-            });
-        }
-
-        return result;
-    };
-
-    // ── 7b. Table Data Mapper (Same pattern as /leads tableData) ──────────────
+    // ── 7b. Table Data Mapper ────────────────────────────────────────────────
     const tableData = (res: any) => {
-        const rawList = res?.results || res?.data || (Array.isArray(res) ? res : []);
-        const filteredList = filterContactListByParams(rawList);
-        const data = filteredList.map((item: any) => {
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        const data = rawList.map((item: any) => {
+            const assignedName =
+                item?.assignedToName ||
+                item?.assignedByName ||
+                (typeof item?.assigned_to === 'object' && item?.assigned_to
+                    ? (
+                          capitalizeFLetter(item.assigned_to.first_name) +
+                          ' ' +
+                          capitalizeFLetter(item.assigned_to.last_name)
+                      ).trim() ||
+                      capitalizeFLetter(item.assigned_to.username)
+                    : item?.assigned_to) ||
+                (item?.assignmentStatus === 'Unassigned' || !item?.assignedToId
+                    ? 'Unassigned'
+                    : `Staff #${item.assignedToId}`);
+
             return {
                 ...item,
                 allData: item,
-                student_name: capitalizeFLetter(item?.student_name) || '',
+                id: item?.id,
+                student_name: capitalizeFLetter(item?.studentName || item?.student_name) || '',
                 badge: item?.siblings_count && Number(item?.siblings_count) > 0 ? 'Sibling' : item?.badge || '',
-                enquiry_id: item?.enquiry_id || (item?.id ? `ENQ-${String(item?.id).padStart(4, '0')}` : '—'),
+                enquiry_id: item?.enquiryId || item?.enquiry_id || (item?.id ? `KRP-2026-${String(item?.id).padStart(5, '0')}` : '—'),
                 record_number:
+                    item?.enquiryId ||
                     item?.record_number ||
                     item?.record_no ||
                     item?.enquiry_id ||
-                    (item?.id ? `REC-2026-${String(item?.id).replace(/\D/g, '').padStart(5, '0') || '00000'}` : '—'),
-                qualification: capitalizeFLetter(item?.education_qualification?.qualification) || capitalizeFLetter(item?.qualification) || '—',
+                    (item?.id ? `KRP-2026-${String(item?.id).replace(/\D/g, '').padStart(5, '0') || '00000'}` : '—'),
+                qualification:
+                    capitalizeFLetter(item?.currentQualification) ||
+                    capitalizeFLetter(item?.educationLevel) ||
+                    capitalizeFLetter(item?.education_qualification?.qualification) ||
+                    capitalizeFLetter(item?.qualification) ||
+                    '—',
                 qualification_detail:
                     item?.qualification_detail ||
                     item?.result_status ||
-                    (item?.result_pending ? 'Result Pending' : item?.stream || ''),
-                phone_number: item?.phone_number || '',
-                parent_phone: item?.secondary_phone_number || item?.parent_phone || '-',
-                parent_name: capitalizeFLetter(item?.parent_name) || capitalizeFLetter(item?.father_name) || capitalizeFLetter(item?.mother_name) || '',
-                parent: item?.parent_name ? (item?.secondary_phone_number ? capitalizeFLetter(item?.parent_name) + ' (' + item?.secondary_phone_number + ')' : capitalizeFLetter(item?.parent_name)) : (item?.secondary_phone_number || '-'),
-                city: capitalizeFLetter(item?.city?.city_name) || capitalizeFLetter(item?.city) || '—',
-                area:
-                    capitalizeFLetter(item?.preferred_location) ||
-                    capitalizeFLetter(item?.address) ||
-                    capitalizeFLetter(item?.location) ||
-                    capitalizeFLetter(item?.area) ||
-                    '',
-                target_course: capitalizeFLetter(item?.target_course) || capitalizeFLetter(item?.course_specialization?.name) || capitalizeFLetter(item?.education_qualification?.qualification) || '—',
-                institution: capitalizeFLetter(item?.preferred_institution?.name) || capitalizeFLetter(item?.school_name) || capitalizeFLetter(item?.institution) || 'KAHE',
+                    (item?.resultPending || item?.result_pending ? 'Result Pending' : item?.streamOrDegree || item?.stream || ''),
+                phone_number: item?.mobile || item?.phone_number || '',
+                parent_phone: item?.parentMobile || item?.secondary_phone_number || item?.parent_phone || '-',
+                parent_name: capitalizeFLetter(item?.parentName || item?.parent_name) || '',
+                parent: item?.parentName
+                    ? item?.parentMobile
+                        ? `${capitalizeFLetter(item.parentName)} (${item.parentMobile})`
+                        : capitalizeFLetter(item.parentName)
+                    : item?.parentMobile || '-',
+                city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
+                area: capitalizeFLetter(item?.address || item?.preferred_location || item?.location || item?.area) || '',
+                target_course:
+                    capitalizeFLetter(item?.interestedCourse) ||
+                    capitalizeFLetter(item?.target_course) ||
+                    capitalizeFLetter(item?.course_specialization?.name) ||
+                    '—',
+                institution:
+                    item?.interestedInstitution ||
+                    capitalizeFLetter(item?.preferred_institution?.name) ||
+                    capitalizeFLetter(item?.institution) ||
+                    'KAHE',
                 lead_source:
+                    item?.enquirySource ||
                     capitalizeFLetter(item?.lead_source_category?.name) ||
                     capitalizeFLetter(item?.lead_source?.source) ||
                     capitalizeFLetter(item?.lead_source) ||
                     'Website',
-                outreach_status: item?.outreach_status || '',
-                assigned_to:
-                    typeof item?.assigned_to === 'object' && item?.assigned_to
-                        ? (
-                              capitalizeFLetter(item.assigned_to.first_name) +
-                              ' ' +
-                              capitalizeFLetter(item.assigned_to.last_name)
-                          ).trim() ||
-                          capitalizeFLetter(item.assigned_to.username) ||
-                          'Unassigned'
-                        : capitalizeFLetter(item?.assigned_to) || 'Unassigned',
-                assigned_role:
-                    typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(1)
-                        ? 'Admin'
-                        : typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(2)
-                          ? 'Telecaller'
-                          : item?.assigned_role || 'Telecaller',
-                status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
-                date: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY') : '',
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
-                created_by: item?.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : (item?.created_by || ''),
-                updated_by: item?.updated_by ? capitalizeFLetter(item?.updated_by?.first_name) + ' ' + capitalizeFLetter(item?.updated_by?.last_name) : '',
+                outreach_status: item?.callOutcome || item?.outreach_status || '',
+                assigned_to: assignedName,
+                assigned_role: item?.assigned_role || 'Telecaller',
+                status:
+                    item?.admissionStage ||
+                    capitalizeFLetter(item?.status?.status) ||
+                    capitalizeFLetter(item?.status) ||
+                    'New',
+                follow_up_status: item?.followUpStatus || item?.follow_up_status || null,
+                follow_up_date: item?.nextFollowUpDate || item?.follow_up_date || item?.next_followup || '',
+                next_followup: item?.nextFollowUpDate || item?.next_followup || '',
+                counselling_status: item?.counsellingStatus || null,
+                referred_counsellor: item?.referredByStaffName || item?.referred_counsellor || undefined,
+                calls_count: item?.callAttempts ?? item?.callsCompleted ?? 0,
+                calls_connected: item?.successfulContacts ?? 0,
+                next_action: item?.nextActionText || '',
+                created_at: item?.createdAt || item?.created_at || '',
+                updated_at: item?.updatedAt || item?.updated_at || '',
+                date: item?.createdAt || item?.created_at ? moment(item?.createdAt || item?.created_at).format('DD-MM-YYYY') : '',
+                updated_on: item?.updatedAt || item?.updated_at ? moment(item?.updatedAt || item?.updated_at).format('DD-MM-YYYY') : '',
                 remark: capitalizeFLetter(item?.remark) || '',
                 personal_remarks: capitalizeFLetter(item?.personal_remarks) || '',
             };
-        });
-        console.log('✌️data --->', data);
+        }); 
+
+        const totalFromApi = res?.meta?.total ?? res?.count ?? data.length;
 
         setState({
             contactList: data,
             allData: res,
-            totalRecords: (
-                state.search?.trim() ||
-                state.cityFilter !== 'All Cities' ||
-                state.institutionFilter !== 'All Institutions' ||
-                state.qualificationFilter !== 'All Qualifications' ||
-                state.telecallerFilter !== 'All Telecallers' ||
-                state.stageFilter !== 'All Stages' ||
-                state.leadSourceFilter !== 'All Lead Sources' ||
-                state.outreachFilter !== 'All Outreach Statuses' ||
-                state.datePeriod !== 'All'
-            )
-                ? data.length
-                : (res?.count ?? data.length),
-            count: (
-                state.search?.trim() ||
-                state.cityFilter !== 'All Cities' ||
-                state.institutionFilter !== 'All Institutions' ||
-                state.qualificationFilter !== 'All Qualifications' ||
-                state.telecallerFilter !== 'All Telecallers' ||
-                state.stageFilter !== 'All Stages' ||
-                state.leadSourceFilter !== 'All Lead Sources' ||
-                state.outreachFilter !== 'All Outreach Statuses' ||
-                state.datePeriod !== 'All'
-            )
-                ? data.length
-                : (res?.count ?? data.length),
+            totalRecords: totalFromApi,
+            count: totalFromApi,
         });
     };
 
-    // ── 8. Get Contact List (static sample data for now) ─────────────────────
+    // ── 8. Get Contact List ──────────────────────────────────────────────────
     const getContactList = async (page = 1) => {
         try {
             setState({ isLoading: true });
-            let rows = [...CONTACTS_SAMPLE_LIST];
-            if (state.activeCategory === 'unassigned' || state.contactType === 'created') {
-                rows = rows.filter(
-                    (r) =>
-                        !r.assigned_to ||
-                        r.assigned_to.toLowerCase() === 'unassigned' ||
-                        r.categories?.includes('unassigned')
-                );
-            } else if (state.activeCategory === 'new') {
-                rows = rows.filter((r) => {
-                    const s = String(r.status || '').toLowerCase();
-                    return s === 'new' || s === 'new lead';
-                });
-            } else if (state.activeCategory === 'overdue') {
-                const today = moment().startOf('day');
-                rows = rows.filter((r) => {
-                    const stage = normalizePipelineStage(r.status);
-                    if (stage === 'Applied' || stage === 'Admitted') return false;
-                    const followDate =
-                        (r as any).follow_up_date ||
-                        (r as any).next_follow_up ||
-                        (r as any).next_followup ||
-                        (r as any).callback_date ||
-                        '';
-                    return Boolean(followDate) && moment(followDate).isValid() && moment(followDate).startOf('day').isBefore(today, 'day');
-                });
-            } else if (state.activeCategory === 'counselling') {
-                rows = rows.filter((r) => normalizePipelineStage(r.status) === 'Counselling');
-            } else if (state.activeCategory !== 'all') {
-                rows = rows.filter((r) => r.categories?.includes(state.activeCategory));
-            }
-            const res = { results: rows, count: rows.length, next: null, previous: null };
+            const body = bodyData();
+            const res = await Models.contacts.list(page, body);
             tableData(res);
             setState({ isLoading: false, next: null, previous: null, currentPage: page });
         } catch (error) {
@@ -891,15 +757,9 @@ const AllContactsPage = () => {
         }
     };
 
-    // ── 8b. Toggle Handler for Created vs Assigned Contacts ──────────────────
-    const handleToggleContactType = (type: 'created' | 'assigned') => {
-        if (state.contactType === type) return;
-        setState({ contactType: type, currentPage: 1 });
-    };
 
 
-
-    const mapContactToSidebar = (contact: AdmissionContact | null): ContactDetailData | null => {
+    const mapContactToSidebar = (contact: any | null): ContactDetailData | null => {
         if (!contact) return null;
         const cityStr =
             typeof contact.city === 'object' && contact.city
@@ -925,13 +785,150 @@ const AllContactsPage = () => {
     };
 
     // ── 8. View Contact Details → ContactDetailSidebar ───────────────────────
-    const handleViewContact = (contact: AdmissionContact) => {
+    const handleViewContact = async (contact: any) => {
         setState({
             actionContact: contact,
             isOpenViewDetails: true,
             openRowMenuId: null,
             viewingContact: contact,
         });
+
+        if (!contact?.id) return;
+        try {
+            const res: any = await Models.contacts.details(contact.id);
+            const d = res?.data;
+            if (!d) return;
+
+            const detailedContact: any = {
+                ...d,
+                id: d.id ,
+                student_name: capitalizeFLetter(d.studentName) ,
+                enquiry_id: d.enquiryId ,
+                record_number: d.enquiryId ,
+                phone_number: d.mobile ,
+                email: d.email ,
+                parent_name: capitalizeFLetter(d.parentName)  || '',
+                parent_phone: d.parentMobile ||'-',
+                city: capitalizeFLetter(d.city) ,
+                qualification:
+                    capitalizeFLetter(d.currentQualification) ||
+                    capitalizeFLetter(d.educationLevel),
+                institution: d.interestedInstitution ,
+                target_course: d.interestedCourse,
+                lead_source: d.enquirySource ,
+                status: d.admissionStage ,
+                assigned_to:
+                    d.assignedToName ||
+                    d.assignedByName ||
+                    (d.assignmentStatus === 'Unassigned' || !d.assignedToId ) && 'Unassigned',
+                follow_up_status: d.followUpStatus ?? d.follow_up_status,
+                follow_up_date: d.nextFollowUpDate || '',
+                counselling_status: d.counsellingStatus,
+            };
+
+            setState({
+                actionContact: detailedContact,
+                viewingContact: detailedContact,
+            });
+        } catch (error) {
+            console.error('contacts.details error:', error);
+        }
+    };
+
+    const buildContactPayload = (payload: Record<string, any>) => {
+        const track = String(payload.academicTrack || '');
+        const educationLevel =
+            payload.educationLevel ||
+            (track.includes('PG') ? 'PG' : track.includes('Diploma') ? 'Diploma' : 'UG');
+
+        return {
+            academicYear: payload.academicYear || state.academicYear?.value || 'AY 2026–27',
+            studentName: payload.studentName?.trim() || '',
+            mobile: payload.mobile?.trim() || '',
+            email: payload.email?.trim() || '',
+            parentName: payload.parentName?.trim() || '',
+            parentRelation:
+                typeof payload.relation === 'object'
+                    ? payload.relation?.label || payload.relation?.value || 'Father'
+                    : payload.parentRelation || 'Father',
+            parentMobile: payload.parentMobile?.trim() || '',
+            city: payload.city?.trim() || '',
+            educationLevel,
+            currentQualification: payload.qualifyingBoard?.trim() || '',
+            schoolOrCollege: payload.schoolName?.trim() || '',
+            boardOrUniversity: payload.board?.trim() || '',
+            streamOrDegree: payload.stream?.trim() || '',
+            resultPending: Boolean(payload.resultPending),
+            tenthPercentage: payload.tenthMarks?.trim() || '',
+            passingYear: payload.passingYear?.trim() || '',
+            interestedInstitution:
+                typeof payload.institution === 'object'
+                    ? payload.institution?.label || ''
+                    : payload.interestedInstitution || '',
+            interestedCourse:
+                typeof payload.course === 'object'
+                    ? payload.course?.label || ''
+                    : payload.interestedCourse || '',
+            interestedSpecialization:
+                typeof payload.specialization === 'object'
+                    ? payload.specialization?.label || ''
+                    : payload.interestedSpecialization || '',
+            enquirySource:
+                typeof payload.leadSource === 'object'
+                    ? payload.leadSource?.label || 'Website'
+                    : payload.enquirySource || 'Website',
+            refSourceType:
+                typeof payload.reference === 'object'
+                    ? payload.reference?.label || ''
+                    : payload.refSourceType || '',
+            whatsappOptIn: payload.whatsappOptIn ?? true,
+        };
+    };
+
+    const formatFileSizeLabel = (bytes: number) => {
+        if (!bytes || bytes < 1024) return `${Math.max(1, bytes || 0)} B`;
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    };
+
+    const handleCreateContact = async (payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+            const res: any = await Models.contacts.create(body);
+            const contactId = res?.data?.id ?? res?.id;
+
+            if (contactId && payload.documentFile instanceof File) {
+                const file: File = payload.documentFile;
+                await Models.contacts.upload_document({
+                    contactId,
+                    docType:
+                        typeof payload.documentType === 'object'
+                            ? payload.documentType?.label || ''
+                            : payload.documentType || '',
+                    fileName: file.name,
+                    storagePath: `/uploads/${file.name}`,
+                    fileSizeLabel: formatFileSizeLabel(file.size),
+                    mimeType: file.type || 'application/octet-stream',
+                    notes: payload.notes?.trim() || '',
+                });
+            }
+
+            Success('Contact created successfully');
+            getContactList(1);
+        } catch (error: any) {
+            Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+        }
+    };
+
+    const handleUpdateContact = async (id: string | number, payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+            await Models.contacts.update(body, id);
+            Success('Contact updated successfully');
+            getContactList(state.currentPage || 1);
+        } catch (error: any) {
+            Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+        }
     };
 
     const handleCloseViewContact = () => {
@@ -939,7 +936,7 @@ const AllContactsPage = () => {
     };
 
     // ── 9. Open an in-app WhatsApp conversation ──────────────────────────────
-    const handleWhatsAppClick = (phoneNum?: string, selectedContact?: AdmissionContact) => {
+    const handleWhatsAppClick = (phoneNum?: string, selectedContact?: any) => {
         const contact = selectedContact || state.actionContact || state.viewingContact;
         const cleanPhone = String(
             phoneNum || contact?.phone_number || ''
@@ -981,7 +978,7 @@ const AllContactsPage = () => {
     };
 
     // ── 10. Call & Update → CallAndUpdateModal ───────────────────────────────
-    const handleOpenLogCall = (contact: AdmissionContact) => {
+    const handleOpenLogCall = (contact: any) => {
         setState({
             actionContact: contact,
             isOpenCallUpdate: true,
@@ -994,7 +991,7 @@ const AllContactsPage = () => {
         setState({ isOpenCallUpdate: false, callingContact: null });
     };
 
-    const handleOpenUpdateStage = (contact: AdmissionContact, targetStage?: string) => {
+    const handleOpenUpdateStage = (contact: any, targetStage?: string) => {
         setState({
             actionContact: contact,
             isOpenUpdateStage: true,
@@ -1224,7 +1221,7 @@ const AllContactsPage = () => {
     }, [state.contactList]);
 
     // ── DataTable Columns (Student Contacts screenshot layout) ───────────────
-    const columns: DataTableColumn<AdmissionContact>[] = [
+    const columns: DataTableColumn<any>[] = [
         {
             accessor: 'select',
             title: (
@@ -1243,7 +1240,7 @@ const AllContactsPage = () => {
                 />
             ),
             width: 44,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const id = String(row.id || row.enquiry_id);
                 return (
                     <input
@@ -1261,7 +1258,7 @@ const AllContactsPage = () => {
             accessor: 'record_number',
             title: 'Record Number',
             sortable: true,
-            render: (row: AdmissionContact) => (
+            render: (row: any) => (
                 <button
                     type="button"
                     onClick={() => handleViewContact(row)}
@@ -1280,7 +1277,7 @@ const AllContactsPage = () => {
                 </span>
             ),
             sortable: true,
-            render: (row: AdmissionContact) => (
+            render: (row: any) => (
                 <button
                     type="button"
                     onClick={() => handleViewContact(row)}
@@ -1295,7 +1292,7 @@ const AllContactsPage = () => {
             title: 'Mobile',
             width: 150,
             noWrap: true,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const parentPhone =
                     row.parent_phone && row.parent_phone !== '-'
                         ? row.parent_phone
@@ -1318,7 +1315,7 @@ const AllContactsPage = () => {
             accessor: 'city',
             title: 'City',
             sortable: true,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const cityStr =
                     typeof row.city === 'object' && row.city
                         ? (row.city as any).city_name || (row.city as any).name
@@ -1333,7 +1330,7 @@ const AllContactsPage = () => {
         {
             accessor: 'lead_source',
             title: 'Lead Source',
-            render: (row: AdmissionContact) => (
+            render: (row: any) => (
                 <span className="lead-source-badge">
                     {(row as any).lead_source || 'Website'}
                 </span>
@@ -1342,7 +1339,7 @@ const AllContactsPage = () => {
         {
             accessor: 'qualification',
             title: 'Qualification',
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const main =
                     row.target_course && row.target_course !== '—'
                         ? row.target_course
@@ -1377,7 +1374,7 @@ const AllContactsPage = () => {
             accessor: 'target_course',
             title: 'Interested Course',
             sortable: true,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const inst = row.institution || 'KAHE';
                 const course = row.target_course && row.target_course !== '—' ? row.target_course : 'Pending';
                 const isPending = String(course).toLowerCase() === 'pending';
@@ -1400,7 +1397,7 @@ const AllContactsPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             sortable: true,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 let nameStr = row.assigned_to;
                 if (typeof row.assigned_to === 'object' && row.assigned_to) {
                     const a = row.assigned_to as any;
@@ -1429,7 +1426,7 @@ const AllContactsPage = () => {
                 </span>
             ),
             sortable: true,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const statusStr =
                     typeof row.status === 'object' && row.status
                         ? (row.status as any).status || (row.status as any).name || 'New'
@@ -1456,7 +1453,7 @@ const AllContactsPage = () => {
                     {/* <ArrowUpDown className="h-3 w-3 text-muted" /> */}
                 </span>
             ),
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const stage = normalizePipelineStage(row.status);
                 if (stage === 'Applied' || stage === 'Admitted') {
                     return (
@@ -1505,7 +1502,7 @@ const AllContactsPage = () => {
             titleClassName: '!text-right',
             textAlignment: 'right',
             width: 320,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const rowId = String(row.id || row.enquiry_id);
                 const menuOpen = state.openRowMenuId === rowId;
                 return (
@@ -1727,7 +1724,6 @@ const AllContactsPage = () => {
                                     setState({
                                         activeCategory: tab.key,
                                         currentPage: 1,
-                                        contactType: tab.key === 'unassigned' ? 'created' : 'assigned',
                                     })
                                 }
                             >
@@ -2133,7 +2129,7 @@ const AllContactsPage = () => {
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
                             onRowClick={(row: any) =>
-                                handleViewContact((row?.record || row) as AdmissionContact)
+                                handleViewContact((row?.record || row) as any)
                             }
                         />
 
@@ -2181,6 +2177,7 @@ const AllContactsPage = () => {
             <AddStudentContactModal
                 open={state.isOpenAddContact}
                 onClose={() => setState({ isOpenAddContact: false })}
+                onSave={handleCreateContact}
                 mode="admin"
             />
 
@@ -2273,12 +2270,12 @@ export default AllContactsPage;
 
 // ── 1. Student Details Modal DOM Function ─────────────────────────────────────
 interface StudentDetailsModalRenderProps {
-    contact: AdmissionContact | any | null;
+    contact: any | any | null;
     loadingDetails: boolean;
     activeTab: StudentDetailsTab;
     onTabChange: (tab: StudentDetailsTab) => void;
     onClose: () => void;
-    onLogCall: (contact: AdmissionContact) => void;
+    onLogCall: (contact: any) => void;
     onWhatsApp: (phone?: string) => void;
     onEditContact: (id: string) => void;
 }
@@ -2553,7 +2550,7 @@ const renderStudentDetailsModal = ({
 
 // ── 2. Log Call Modal DOM Function ────────────────────────────────────────────
 interface LogCallModalRenderProps {
-    contact: AdmissionContact | null;
+    contact: any | null;
     outcome: string;
     notes: string;
     scheduleFollowUp: boolean;

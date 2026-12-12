@@ -75,11 +75,13 @@ const emptyForm = () => ({
     parentMobile: '',
     academicTrack: ACADEMIC_TRACKS[0] as (typeof ACADEMIC_TRACKS)[number],
     resultPending: true,
+    admissionEntryType: 'regular' as 'regular' | 'lateral',
     qualifyingBoard: '12th / HSC',
     schoolName: '',
     board: '',
     stream: '',
     tenthMarks: '',
+    twelfthMarks: '',
     passingYear: '2026',
     institution: INSTITUTION_OPTIONS[0],
     course: CONTACT_FORM_COURSE_OPTIONS[0],
@@ -335,7 +337,18 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     <button
                                         key={track}
                                         type="button"
-                                        onClick={() => setField({ academicTrack: track })}
+                                        onClick={() => {
+                                            const defaultQualification =
+                                                track === 'UG Completed / PG Admission'
+                                                    ? 'B.Sc. / B.E.'
+                                                    : track === 'Diploma / Lateral Entry'
+                                                    ? 'Diploma in Engineering'
+                                                    : '12th / HSC';
+                                            setField({
+                                                academicTrack: track,
+                                                qualifyingBoard: defaultQualification,
+                                            });
+                                        }}
                                         className={`rounded-md px-3 py-1.5 text-[12px] transition sm:text-[13px] ${
                                             active
                                                 ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
@@ -351,47 +364,141 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         <CheckboxInput
                             checked={form.resultPending}
                             onChange={(checked) => setField({ resultPending: checked })}
-                            label="12th Result Pending"
+                            label={
+                                form.academicTrack === 'UG Completed / PG Admission'
+                                    ? 'UG Final Result Pending'
+                                    : form.academicTrack === 'Diploma / Lateral Entry'
+                                    ? 'Diploma Result Pending'
+                                    : '12th Result Pending'
+                            }
                         />
 
+                        {form.academicTrack === 'Diploma / Lateral Entry' && (
+                            <div className="rounded-lg border border-gray-200 bg-[#F8FAF9] p-3.5 dark:border-gray-700 dark:bg-gray-800/40">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <span className="text-[13px] font-bold text-gray-900 dark:text-white">
+                                        Admission Entry Type
+                                    </span>
+                                    <div className="inline-flex items-center rounded-md bg-[#EEF2EF] p-0.5 dark:bg-gray-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => setField({ admissionEntryType: 'regular' })}
+                                            className={`rounded px-3 py-1.5 text-[12px] font-semibold transition ${
+                                                form.admissionEntryType === 'regular'
+                                                    ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a2942]'
+                                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
+                                            }`}
+                                        >
+                                            Regular
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setField({ admissionEntryType: 'lateral' })}
+                                            className={`rounded px-3 py-1.5 text-[12px] font-semibold transition ${
+                                                form.admissionEntryType === 'lateral'
+                                                    ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a2942]'
+                                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
+                                            }`}
+                                        >
+                                            Lateral Entry – Direct Second Year
+                                        </button>
+                                    </div>
+                                </div>
+                                {form.admissionEntryType === 'lateral' && (
+                                    <p className="mt-2.5 text-[12px] font-medium leading-relaxed text-dgreen">
+                                        Eligible for direct 2nd-year B.E. / B.Tech. lateral entry admission across KCE, KIT, and KAHE engineering programmes.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <CustomSelect
-                                title="Qualifying Board / Exam"
-                                options={QUALIFYING_BOARD_OPTIONS}
-                                value={
-                                    QUALIFYING_BOARD_OPTIONS.find((o) => o.value === form.qualifyingBoard) ||
-                                    QUALIFYING_BOARD_OPTIONS[0]
+                            <TextInput
+                                title={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'UG Qualification / Degree'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'Diploma Course / Programme'
+                                        : 'Qualifying Board / Exam'
                                 }
-                                onChange={(opt) =>
-                                    setField({ qualifyingBoard: opt ? String(opt.value) : '12th / HSC' })
+                                value={form.qualifyingBoard}
+                                onChange={(v: string) => setField({ qualifyingBoard: v })}
+                                placeholder={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'B.Sc. / B.E.'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'Diploma in Engineering'
+                                        : '12th / HSC'
                                 }
-                                placeholder="e.g. 12th / HSC or CBSE"
-                                isClearable={false}
                             />
                             <TextInput
-                                title="School Name"
+                                title={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'UG Institution / College'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'Diploma Institution / Polytechnic'
+                                        : 'School Name'
+                                }
                                 value={form.schoolName}
                                 onChange={(v: string) => setField({ schoolName: v })}
-                                placeholder="Optional school name"
+                                placeholder={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'Optional UG college name'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'Optional polytechnic college'
+                                        : 'Optional school name'
+                                }
                             />
                             <TextInput
-                                title="Board"
+                                title={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'University'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'Board (e.g. DOTE)'
+                                        : 'Board'
+                                }
                                 value={form.board}
                                 onChange={(v: string) => setField({ board: v })}
-                                placeholder="e.g. Tamil Nadu State Board / CBSE"
+                                placeholder={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'e.g. Anna University / Bharathiar'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'e.g. DOTE Tamil Nadu'
+                                        : 'e.g. Tamil Nadu State Board / CBSE'
+                                }
                             />
                             <TextInput
-                                title="Stream / Subjects"
+                                title={
+                                    form.academicTrack === '12th Completed / UG Admission'
+                                        ? 'Stream / Subjects'
+                                        : 'Branch / Specialization'
+                                }
                                 value={form.stream}
                                 onChange={(v: string) => setField({ stream: v })}
-                                placeholder="e.g. Maths, Physics, Chemistry, CS"
+                                placeholder={
+                                    form.academicTrack === '12th Completed / UG Admission'
+                                        ? 'e.g. Maths, Physics, Chemistry, CS'
+                                        : 'e.g. Mechanical / Computer Science'
+                                }
                             />
                             <TextInput
-                                title="10th Marks / Percentage"
+                                title={
+                                    form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? '10th Marks / Percentage (Optional)'
+                                        : '10th Marks / Percentage'
+                                }
                                 value={form.tenthMarks}
                                 onChange={(v: string) => setField({ tenthMarks: v })}
                                 placeholder="e.g. 91.4% (optional)"
                             />
+                            {form.academicTrack === 'UG Completed / PG Admission' && (
+                                <TextInput
+                                    title="12th Marks / Percentage (Optional)"
+                                    value={form.twelfthMarks}
+                                    onChange={(v: string) => setField({ twelfthMarks: v })}
+                                    placeholder="e.g. 86.2% (optional)"
+                                />
+                            )}
                             <TextInput
                                 title="Passing / Appearing Year"
                                 value={form.passingYear}

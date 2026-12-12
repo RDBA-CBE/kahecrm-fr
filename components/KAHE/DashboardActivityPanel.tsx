@@ -373,10 +373,10 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
             {/* Tab content */}
             {activeTab === 'call_log' ? (
                 <>
-                    <div className="overflow-x-auto">
+                    <div className="contacts-data-table table-responsive no-rounded overflow-x-auto">
                         <table className="w-full min-w-[900px] text-left">
                             <thead>
-                                <tr className="border-b border-gray-100 text-[12px] font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                                <tr>
                                     <th className="px-4 py-3 sm:px-5">Record Number</th>
                                     <th className="px-3 py-3">Student</th>
                                     <th className="px-3 py-3">Counsellor</th>

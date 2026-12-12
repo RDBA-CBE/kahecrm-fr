@@ -1,0 +1,195 @@
+import instance from '@/utils/axios.utils';
+
+const contacts = {
+    list: (page: any = 1, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `contacts?page=${page}`;
+
+            if (body?.page_size) {
+                url += `&page_size=${encodeURIComponent(body.page_size)}`;
+            }
+            if (body?.pagination !== undefined) {
+                url += `&pagination=${encodeURIComponent(body.pagination)}`;
+            }
+            if (body?.academic_year) {
+                url += `&academic_year=${encodeURIComponent(body.academic_year)}`;
+            }
+            if (body?.search) {
+                url += `&search=${encodeURIComponent(body.search)}`;
+            }
+            if (body?.quick_tab) {
+                url += `&quick_tab=${encodeURIComponent(body.quick_tab)}`;
+            }
+            if (body?.outreach_filter) {
+                url += `&outreach_filter=${encodeURIComponent(body.outreach_filter)}`;
+            }
+            if (body?.assignment_bucket) {
+                url += `&assignment_bucket=${encodeURIComponent(body.assignment_bucket)}`;
+            }
+            if (body?.followup_tab) {
+                url += `&followup_tab=${encodeURIComponent(body.followup_tab)}`;
+            }
+            if (body?.city) {
+                url += `&city=${encodeURIComponent(body.city)}`;
+            }
+            if (body?.institution) {
+                url += `&institution=${encodeURIComponent(body.institution)}`;
+            }
+            if (body?.course) {
+                url += `&course=${encodeURIComponent(body.course)}`;
+            }
+            if (body?.qualification_level) {
+                url += `&qualification_level=${encodeURIComponent(body.qualification_level)}`;
+            }
+            if (body?.stage) {
+                url += `&stage=${encodeURIComponent(body.stage)}`;
+            }
+            if (body?.assigned_to_id) {
+                url += `&assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`;
+            }
+            if (body?.follow_up_status) {
+                url += `&follow_up_status=${encodeURIComponent(body.follow_up_status)}`;
+            }
+            if (body?.counselling_status) {
+                url += `&counselling_status=${encodeURIComponent(body.counselling_status)}`;
+            }
+            if (body?.call_outcome) {
+                url += `&call_outcome=${encodeURIComponent(body.call_outcome)}`;
+            }
+            if (body?.source) {
+                url += `&source=${encodeURIComponent(body.source)}`;
+            }
+            if (body?.whatsapp_eligible) {
+                url += `&whatsapp_eligible=${encodeURIComponent(body.whatsapp_eligible)}`;
+            }
+            if (body?.date_preset) {
+                url += `&date_preset=${encodeURIComponent(body.date_preset)}`;
+            }
+            if (body?.date_from) {
+                url += `&date_from=${encodeURIComponent(body.date_from)}`;
+            }
+            if (body?.date_to) {
+                url += `&date_to=${encodeURIComponent(body.date_to)}`;
+            }
+            if (body?.sort_field) {
+                url += `&sort_field=${encodeURIComponent(body.sort_field)}`;
+            }
+            if (body?.sort_dir) {
+                url += `&sort_dir=${encodeURIComponent(body.sort_dir)}`;
+            }
+
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `contacts`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `contacts/${id}`;
+            instance()
+                .put(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `contacts/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `contacts/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    upload_document: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `student-documents`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+}
+ 
+
+export default contacts;

@@ -350,11 +350,11 @@ body {
 
 /* Section headings (Contacts Overview, Daily Operations, Team Performance, …) */
 .section-title {
-    @apply text-[15px] leading-5 font-semibold text-primary;
+    @apply text-[18px] leading-5 font-semibold text-primary;
 }
 
 .section-title-2 {
-    @apply text-[15px] leading-5 font-semibold text-primary;
+    @apply text-[18px] leading-5 font-semibold text-primary;
 }
 
 .section-sub-title {
@@ -1635,7 +1635,7 @@ table thead tr th,
 .contacts-data-table table thead tr th,
 .contacts-data-table .mantine-datatable-header,
 .contacts-data-table .mantine-datatable-header th {
-    @apply !bg-[#00502b0f] !border-b !border-[#dce8e0] !font-semibold leading-5 tracking-[0.01em] whitespace-nowrap text-primary text-sm;
+    @apply !bg-[#07ad060f] !border-b !border-[#dce8e0] !font-semibold leading-5 tracking-[0.01em] whitespace-nowrap text-primary text-sm;
 }
 
 .contacts-data-table table thead tr th:first-child {

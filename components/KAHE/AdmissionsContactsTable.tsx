@@ -542,7 +542,7 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             {/* ── DataTable ────────────────────────────────────────────────── */}
             <div className="overview-panel overflow-hidden p-0">
                 <DataTable
-                    className="table-responsive"
+                    className="contacts-data-table table-responsive"
                     records={paginatedRecords}
                     columns={columns}
                     fetching={false}
@@ -558,13 +558,6 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     page={null}
                     onPageChange={() => { }}
                     styles={{
-                        header: {
-                            background: '#fafafa',
-                            borderBottom: '1px solid #f3f4f6',
-                            fontSize: '0.875rem',
-                            fontWeight: 600,
-                            color: '#26332c',
-                        },
                         pagination: { display: 'none' },
                     }}
                     paginationText={() => ''}

@@ -1,9 +1,8 @@
-import auth from '@/models/auth.model';
+import auth from '@/models/Kahe_crm/auth.model';
 import contact from '@/models/contact.model';
 import lead from '@/models/lead.model';
 import opportunity from '@/models/opportunity.model';
 import master from '@/models/master.model';
-import masters from '@/models/masters.model';
 import test from '@/models/test.model';
 import user from '@/models/user.model';
 import task from '@/models/task.model';
@@ -21,16 +20,17 @@ import whatsapp_templates from '@/models/kahe/whatsapp_templates.model';
 import qualifications from '@/models/kahe/qualifications.model';
 import call_outcomes from '@/models/kahe/call_outcomes.model';
 import reference_types from '@/models/kahe/reference_types.model';
+import contacts from '@/models/Kahe_crm/contacts.model';
+import masters from '@/models/Kahe_crm/masters.model';
 
 export const Models = {
-    auth,
+    
     test,
     user,
     contact,
     lead,
-    opportunity,
     master,
-    masters,
+    opportunity,
     task,
     report,
     log,
@@ -38,9 +38,12 @@ export const Models = {
     notification: notication,
 
     // kahe
+    auth,
     bulkimport,
     city,
     tellecaller,
+    contacts,
+    masters,
 
     // kahe masters
     admission_stage,
