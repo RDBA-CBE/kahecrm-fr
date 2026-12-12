@@ -2094,7 +2094,7 @@ const BulkImportPage = () => {
                                                 compact
                                             />
                                         </div>
-                                        <button
+                                        {/* <button
                                             type="button"
                                             className="btn-action-outline"
                                             disabled={state.isValidating}
@@ -2106,7 +2106,7 @@ const BulkImportPage = () => {
                                                 <RefreshCw />
                                             )}
                                             <span>Load Sample Outreach Batch</span>
-                                        </button>
+                                        </button> */}
                                     </div>
                                 )}
 

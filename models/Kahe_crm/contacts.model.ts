@@ -117,7 +117,7 @@ const contacts = {
         let promise = new Promise((resolve, reject) => {
             let url = `contacts/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })

@@ -121,9 +121,12 @@ const masters = {
     // =========================================================================
     // COURSES
     // =========================================================================
-    course_list: (page?: any) => {
+    course_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = page ? `masters/courses?page=${page}` : `masters/courses`;
+            if (body?.institution_id) {
+                url += `${page ? '&' : '?'}institution_id=${encodeURIComponent(body.institution_id)}`;
+            }
             instance()
                 .get(url)
                 .then((res) => {
