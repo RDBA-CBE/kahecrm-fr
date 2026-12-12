@@ -366,7 +366,7 @@ const CounsellorAnalyticsReportPage = () => {
         },
         {
             accessor: 'outcome',
-            title: 'Call Outcome',
+            title: 'Call Result',
             width: 130,
             render: (row) => <span className={`body-sub-text ${outcomeTextClass(row.outcome)}`}>{row.outcome}</span>,
         },
@@ -659,7 +659,7 @@ const CounsellorAnalyticsReportPage = () => {
                             yMaxOverride={6}
                         />
                         <ReportHorizontalBars
-                            title="My Call Outcome Distribution"
+                            title="My Call Result Distribution"
                             items={CALL_OUTCOME_ITEMS.map((item) => ({
                                 ...item,
                                 value: scaleValue(item.value),

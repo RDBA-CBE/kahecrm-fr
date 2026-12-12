@@ -21,7 +21,7 @@ import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { Failure, Success, useSetState } from '@/utils/functions.utils';
+import { Failure, Success, confirmAction, useSetState } from '@/utils/functions.utils';
 import {
     CONTACT_COUNSELLOR_OPTIONS,
     CONTACT_TELECALLER_OPTIONS,
@@ -554,7 +554,7 @@ const AssignContactPage = () => {
     };
 
     const handleReassign = (rowId: string, staffName: string) => {
-            setState({
+        setState({
             assignments: state.assignments.map((row) =>
                 row.id === rowId
                     ? {
@@ -569,6 +569,21 @@ const AssignContactPage = () => {
             reassignByRow: { ...state.reassignByRow, [rowId]: staffName },
         });
         Success(`Reassigned to ${staffName}`);
+    };
+
+    const requestReassign = (row: AssignmentContact, staffName: string) => {
+        const current =
+            state.reassignByRow[row.id] || (row.assigned_to !== '—' ? row.assigned_to : '');
+        if (current === staffName) return;
+
+        const fromLabel = current || 'Unassigned';
+        confirmAction({
+            title: 'Confirm reassignment?',
+            text: `Assign ${row.student_name} from ${fromLabel} to ${staffName}?`,
+            confirmButtonText: 'Yes, assign',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => handleReassign(row.id, staffName),
+        });
     };
 
     const handleBulkAssign = () => {
@@ -697,13 +712,13 @@ const AssignContactPage = () => {
                     </span>
                 ),
             },
-            {
-            accessor: 'assigned_by',
-            title: 'Assigned By',
-            render: (row: AssignmentContact) => (
-                <span className="text-[13px] font-medium text-gray-500">{row.assigned_by}</span>
-            ),
-        },
+        //     {
+        //     accessor: 'assigned_by',
+        //     title: 'Assigned By',
+        //     render: (row: AssignmentContact) => (
+        //         <span className="text-[13px] font-medium text-gray-500">{row.assigned_by}</span>
+        //     ),
+        // },
         {
             accessor: 'assignment_date',
                 title: 'Assignment Date',
@@ -756,7 +771,7 @@ const AssignContactPage = () => {
                                 options={REASSIGN_OPTIONS}
                                 value={reassignValue}
                                 onChange={(opt) => {
-                                    if (opt?.value) handleReassign(row.id, String(opt.value));
+                                    if (opt?.value) requestReassign(row, String(opt.value));
                                 }}
                                 placeholder="Reassign"
                                 isClearable={false}
@@ -852,13 +867,13 @@ const AssignContactPage = () => {
                         onClick={() => setState({ isOpenAssignContacts: true })}
                     >
                         <Users />
-                        <span>Assign Contacts</span>
+                        <span>Quick Assign</span>
                     </button>
                             </div>
                         </div>
 
             {/* Staff summary cards */}
-            <div className="grid gap-4 md:grid-cols-3">
+            {/* <div className="grid gap-4 md:grid-cols-3">
                 {SAMPLE_STAFF.map((staff) => {
                     const selected = state.selectedStaffCardId === staff.id;
                     const overdueHot = staff.overdue > 0;
@@ -919,7 +934,7 @@ const AssignContactPage = () => {
                         </button>
                     );
                 })}
-            </div>
+            </div> */}
 
             <div className="contacts-category-tabs">
                     {CATEGORY_TABS.map((tab) => (

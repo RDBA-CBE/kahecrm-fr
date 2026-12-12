@@ -2004,14 +2004,14 @@ const BulkImportPage = () => {
                                     <FileSpreadsheet className="h-7 w-7" />
                                 </div>
                                 <h2 className="bulk-upload-panel__title">Upload Student Enquiry Spreadsheet</h2>
-                                <p className="body-text text-secondary m-0 max-w-[36rem]">
+                                {/* <p className="body-text text-secondary m-0 max-w-[36rem]">
                                     Upload a CSV / Excel with at least Student Name, Mobile Number and City / District.
                                     Optional columns: Lead Source, Academic Year, Course / Qualification, Parent Mobile.
-                                </p>
+                                </p> */}
 
                                 <div className="bulk-source-box">
-                                    <div className="bulk-source-box__head">
-                                        <span className="body-text font-bold text-primary">Default Lead Source Category</span>
+                                    <div className="bulk-source-box__head pb-2">
+                                        <span className="body-text font-bold text-primary ">Lead Source Category</span>
                                         <button
                                             type="button"
                                             className="bulk-source-box__link"
@@ -2083,7 +2083,7 @@ const BulkImportPage = () => {
                                             <UploadCloud />
                                             <span>Select CSV File</span>
                                         </button>
-                                        <div className="bulk-upload-actions__rows">
+                                        {/* <div className="bulk-upload-actions__rows">
                                             <CustomSelect
                                                 options={SAMPLE_ROW_OPTIONS}
                                                 value={state.sampleRowCount}
@@ -2093,7 +2093,7 @@ const BulkImportPage = () => {
                                                 bgColor="#ffffff"
                                                 compact
                                             />
-                                        </div>
+                                        </div> */}
                                         <button
                                             type="button"
                                             className="btn-action-outline"
@@ -2110,10 +2110,10 @@ const BulkImportPage = () => {
                                     </div>
                                 )}
 
-                                <p className="body-text text-secondary m-0 max-w-[36rem]">
+                                {/* <p className="body-text text-secondary m-0 max-w-[36rem]">
                                     Sample Outreach Batch generates demo Tamil Nadu enquiry rows so you can preview,
                                     validate duplicates/siblings, and walk through assignment without uploading a file.
-                                </p>
+                                </p> */}
                             </div>
                         </div>
                     )}

@@ -501,7 +501,7 @@ export const qualificationValidation = Yup.object().shape({
 });
 export const qualifications = qualificationValidation;
 
-// 7. Call Outcome Validation
+// 7. Call Result Validation
 export const callOutcomeValidation = Yup.object().shape({
     outcome_name: Yup.string().trim().required('Please enter outcome label (e.g. Interested in Campus Visit)'),
     sentiment: Yup.string().required('Please select response sentiment'),

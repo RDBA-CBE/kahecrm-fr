@@ -173,12 +173,12 @@ export const TELECALLER_CALL_GROUPS: GroupedBarGroup[] = [
 ];
 
 export const TELECALLER_OUTCOME_ITEMS: HorizontalBarItem[] = [
-    { id: 'counselling', label: 'Counselling Needed', value: 10, pct: 32, color: '#b45309' },
-    { id: 'interested', label: 'Interested', value: 8, pct: 26, color: '#246b45' },
-    { id: 'callback', label: 'Callback', value: 4, pct: 13, color: '#2b547e' },
-    { id: 'no-answer', label: 'No Answer', value: 4, pct: 13, color: '#64748b' },
-    { id: 'busy', label: 'Busy', value: 3, pct: 10, color: '#6b7280' },
-    { id: 'not-interested', label: 'Not Interested', value: 2, pct: 6, color: '#b91c1c' },
+    { id: 'interested', label: 'Interested', value: 8, pct: 27, color: '#246b45' },
+    { id: 'callback', label: 'Callback', value: 6, pct: 20, color: '#2b547e' },
+    { id: 'busy', label: 'Busy', value: 5, pct: 17, color: '#6b7280' },
+    { id: 'no-answer', label: 'No Answer', value: 5, pct: 17, color: '#64748b' },
+    { id: 'not-interested', label: 'Not Interested', value: 4, pct: 13, color: '#b91c1c' },
+    { id: 'wrong', label: 'Wrong Number', value: 2, pct: 6, color: '#b45309' },
 ];
 
 export const TELECALLER_BREAKDOWN_ROWS = [
@@ -306,10 +306,10 @@ export const COUNSELLOR_CALL_LOG_ROWS = [
 
 // ── Tab 5: Follow-up Analytics ──────────────────────────────────────────────
 export const FOLLOWUP_STATUS_SLICES: DonutSliceItem[] = [
-    { id: 'fu-completed', label: 'Completed', value: 11, pct: 44, color: '#246b45' },
     { id: 'fu-due', label: 'Due Today', value: 5, pct: 20, color: '#b45309' },
-    { id: 'fu-sched', label: 'Scheduled', value: 6, pct: 24, color: '#2b547e' },
+    { id: 'fu-upcoming', label: 'Upcoming', value: 6, pct: 24, color: '#2b547e' },
     { id: 'fu-overdue', label: 'Overdue', value: 3, pct: 12, color: '#b91c1c' },
+    { id: 'fu-completed', label: 'Completed', value: 11, pct: 44, color: '#246b45' },
 ];
 
 export const FOLLOWUP_TREND_POINTS: AreaTrendPoint[] = [

@@ -664,7 +664,7 @@ const CounsellorQueuePage = () => {
         to_date: null as Date | null,
         search: '',
         institutionFilter: 'All Institutions',
-        outcomeFilter: 'All Call Outcomes',
+        outcomeFilter: 'All Call Results',
         currentPage: 1,
         recordsPerPage: 10,
         loading: false,
@@ -812,7 +812,7 @@ const CounsellorQueuePage = () => {
             rows = rows.filter((r) => r.institution === state.institutionFilter);
         }
 
-        if (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Outcomes') {
+        if (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Results') {
             rows = rows.filter((r) => r.last_outcome === state.outcomeFilter);
         }
 
@@ -1564,11 +1564,11 @@ const CounsellorQueuePage = () => {
                                 }
                                 onChange={(opt) =>
                                     setState({
-                                        outcomeFilter: opt ? String(opt.value) : 'All Call Outcomes',
+                                        outcomeFilter: opt ? String(opt.value) : 'All Call Results',
                                         currentPage: 1,
                                     })
                                 }
-                                placeholder="All Call Outcomes"
+                                placeholder="All Call Results"
                                 isClearable={false}
                                 isSearchable={false}
                                 bgColor="#ffffff"
@@ -1580,7 +1580,7 @@ const CounsellorQueuePage = () => {
 
             {(state.search.trim() ||
                 state.institutionFilter !== 'All Institutions' ||
-                (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Outcomes') ||
+                (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Results') ||
                 state.datePeriod !== 'All') && (
                 <div className="contacts-filters contacts-filters--chips-only" style={{ backgroundColor: '#ffffff' }}>
                     <div className="contacts-filters__active">
@@ -1606,13 +1606,13 @@ const CounsellorQueuePage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Outcomes' && (
+                        {state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Results' && (
                             <span className="filter-chip">
                                 Outcome: {state.outcomeFilter}
                                 <button
                                     type="button"
                                     onClick={() =>
-                                        setState({ outcomeFilter: 'All Call Outcomes', currentPage: 1 })
+                                        setState({ outcomeFilter: 'All Call Results', currentPage: 1 })
                                     }
                                 >
                                     <X className="h-3 w-3" />
@@ -1634,7 +1634,7 @@ const CounsellorQueuePage = () => {
                                 setState({
                                     search: '',
                                     institutionFilter: 'All Institutions',
-                                    outcomeFilter: 'All Call Outcomes',
+                                    outcomeFilter: 'All Call Results',
                                     datePeriod: 'All',
                                     from_date: null,
                                     to_date: null,
