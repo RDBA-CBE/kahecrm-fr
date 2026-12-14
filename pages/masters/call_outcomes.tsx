@@ -213,7 +213,7 @@ const CallOutcomesPage = () => {
                     requires_callback: Boolean(state.formData.requires_callback),
                     priority: state.formData.priority,
                 });
-                Success('Call outcome updated successfully');
+                Success('Call result updated successfully');
             } else {
                 const randomNum = Math.floor(100 + Math.random() * 900);
                 const payload: CallOutcomeItem = {
@@ -226,7 +226,7 @@ const CallOutcomesPage = () => {
                     status: 'Active',
                 };
                 await Models.call_outcomes.create(payload);
-                Success('New call outcome added successfully');
+                Success('New call result added successfully');
             }
 
             handleCloseModal();
@@ -243,7 +243,7 @@ const CallOutcomesPage = () => {
                 return;
             }
             console.error('handleFormSubmit error:', error);
-            Failure(error?.message || 'Failed to save call outcome');
+            Failure(error?.message || 'Failed to save call result');
         } finally {
             setState({ isSubmitting: false });
         }
@@ -254,11 +254,11 @@ const CallOutcomesPage = () => {
         const nextStatus = item.status === 'Active' ? 'Inactive' : 'Active';
         try {
             await Models.call_outcomes.active_deactive(item.id, nextStatus);
-            Success(`Call outcome "${item.outcome_name}" marked as ${nextStatus}`);
+            Success(`Call result "${item.outcome_name}" marked as ${nextStatus}`);
             getData();
         } catch (error: any) {
             console.error('handleToggleStatus error:', error);
-            Failure('Failed to update call outcome status');
+            Failure('Failed to update call result status');
         }
     };
 
@@ -267,11 +267,11 @@ const CallOutcomesPage = () => {
         if (!window.confirm(`Are you sure you want to delete "${item.outcome_name}"?`)) return;
         try {
             await Models.call_outcomes.delete(item.id);
-            Success(`Call outcome "${item.outcome_name}" deleted successfully`);
+            Success(`Call result "${item.outcome_name}" deleted successfully`);
             getData();
         } catch (error: any) {
             console.error('handleDelete error:', error);
-            Failure('Failed to delete call outcome');
+            Failure('Failed to delete call result');
         }
     };
 
@@ -531,12 +531,12 @@ const CallOutcomesPage = () => {
                     minHeight={260}
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(status) => setState({ sortStatus: status, currentPage: 1 })}
-                    noRecordsText="No call outcomes found."
+                    noRecordsText="No call results found."
                     columns={columns}
                     customLoader={
                         <div className="flex flex-col items-center justify-center gap-2 py-12">
                             <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#39854a] border-t-transparent" />
-                            <span className="text-xs font-bold text-gray-500">Loading call outcomes...</span>
+                            <span className="text-xs font-bold text-gray-500">Loading call results...</span>
                         </div>
                     }
                     emptyState={
@@ -589,7 +589,7 @@ const CallOutcomesPage = () => {
                         <div className="flex items-center justify-between border-b border-gray-100 p-5 dark:border-gray-800 bg-[#f8fafc] dark:bg-[#121e32]">
                             <div>
                                 <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-                                    {state.isEditMode ? 'Edit Call Outcome' : 'Add New Call Outcome'}
+                                    {state.isEditMode ? 'Edit Call Result' : 'Add New Call Result'}
                                 </h3>
                                 <p className="text-xs text-gray-400 mt-0.5">
                                     Specify sentiment classification, next-action rule, and callback requirements.

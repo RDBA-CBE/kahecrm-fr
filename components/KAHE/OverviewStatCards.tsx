@@ -1,4 +1,22 @@
 import React from 'react';
+import {
+    Users,
+    UserCheck,
+    UserX,
+    PhoneCall,
+    Phone,
+    PhoneOff,
+    Clock,
+    Calendar,
+    HandHeart,
+    ClipboardList,
+    CheckCircle2,
+    AlertCircle,
+    UserPlus,
+    GraduationCap,
+    FileSpreadsheet,
+    BarChart3,
+} from 'lucide-react';
 
 export interface StatCardItem {
     id?: string | number;
@@ -29,6 +47,66 @@ export interface OverviewStatCardsProps {
     };
     className?: string;
 }
+
+const iconClass = 'h-8 w-8';
+const iconStroke = 1.5;
+
+const resolveStatIcon = (card: Pick<StatCardItem, 'id' | 'title' | 'icon'>): React.ReactNode => {
+    if (card.icon) return card.icon;
+
+    const key = `${card.id ?? ''} ${card.title ?? ''}`.toLowerCase();
+
+    if (key.includes('call') && (key.includes('log') || key.includes('made') || key.includes('attempt'))) {
+        return <PhoneCall className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('not contacted') || key.includes('not_contacted') || key.includes('new /')) {
+        return <UserX className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('assign')) {
+        return <UserCheck className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('contact') || key.includes('enquiry') || key.includes('student')) {
+        return <Users className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('follow')) {
+        return <Clock className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('appointment') || key.includes('schedule')) {
+        return <Calendar className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('counselling') || key.includes('pending')) {
+        return <ClipboardList className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('interested') || key.includes('heart')) {
+        return <HandHeart className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('completed') || key.includes('success') || key.includes('verified')) {
+        return <CheckCircle2 className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('overdue') || key.includes('duplicate') || key.includes('review')) {
+        return <AlertCircle className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('phone') || key.includes('connect')) {
+        return <Phone className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('missed') || key.includes('no answer')) {
+        return <PhoneOff className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('import') || key.includes('row') || key.includes('source')) {
+        return <FileSpreadsheet className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('admit') || key.includes('applied') || key.includes('graduation')) {
+        return <GraduationCap className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('user') || key.includes('owner')) {
+        return <UserPlus className={iconClass} strokeWidth={iconStroke} />;
+    }
+    if (key.includes('rate') || key.includes('report') || key.includes('analytic')) {
+        return <BarChart3 className={iconClass} strokeWidth={iconStroke} />;
+    }
+
+    return <Users className={iconClass} strokeWidth={iconStroke} />;
+};
 
 const gridColsClassMap: Record<number, string> = {
     1: 'grid-cols-1',
@@ -92,8 +170,11 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
             <div className={`grid ${gridColsClass} gap-4`}>
                 {displayCards.map((card, index) => {
                     const isSelected =
-                        selectedCard !== undefined && selectedCard !== null && (selectedCard === card.id || selectedCard === card.title);
+                        selectedCard !== undefined &&
+                        selectedCard !== null &&
+                        (selectedCard === card.id || selectedCard === card.title);
                     const isClickable = Boolean(card.onClick || onCardClick);
+                    const icon = resolveStatIcon(card);
 
                     return (
                         <div
@@ -106,18 +187,17 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
                                 isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
                             } ${card.className || ''}`}
                         >
-                            {card.icon ? (
-                                <div className="flex items-center justify-between">
+                            <div className="flex  gap-4">
+                              
+                                <div className="min-w-0 flex-1">
                                     <span className="stat-card-title">{card.title}</span>
-                                    <div className="text-[#39854a]">{card.icon}</div>
+                                    <div className={`stat-card-value mt-1 ${card.valueClassName || ''}`}>{card.value}</div>
+                                    {card.subtitle && <p className="stat-card-subtitle mt-1">{card.subtitle}</p>}
                                 </div>
-                            ) : (
-                                <span className="stat-card-title">{card.title}</span>
-                            )}
-
-                            <div className={`stat-card-value mt-2 ${card.valueClassName || ''}`}>{card.value}</div>
-
-                            {card.subtitle && <p className="stat-card-subtitle">{card.subtitle}</p>}
+                                <div className="flex h-14 w-14 shrink-0  justify-center  text-[#39854a] [&>svg]:h-8 [&>svg]:w-8">
+                                    {icon}
+                                </div>
+                            </div>
                         </div>
                     );
                 })}
@@ -126,4 +206,5 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
     );
 };
 
+export { resolveStatIcon };
 export default OverviewStatCards;

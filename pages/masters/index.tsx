@@ -179,12 +179,12 @@ const CATEGORIES: CategoryConfig[] = [
     },
     {
         key: 'call_outcomes',
-        label: 'Call Outcomes',
-        title: 'Call Outcomes',
+        label: 'Call Results',
+        title: 'Call Results',
         description: 'Telecaller call dispositions distinguishing dial attempts from successful contacts.',
-        searchPlaceholder: 'Search call outcomes...',
+        searchPlaceholder: 'Search call results...',
         codeLabel: 'Code',
-        nameLabel: 'Call Outcome',
+        nameLabel: 'Call Result',
         col3Label: 'Counts as Successful Contact',
         icon: PhoneCall,
     },
@@ -323,11 +323,10 @@ const INITIAL_DATA: Record<MasterCategoryKey, MasterRecord[]> = {
     call_outcomes: [
         { id: 'out-1', code: 'INT', name: 'Interested', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: true, status: 'Active' },
         { id: 'out-2', code: 'CBK', name: 'Callback', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-3', code: 'CNS', name: 'Counselling Needed', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: false, status: 'Active' },
+        { id: 'out-3', code: 'BUSY', name: 'Busy', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: true, status: 'Active' },
         { id: 'out-4', code: 'NOANS', name: 'No Answer', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-5', code: 'BUSY', name: 'Busy', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-6', code: 'NOTINT', name: 'Not Interested', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: false, status: 'Active' },
-        { id: 'out-7', code: 'WRONG', name: 'Wrong Number', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: false, status: 'Active' },
+        { id: 'out-5', code: 'NOTINT', name: 'Not Interested', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: false, status: 'Active' },
+        { id: 'out-6', code: 'WRONG', name: 'Wrong Number', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: false, status: 'Active' },
     ],
     staff_settings: [
         { id: 'set-1', code: 'CAP-DAY', name: 'Daily New Assignment Cap per Telecaller', col4: 'Capacity', col3: '35 enquiries / day', status: 'Active' },
@@ -729,7 +728,7 @@ const MastersPage = () => {
             }
         } else if (state.activeCategory === 'call_outcomes') {
             if (!state.formName.trim()) {
-                Failure('Call Outcome Label is required');
+                Failure('Call Result Label is required');
                 return;
             }
         } else if (state.activeCategory === 'staff_settings') {
@@ -1223,7 +1222,7 @@ const MastersPage = () => {
             ? [
                   {
                       accessor: 'name',
-                      title: 'Call Outcome',
+                      title: 'Call Result',
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
@@ -1752,7 +1751,7 @@ const MastersPage = () => {
                               ]
                             : state.activeCategory === 'call_outcomes'
                             ? [
-                                  { label: 'Call Outcome', value: rec.name },
+                                  { label: 'Call Result', value: rec.name },
                                   {
                                       label: 'Counts as Successful Contact',
                                       value: rec.countsAsSuccessfulContact ? 'Yes' : 'No',
@@ -2148,7 +2147,7 @@ const MastersPage = () => {
                             <>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>
-                                        Call Outcome Label *
+                                        Call Result Label *
                                     </label>
                                     <TextInput
                                         required

@@ -3,7 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
-import { Calendar, MoreHorizontal, Phone, Plus, X } from 'lucide-react';
+import { Calendar, Clock, HandHeart, MoreHorizontal, Phone, Plus, UserX, Users, X } from 'lucide-react';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
@@ -33,7 +33,7 @@ type DeskContact = {
     assignedDate?: string;
     status: string;
     stage?: string;
-    followUpStatus?: 'Overdue' | 'Due Today' | 'Scheduled';
+    followUpStatus?: 'Overdue' | 'Due Today' | 'Upcoming' | 'Completed';
     nextAction?: string;
     note?: string;
     callbackAt?: string;
@@ -288,6 +288,8 @@ const followUpBadgeClass = (status?: string) => {
     const key = String(status || '').toLowerCase();
     if (key === 'overdue') return 'badge-soft-danger';
     if (key === 'due today') return 'badge-soft-warning';
+    if (key === 'completed') return 'badge-soft-green';
+    if (key === 'upcoming') return 'badge-stage-warning badge-stage-warning--compact';
     return 'bg-gray-100 text-secondary';
 };
 
@@ -336,24 +338,28 @@ export default function TelecallerDashboard() {
                 title: 'My Contacts',
                 value: 13,
                 subtitle: `Assigned to ${CURRENT_TELECALLER}`,
+                icon: <Users className="h-8 w-8" strokeWidth={1.5} />,
             },
             {
                 id: 'new',
                 title: 'New / Not Contacted',
                 value: 2,
                 subtitle: 'Awaiting first outreach call',
+                icon: <UserX className="h-8 w-8" strokeWidth={1.5} />,
             },
             {
                 id: 'followups',
                 title: 'Follow-ups Due',
                 value: 4,
                 subtitle: 'Due today & overdue callbacks',
+                icon: <Clock className="h-8 w-8" strokeWidth={1.5} />,
             },
             {
                 id: 'interested',
                 title: 'Interested Students',
                 value: 8,
                 subtitle: 'Interested or referred to counselling',
+                icon: <HandHeart className="h-8 w-8" strokeWidth={1.5} />,
             },
         ],
         []
@@ -439,15 +445,19 @@ export default function TelecallerDashboard() {
     return (
         <div className="main-page space-y-5">
             <Head>
+                
                 <title>Dashboard - Telecaller Desk</title>
             </Head>
 
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-center gap-2">
+            <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
                 <div>
                     <h1 className="page-title">Telecaller Dashboard</h1>
                     <p className="page-subtitle">
                         {CURRENT_TELECALLER} · My Desk · AY 2026–27
                     </p>
+                </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -555,10 +565,19 @@ export default function TelecallerDashboard() {
 
             <div className="stat-grid">
                 {stats.map((card) => (
-                    <div key={card.id} className="stat-card">
-                        <span className="stat-card-title is-muted">{card.title}</span>
-                        <div className="stat-card-value is-compact">{card.value}</div>
-                        <p className="stat-card-subtitle m-0">{card.subtitle}</p>
+                    <div key={card.id} className="stat-card rounded-2xl">
+                        <div className="flex  gap-4">
+                           
+                            <div className="min-w-0 flex-1">
+                                <span className="stat-card-title is-muted">{card.title}</span>
+                                <div className="stat-card-value is-compact mt-1">{card.value}</div>
+                                <p className="stat-card-subtitle m-0 mt-1">{card.subtitle}</p>
+                            </div>
+
+                            <div className="flex h-14 w-14 shrink-0  justify-center text-[#39854a] [&>svg]:h-8 [&>svg]:w-8">
+                                {card.icon}
+                            </div>
+                        </div>
                     </div>
                 ))}
             </div>

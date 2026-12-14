@@ -16,6 +16,7 @@ import {
     PhoneCall,
     GraduationCap,
     Users,
+    Hand,
 } from 'lucide-react';
 import { IRootState } from '../../store';
 import { toggleTheme, toggleSidebar } from '../../store/themeConfigSlice';
@@ -141,6 +142,14 @@ const Header = () => {
 
     const unreadCount = notifications.filter((n) => n.isUnread).length;
 
+    const welcomeRole = (() => {
+        const role = String(userRole || '').toLowerCase();
+        if (role.includes('telecaller') || role.includes('tele caller')) return 'Telecaller';
+        if (role.includes('counsellor') || role.includes('counselor')) return 'Counsellor';
+        if (role.includes('admin')) return 'Admin';
+        return userRole || 'Admin';
+    })();
+
     // ── Toggle Theme Mode ────────────────────────────────────────────────────
     const handleToggleTheme = () => {
         const nextTheme = themeConfig.theme === 'dark' ? 'light' : 'dark';
@@ -150,7 +159,7 @@ const Header = () => {
     return (
         <header className="sticky top-0 z-30 w-full bg-white  shadow-xs backdrop-blur-sm transition-colors duration-150 dark:border-gray-800/80 dark:bg-[#0e1726]/95">
             <div className="flex items-center justify-between px-4 py-3 lg:px-6 m-5 mb-0 rounded-2xl bg-gray border border-gray-100">
-                {/* ── LEFT SECTION: TOGGLE & BRAND ─────────────────────────── */}
+                {/* ── LEFT SECTION: TOGGLE & BRAND / WELCOME ───────────────── */}
 
                 <div className="horizontal-logo flex items-center justify-between gap-4 lg:hidden ltr:mr-2 rtl:ml-2">
                     <button
@@ -167,8 +176,13 @@ const Header = () => {
                         </Link>
                         
                     </div>
-           
-                
+
+                <div className="hidden min-w-0 lg:block" suppressHydrationWarning>
+                    <p className="flex items-center gap-2 truncate text-[18px] font-semibold text-primary dark:text-white">
+                        <Hand className="h-5 w-5 shrink-0 text-dgreen" aria-hidden />
+                        Welcome <span className="text-dgreen">{welcomeRole}</span>
+                    </p>
+                </div>
 
                 {/* ── RIGHT SECTION: CONTROLS & PROFILE ────────────────────── */}
                 <div className="flex items-center gap-2 sm:gap-3 ms-auto">

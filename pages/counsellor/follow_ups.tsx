@@ -717,7 +717,7 @@ const FollowUpsPage = () => {
         },
         {
             accessor: 'outcome',
-            title: 'Last Call Outcome',
+            title: 'Last Call Result',
             render: (row: FollowUpRecord) => (
                 <div className="flex flex-col">
                     <span className={`text-[13px] font-semibold ${OUTCOME_COLOR[row.outcome] || 'text-gray-700'}`}>

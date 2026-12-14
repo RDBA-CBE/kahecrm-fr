@@ -114,19 +114,27 @@
     .sidebar .nav-item > a:hover:not(.active) svg {
         @apply !text-[#39854a];
     }
-    /* Active leaf link — light green pill (matches design), same font-medium weight */
+    /* Active leaf link — green pill with white text & icon */
     .sidebar .nav-item > a.active {
-        @apply !bg-[#e8f5eb] !font-medium !text-[#2f6b3c] shadow-none;
+        @apply !bg-[#39854a] !font-medium !text-white !shadow-[0_4px_12px_rgba(57,133,74,0.35)];
     }
 
     .sidebar .nav-item > a.active > div > span,
-    .sidebar .nav-item > a.active span {
-        @apply !font-medium !text-[#2f6b3c];
+    .sidebar .nav-item > a.active span:not(.nav-count-badge) {
+        @apply !font-medium !text-white;
     }
 
     .sidebar .nav-item a.active div:first-child svg,
-    .sidebar .nav-item a.active svg {
-        @apply !text-[#2f6b3c];
+    .sidebar .nav-item a.active svg,
+    .sidebar .nav-item a.active span svg {
+        @apply !text-white !stroke-white;
+        color: #ffffff !important;
+        stroke: #ffffff !important;
+    }
+
+    .sidebar .nav-item > a.active .nav-count-badge {
+        background-color: #ffffff !important;
+        color: #39854a !important;
     }
 
     /* Dropdown toggle button when open: transparent bg, same medium weight */
@@ -152,7 +160,7 @@ hover:text-[#39854a] hover:before:!bg-[#39854a] ltr:before:mr-2 rtl:before:ml-2 
         @apply !font-medium !text-[#39854a] before:!bg-[#39854a];
     }
 
-    .sidebar .nav-item a div:first-child svg,
+    .sidebar .nav-item a:not(.active) div:first-child svg,
     .sidebar .nav-item button div:first-child svg {
         @apply h-5 w-5 stroke-[1.5] text-dgreen dark:text-white/50;
     }

@@ -231,7 +231,7 @@ export const ReportGroupedBarChart: React.FC<{
                     </div>
 
                     {/* Grid + Bars */}
-                    <div className="relative flex-1 h-44 border-b border-[#e5e7eb] dark:border-[#374151]">
+                    <div className="chart-axis-frame relative h-44 flex-1">
                         {ticks.slice(1).map((t) => (
                             <div
                                 key={t}
@@ -339,6 +339,24 @@ export const ReportAreaTrendChart: React.FC<{
                         </linearGradient>
                     </defs>
 
+                    {/* Light X / Y axis lines */}
+                    <line
+                        x1={padX}
+                        y1={padTop}
+                        x2={padX}
+                        y2={padTop + usableH}
+                        stroke="#e8ecf0"
+                        strokeWidth="1"
+                    />
+                    <line
+                        x1={padX}
+                        y1={padTop + usableH}
+                        x2={width - padX}
+                        y2={padTop + usableH}
+                        stroke="#e8ecf0"
+                        strokeWidth="1"
+                    />
+
                     {[0, 50, 100].map((pct) => {
                         const y = padTop + usableH - (pct / 100) * usableH;
                         return (
@@ -348,7 +366,7 @@ export const ReportAreaTrendChart: React.FC<{
                                     y1={y}
                                     x2={width - padX}
                                     y2={y}
-                                    stroke="#e5e7eb"
+                                    stroke="#f1f5f9"
                                     strokeDasharray={pct === 0 ? undefined : '3 3'}
                                 />
                                 <text
