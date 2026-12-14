@@ -1,40 +1,23 @@
 import instance from '@/utils/axios.utils';
-import axios from 'axios';
 
-const auth = {
-    login: (data: any) => {
+const email = {
+    // =========================================================================
+    // INSTITUTIONS
+    // =========================================================================
+    email_contact_list: (
+       
+    ) => {
         let promise = new Promise((resolve, reject) => {
-            const baseURL = process.env.NEXT_PUBLIC_BASE_URL || '';
-            const url = `${baseURL}login/`;
-            axios
-                .post(url, data)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    console.log('Login error: ', error);
-                    if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.detail || error.response.data?.message || error.response.data || error);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
-
-    userDetails: () => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `auth/auth/user-college-leads/`;
+         
+            let url =  `email-templates?pagination=false`;
             instance()
                 .get(url)
                 .then((res) => {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                    console.log('errorsss: ', error);
                     if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.detail || error.response.data || error);
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
                     } else {
                         reject(error);
                     }
@@ -43,19 +26,22 @@ const auth = {
         return promise;
     },
 
-
-    userById: (id) => {
+    message_list: (contact_id: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `leads/users/${id}/`;
+            const params = new URLSearchParams();
+            if (contact_id != null && contact_id !== '') {
+                params.append('contact_id', String(contact_id));
+            }
+            params.append('pagination', 'false');
+            let url = `whatsapp/messages?${params.toString()}`;
             instance()
                 .get(url)
                 .then((res) => {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                    console.log('errorsss: ', error);
                     if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.detail || error.response.data || error);
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
                     } else {
                         reject(error);
                     }
@@ -64,18 +50,18 @@ const auth = {
         return promise;
     },
 
-    update: (body, id) => {
+    template_list: (page?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `leads/users/${id}/`;
+            let url =  `email-templates?pagination=false`;
+
             instance()
-                .patch(url, body)
+                .get(url)
                 .then((res) => {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                    console.log('errorsss: ', error);
                     if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.detail || error.response.data || error);
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
                     } else {
                         reject(error);
                     }
@@ -84,19 +70,17 @@ const auth = {
         return promise;
     },
 
-
-    logOut: (data) => {
+    send_msg: (data: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `logout/`;
+            let url = `whatsapp/messages/send`;
             instance()
                 .post(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                    console.log('errorsss: ', error);
                     if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.detail || error.response.data || error);
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
                     } else {
                         reject(error);
                     }
@@ -104,6 +88,28 @@ const auth = {
         });
         return promise;
     },
+
+    read_msg: (contact_id: any) => {
+        console.log(contact_id);
+        let promise = new Promise((resolve, reject) => {
+            let url = `whatsapp/messages/chats/${contact_id}/read`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    
 };
 
-export default auth;
+export default email;

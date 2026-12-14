@@ -2106,7 +2106,7 @@ const BulkImportPage = () => {
                                                 <RefreshCw />
                                             )}
                                             <span>Load Sample Outreach Batch</span>
-                                        </button>
+                                        </button> */}
                                     </div>
                                 )}
 
