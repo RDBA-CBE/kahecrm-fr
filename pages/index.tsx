@@ -182,28 +182,28 @@ export default function DashboardCustomTabs() {
                             title: 'Total Contacts',
                             value: state.counts?.total_contacts > 0 ? state.counts.total_contacts : 23,
                             subtitle: '4 unassigned contacts',
-                            icon: <Users className="h-5 w-5 text-[#39854a]" />,
+                            icon: <Users className="h-8 w-8" strokeWidth={1.5} />,
                         },
                         {
                             id: 'assigned',
                             title: 'Assigned',
                             value: 19,
                             subtitle: '83% allocation rate',
-                            icon: <UserCheck className="h-5 w-5 text-[#39854a]" />,
+                            icon: <UserCheck className="h-8 w-8" strokeWidth={1.5} />,
                         },
                         {
                             id: 'follow_ups',
                             title: 'Follow-ups',
                             value: state.taskStats?.pending_tasks > 0 ? state.taskStats.pending_tasks : 11,
                             subtitle: '3 requiring immediate attention',
-                            icon: <Phone className="h-5 w-5 text-[#39854a]" />,
+                            icon: <Phone className="h-8 w-8" strokeWidth={1.5} />,
                         },
                         {
                             id: 'interested',
                             title: 'Interested',
                             value: state.counts?.total_leads > 0 ? state.counts.total_leads : 17,
                             subtitle: 'Qualified candidates in pipeline',
-                            icon: <HandHeart className="h-5 w-5 text-[#39854a]" />,
+                            icon: <HandHeart className="h-8 w-8" strokeWidth={1.5} />,
                         },
                     ]}
                 />

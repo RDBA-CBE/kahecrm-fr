@@ -117,14 +117,71 @@ export const CONTACT_FORM_LEAD_SOURCE_OPTIONS: ContactSelectOption[] = withoutAl
     'All Lead Sources'
 );
 
-// ── Outreach Statuses ───────────────────────────────────────────────────────
+// ── Call Result Statuses ────────────────────────────────────────────────────
+export const CONTACT_CALL_RESULT_ALL = 'All Call Result Statuses';
+
+export const CONTACT_CALL_RESULT_VALUES = [
+    'Interested',
+    'Callback',
+    'Busy',
+    'No Answer',
+    'Not Interested',
+    'Wrong Number',
+] as const;
+
 export const CONTACT_OUTREACH_OPTIONS: ContactSelectOption[] = [
-    opt('All Outreach Statuses'),
-    opt('Newly Assigned (Today)'),
-    opt('Not Contacted'),
-    opt('Contacted'),
-    opt('Interested'),
-    opt('Follow-up Required'),
+    opt(CONTACT_CALL_RESULT_ALL),
+    ...CONTACT_CALL_RESULT_VALUES.map((v) => opt(v)),
+];
+
+export const CONTACT_CALL_RESULT_OPTIONS = CONTACT_OUTREACH_OPTIONS;
+
+// ── Follow-up Statuses ──────────────────────────────────────────────────────
+export const CONTACT_FOLLOWUP_STATUS_ALL = 'All Follow-up Statuses';
+
+export const CONTACT_FOLLOWUP_STATUS_VALUES = [
+    'Due Today',
+    'Upcoming',
+    'Overdue',
+    'Completed',
+] as const;
+
+export const CONTACT_FOLLOWUP_STATUS_OPTIONS: ContactSelectOption[] = [
+    opt(CONTACT_FOLLOWUP_STATUS_ALL),
+    ...CONTACT_FOLLOWUP_STATUS_VALUES.map((v) => opt(v)),
+];
+
+// ── Counselling Statuses ────────────────────────────────────────────────────
+export const CONTACT_COUNSELLING_STATUS_ALL = 'All Counselling Statuses';
+
+export const CONTACT_COUNSELLING_STATUS_VALUES = [
+    'Pending',
+    'In Progress',
+    'Completed',
+] as const;
+
+export const CONTACT_COUNSELLING_STATUS_OPTIONS: ContactSelectOption[] = [
+    opt(CONTACT_COUNSELLING_STATUS_ALL),
+    ...CONTACT_COUNSELLING_STATUS_VALUES.map((v) => opt(v)),
+];
+
+export const CONTACT_FORM_COUNSELLING_STATUS_OPTIONS: ContactSelectOption[] = withoutAllOption(
+    CONTACT_COUNSELLING_STATUS_OPTIONS,
+    CONTACT_COUNSELLING_STATUS_ALL
+);
+
+// ── Assignment Filter ───────────────────────────────────────────────────────
+export const CONTACT_ASSIGNMENT_FILTER_ALL = 'All Assignments';
+
+export const CONTACT_ASSIGNMENT_FILTER_VALUES = [
+    'Assigned Today',
+    'Not Yet Contacted',
+    'My Contacts',
+] as const;
+
+export const CONTACT_ASSIGNMENT_FILTER_OPTIONS: ContactSelectOption[] = [
+    opt(CONTACT_ASSIGNMENT_FILTER_ALL),
+    ...CONTACT_ASSIGNMENT_FILTER_VALUES.map((v) => opt(v)),
 ];
 
 // ── Sort ────────────────────────────────────────────────────────────────────
@@ -431,24 +488,13 @@ export const CONTACT_SESSION_MODE_OPTIONS: ContactSelectOption[] = [
 
 // ── Call / follow-up outcome filters ────────────────────────────────────────
 export const CONTACT_CALL_OUTCOME_OPTIONS: ContactSelectOption[] = [
-    opt('All Call Outcomes'),
-    opt('Interested'),
-    opt('Counselling Needed'),
-    opt('Callback'),
-    opt('Busy'),
-    opt('No Answer'),
-    opt('Not Interested'),
-    opt('Wrong Number'),
+    opt('All Call Results'),
+    ...CONTACT_CALL_RESULT_VALUES.map((v) => opt(v)),
 ];
 
 export const CONTACT_FOLLOWUP_OUTCOME_OPTIONS: ContactSelectOption[] = [
     opt('All Outcomes'),
-    opt('Interested'),
-    opt('Busy'),
-    opt('No Answer'),
-    opt('Call Later'),
-    opt('Callback'),
-    opt('Not Interested'),
+    ...CONTACT_CALL_RESULT_VALUES.map((v) => opt(v)),
 ];
 
 export const CONTACT_FOLLOWUP_STAFF_FILTER_OPTIONS: ContactSelectOption[] = [

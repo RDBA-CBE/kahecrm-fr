@@ -11,7 +11,7 @@ export interface PipelineKanbanCardItem {
     level: string;
     assigned_to: string;
     calls_count: number;
-    followup_badge?: 'Due Today' | 'Overdue' | 'Scheduled';
+    followup_badge?: 'Due Today' | 'Overdue' | 'Upcoming' | 'Completed';
     followup_date?: string;
     stage: string;
     raw?: any;
@@ -29,10 +29,11 @@ export interface PipelineKanbanCardProps {
     onDragStart?: (e: React.DragEvent<HTMLDivElement>, item: PipelineKanbanCardItem) => void;
 }
 
-const FOLLOWUP_BADGE_STYLE: Record<'Due Today' | 'Overdue' | 'Scheduled', string> = {
+const FOLLOWUP_BADGE_STYLE: Record<'Due Today' | 'Overdue' | 'Upcoming' | 'Completed', string> = {
     'Due Today': 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
     Overdue: 'border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]',
-    Scheduled: 'border-gray-200 bg-gray-100 text-primary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200',
+    Upcoming: 'border-gray-200 bg-gray-100 text-primary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200',
+    Completed: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]',
 };
 
 const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({

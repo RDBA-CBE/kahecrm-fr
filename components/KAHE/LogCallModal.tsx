@@ -13,12 +13,11 @@ export interface LogCallModalProps {
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
-    'Call Later': 'Schedule callback at student requested time',
-    'No Answer': 'Retry call in afternoon slot',
+    Callback: 'Schedule callback at student requested time',
     Busy: 'Schedule callback in evening slot',
+    'No Answer': 'Retry call in afternoon slot',
     'Not Interested': 'Archive enquiry & update pipeline',
     'Wrong Number': 'Flag number for verification with master lead list',
-    'Counselling Needed': 'Escalate to Senior Academic Counsellor',
 };
 
 const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, onSaveCall }) => {
@@ -51,7 +50,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
 
     if (!isOpen || !contact) return null;
 
-    const outcomes = ['Interested', 'Call Later', 'No Answer', 'Busy', 'Not Interested', 'Wrong Number', 'Counselling Needed'];
+    const outcomes = ['Interested', 'Callback', 'Busy', 'No Answer', 'Not Interested', 'Wrong Number'];
 
     const handleSave = () => {
         const payload = {
@@ -98,10 +97,10 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
 
                 {/* Body */}
                 <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scroll">
-                    {/* Call Outcome */}
+                    {/* Call Result */}
                     <div>
                         <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 mb-2">
-                            Call Outcome <span className="text-red-500">*</span>
+                            Call Result <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             {outcomes.map((item) => {

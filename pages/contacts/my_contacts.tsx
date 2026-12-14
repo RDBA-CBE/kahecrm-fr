@@ -1758,10 +1758,10 @@ const renderLogCallModal = ({
 
                 {/* Body */}
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Outcome */}
+                    {/* Call Result */}
                     <div>
                         <label className="mb-2 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Call Outcome <span className="text-red-500">*</span>
+                            Call Result <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {CALL_OUTCOMES.map((item) => {

@@ -117,13 +117,13 @@ const Sidebar = () => {
     const navItemClass = (active: boolean) =>
         `group flex items-center justify-between rounded-lg px-3 py-2.5 font-inter text-sm font-medium transition ${
             active
-                ? 'bg-[#085b352b] !text-dgreen'
+                ? 'active bg-green !text-white'
                 : '!text-[#26332c] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
         }`;
 
     const navIconClass = (active: boolean) =>
         `inline-flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5 ${
-            active ? 'text-dgreen' : 'text-[#6B7280] group-hover:text-[#39854a]'
+            active ? '!text-white [&>svg]:!text-white [&>svg]:!stroke-white' : 'text-[#6B7280] group-hover:text-[#39854a]'
         }`;
 
     const SectionHeader = ({ id, label }: { id: string; label: string }) => (
@@ -158,10 +158,16 @@ const Sidebar = () => {
                 <Link href={href} className={navItemClass(active)}>
                     <div className="flex items-center gap-3">
                         <span className={navIconClass(active)}>{icon}</span>
-                        <span className="font-medium">{label}</span>
+                        <span className={`font-medium ${active ? '!text-white' : ''}`}>{label}</span>
                     </div>
                     {badge !== undefined && badge !== null && badge !== '' && (
-                        <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-inter text-xs font-medium !text-[#6B7280] dark:bg-gray-700 dark:text-gray-300">
+                        <span
+                            className={`nav-count-badge rounded-md px-1.5 py-0.5 font-inter text-xs font-medium ${
+                                active
+                                    ? '!bg-white !text-[#39854a]'
+                                    : 'bg-plain-green !text-white group-hover:!text-white dark:bg-gray-700 dark:text-gray-300'
+                            }`}
+                        >
                             {badge}
                         </span>
                     )}
@@ -411,7 +417,7 @@ const Sidebar = () => {
                 className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen w-[260px]    transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
             >
                 <div className="h-full bg-gray  font-inter dark:bg-black ">
-                    <div className="flex items-center justify-between gap-2 px-4 py-3 ">
+                    <div className="flex items-center justify-between gap-2 px-4 py-3 pt-6">
                         <Link href="/" className="main-logo flex min-w-0 shrink items-center gap-2.5">
                             <img className="h-10 w-10 flex-none object-contain" src="/assets/images/kahe-logo.webp" alt="Karpagam" />
                             <div className="min-w-0 leading-tight">
@@ -428,8 +434,8 @@ const Sidebar = () => {
                             <IconCaretsDown className="m-auto h-5 w-5 rotate-90" />
                         </button>
                     </div>
-                    <PerfectScrollbar className="relative h-[calc(100vh-80px)]">
-                        <ul className="relative space-y-0.5 p-3 py-1 font-inter text-sm font-medium !text-[#26332c]" suppressHydrationWarning>
+                    <PerfectScrollbar className=" relative h-[calc(100vh-80px)]">
+                        <ul className="mt-2 relative space-y-0.5 p-3 py-1 font-inter text-sm font-medium !text-[#26332c]" suppressHydrationWarning>
                             {isCounsellor ? (
                                 // =========================================================================
                                 // COUNSELLOR — screenshot 4
@@ -437,7 +443,7 @@ const Sidebar = () => {
                                 <>
                                     <NavItem href="/counsellor/dashboard" label={t('Dashboard')} icon={<IconLayoutGrid />} />
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="my_work" label={t('My Work')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
@@ -448,7 +454,7 @@ const Sidebar = () => {
                                         </AnimateHeight>
                                     </li>
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
@@ -476,7 +482,7 @@ const Sidebar = () => {
                                 <>
                                     <NavItem href="/telecaller/dashboard" label={t('Dashboard')} icon={<IconLayoutGrid />} />
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="my_work" label={t('My Work')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
@@ -486,7 +492,7 @@ const Sidebar = () => {
                                         </AnimateHeight>
                                     </li>
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
@@ -514,7 +520,7 @@ const Sidebar = () => {
                                 <>
                                     <NavItem href="/own_dashboard" label={t('Dashboard')} icon={<IconLayoutGrid />} />
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="admission" label={t('Admission Management')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('admission') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
@@ -527,7 +533,7 @@ const Sidebar = () => {
                                         </AnimateHeight>
                                     </li>
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
@@ -537,7 +543,7 @@ const Sidebar = () => {
                                         </AnimateHeight>
                                     </li>
 
-                                    <li className="menu nav-item">
+                                    <li className="menu nav-item !mt-5">
                                         <SectionHeader id="management" label={t('Management')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('management') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">

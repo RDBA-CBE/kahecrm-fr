@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSelector } from 'react-redux';
 import { BarChart3, Table2 } from 'lucide-react';
@@ -18,6 +18,23 @@ const FOREST_PALETTE = {
     muted: '#cbd5e1',
     amber: '#d97706',
     red: '#dc2626',
+};
+
+/** Shared Apex bar / line / donut entrance + update animation */
+const CHART_ANIMATIONS: ApexOptions['chart'] = {
+    animations: {
+        enabled: true,
+        easing: 'easeinout',
+        speed: 900,
+        animateGradually: {
+            enabled: true,
+            delay: 120,
+        },
+        dynamicAnimation: {
+            enabled: true,
+            speed: 450,
+        },
+    },
 };
 
 const useIsDark = () =>
@@ -93,6 +110,15 @@ export const PillBarChart: React.FC<PillBarChartProps> = ({
     const isDark = useIsDark();
     const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
     const [viewMode, setViewMode] = useState<'chart' | 'table'>('chart');
+    const [barsReady, setBarsReady] = useState(false);
+
+    useEffect(() => {
+        setBarsReady(false);
+        const id = requestAnimationFrame(() => {
+            requestAnimationFrame(() => setBarsReady(true));
+        });
+        return () => cancelAnimationFrame(id);
+    }, [items]);
 
     const maxVal = useMemo(() => {
         const m = Math.max(...items.map((i) => i.value), 1);
@@ -191,84 +217,93 @@ export const PillBarChart: React.FC<PillBarChartProps> = ({
                     </table>
                 </div>
             ) : (
-                <div
-                    className="flex items-end justify-center gap-4 pt-4 sm:gap-5"
-                    style={{ height }}
-                >
-                    {items.map((item, idx) => {
-                        const pct = Math.max(22, Math.round((item.value / maxVal) * 100));
-                        const isActive = idx === activeIdx;
-                        const useStriped = item.striped ?? (item.value < maxVal * 0.45 && !isActive);
+                <div className="flex flex-col" style={{ height }}>
+                    <div className="chart-axis-frame flex min-h-0 flex-1 items-end justify-center gap-4 pt-4 sm:gap-5">
+                        {items.map((item, idx) => {
+                            const pct = Math.max(22, Math.round((item.value / maxVal) * 100));
+                            const isActive = idx === activeIdx;
+                            const useStriped = item.striped ?? (item.value < maxVal * 0.45 && !isActive);
 
-                        return (
-                            <div
-                                key={`${item.label}-${idx}`}
-                                className="group relative flex h-full w-[58px] flex-col items-center justify-end sm:w-[68px]"
-                                onMouseEnter={() => setHoveredIdx(idx)}
-                                onMouseLeave={() => setHoveredIdx(null)}
-                            >
-                                {/* Floating mint-green badge above active/peak bar */}
+                            return (
                                 <div
-                                    className={`mb-2 transition-all duration-200 ${
-                                        isActive
-                                            ? 'translate-y-0 opacity-100'
-                                            : 'pointer-events-none translate-y-1 opacity-0'
-                                    }`}
+                                    key={`${item.label}-${idx}`}
+                                    className="group relative flex h-full w-[58px] flex-col items-center justify-end sm:w-[68px]"
+                                    onMouseEnter={() => setHoveredIdx(idx)}
+                                    onMouseLeave={() => setHoveredIdx(null)}
                                 >
-                                    <span className="inline-flex items-center whitespace-nowrap rounded-lg bg-[#dcfce7] px-2.5 py-0.5 text-[11px] font-bold text-[#14532d] shadow-sm dark:bg-[#14532d] dark:text-[#bbf7d0]">
-                                        {item.value}
-                                        {unit}
-                                        {item.secondaryValue !== undefined && item.secondaryLabel
-                                            ? ` · ${item.secondaryValue} ${item.secondaryLabel}`
-                                            : ''}
-                                    </span>
-                                </div>
-
-                                {/* Pill Bar */}
-                                <div className="relative flex w-full max-w-[54px] flex-1 items-end justify-center">
+                                    {/* Floating mint-green badge above active/peak bar */}
                                     <div
-                                        className="relative w-full rounded-[16px] transition-all duration-300"
-                                        style={{
-                                            height: `${pct}%`,
-                                            background: useStriped
-                                                ? isDark
-                                                    ? 'repeating-linear-gradient(-45deg, #1e293b, #1e293b 4px, #0f172a 4px, #0f172a 8px)'
-                                                    : 'repeating-linear-gradient(-45deg, #e5e7eb, #e5e7eb 3px, #f8fafc 3px, #f8fafc 7px)'
-                                                : isActive
-                                                  ? 'linear-gradient(180deg, #1b5e3a 0%, #0b2d1b 100%)'
-                                                  : 'linear-gradient(180deg, #216e43 0%, #0f3d26 100%)',
-                                            border: useStriped
-                                                ? isDark
-                                                    ? '1px solid #334155'
-                                                    : '1px solid #e2e8f0'
-                                                : 'none',
-                                            boxShadow:
-                                                isActive && !useStriped
-                                                    ? '0 8px 20px -6px rgba(15, 61, 38, 0.35)'
-                                                    : 'none',
-                                        }}
+                                        className={`mb-2 transition-all duration-200 ${
+                                            isActive
+                                                ? 'translate-y-0 opacity-100'
+                                                : 'pointer-events-none translate-y-1 opacity-0'
+                                        }`}
                                     >
-                                        {/* Small white-ringed dot on top of active bar */}
-                                        {isActive && (
-                                            <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[#1b5e3a] bg-white shadow-sm" />
-                                        )}
+                                        <span className="inline-flex items-center whitespace-nowrap rounded-lg bg-[#dcfce7] px-2.5 py-0.5 text-[11px] font-bold text-[#14532d] shadow-sm dark:bg-[#14532d] dark:text-[#bbf7d0]">
+                                            {item.value}
+                                            {unit}
+                                            {item.secondaryValue !== undefined && item.secondaryLabel
+                                                ? ` · ${item.secondaryValue} ${item.secondaryLabel}`
+                                                : ''}
+                                        </span>
+                                    </div>
+
+                                    {/* Pill Bar */}
+                                    <div className="relative flex w-full max-w-[54px] flex-1 items-end justify-center pb-1">
+                                        <div
+                                            className="relative w-full origin-bottom rounded-[16px]"
+                                            style={{
+                                                height: barsReady ? `${pct}%` : '0%',
+                                                transition: `height 0.75s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms, box-shadow 0.25s ease, background 0.25s ease`,
+                                                background: useStriped
+                                                    ? isDark
+                                                        ? 'repeating-linear-gradient(-45deg, #1e293b, #1e293b 4px, #0f172a 4px, #0f172a 8px)'
+                                                        : 'repeating-linear-gradient(-45deg, #e5e7eb, #e5e7eb 3px, #f8fafc 3px, #f8fafc 7px)'
+                                                    : isActive
+                                                      ? 'linear-gradient(180deg, #1b5e3a 0%, #0b2d1b 100%)'
+                                                      : 'linear-gradient(180deg, #216e43 0%, #0f3d26 100%)',
+                                                border: useStriped
+                                                    ? isDark
+                                                        ? '1px solid #334155'
+                                                        : '1px solid #e2e8f0'
+                                                    : 'none',
+                                                boxShadow:
+                                                    isActive && !useStriped
+                                                        ? '0 8px 20px -6px rgba(15, 61, 38, 0.35)'
+                                                        : 'none',
+                                            }}
+                                        >
+                                            {isActive && (
+                                                <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[#1b5e3a] bg-white shadow-sm" />
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
+                            );
+                        })}
+                    </div>
 
-                                {/* Minimal X-axis label */}
+                    {/* X-axis labels sit below the axis line */}
+                    <div className="mt-2 flex justify-center gap-4 sm:gap-5">
+                        {items.map((item, idx) => {
+                            const isActive = idx === activeIdx;
+                            return (
                                 <span
-                                    className={`mt-3 max-w-full truncate text-center text-[11.5px] font-medium transition-colors ${
+                                    key={`label-${item.label}-${idx}`}
+                                    className={`w-[58px] max-w-full truncate text-center text-[11.5px] font-medium transition-colors sm:w-[68px] ${
                                         isActive
                                             ? 'font-semibold text-gray-900 dark:text-white'
                                             : 'text-gray-400 dark:text-gray-500'
                                     }`}
                                     title={item.label}
+                                    onMouseEnter={() => setHoveredIdx(idx)}
+                                    onMouseLeave={() => setHoveredIdx(null)}
                                 >
                                     {item.label}
                                 </span>
-                            </div>
-                        );
-                    })}
+                            );
+                        })}
+                    </div>
                 </div>
             )}
         </div>
@@ -291,7 +326,20 @@ export interface ComboActivityChartProps {
     series: ComboActivitySeries[];
     rightSlot?: React.ReactNode;
     height?: number;
+    /** Pill capsule bars with vertical gradients (matches dashboard pill charts). */
+    barStyle?: 'default' | 'pill';
 }
+
+/** Darker bottom stop for vertical bar gradients */
+const darkenHex = (hex: string, amount = 0.45): string => {
+    const raw = hex.replace('#', '');
+    if (raw.length !== 6) return hex;
+    const n = parseInt(raw, 16);
+    const r = Math.max(0, Math.round(((n >> 16) & 255) * (1 - amount)));
+    const g = Math.max(0, Math.round(((n >> 8) & 255) * (1 - amount)));
+    const b = Math.max(0, Math.round((n & 255) * (1 - amount)));
+    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+};
 
 export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
     title,
@@ -302,12 +350,17 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
     series,
     rightSlot,
     height = 290,
+    barStyle = 'default',
 }) => {
     const isDark = useIsDark();
     const textColor = isDark ? '#94a3b8' : '#475569';
     const gridColor = isDark ? '#1e293b' : '#f1f5f9';
+    const axisLineColor = isDark ? '#334155' : '#e8ecf0';
+    const panelBg = isDark ? '#0e1726' : '#ffffff';
 
     const isAllLines = useMemo(() => series.every((s) => s.type === 'line'), [series]);
+    const hasColumns = useMemo(() => series.some((s) => s.type === 'column'), [series]);
+    const usePillBars = barStyle === 'pill' && hasColumns;
 
     const options: ApexOptions = useMemo(
         () => ({
@@ -316,17 +369,22 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
                 fontFamily: baseFontFamily,
                 toolbar: { show: false },
                 zoom: { enabled: false },
+                ...CHART_ANIMATIONS,
             },
             colors: series.map((s) => s.color),
             stroke: {
-                width: series.map((s) => (s.type === 'column' ? 0 : 2.5)),
+                // 2px panel-colored stroke creates a clear gap between pill bars
+                show: true,
+                width: series.map((s) => (s.type === 'column' ? (usePillBars ? 2 : 0) : 2.5)),
+                colors: series.map((s) => (s.type === 'column' && usePillBars ? panelBg : s.color)),
                 curve: 'smooth',
             },
             plotOptions: {
                 bar: {
-                    columnWidth: '34%',
-                    borderRadius: 8,
+                    columnWidth: usePillBars ? '20%' : '34%',
+                    borderRadius: usePillBars ? 14 : 8,
                     borderRadiusApplication: 'around',
+                    borderRadiusWhenStacked: 'all',
                 },
             },
             fill: isAllLines
@@ -339,9 +397,24 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
                           stops: [0, 95, 100],
                       },
                   }
-                : {
-                      opacity: series.map((s) => (s.type === 'column' ? 0.85 : 1)),
-                  },
+                : usePillBars
+                  ? {
+                        type: series.map((s) => (s.type === 'column' ? 'gradient' : 'solid')),
+                        gradient: {
+                            type: 'vertical',
+                            shadeIntensity: 0.4,
+                            gradientToColors: series.map((s) =>
+                                s.type === 'column' ? darkenHex(s.color, 0.55) : s.color
+                            ),
+                            inverseColors: false,
+                            opacityFrom: 1,
+                            opacityTo: 1,
+                            stops: [0, 100],
+                        },
+                    }
+                  : {
+                        opacity: series.map((s) => (s.type === 'column' ? 0.85 : 1)),
+                    },
             markers: {
                 size: series.map((s) => (s.type === 'line' ? 5 : 0)),
                 strokeColors: '#ffffff',
@@ -363,13 +436,21 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
                 labels: {
                     style: { colors: textColor, fontSize: '12px' },
                 },
-                axisBorder: { show: false },
+                axisBorder: {
+                    show: true,
+                    color: axisLineColor,
+                    height: 1,
+                },
                 axisTicks: { show: false },
             },
             yaxis: {
                 min: 0,
                 forceNiceScale: true,
-                axisBorder: { show: false },
+                axisBorder: {
+                    show: true,
+                    color: axisLineColor,
+                    width: 1,
+                },
                 axisTicks: { show: false },
                 title: {
                     text: yAxisTitle,
@@ -403,7 +484,18 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
                 theme: 'dark',
             },
         }),
-        [categories, gridColor, series, textColor, xAxisTitle, yAxisTitle]
+        [
+            axisLineColor,
+            categories,
+            gridColor,
+            isAllLines,
+            panelBg,
+            series,
+            textColor,
+            usePillBars,
+            xAxisTitle,
+            yAxisTitle,
+        ]
     );
 
     const apexSeries = useMemo(
@@ -416,6 +508,8 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
         [isAllLines, series]
     );
 
+    const chartHeight = usePillBars ? Math.max(height, 320) : height;
+
     return (
         <div className="overview-panel !rounded-2xl !p-5">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
@@ -427,7 +521,7 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
             </div>
             <ReactApexChart
                 type={isAllLines ? 'area' : 'line'}
-                height={height}
+                height={chartHeight}
                 options={options}
                 series={apexSeries}
             />
@@ -488,6 +582,7 @@ export const AdminDashboardCharts: React.FC<AdminChartsProps> = ({
                 type: 'donut',
                 fontFamily: baseFontFamily,
                 toolbar: { show: false },
+                ...CHART_ANIMATIONS,
             },
             labels: ['Contacted', 'Not Contacted Yet', 'Unassigned'],
             colors: [FOREST_PALETTE.primary, FOREST_PALETTE.brand, '#cbd5e1'],
@@ -620,6 +715,7 @@ export const TelecallerDashboardCharts: React.FC<TelecallerChartsProps> = ({
                 type: 'donut',
                 fontFamily: baseFontFamily,
                 toolbar: { show: false },
+                ...CHART_ANIMATIONS,
             },
             labels: ['Interested Students', 'Follow-ups Due', 'New / Not Contacted'],
             colors: [FOREST_PALETTE.primary, FOREST_PALETTE.brand, '#cbd5e1'],
@@ -761,6 +857,7 @@ export const CounsellorDashboardCharts: React.FC<CounsellorChartsProps> = ({
                 type: 'donut',
                 fontFamily: baseFontFamily,
                 toolbar: { show: false },
+                ...CHART_ANIMATIONS,
             },
             labels: ['Pending', 'In Progress', 'Completed'],
             colors: ['#cbd5e1', FOREST_PALETTE.brand, FOREST_PALETTE.primary],

@@ -943,8 +943,8 @@ const ReportsPage = () => {
                         />
 
                         <ReportHorizontalBars
-                            title="Call Outcome Distribution"
-                            subtitle="Logged call outcomes during selected reporting period"
+                            title="Call Result Distribution"
+                            subtitle="Logged call results during selected reporting period"
                             items={TELECALLER_OUTCOME_ITEMS}
                             compact
                         />
@@ -1004,7 +1004,7 @@ const ReportsPage = () => {
                         />
 
                         <ReportHorizontalBars
-                            title="Counsellor Call Outcome Distribution"
+                            title="Counsellor Call Result Distribution"
                             subtitle="Outcomes logged during counsellor calls"
                             items={COUNSELLOR_OUTCOME_ITEMS}
                             compact
