@@ -23,11 +23,12 @@ import contacts from '@/models/Kahe_crm/contacts.model';
 import masters from '@/models/Kahe_crm/masters.model';
 import whatsapp from '@/models/Kahe_crm/whatsapp.model';
 import email from '@/models/Kahe_crm/email.model';
+import activity from '@/models/Kahe_crm/activity.model';
 import bulkimport from '@/models/Kahe_crm/bulkimport.model';
 
 export const Models = {
     email,
-    
+    activity,
     test,
     contact,
     lead,

@@ -541,7 +541,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, {});
+            const res: any = await Models.user.userList(nextPage, {role:"telecaller"});
             const list = res?.data ?? res?.results ?? [];
             const opts = (list || []).map((item: any) => ({
                 value: item?.id,

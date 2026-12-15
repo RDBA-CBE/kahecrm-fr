@@ -1,4 +1,4 @@
-export const baseUrl = "https://crmbaend.kahedu.edu.in/api/v1/";
+export const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
 export const ROLE = {
     ADMIN: 'Admin',

@@ -4,9 +4,17 @@ const masters = {
     // =========================================================================
     // INSTITUTIONS
     // =========================================================================
-    institute_list: (page?: any) => {
+    institute_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/institutions?page=${page}` : `masters/institutions`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/institutions?${query}` : `masters/institutions`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -46,7 +54,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/institutions/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -66,25 +74,6 @@ const masters = {
             let url = `masters/institutions/${id}`;
             instance()
                 .delete(url)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
-
-    institute_details: (id: any) => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `masters/institutions/${id}`;
-            instance()
-                .get(url)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -123,10 +112,19 @@ const masters = {
     // =========================================================================
     course_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/courses?page=${page}` : `masters/courses`;
-            if (body?.institution_id) {
-                url += `${page ? '&' : '?'}institution_id=${encodeURIComponent(body.institution_id)}`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const institutionId = body?.institutionId ?? body?.institution_id;
+            if (institutionId !== undefined && institutionId !== null && institutionId !== '') {
+                params.append('institution_id', String(institutionId));
             }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/courses?${query}` : `masters/courses`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -166,7 +164,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/courses/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -241,9 +239,25 @@ const masters = {
     // =========================================================================
     // SPECIALIZATIONS
     // =========================================================================
-    specialization_list: (page?: any) => {
+    specialization_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/specializations?page=${page}` : `masters/specializations`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const institutionId = body?.institutionId ?? body?.institution_id;
+            if (institutionId !== undefined && institutionId !== null && institutionId !== '') {
+                params.append('institution_id', String(institutionId));
+            }
+            const courseId = body?.courseId ?? body?.course_id;
+            if (courseId !== undefined && courseId !== null && courseId !== '') {
+                params.append('course_id', String(courseId));
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/specializations?${query}` : `masters/specializations`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -283,7 +297,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/specializations/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -358,9 +372,18 @@ const masters = {
     // =========================================================================
     // QUALIFICATIONS
     // =========================================================================
-    qualification_list: (page?: any) => {
+    qualification_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/qualifications?page=${page}` : `masters/qualifications`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.level) params.append('level', String(body.level));
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/qualifications?${query}` : `masters/qualifications`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -400,7 +423,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/qualifications/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -475,12 +498,25 @@ const masters = {
     // =========================================================================
     // ACADEMIC YEARS
     // =========================================================================
-    academic_year_list: (page?: any, body?:any) => {
+    academic_year_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/academic-years?page=${page}` : `masters/academic-years`;
-            if (body?.is_current){
-                url += `?is_current=true`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.isCurrent !== undefined && body?.isCurrent !== null && body?.isCurrent !== '') {
+                params.append('isCurrent', String(body.isCurrent));
             }
+            if (body?.is_current){
+                params.append('is_current', String(body.true));
+
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/academic-years?${query}` : `masters/academic-years`;
+    
             instance()
                 .get(url)
                 .then((res) => {
@@ -520,7 +556,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/academic-years/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -595,9 +631,18 @@ const masters = {
     // =========================================================================
     // CITIES
     // =========================================================================
-    city_list: (page?: any) => {
+    city_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/cities?page=${page}` : `masters/cities`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.state) params.append('state', String(body.state));
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/cities?${query}` : `masters/cities`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -637,7 +682,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/cities/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -712,9 +757,18 @@ const masters = {
     // =========================================================================
     // SOURCES
     // =========================================================================
-    source_list: (page?: any) => {
+    source_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/sources?page=${page}` : `masters/sources`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.entryType) params.append('entryType', String(body.entryType));
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/sources?${query}` : `masters/sources`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -754,7 +808,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/sources/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -829,9 +883,17 @@ const masters = {
     // =========================================================================
     // STAGES
     // =========================================================================
-    stage_list: (page?: any) => {
+    stage_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/stages?page=${page}` : `masters/stages`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/stages?${query}` : `masters/stages`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -871,7 +933,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/stages/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -946,9 +1008,17 @@ const masters = {
     // =========================================================================
     // CALL OUTCOMES
     // =========================================================================
-    call_outcome_list: (page?: any) => {
+    call_outcome_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/call-outcomes?page=${page}` : `masters/call-outcomes`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/call-outcomes?${query}` : `masters/call-outcomes`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -988,7 +1058,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/call-outcomes/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -1063,9 +1133,18 @@ const masters = {
     // =========================================================================
     // ASSIGNMENT SETTINGS
     // =========================================================================
-    assignment_setting_list: (page?: any) => {
+    assignment_setting_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `masters/assignment-settings?page=${page}` : `masters/assignment-settings`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.settingType) params.append('settingType', String(body.settingType));
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/assignment-settings?${query}` : `masters/assignment-settings`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -1105,7 +1184,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/assignment-settings/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -1180,9 +1259,19 @@ const masters = {
     // =========================================================================
     // WHATSAPP TEMPLATES
     // =========================================================================
-    whatsapp_template_list: (page?: any) => {
+    whatsapp_template_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `whatsapp-templates?page=${page}` : `whatsapp-templates`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.category) params.append('category', String(body.category));
+            if (body?.language) params.append('language', String(body.language));
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `whatsapp-templates?${query}` : `whatsapp-templates`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -1218,11 +1307,13 @@ const masters = {
         return promise;
     },
 
+
+
     whatsapp_template_update: (data: any, id: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = `whatsapp-templates/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -1316,9 +1407,18 @@ const masters = {
     // =========================================================================
     // EMAIL TEMPLATES
     // =========================================================================
-    email_template_list: (page?: any) => {
+    email_template_list: (page?: any, body?: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = page ? `email-templates?page=${page}` : `email-templates`;
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.category) params.append('category', String(body.category));
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `email-templates?${query}` : `email-templates`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -1358,7 +1458,7 @@ const masters = {
         let promise = new Promise((resolve, reject) => {
             let url = `email-templates/${id}`;
             instance()
-                .put(url, data)
+                .patch(url, data)
                 .then((res) => {
                     resolve(res.data);
                 })

@@ -1805,6 +1805,39 @@ table thead tr th,
     @apply !bg-white !border-b !border-[#f3f4f6] body-text text-primary align-middle;
 }
 
+/* Email tables: keep long emails/subjects inside column bounds */
+.email-data-table table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.email-data-table table th,
+.email-data-table table td {
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+.email-data-table table td > * {
+    max-width: 100%;
+}
+
+/* Actions column: keep ⋯ button visible (don't clip) */
+.email-data-table table th:last-child,
+.email-data-table table td:last-child {
+    overflow: visible;
+}
+
+.email-data-table table td:last-child > * {
+    max-width: none;
+}
+
+.email-data-table .btn-icon svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    display: block;
+}
+
 .dark .contacts-data-table table tbody tr td {
     @apply !bg-[#0e1726] !border-b-[#1f2937] text-[#e5e7eb];
 }
@@ -2327,7 +2360,7 @@ body.modal-scroll-lock {
 }
 
 .split-chat-thread__body {
-    @apply flex-1 overflow-y-auto p-3 sm:p-4 space-y-3;
+    @apply flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3;
 }
 
 .split-chat-bubble {
