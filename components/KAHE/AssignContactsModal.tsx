@@ -1,11 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Loader2, UserPlus } from 'lucide-react';
 import Modal from '@/common_component/modal';
 import CustomSelect from '@/components/Select';
 import TextArea from '@/components/TextArea';
+import Models from '@/imports/models.import';
+import {
+    capitalizeFLetter,
+    Failure,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+
+// =============================================================================
+// TYPES
+// =============================================================================
+
+type Option = { value: string | number; label: string };
 
 export type AssignableContact = {
-    id: string;
+    id: string | number;
     student_name: string;
     phone_number: string;
     assignment_status?: 'Assigned' | 'Unassigned' | string;
@@ -22,12 +35,22 @@ export type AssignStaffOption = {
 export interface AssignContactsModalProps {
     open: boolean;
     onClose: () => void;
-    contacts: AssignableContact[];
-    staff: AssignStaffOption[];
-    initialSelectedIds?: string[];
+    /** Prefill selection when opened from table checkboxes */
+    initialSelectedIds?: Array<string | number>;
+    /** Prefill staff by id or display name */
+    initialAssigneeId?: string | number | null;
     initialStaffName?: string;
-    onAssign: (payload: { staffName: string; contactIds: string[]; note: string }) => void;
+    /** Called after successful assign-bulk (parent refreshes list) */
+    onSuccess?: (payload: {
+        contactIds: Array<string | number>;
+        assigneeId: string | number;
+        note: string;
+    }) => void | Promise<void>;
 }
+
+// =============================================================================
+// HELPERS
+// =============================================================================
 
 const formatPhone = (phone: string) => {
     const digits = String(phone || '').replace(/\D/g, '');
@@ -35,82 +58,268 @@ const formatPhone = (phone: string) => {
     return phone || '—';
 };
 
+const isUnassignedContact = (c: AssignableContact) =>
+    c.assignment_status === 'Unassigned' || !c.assigned_to || c.assigned_to === '—';
+
+const toNumericId = (id: string | number) => {
+    const n = Number(id);
+    return Number.isFinite(n) && String(n) === String(id) ? n : id;
+};
+
+const formatStaffLabel = (item: any) =>
+    capitalizeFLetter(
+        item?.name ||
+            `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+            item?.username ||
+            (item?.id != null ? `Staff #${item.id}` : '')
+    );
+
+const mapUnassignedRows = (res: any): AssignableContact[] => {
+    const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+    return rawList
+        .map((item: any) => {
+            const assignedName = item?.assignedToName || item?.assigned_to || '';
+            const assignedToId = item?.assignedToId ?? item?.assigned_to_id ?? null;
+            const unassigned =
+                item?.assignmentStatus === 'Unassigned' ||
+                (!assignedToId && (!assignedName || assignedName === 'Unassigned' || assignedName === '—'));
+            return {
+                id: item?.id,
+                student_name: capitalizeFLetter(item?.studentName || item?.student_name) || '',
+                phone_number: item?.mobile || item?.phone_number || '',
+                assignment_status: (unassigned ? 'Unassigned' : 'Assigned') as
+                    | 'Assigned'
+                    | 'Unassigned',
+                assigned_to: unassigned ? '—' : String(assignedName || '—'),
+            };
+        })
+        .filter(isUnassignedContact);
+};
+
+// =============================================================================
+// COMPONENT
+// =============================================================================
+
 const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     open,
     onClose,
-    contacts,
-    staff,
     initialSelectedIds = [],
+    initialAssigneeId = null,
     initialStaffName,
-    onAssign,
+    onSuccess,
 }) => {
-    const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const [staffName, setStaffName] = useState('');
-    const [note, setNote] = useState('');
-    const [error, setError] = useState('');
+    // ── Unified State ────────────────────────────────────────────────────────
+    const [state, setState] = useSetState({
+        contacts: [] as AssignableContact[],
+        contactsLoading: false,
+        selectedIds: [] as string[],
+        assignee: null as Option | null,
+        note: '',
+        error: '',
+        isSubmitting: false,
 
-    const staffOptions = useMemo(
-        () =>
-            staff.map((s) => ({
-                value: s.name,
-                label: `${s.name} (${s.total} active · ${s.today} today)`,
-            })),
-        [staff]
-    );
+        telecallerOptions: [] as Option[],
+        telecallerPage: 1,
+        telecallerHasNext: null as any,
+        telecallerLoading: false,
+    });
 
+    // ── Open / reset ─────────────────────────────────────────────────────────
     useEffect(() => {
         if (!open) return;
-        const fallbackStaff = initialStaffName || staff[0]?.name || '';
-        setSelectedIds(initialSelectedIds.filter((id) => contacts.some((c) => c.id === id)));
-        setStaffName(fallbackStaff);
-        setNote('');
-        setError('');
-    }, [open, initialSelectedIds, initialStaffName, contacts, staff]);
+        resetForm();
+        loadTelecallerList();
+        loadUnassignedContacts();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
 
-    const unassigned = useMemo(
-        () =>
-            contacts.filter(
-                (c) =>
-                    c.assignment_status === 'Unassigned' ||
-                    !c.assigned_to ||
-                    c.assigned_to === '—'
-            ),
-        [contacts]
-    );
+    const resetForm = () => {
+        setState({
+            contacts: [],
+            contactsLoading: false,
+            selectedIds: [],
+            assignee: null,
+            note: '',
+            error: '',
+            isSubmitting: false,
+            telecallerOptions: [],
+            telecallerPage: 1,
+            telecallerHasNext: null,
+            telecallerLoading: false,
+        });
+    };
 
-    const selectedStaffOption =
-        staffOptions.find((o) => o.value === staffName) || staffOptions[0] || null;
+    // =========================================================================
+    // API FUNCTIONS
+    // =========================================================================
+
+    const loadTelecallerList = async () => {
+        try {
+            setState({ telecallerLoading: true });
+            const res: any = await Models.user.userList(1, {role: 'telecaller'});
+            const list = res?.data ?? res?.results ?? [];
+            const opts: Option[] = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: formatStaffLabel(item),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+
+            const matched =
+                opts.find((o) => String(o.value) === String(initialAssigneeId)) ||
+                opts.find(
+                    (o) =>
+                        initialStaffName &&
+                        String(o.label).toLowerCase() === String(initialStaffName).toLowerCase()
+                ) ||
+                opts[0] ||
+                null;
+
+            setState({
+                telecallerOptions: opts,
+                telecallerPage: 1,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+                assignee: matched,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false, telecallerOptions: [] });
+            console.error('loadTelecallerList error:', error);
+        }
+    };
+
+    const loadMoreTelecallerList = async () => {
+        if (!state.telecallerHasNext || state.telecallerLoading) return;
+        try {
+            setState({ telecallerLoading: true });
+            const nextPage = (state.telecallerPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, {role:"telecaller"});
+            const list = res?.data ?? res?.results ?? [];
+            const opts: Option[] = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: formatStaffLabel(item),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                telecallerOptions: [...state.telecallerOptions, ...opts],
+                telecallerPage: nextPage,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadMoreTelecallerList error:', error);
+        }
+    };
+
+    const loadUnassignedContacts = async () => {
+        try {
+            setState({ contactsLoading: true });
+            const res: any = await Models.contacts.list(1, {
+                assignment_bucket: 'unassigned',
+                page_size: 100,
+                pagination: true,
+            });
+            const contacts = mapUnassignedRows(res);
+            const allowed = new Set(contacts.map((c) => String(c.id)));
+            const selectedIds = (initialSelectedIds || [])
+                .map(String)
+                .filter((id) => allowed.has(id));
+            setState({
+                contacts,
+                selectedIds,
+                contactsLoading: false,
+            });
+        } catch (error) {
+            setState({ contactsLoading: false, contacts: [], selectedIds: [] });
+            console.error('loadUnassignedContacts error:', error);
+            Failure('Failed to load unassigned contacts');
+        }
+    };
+
+    // =========================================================================
+    // HANDLERS
+    // =========================================================================
 
     const toggleContact = (id: string) => {
-        setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-        setError('');
+        setState({
+            selectedIds: state.selectedIds.includes(id)
+                ? state.selectedIds.filter((x) => x !== id)
+                : [...state.selectedIds, id],
+            error: '',
+        });
     };
 
     const selectAllUnassigned = () => {
-        setSelectedIds(unassigned.map((c) => c.id));
-        setError('');
+        setState({
+            selectedIds: state.contacts.map((c) => String(c.id)),
+            error: '',
+        });
     };
 
     const clearSelection = () => {
-        setSelectedIds([]);
-        setError('');
+        setState({ selectedIds: [], error: '' });
     };
 
-    const handleAssign = (e: React.FormEvent) => {
+    const bodyData = () => {
+        const contactIds = state.selectedIds.map(toNumericId);
+        const assigneeId = state.assignee?.value != null ? toNumericId(state.assignee.value) : null;
+        return {
+            contactIds,
+            assigneeId,
+            note: state.note.trim(),
+        };
+    };
+
+    const handleAssign = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!staffName) {
-            setError('Please select a telecaller');
+
+        if (!state.assignee?.value && state.assignee?.value !== 0) {
+            setState({ error: 'Please select a telecaller' });
             return;
         }
-        if (selectedIds.length === 0) {
-            setError('Select at least one contact');
+        if (state.selectedIds.length === 0) {
+            setState({ error: 'Select at least one contact' });
             return;
         }
-        onAssign({ staffName, contactIds: selectedIds, note: note.trim() });
-        onClose();
+
+        const payload = bodyData();
+        if (payload.assigneeId == null || payload.assigneeId === '') {
+            setState({ error: 'Please select a telecaller' });
+            return;
+        }
+
+        try {
+            setState({ isSubmitting: true, error: '' });
+            await Models.contacts.assignBulk({
+                contactIds: payload.contactIds,
+                assigneeId: payload.assigneeId,
+                note: payload.note,
+            });
+            Success(
+                `Assigned ${payload.contactIds.length} contact${
+                    payload.contactIds.length === 1 ? '' : 's'
+                } to ${state.assignee?.label || 'staff'}`
+            );
+            await Promise.resolve(
+                onSuccess?.({
+                    contactIds: payload.contactIds,
+                    assigneeId: payload.assigneeId,
+                    note: payload.note,
+                })
+            );
+            setState({ isSubmitting: false });
+            onClose();
+        } catch (error: any) {
+            setState({ isSubmitting: false });
+            Failure(error?.message || error?.error || 'Failed to assign contacts');
+        }
     };
 
-    const count = selectedIds.length;
+    const selectedCount = state.selectedIds.length;
+
+    // =========================================================================
+    // RENDER
+    // =========================================================================
 
     return (
         <Modal
@@ -119,7 +328,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
             maxWidth="max-w-xl"
             addHeader={
                 <div className="flex items-center gap-2.5 py-1">
-                    <UserPlus className="h-5 w-5 text-dgreen" />
+                    <UserPlus className="h-5 w-5 text-green" />
                     <span className="section-title !text-[16px] sm:!text-[17px]">Assign Contacts</span>
                 </div>
             }
@@ -130,77 +339,77 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                             Assign To Telecaller <span className="text-red-500">*</span>
                         </label>
                         <CustomSelect
-                            options={staffOptions}
-                            value={selectedStaffOption}
-                            onChange={(opt) => {
-                                setStaffName(opt ? String(opt.value) : '');
-                                setError('');
-                            }}
+                            options={state.telecallerOptions}
+                            value={state.assignee}
+                            onChange={(opt) => setState({ assignee: opt, error: '' })}
                             placeholder="Select telecaller"
                             isClearable={false}
                             isSearchable
                             bgColor="#ffffff"
+                            loading={state.telecallerLoading}
+                            loadMore={loadMoreTelecallerList}
                         />
                     </div>
 
                     <div>
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                            <p className="m-0 text-[13px] font-semibold text-gray-800">
-                                Select Contacts ({count} selected)
+                            <p className="m-0 body-text font-semibold text-primary">
+                                Unassigned Contacts ({selectedCount} selected)
                             </p>
-                            <div className="flex items-center gap-3 text-[13px]">
+                            <div className="flex items-center gap-3 body-sub-text">
                                 <button
                                     type="button"
                                     onClick={selectAllUnassigned}
-                                    className="font-semibold text-dgreen transition hover:text-[#1a5234]"
+                                    className="font-semibold text-green transition hover:text-[#1a5234]"
+                                    disabled={state.contacts.length === 0 || state.contactsLoading}
                                 >
-                                    All Unassigned ({unassigned.length})
+                                    All Unassigned ({state.contacts.length})
                                 </button>
                                 <button
                                     type="button"
                                     onClick={clearSelection}
-                                    className="font-medium text-gray-500 transition hover:text-gray-800"
+                                    className="font-medium text-secondary transition hover:text-primary"
                                 >
                                     Clear
                                 </button>
                             </div>
                         </div>
 
-                        <div className="max-h-[220px] overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                            {contacts.length === 0 ? (
-                                <p className="px-3 py-6 text-center text-[13px] text-gray-500">
-                                    No contacts available
+                        <div className="max-h-[220px] overflow-y-auto rounded-md border border-[#e5e7eb] bg-white dark:border-[#26332c] dark:bg-[#0e1726]">
+                            {state.contactsLoading ? (
+                                <p className="flex items-center justify-center gap-2 px-3 py-6 body-sub-text text-secondary">
+                                    <Loader2 className="h-4 w-4 animate-spin text-green" />
+                                    Loading unassigned contacts…
+                                </p>
+                            ) : state.contacts.length === 0 ? (
+                                <p className="px-3 py-6 text-center body-sub-text text-secondary">
+                                    No unassigned contacts available
                                 </p>
                             ) : (
-                                contacts.map((contact) => {
-                                    const checked = selectedIds.includes(contact.id);
-                                    const assignedLabel =
-                                        contact.assignment_status === 'Unassigned' ||
-                                        !contact.assigned_to ||
-                                        contact.assigned_to === '—'
-                                            ? 'Unassigned'
-                                            : `Assigned: ${contact.assigned_to}`;
+                                state.contacts.map((contact) => {
+                                    const id = String(contact.id);
+                                    const checked = state.selectedIds.includes(id);
                                     return (
                                         <label
-                                            key={contact.id}
-                                            className="flex cursor-pointer items-center gap-3 border-b border-gray-100 px-3 py-2.5 last:border-b-0 hover:bg-[#f7f9f7] dark:border-gray-800 dark:hover:bg-gray-800/50"
+                                            key={id}
+                                            className="flex cursor-pointer items-center gap-3 border-b border-[#f3f4f6] px-3 py-2.5 last:border-b-0 hover:bg-[#f7f9f7] dark:border-[#1f2937] dark:hover:bg-[#14281c]/50"
                                         >
                                             <input
                                                 type="checkbox"
                                                 checked={checked}
-                                                onChange={() => toggleContact(contact.id)}
-                                                className="h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-dgreen focus:ring-[#246B45]"
+                                                onChange={() => toggleContact(id)}
+                                                className="h-3.5 w-3.5 shrink-0 rounded border-[#e5e7eb] text-green focus:ring-[#246B45]"
                                             />
                                             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                                <span className="text-[13px] font-semibold text-gray-900 dark:text-white">
+                                                <span className="body-text font-semibold text-primary">
                                                     {contact.student_name}
                                                 </span>
-                                                <span className="text-[12px] font-medium text-gray-400">
+                                                <span className="body-sub-text font-medium text-secondary">
                                                     {formatPhone(contact.phone_number)}
                                                 </span>
                                             </div>
-                                            <span className="shrink-0 text-[12px] font-medium text-gray-500">
-                                                {assignedLabel}
+                                            <span className="shrink-0 body-sub-text font-medium text-secondary">
+                                                Unassigned
                                             </span>
                                         </label>
                                     );
@@ -212,25 +421,44 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                     <div>
                         <TextArea
                             title="Assignment Note (Optional)"
-                            value={note}
-                            onChange={(v: string) => setNote(v)}
+                            value={state.note}
+                            onChange={(v: string) => setState({ note: v })}
                             placeholder="e.g. Priority outreach for today"
                             rows={3}
                         />
                     </div>
 
-                    {error ? <p className="m-0 text-[12px] font-medium text-red-600">{error}</p> : null}
+                    {state.error ? (
+                        <p className="m-0 body-sub-text font-medium text-red-600">{state.error}</p>
+                    ) : null}
 
-                    <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4 dark:border-gray-800">
-                        <button type="button" onClick={onClose} className="btn-action-outline !py-2 !text-[13px]">
+                    <div className="flex items-center justify-end gap-2.5 border-t border-[#f3f4f6] pt-4 dark:border-[#1f2937]">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="btn-action-outline !py-2"
+                            disabled={state.isSubmitting}
+                        >
                             Cancel
                         </button>
                         <button
                             type="submit"
-                            className="btn-action-solid !py-2 !text-[13px]"
-                            disabled={count === 0 || !staffName}
+                            className="btn-action-solid !py-2"
+                            disabled={
+                                selectedCount === 0 ||
+                                !state.assignee ||
+                                state.isSubmitting ||
+                                state.contactsLoading
+                            }
                         >
-                            Assign {count} Contact{count === 1 ? '' : 's'}
+                            {state.isSubmitting ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Assigning…
+                                </span>
+                            ) : (
+                                `Assign ${selectedCount} Contact${selectedCount === 1 ? '' : 's'}`
+                            )}
                         </button>
                     </div>
                 </form>

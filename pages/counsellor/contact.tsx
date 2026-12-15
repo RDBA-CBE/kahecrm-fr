@@ -861,7 +861,7 @@ export default function CounsellorContactPage() {
             </Head>
 
             {/* PAGE HEADER — same shell as all_contacts */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Student Contacts</h1>
                     <p className="page-subtitle">

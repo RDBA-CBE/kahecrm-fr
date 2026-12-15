@@ -37,6 +37,22 @@ const bulkimport = {
         return promise;
     },
 
+    /** POST /imports/rows/review-bulk — bulk approve siblings / skip duplicates */
+    reviewBulk: (data: { rowIds: Array<string | number>; reviewStatus: string }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `imports/rows/review-bulk`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    reject(error);
+                });
+        });
+        return promise;
+    },
+
     /** POST /imports/batches/{batchId}/commit — finalize import (+ optional assignment) */
     commitBatch: (batchId: string | number, data?: Record<string, any> | null) => {
         let promise = new Promise((resolve, reject) => {

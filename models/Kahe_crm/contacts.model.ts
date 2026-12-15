@@ -153,6 +153,30 @@ const contacts = {
         return promise;
     },
 
+    /** POST /contacts/assign-bulk — assign multiple contacts to one staff */
+    assignBulk: (data: {
+        contactIds: Array<string | number>;
+        assigneeId: string | number;
+        note?: string;
+    }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `contacts/assign-bulk`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
     delete: (id: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = `contacts/${id}`;

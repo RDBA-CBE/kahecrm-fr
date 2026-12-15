@@ -748,7 +748,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         if (nextAction === 'schedule') {
             body = {
                 ...body,
-                nextActionType: 'schedule',
+                nextActionType: 'Schedule Next Follow-up',
                 followUpDate: toYyyyMmDd(followUpDate),
                 followUpTime: to12HourTime(followUpTime),
             };
@@ -765,7 +765,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             }
             body = {
                 ...body,
-                nextActionType: 'refer_counsellor',
+                nextActionType: 'Refer to Counsellor',
                 referToCounsellorId: counsellor!.value,
                 referralReason: referralReason.trim(),
                 appointmentDate,
@@ -775,7 +775,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         } else {
             body = {
                 ...body,
-                nextActionType: 'complete',
+                nextActionType: 'Complete Follow-Up',
             };
         }
 

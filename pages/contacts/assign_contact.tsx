@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import Head from 'next/head';
 import moment from 'moment';
 import {
@@ -21,13 +21,19 @@ import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { Failure, Success, confirmAction, useSetState } from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
 import {
-    CONTACT_COUNSELLOR_OPTIONS,
-    CONTACT_TELECALLER_OPTIONS,
-} from '@/components/KAHE/ContactsFilterData';
-import admissionsData from '@/data/admissionsSampleData.json';
-import assignmentData from '@/data/assignmentSampleData.json';
+    capitalizeFLetter,
+    confirmAction,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
+    getFollowUpBadgeClass,
+    getStageBadgeClass,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -57,71 +63,29 @@ export interface AssignmentContact {
     target_course: string;
     assignment_status: 'Assigned' | 'Unassigned';
     assigned_to: string;
+    assigned_to_id?: string | number | null;
     assigned_by: string;
     assignment_date: string;
-    stage: 'Counselling' | 'Interested' | 'Contacted' | 'New';
+    stage: string;
     newly_imported?: boolean;
     assigned_today?: boolean;
+    [key: string]: any;
 }
-
-const toOpt = (v: string) => ({ value: v, label: v });
 
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
-const CATEGORY_TABS: { key: AssignmentCategory; label: string; count: number }[] = [
-    { key: 'all', label: 'All Contacts', count: 32 },
-    { key: 'newly_imported', label: 'Newly Imported', count: 4 },
-    { key: 'unassigned', label: 'Unassigned', count: 5 },
-    { key: 'assigned_today', label: 'Assigned Today', count: 3 },
-    { key: 'all_assigned', label: 'All Assigned', count: 27 },
+const ROLE_OPTIONS = [
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
 ];
 
-const SAMPLE_STAFF: StaffSummary[] = [
-    {
-        id: 'priya',
-        name: 'Priya Nair',
-        desk: 'Engineering & KAHE Desk',
-        total: 13,
-        today: 2,
-        notContacted: 1,
-        overdue: 0,
-    },
-    {
-        id: 'arun',
-        name: 'Arunachalam S.',
-        desk: 'Regional Outreach Desk',
-        total: 8,
-        today: 1,
-        notContacted: 2,
-        overdue: 1,
-    },
-    {
-        id: 'kavitha',
-        name: 'Dr. Kavitha Rajan',
-        desk: 'Senior Counsellor Desk',
-        total: 6,
-        today: 0,
-        notContacted: 1,
-        overdue: 0,
-    },
+const CATEGORY_TABS: { key: AssignmentCategory; label: string }[] = [
+    { key: 'all', label: 'All Contacts' },
+    { key: 'newly_imported', label: 'Newly Imported' },
+    { key: 'unassigned', label: 'Unassigned' },
+    { key: 'assigned_today', label: 'Assigned Today' },
+    { key: 'all_assigned', label: 'All Assigned' },
 ];
-
-const STAFF_NAMES = Array.from(
-    new Set([
-        ...SAMPLE_STAFF.map((s) => s.name),
-        ...CONTACT_TELECALLER_OPTIONS.map((o) => o.value),
-        ...CONTACT_COUNSELLOR_OPTIONS.map((o) => o.value),
-    ])
-);
-const STAFF_SELECT_OPTIONS = [{ value: 'All Staff', label: 'All Staff' }, ...STAFF_NAMES.map(toOpt)];
-const REASSIGN_OPTIONS = STAFF_NAMES.map(toOpt);
-
-const STAGE_BADGE: Record<AssignmentContact['stage'], string> = {
-    Counselling: 'bg-[#ffedd5] text-[#c2410c]',
-    Interested: 'bg-[#dcfce7] text-[#166534]',
-    Contacted: 'bg-[#e0e7ff] text-[#4338ca]',
-    New: 'bg-gray-100 text-gray-600',
-};
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
     const today = moment().endOf('day');
@@ -151,227 +115,28 @@ const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null
 );
 RangeDateButton.displayName = 'RangeDateButton';
 
-const mapStage = (status: string): AssignmentContact['stage'] => {
+const mapStage = (status: string): string => {
     const s = String(status || '').toLowerCase();
     if (s.includes('counsel')) return 'Counselling';
     if (s.includes('interest')) return 'Interested';
     if (s.includes('contact')) return 'Contacted';
+    if (s.includes('admit')) return 'Admitted';
+    if (s.includes('appl')) return 'Applied';
+    if (s) return capitalizeFLetter(status);
     return 'New';
 };
 
-const buildSampleAssignments = (): AssignmentContact[] => {
-    const heroRows: AssignmentContact[] = [
-        {
-            id: 'asg-001',
-            student_name: 'Harishankar Balasubramanian',
-            record_number: 'REC-2026-00101',
-            phone_number: '+91 98422 88190',
-            email: 'harishankar.b@example.com',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'B.E. Computer Science & Engineering',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'Admin Desk',
-            assignment_date: '2026-05-05 09:30',
-            stage: 'Counselling',
-            newly_imported: false,
-            assigned_today: true,
-        },
-        {
-            id: 'asg-002',
-            student_name: 'Ananya Krishnamurthy',
-            record_number: 'REC-2026-00102',
-            phone_number: '+91 97890 11223',
-            city: 'Tiruppur',
-            institution: 'KCE',
-            target_course: 'B.E. Electronics & Communication Engineering',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'P. Malathi',
-            assignment_date: '2026-05-05',
-            stage: 'Interested',
-            assigned_today: true,
-        },
-        {
-            id: 'asg-003',
-            student_name: 'R. Deepak Kumar',
-            record_number: 'REC-2026-00103',
-            phone_number: '+91 94433 55667',
-            city: 'Erode',
-            institution: 'KIT',
-            target_course: 'B.Tech Information Technology',
-            assignment_status: 'Assigned',
-            assigned_to: 'Arunachalam S.',
-            assigned_by: 'Regional Lead',
-            assignment_date: '2026-05-04',
-            stage: 'Contacted',
-        },
-        {
-            id: 'asg-004',
-            student_name: 'Meena Lakshmi',
-            record_number: 'REC-2026-00104',
-            phone_number: '+91 96291 30855',
-            city: 'Coimbatore',
-            institution: 'Karpagam College of Pharmacy',
-            target_course: 'Bachelor of Pharmacy',
-            assignment_status: 'Assigned',
-            assigned_to: 'Dr. Kavitha Rajan',
-            assigned_by: 'Counselling Desk',
-            assignment_date: '2026-05-03',
-            stage: 'New',
-            newly_imported: true,
-        },
-    ];
-
-    const fromAdmissions = (admissionsData as any[]).slice(0, 20).map((row, idx) => {
-        const staff = STAFF_NAMES[idx % STAFF_NAMES.length];
-        const assigned = idx % 6 !== 0;
-        const recordNum = `REC-2026-${String(101 + idx).padStart(5, '0')}`;
-        return {
-            id: `asg-adm-${row.id || idx}`,
-            student_name: row.student_name,
-            record_number: recordNum,
-            phone_number: row.phone_number,
-            city: typeof row.city === 'object' ? row.city?.city_name || 'Coimbatore' : row.city || 'Coimbatore',
-            institution: row.institution || 'KAHE',
-            target_course: row.target_course || row.qualification || '—',
-            assignment_status: assigned ? ('Assigned' as const) : ('Unassigned' as const),
-            assigned_to: assigned ? staff : '—',
-            assigned_by: assigned ? 'Assignment Console' : '—',
-            assignment_date: moment('2026-05-01').add(idx, 'days').format('YYYY-MM-DD'),
-            stage: mapStage(row.status),
-            newly_imported: idx < 4,
-            assigned_today: idx === 0 || idx === 1,
-        } satisfies AssignmentContact;
-    });
-
-    const unassignedQueue = (assignmentData.unassignedQueue || []).map((row: any, idx: number) => ({
-        id: `asg-un-${row.id || idx}`,
-        student_name: row.student_name,
-        record_number: `REC-2026-${String(200 + idx).padStart(5, '0')}`,
-        phone_number: row.phone_number,
-        city: row.city || 'Coimbatore',
-        institution: 'KAHE',
-        target_course: row.target_course,
-        assignment_status: 'Unassigned' as const,
-        assigned_to: '—',
-        assigned_by: '—',
-        assignment_date: row.imported_date || '2026-05-05',
-        stage: 'New' as const,
-        newly_imported: Boolean(row.is_new),
-    }));
-
-    const todayStr = moment().format('YYYY-MM-DD');
-    const todayPriorityRows: AssignmentContact[] = [
-        {
-            id: 'asg-today-1',
-            student_name: 'Arvind Krishnan',
-            record_number: 'REC-2026-00501',
-            phone_number: '98422 10111',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'B.E. Computer Science & Engineering',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'Admin Desk',
-            assignment_date: todayStr,
-            stage: 'New',
-        },
-        {
-            id: 'asg-today-2',
-            student_name: 'Keerthana Balasubramanian',
-            record_number: 'REC-2026-00502',
-            phone_number: '98422 10211',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'B.Sc. Computer Science',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'Admin Desk',
-            assignment_date: todayStr,
-            stage: 'New',
-        },
-        {
-            id: 'asg-today-3',
-            student_name: 'Surya Prakash',
-            record_number: 'REC-2026-00503',
-            phone_number: '98422 10311',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'B.Tech. Artificial Intelligence & Data Science',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'Admin Desk',
-            assignment_date: todayStr,
-            stage: 'New',
-        },
-        {
-            id: 'asg-today-4',
-            student_name: 'Nivetha Senthil',
-            record_number: 'REC-2026-00504',
-            phone_number: '98422 10411',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'B.Com. Professional Accounting',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'Admin Desk',
-            assignment_date: todayStr,
-            stage: 'New',
-        },
-        {
-            id: 'asg-today-5',
-            student_name: 'Deepak Rajendran',
-            record_number: 'REC-2026-00505',
-            phone_number: '98422 10511',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'BBA Business Administration',
-            assignment_status: 'Assigned',
-            assigned_to: 'Priya Nair',
-            assigned_by: 'Admin Desk',
-            assignment_date: todayStr,
-            stage: 'New',
-        },
-    ];
-
-    const merged = [...todayPriorityRows, ...heroRows];
-    fromAdmissions.forEach((r) => {
-        if (merged.length >= 32) return;
-        if (!merged.some((m) => m.record_number === r.record_number)) merged.push(r);
-    });
-    unassignedQueue.forEach((r) => {
-        if (merged.length >= 32) return;
-        if (!merged.some((m) => m.id === r.id)) merged.push(r);
-    });
-
-    while (merged.length < 32) {
-        const n = merged.length + 1;
-        merged.push({
-            id: `asg-fill-${n}`,
-            student_name: `Student Sample ${n}`,
-            record_number: `REC-2026-${String(300 + n).padStart(5, '0')}`,
-            phone_number: '+91 90000 00000',
-            city: 'Coimbatore',
-            institution: 'KAHE',
-            target_course: 'Computer Science & Engineering',
-            assignment_status: n % 5 === 0 ? 'Unassigned' : 'Assigned',
-            assigned_to: n % 5 === 0 ? '—' : STAFF_NAMES[n % STAFF_NAMES.length],
-            assigned_by: n % 5 === 0 ? '—' : 'Bulk Assign',
-            assignment_date: '2026-05-02',
-            stage: 'Contacted',
-        });
-    }
-
-    return merged.slice(0, 32);
-};
-
-const ALL_ASSIGNMENTS = buildSampleAssignments();
+const formatStaffLabel = (item: any) =>
+    capitalizeFLetter(
+        item?.name ||
+            `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+            item?.username ||
+            (item?.id != null ? `Staff #${item.id}` : '')
+    );
 
 const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailData | null => {
     if (!contact) return null;
-            return {
+    return {
         id: contact.id,
         studentName: contact.student_name,
         statusBadge: contact.stage,
@@ -393,29 +158,339 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
 // =============================================================================
 
 const AssignContactPage = () => {
+    const activeYearLabel = getActiveAcademicYearLabel() || 'AY 2026–27';
+
     const [state, setState] = useSetState({
-        selectedStaffCardId: 'priya' as string | null,
+        selectedStaffCardId: null as string | null,
         activeCategory: 'all' as AssignmentCategory,
         search: '',
-        staffFilter: 'All Staff',
+        roleFilter: ROLE_OPTIONS[0] as { value: string; label: string } | null,
+        staffFilter: null as { value: string | number; label: string } | null,
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
         to_date: null as Date | null,
         currentPage: 1,
         recordsPerPage: 10,
         selectedIds: [] as string[],
-        bulkAssignStaff: 'Priya Nair',
+        bulkAssignStaff: null as { value: string | number; label: string } | null,
         openRowMenuId: null as string | null,
-        reassignByRow: {} as Record<string, string>,
+        reassignByRow: {} as Record<string, string | number>,
         isOpenAddContact: false,
         isOpenAssignContacts: false,
         isOpenViewDetails: false,
         detailContact: null as AssignmentContact | null,
-        assignments: ALL_ASSIGNMENTS,
+        assignments: [] as AssignmentContact[],
+        isLoading: false,
+        totalRecords: 0,
+        categoryCounts: {
+            all: 0,
+            newly_imported: 0,
+            unassigned: 0,
+            assigned_today: 0,
+            all_assigned: 0,
+        } as Record<AssignmentCategory, number>,
+        telecallerOptions: [{ value: 'All Staff', label: 'All Staff' }] as {
+            value: string | number;
+            label: string;
+        }[],
+        telecallerPage: 1,
+        telecallerHasNext: null as any,
+        telecallerLoading: false,
+        isAssigning: false,
     });
 
+    const debouncedSearch = useDebounce(state.search, 500);
+    const prevDeps = useRef<string | null>(null);
+    const isInitialLoad = useRef(true);
+
+    const staffSelectOptions = state.telecallerOptions;
+    const reassignOptions = useMemo(
+        () => staffSelectOptions.filter((o) => String(o.value) !== 'All Staff'),
+        [staffSelectOptions]
+    );
+
     const staffFilterValue =
-        STAFF_SELECT_OPTIONS.find((o) => o.value === state.staffFilter) ?? STAFF_SELECT_OPTIONS[0];
+        state.staffFilter && String(state.staffFilter.value) !== 'All Staff'
+            ? state.staffFilter
+            : staffSelectOptions[0] || { value: 'All Staff', label: 'All Staff' };
+
+    const deps = useMemo(
+        () => ({
+            search: debouncedSearch,
+            activeCategory: state.activeCategory,
+            staffFilter: state.staffFilter?.value,
+            datePeriod: state.datePeriod,
+            from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
+            to_date: state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null,
+            recordsPerPage: state.recordsPerPage,
+            currentPage: state.currentPage,
+        }),
+        [
+            debouncedSearch,
+            state.activeCategory,
+            state.staffFilter,
+            state.datePeriod,
+            state.from_date,
+            state.to_date,
+            state.recordsPerPage,
+            state.currentPage,
+        ]
+    );
+
+    useEffect(() => {
+        const currentDeps = JSON.stringify(deps);
+        if (isInitialLoad.current) {
+            getContactList(1);
+            getContactCounts();
+            isInitialLoad.current = false;
+        } else if (prevDeps.current !== currentDeps) {
+            // Filter/search/page-size changes reset to page 1; page-only changes keep page
+            const prev = prevDeps.current ? JSON.parse(prevDeps.current) : null;
+            const onlyPageChanged =
+                prev &&
+                prev.currentPage !== deps.currentPage &&
+                prev.search === deps.search &&
+                prev.activeCategory === deps.activeCategory &&
+                prev.staffFilter === deps.staffFilter &&
+                prev.datePeriod === deps.datePeriod &&
+                prev.from_date === deps.from_date &&
+                prev.to_date === deps.to_date &&
+                prev.recordsPerPage === deps.recordsPerPage;
+            getContactList(onlyPageChanged ? deps.currentPage : 1);
+        }
+        prevDeps.current = currentDeps;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [deps]);
+
+    useEffect(() => {
+        loadTelecallerList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // ── API: staff dropdown (filtered by role) ───────────────────────────────
+    const loadTelecallerList = async (role?: string | null) => {
+        const roleValue = role ?? state.roleFilter?.value ?? null;
+        if (!roleValue) {
+            setState({
+                telecallerOptions: [{ value: 'All Staff', label: 'All Staff' }],
+                telecallerPage: 1,
+                telecallerHasNext: null,
+                telecallerLoading: false,
+                bulkAssignStaff: null,
+                staffFilter: null,
+            });
+            return;
+        }
+        try {
+            setState({ telecallerLoading: true });
+            const res: any = await Models.user.userList(1, {  role: "telecaller"  });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Staff', label: 'All Staff' },
+                ...(list || []).map((item: any) => ({
+                    value: item?.id,
+                    label: formatStaffLabel(item),
+                })),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                telecallerOptions: opts,
+                telecallerPage: 1,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+                bulkAssignStaff: opts.find((o) => String(o.value) !== 'All Staff') || null,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadTelecallerList error:', error);
+        }
+    };
+
+    const loadMoreTelecallerList = async () => {
+        if (!state.telecallerHasNext || state.telecallerLoading) return;
+        const roleValue = state.roleFilter?.value;
+        if (!roleValue) return;
+        try {
+            setState({ telecallerLoading: true });
+            const nextPage = (state.telecallerPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: "telecaller" });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: formatStaffLabel(item),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                telecallerOptions: [...state.telecallerOptions, ...opts],
+                telecallerPage: nextPage,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadMoreTelecallerList error:', error);
+        }
+    };
+
+    // ── Filter body (assignment page subset of all_contacts bodyData) ────────
+    const bodyData = () => {
+        const body: any = {
+            page_size: state.recordsPerPage || 10,
+            pagination: true,
+        };
+
+        if (state.search?.trim()) {
+            body.search = state.search.trim();
+        }
+
+        if (state.activeCategory && state.activeCategory !== 'all') {
+            body.assignment_bucket = state.activeCategory;
+        }
+
+        if (state.staffFilter?.value && String(state.staffFilter.value) !== 'All Staff') {
+            body.assigned_to_id = state.staffFilter.value;
+        }
+
+        if (state.datePeriod && state.datePeriod !== 'All') {
+            const periodMap: Record<string, string> = {
+                Today: 'today',
+                'This Week': 'this_week',
+                'This Month': 'this_month',
+                'This Year': 'this_year',
+                Custom: 'custom',
+            };
+            body.date_preset = periodMap[state.datePeriod] || 'all';
+            if (state.datePeriod === 'Custom') {
+                if (state.from_date) body.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                if (state.to_date) body.date_to = moment(state.to_date).format('YYYY-MM-DD');
+            }
+        }
+
+        return body;
+    };
+
+    const tableData = (res: any) => {
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        const data: AssignmentContact[] = rawList.map((item: any) => {
+            const assignedName =
+                item?.assignedToName ||
+                (typeof item?.assigned_to === 'object' && item?.assigned_to
+                    ? (
+                          capitalizeFLetter(item.assigned_to.first_name) +
+                          ' ' +
+                          capitalizeFLetter(item.assigned_to.last_name)
+                      ).trim() ||
+                      capitalizeFLetter(item.assigned_to.username)
+                    : item?.assigned_to) ||
+                '';
+            const assignedToId = item?.assignedToId ?? item?.assigned_to_id ?? null;
+            const isUnassigned =
+                item?.assignmentStatus === 'Unassigned' ||
+                (!assignedToId && (!assignedName || assignedName === 'Unassigned'));
+
+            const assignedDateRaw =
+                item?.assignedDateTime ||
+                item?.assignedDate ||
+                item?.assigned_date ||
+                item?.updatedAt ||
+                item?.updated_at ||
+                '';
+            let assignment_date = '';
+            if (assignedDateRaw) {
+                const m = moment(assignedDateRaw);
+                assignment_date = m.isValid()
+                    ? m.format(m.hour() || m.minute() ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD')
+                    : String(assignedDateRaw);
+            }
+
+            return {
+                ...item,
+                allData: item,
+                id: String(item?.id ?? ''),
+                student_name: capitalizeFLetter(item?.studentName || item?.student_name) || '',
+                record_number:
+                    item?.enquiryId ||
+                    item?.record_number ||
+                    item?.enquiry_id ||
+                    (item?.id ? `KRP-2026-${String(item.id).padStart(5, '0')}` : '—'),
+                phone_number: item?.mobile || item?.phone_number || '',
+                email: item?.email || '',
+                city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
+                institution:
+                    item?.interestedInstitution ||
+                    capitalizeFLetter(item?.preferred_institution?.name) ||
+                    capitalizeFLetter(item?.institution) ||
+                    '—',
+                target_course:
+                    capitalizeFLetter(item?.interestedCourse) ||
+                    capitalizeFLetter(item?.target_course) ||
+                    '—',
+                assignment_status: (isUnassigned ? 'Unassigned' : 'Assigned') as
+                    | 'Assigned'
+                    | 'Unassigned',
+                assigned_to: isUnassigned ? '—' : assignedName || '—',
+                assigned_to_id: assignedToId,
+                assigned_by:
+                    item?.assignedByName ||
+                    item?.assigned_by ||
+                    item?.assignedBy ||
+                    '—',
+                assignment_date: assignment_date || '—',
+                stage: mapStage(
+                    item?.admissionStage ||
+                        item?.status?.status ||
+                        item?.status ||
+                        item?.stage ||
+                        ''
+                ),
+                newly_imported: Boolean(item?.newlyImported || item?.newly_imported),
+                assigned_today: Boolean(item?.assignedToday || item?.assigned_today),
+            };
+        });
+
+        const totalFromApi = res?.meta?.total ?? res?.count ?? data.length;
+        setState({
+            assignments: data,
+            totalRecords: totalFromApi,
+        });
+    };
+
+    const getContactList = async (page = 1) => {
+        try {
+            setState({ isLoading: true });
+            const body = bodyData();
+            const res = await Models.contacts.list(page, body);
+            tableData(res);
+            setState({ isLoading: false, currentPage: page });
+        } catch (error) {
+            setState({ isLoading: false });
+            console.error('getContactList error:', error);
+            Failure('Failed to load contacts');
+        }
+    };
+
+    const getContactCounts = async () => {
+        try {
+            const res: any = await Models.contacts.counts();
+            const data = res?.data || {};
+            setState({
+                categoryCounts: {
+                    all: data.allContacts ?? data.all ?? 0,
+                    newly_imported: data.newlyImported ?? data.newly_imported ?? 0,
+                    unassigned: data.unassigned ?? 0,
+                    assigned_today: data.assignedToday ?? data.assigned_today ?? 0,
+                    all_assigned: data.allAssigned ?? data.all_assigned ?? data.assigned ?? 0,
+                },
+            });
+        } catch (error) {
+            console.error('getContactCounts error:', error);
+        }
+    };
+
+    const refreshLists = async (page = state.currentPage || 1) => {
+        await getContactList(page);
+        await getContactCounts();
+    };
 
     const handlePeriodChange = (period: PeriodOption) => {
         if (period === 'Custom') {
@@ -448,74 +523,14 @@ const AssignContactPage = () => {
         setState({ from_date: null, to_date: null, datePeriod: 'All', currentPage: 1 });
     };
 
-    const selectStaffCard = (staff: StaffSummary) => {
-        const nextId = state.selectedStaffCardId === staff.id ? null : staff.id;
-            setState({
-            selectedStaffCardId: nextId,
-            staffFilter: nextId ? staff.name : 'All Staff',
-            currentPage: 1,
-        });
-    };
-
-    const filteredAssignments = useMemo(() => {
-        let list = [...state.assignments];
-
-        if (state.activeCategory === 'newly_imported') {
-            list = list.filter((r) => r.newly_imported);
-        } else if (state.activeCategory === 'unassigned') {
-            list = list.filter((r) => r.assignment_status === 'Unassigned');
-        } else if (state.activeCategory === 'assigned_today') {
-            list = list.filter((r) => r.assigned_today);
-        } else if (state.activeCategory === 'all_assigned') {
-            list = list.filter((r) => r.assignment_status === 'Assigned');
-        }
-
-        if (state.staffFilter !== 'All Staff') {
-            list = list.filter((r) => r.assigned_to === state.staffFilter);
-        }
-
-        const q = state.search.trim().toLowerCase();
-        if (q) {
-            list = list.filter(
-                (r) =>
-                    r.student_name.toLowerCase().includes(q) ||
-                    r.record_number.toLowerCase().includes(q) ||
-                    r.phone_number.replace(/\s/g, '').includes(q.replace(/\s/g, ''))
-            );
-        }
-
-        if (state.datePeriod !== 'All' && (state.from_date || state.to_date)) {
-            list = list.filter((r) => {
-                const d = moment(r.assignment_date.split(' ')[0], 'YYYY-MM-DD', true);
-                if (!d.isValid()) return true;
-                if (state.from_date && d.isBefore(moment(state.from_date).startOf('day'))) return false;
-                if (state.to_date && d.isAfter(moment(state.to_date).endOf('day'))) return false;
-                return true;
-            });
-        }
-
-        return list;
-    }, [
-        state.assignments,
-        state.activeCategory,
-        state.staffFilter,
-        state.search,
-        state.datePeriod,
-        state.from_date,
-        state.to_date,
-    ]);
-
-    const totalFiltered = filteredAssignments.length;
-    const paginatedRecords = useMemo(() => {
-        const start = (state.currentPage - 1) * state.recordsPerPage;
-        return filteredAssignments.slice(start, start + state.recordsPerPage);
-    }, [filteredAssignments, state.currentPage, state.recordsPerPage]);
+    const totalFiltered = state.totalRecords;
+    const pageRecords = state.assignments;
 
     const allPageSelected =
-        paginatedRecords.length > 0 && paginatedRecords.every((r) => state.selectedIds.includes(r.id));
+        pageRecords.length > 0 && pageRecords.every((r) => state.selectedIds.includes(String(r.id)));
 
     const toggleRowSelection = (id: string) => {
-            setState({
+        setState({
             selectedIds: state.selectedIds.includes(id)
                 ? state.selectedIds.filter((x) => x !== id)
                 : [...state.selectedIds, id],
@@ -523,8 +538,7 @@ const AssignContactPage = () => {
     };
 
     const selectCurrentPageRows = () => {
-        const ids = paginatedRecords.map((r) => r.id);
-        setState({ selectedIds: ids });
+        setState({ selectedIds: pageRecords.map((r) => String(r.id)) });
     };
 
     const handleWhatsAppClick = (phone?: string) => {
@@ -545,44 +559,124 @@ const AssignContactPage = () => {
         }
     };
 
-    const handleViewContact = (contact: AssignmentContact) => {
+    const handleViewContact = async (contact: AssignmentContact) => {
         setState({
             detailContact: contact,
             isOpenViewDetails: true,
             openRowMenuId: null,
         });
+
+        if (!contact?.id) return;
+        try {
+            const res: any = await Models.contacts.details(contact.id);
+            const d = res?.data;
+            if (!d) return;
+
+            const assignedName =
+                d.assignedToName ||
+                d.assignedByName ||
+                (d.assignmentStatus && String(d.assignmentStatus).trim()) ||
+                contact.assigned_to ||
+                '';
+            const assignedToId = d.assignedToId ?? contact.assigned_to_id ?? null;
+            const isUnassigned =
+                d.assignmentStatus === 'Unassigned' ||
+                (!assignedToId && (!assignedName || assignedName === 'Unassigned'));
+
+            setState({
+                detailContact: {
+                    ...contact,
+                    ...d,
+                    id: String(d.id ?? contact.id),
+                    student_name: d.studentName || contact.student_name,
+                    record_number: d.enquiryId || contact.record_number,
+                    phone_number: d.mobile || contact.phone_number,
+                    email: d.email || contact.email,
+                    city: capitalizeFLetter(d.city?.city_name || d.city) || contact.city,
+                    institution: d.interestedInstitution || contact.institution,
+                    target_course: d.interestedCourse || contact.target_course,
+                    assignment_status: (isUnassigned ? 'Unassigned' : 'Assigned') as
+                        | 'Assigned'
+                        | 'Unassigned',
+                    assigned_to: isUnassigned ? '—' : assignedName || '—',
+                    assigned_to_id: assignedToId,
+                    assigned_by: d.assignedByName || contact.assigned_by,
+                    assignment_date: d.assignedDateTime || d.assignedDate
+                        ? moment(d.assignedDateTime || d.assignedDate).format('YYYY-MM-DD HH:mm')
+                        : contact.assignment_date,
+                    stage: mapStage(d.admissionStage || contact.stage),
+                },
+            });
+        } catch (error) {
+            console.error('contacts.details error:', error);
+        }
     };
 
-    const handleReassign = (rowId: string, staffName: string) => {
-        setState({
-            assignments: state.assignments.map((row) =>
-                row.id === rowId
-                    ? {
-                          ...row,
-                          assigned_to: staffName,
-                          assignment_status: 'Assigned',
-                          assigned_by: 'You',
-                          assignment_date: moment().format('YYYY-MM-DD HH:mm'),
-                      }
-                    : row
-            ),
-            reassignByRow: { ...state.reassignByRow, [rowId]: staffName },
+    const assignContactsToStaff = async (
+        contactIds: Array<string | number>,
+        staffId: string | number,
+        staffName: string,
+        note = ''
+    ) => {
+        if (!contactIds.length) {
+            Failure('Select at least one contact to assign');
+            return;
+        }
+        if (staffId == null || staffId === '' || String(staffId) === 'All Staff') {
+            Failure('Select a staff member');
+            return;
+        }
+
+        const normalizedIds = contactIds.map((id) => {
+            const n = Number(id);
+            return Number.isFinite(n) && String(n) === String(id) ? n : id;
         });
-        Success(`Reassigned to ${staffName}`);
+        const assigneeId =
+            typeof staffId === 'string' && /^\d+$/.test(staffId) ? Number(staffId) : staffId;
+
+        try {
+            setState({ isAssigning: true });
+            await Models.contacts.assignBulk({
+                contactIds: normalizedIds,
+                assigneeId,
+                note: note || '',
+            });
+            setState({
+                isAssigning: false,
+                selectedIds: [],
+                isOpenAssignContacts: false,
+                reassignByRow: {
+                    ...state.reassignByRow,
+                    ...Object.fromEntries(contactIds.map((id) => [String(id), staffId])),
+                },
+            });
+            Success(
+                `Assigned ${contactIds.length} contact${contactIds.length === 1 ? '' : 's'} to ${staffName}`
+            );
+            await refreshLists(state.currentPage || 1);
+        } catch (error: any) {
+            setState({ isAssigning: false });
+            Failure(error?.message || error?.error || 'Failed to assign contacts');
+            throw error;
+        }
     };
 
-    const requestReassign = (row: AssignmentContact, staffName: string) => {
-        const current =
-            state.reassignByRow[row.id] || (row.assigned_to !== '—' ? row.assigned_to : '');
-        if (current === staffName) return;
+    const handleReassign = (rowId: string, staffId: string | number, staffName: string) => {
+        assignContactsToStaff([rowId], staffId, staffName);
+    };
 
-        const fromLabel = current || 'Unassigned';
+    const requestReassign = (row: AssignmentContact, staffId: string | number, staffName: string) => {
+        const currentId = state.reassignByRow[row.id] ?? row.assigned_to_id;
+        if (currentId != null && String(currentId) === String(staffId)) return;
+
+        const fromLabel =
+            row.assigned_to && row.assigned_to !== '—' ? row.assigned_to : 'Unassigned';
         confirmAction({
             title: 'Confirm reassignment?',
             text: `Assign ${row.student_name} from ${fromLabel} to ${staffName}?`,
             confirmButtonText: 'Yes, assign',
             cancelButtonText: 'Cancel',
-            onConfirm: () => handleReassign(row.id, staffName),
+            onConfirm: () => handleReassign(row.id, staffId, staffName),
         });
     };
 
@@ -592,55 +686,67 @@ const AssignContactPage = () => {
             Failure('Select at least one contact to assign');
             return;
         }
-        const staffName = state.bulkAssignStaff || STAFF_NAMES[0];
-        setState({
-            assignments: state.assignments.map((row) =>
-                state.selectedIds.includes(row.id)
-                    ? {
-                          ...row,
-                          assigned_to: staffName,
-                          assignment_status: 'Assigned' as const,
-                          assigned_by: 'You',
-                          assignment_date: moment().format('YYYY-MM-DD HH:mm'),
-                      }
-                    : row
-            ),
-            selectedIds: [],
-        });
-        Success(`Assigned ${count} contact${count === 1 ? '' : 's'} to ${staffName}`);
+        const staff = state.bulkAssignStaff || reassignOptions[0];
+        if (!staff) {
+            Failure('Select a staff member');
+            return;
+        }
+        assignContactsToStaff(state.selectedIds, staff.value, staff.label);
     };
 
     const clearSelection = () => setState({ selectedIds: [] });
 
-    const handleModalAssign = ({
-        staffName,
-        contactIds,
-        note,
-    }: {
-        staffName: string;
-        contactIds: string[];
-        note: string;
-    }) => {
-        const idSet = new Set(contactIds);
-        setState({
-            assignments: state.assignments.map((row) =>
-                idSet.has(row.id)
-                    ? {
-                          ...row,
-                          assigned_to: staffName,
-                          assignment_status: 'Assigned' as const,
-                          assigned_by: 'You',
-                          assignment_date: moment().format('YYYY-MM-DD HH:mm'),
-                      }
-                    : row
-            ),
-            selectedIds: [],
-            isOpenAssignContacts: false,
-        });
-        const noteSuffix = note ? ` · Note: ${note}` : '';
-        Success(
-            `Assigned ${contactIds.length} contact${contactIds.length === 1 ? '' : 's'} to ${staffName}${noteSuffix}`
-        );
+    const buildContactPayload = (payload: Record<string, any>) => {
+        const track = payload.academicTrack ? String(payload.academicTrack) : '';
+        let educationLevel: string | null = payload.educationLevel || null;
+        if (!educationLevel && track) {
+            if (track.includes('PG')) educationLevel = 'PG';
+            else if (track.includes('Diploma')) educationLevel = 'Diploma';
+            else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+        }
+
+        return {
+            academicYearId: payload.academicYearId ?? getActiveAcademicYearId(),
+            academicYear: payload.academicYear || getActiveAcademicYearLabel() || null,
+            studentName: payload.studentName?.trim() || '',
+            mobile: payload.mobile?.trim() || '',
+            email: payload.email?.trim() || '',
+            parentName: payload.parentName?.trim() || '',
+            parentRelation: payload.relation?.value ?? null,
+            parentMobile: payload.parentMobile?.trim() || '',
+            city: payload.city?.value ?? null,
+            educationLevel,
+            currentQualification: payload.qualifyingBoard?.value ?? null,
+            schoolOrCollege: payload.schoolName?.trim() || '',
+            boardOrUniversity: payload.board?.trim() || '',
+            streamOrDegree: payload.stream?.trim() || '',
+            resultPending: Boolean(payload.resultPending),
+            tenthPercentage: payload.tenthMarks?.trim() || '',
+            passingYear: payload.passingYear?.trim() || '',
+            interestedInstitution: payload.institution?.value ?? null,
+            interestedCourse: payload.course?.value ?? null,
+            interestedSpecialization: payload.specialization?.value ?? null,
+            enquirySource: payload.leadSource?.value ?? null,
+            refSourceType: payload.reference?.value ?? null,
+            assignedToId:
+                payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
+            whatsappOptIn: payload.whatsappOptIn ?? true,
+        };
+    };
+
+    const handleCreateContact = async (payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+            await Models.contacts.create(body);
+            Success('Contact added and queued for assignment');
+            setState({ isOpenAddContact: false, currentPage: 1 });
+            await refreshLists(1);
+        } catch (error: any) {
+            Failure(
+                typeof error === 'string' ? error : error?.message || 'Failed to create contact'
+            );
+            throw error;
+        }
     };
 
     const columns = [
@@ -654,7 +760,7 @@ const AssignContactPage = () => {
                         if (allPageSelected) setState({ selectedIds: [] });
                         else selectCurrentPageRows();
                     }}
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-dgreen focus:ring-[#246B45]"
+                    className="h-3.5 w-3.5 rounded border-[#e5e7eb] text-green focus:ring-[#246B45]"
                     aria-label="Select all rows on page"
                 />
             ),
@@ -662,73 +768,88 @@ const AssignContactPage = () => {
             render: (row: AssignmentContact) => (
                 <input
                     type="checkbox"
-                    checked={state.selectedIds.includes(row.id)}
-                    onChange={() => toggleRowSelection(row.id)}
+                    checked={state.selectedIds.includes(String(row.id))}
+                    onChange={() => toggleRowSelection(String(row.id))}
                     onClick={(e) => e.stopPropagation()}
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-dgreen focus:ring-[#246B45]"
+                    className="h-3.5 w-3.5 rounded border-[#e5e7eb] text-green focus:ring-[#246B45]"
                     aria-label={`Select ${row.student_name}`}
                 />
-                ),
-            },
-            {
+            ),
+        },
+        {
             accessor: 'student_name',
             title: 'Student & Record No.',
             render: (row: AssignmentContact) => (
                 <StudentCell row={row} onView={() => handleViewContact(row)} />
-                ),
-            },
-            {
+            ),
+        },
+        {
             accessor: 'city',
             title: 'City / Course',
-            render: (row: AssignmentContact) => (
-                <div className="flex max-w-[220px] flex-col">
-                    <span className="truncate text-[13px] font-semibold text-gray-900">
-                        {row.city} · {row.institution}
-                    </span>
-                    <span className="mt-0.5 truncate text-[12px] text-gray-400">{row.target_course}</span>
-                </div>
-                ),
+            render: (row: AssignmentContact) => {
+                const course =
+                    row.target_course && row.target_course !== '—' ? row.target_course : 'Pending';
+                const isPending = String(course).toLowerCase() === 'pending';
+                return (
+                    <div className="flex max-w-[220px] flex-col">
+                        <span className="body-text truncate font-semibold text-primary">
+                            {row.city} · {row.institution}
+                        </span>
+                        <span
+                            className={`body-sub-text mt-0.5 truncate ${
+                                isPending ? 'italic text-secondary' : 'font-normal text-secondary'
+                            }`}
+                        >
+                            {course}
+                        </span>
+                    </div>
+                );
             },
-            {
+        },
+        {
             accessor: 'assignment_status',
             title: 'Assignment Status',
-            render: (row: AssignmentContact) =>
-                row.assignment_status === 'Assigned' ? (
-                    <span className="inline-flex rounded-md bg-[#dcfce7] px-2 py-0.5 text-[12px] font-semibold text-[#166534]">
-                        Assigned
+            render: (row: AssignmentContact) => {
+                const label = row.assignment_status === 'Assigned' ? 'Assigned' : 'Unassigned';
+                return (
+                    <span
+                        className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                            label === 'Assigned' ? 'Completed' : 'Not scheduled'
+                        )}`}
+                    >
+                        {label}
                     </span>
-                ) : (
-                    <span className="inline-flex rounded-md bg-gray-100 px-2 py-0.5 text-[12px] font-semibold text-gray-600">
-                        Unassigned
-                    </span>
-                ),
+                );
             },
-            {
+        },
+        {
             accessor: 'assigned_to',
             title: 'Assigned To',
-            render: (row: AssignmentContact) => (
-                <span className="text-[13px] font-semibold text-gray-900">
-                    {row.assigned_to === '—' ? '—' : row.assigned_to}
+            render: (row: AssignmentContact) => {
+                const isUnassigned = !row.assigned_to || row.assigned_to === '—';
+                return (
+                    <span
+                        className={`body-text font-semibold ${
+                            isUnassigned ? 'detail-field-value--warning' : 'text-primary'
+                        }`}
+                    >
+                        {isUnassigned ? 'Unassigned' : row.assigned_to}
                     </span>
-                ),
+                );
             },
-        //     {
-        //     accessor: 'assigned_by',
-        //     title: 'Assigned By',
-        //     render: (row: AssignmentContact) => (
-        //         <span className="text-[13px] font-medium text-gray-500">{row.assigned_by}</span>
-        //     ),
-        // },
+        },
         {
             accessor: 'assignment_date',
-                title: 'Assignment Date',
+            title: 'Assignment Date',
             render: (row: AssignmentContact) => {
                 const [datePart, timePart] = String(row.assignment_date).split(' ');
                 return (
                     <div className="flex flex-col">
-                        <span className="text-[13px] font-medium text-gray-800">{datePart}</span>
+                        <span className="body-text font-medium text-primary">{datePart}</span>
                         {timePart && (
-                            <span className="text-[12px] text-gray-400">{timePart}</span>
+                            <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
+                                {timePart}
+                            </span>
                         )}
                     </div>
                 );
@@ -739,122 +860,129 @@ const AssignContactPage = () => {
             title: 'Stage',
             render: (row: AssignmentContact) => (
                 <span
-                    className={`inline-flex rounded-md px-2 py-0.5 text-[12px] font-semibold ${STAGE_BADGE[row.stage]}`}
+                    className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${getStageBadgeClass(
+                        row.stage
+                    )}`}
                 >
                     {row.stage}
-                    </span>
-                ),
-            },
-            {
-                accessor: 'actions',
+                </span>
+            ),
+        },
+        {
+            accessor: 'actions',
             title: 'Actions',
-                titleClassName: '!text-right',
+            titleClassName: '!text-right',
             textAlignment: 'right' as const,
             width: 220,
             render: (row: AssignmentContact) => {
-                const menuOpen = state.openRowMenuId === row.id;
+                const menuOpen = state.openRowMenuId === String(row.id);
+                const currentStaffId =
+                    state.reassignByRow[row.id] ?? row.assigned_to_id ?? null;
                 const reassignValue =
-                    REASSIGN_OPTIONS.find(
-                        (o) =>
-                            o.value ===
-                            (state.reassignByRow[row.id] ||
-                                (row.assigned_to !== '—' ? row.assigned_to : STAFF_NAMES[0]))
-                    ) ?? REASSIGN_OPTIONS[0];
+                    reassignOptions.find((o) => String(o.value) === String(currentStaffId)) ||
+                    reassignOptions.find((o) => o.label === row.assigned_to) ||
+                    reassignOptions[0] ||
+                    null;
 
-    return (
+                return (
                     <div
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="w-[130px]">
                             <CustomSelect
-                                options={REASSIGN_OPTIONS}
+                                options={reassignOptions}
                                 value={reassignValue}
                                 onChange={(opt) => {
-                                    if (opt?.value) requestReassign(row, String(opt.value));
+                                    if (opt?.value != null) {
+                                        requestReassign(row, opt.value, String(opt.label || ''));
+                                    }
                                 }}
                                 placeholder="Reassign"
                                 isClearable={false}
                                 isSearchable={false}
                                 bgColor="#f7f9f7"
                                 compact
+                                loadMore={loadMoreTelecallerList}
                             />
-                </div>
+                        </div>
                         <div className="relative">
-                    <button
-                        type="button"
+                            <button
+                                type="button"
                                 onClick={() =>
-                                    setState({ openRowMenuId: menuOpen ? null : row.id })
+                                    setState({
+                                        openRowMenuId: menuOpen ? null : String(row.id),
+                                    })
                                 }
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50"
+                                className="btn-icon"
                                 aria-label="More actions"
                             >
                                 <MoreHorizontal className="h-4 w-4" />
-                    </button>
+                            </button>
                             {menuOpen && (
                                 <>
-                    <button
-                        type="button"
+                                    <button
+                                        type="button"
                                         className="fixed inset-0 z-30 cursor-default"
                                         aria-label="Close row menu"
                                         onClick={() => setState({ openRowMenuId: null })}
                                     />
-                                    <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                    <button
-                        type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-gray-800 hover:bg-gray-50"
+                                    <div className="row-actions-menu">
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
                                             onClick={() => handleViewContact(row)}
                                         >
-                                            <Eye className="h-3.5 w-3.5 text-gray-500" />
+                                            <Eye />
                                             <span>View Details</span>
-                    </button>
-                            <button
-                                type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-gray-800 hover:bg-gray-50"
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
                                                 handleWhatsAppClick(row.phone_number);
                                             }}
                                         >
-                                            <MessageCircle className="h-3.5 w-3.5 text-gray-500" />
+                                            <MessageCircle />
                                             <span>WhatsApp Chat</span>
-                            </button>
-                            <button
-                                type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-gray-800 hover:bg-gray-50"
-                                    onClick={() => {
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-menu-item"
+                                            onClick={() => {
                                                 setState({ openRowMenuId: null });
                                                 handleSendEmail(row);
                                             }}
                                         >
-                                            <Mail className="h-3.5 w-3.5 text-gray-500" />
+                                            <Mail />
                                             <span>Send Email</span>
-                                </button>
-                            </div>
-                                </>
-                        )}
-                    </div>
+                                        </button>
                                     </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
                 );
             },
         },
     ];
 
-                                            return (
+    return (
         <div className="main-page">
             <Head>
                 <title>Contact Assignments - KAHE CRM</title>
             </Head>
 
             {/* Header */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                                                        <div>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
+                <div>
                     <h1 className="page-title">Contact Assignments</h1>
-                    <p className="page-subtitle">AY 2026–27</p>
-                                                            </div>
+                    <p className="page-subtitle">{activeYearLabel}</p>
+                </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                                <button
-                                    type="button"
+                    <button
+                        type="button"
                         className="btn-action-outline"
                         onClick={() => setState({ isOpenAddContact: true })}
                     >
@@ -869,93 +997,29 @@ const AssignContactPage = () => {
                         <Users />
                         <span>Quick Assign</span>
                     </button>
-                            </div>
-                        </div>
-
-            {/* Staff summary cards */}
-            {/* <div className="grid gap-4 md:grid-cols-3">
-                {SAMPLE_STAFF.map((staff) => {
-                    const selected = state.selectedStaffCardId === staff.id;
-                    const overdueHot = staff.overdue > 0;
-                    return (
-                        <button
-                            key={staff.id}
-                            type="button"
-                            onClick={() => selectStaffCard(staff)}
-                            className={`overflow-hidden rounded-xl border  bg-white text-left shadow-sm transition hover:shadow-md dark:bg-[#0e1726] ${
-                                selected
-                                    ? 'border-[#246B45] shadow-[0_0_0_1px_#246B45]'
-                                    : 'border-gray-200'
-                            }`}
-                        >
-                            <div className="flex items-start justify-between gap-3 px-5 pb-3.5 pt-4">
-                                <div className="min-w-0">
-                                    <p className="text-[15px] font-bold leading-tight text-gray-900 dark:text-white">
-                                        {staff.name}
-                                    </p>
-                                    <p className="mt-1 text-[12px] font-medium leading-snug text-gray-500">
-                                        {staff.desk}
-                                    </p>
-                                </div>
-                                <span
-                                    className={`shrink-0 text-[28px] font-bold leading-none tracking-tight ${
-                                        selected ? 'text-dgreen' : 'text-gray-900 dark:text-white'
-                                    }`}
-                                >
-                                    {staff.total}
-                                </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-3 border-t border-gray-200 px-5 py-3 text-[12px] font-medium text-gray-500">
-                                <span className="whitespace-nowrap">
-                                    Today:{' '}
-                                    <span className="font-semibold text-gray-700">{staff.today}</span>
-                                </span>
-                                <span className="whitespace-nowrap">
-                                    Not Contacted:{' '}
-                                    <span className="font-semibold text-gray-700">
-                                        {staff.notContacted}
-                                    </span>
-                                </span>
-                                <span
-                                    className={`whitespace-nowrap ${
-                                        overdueHot ? 'font-semibold text-red-600' : ''
-                                    }`}
-                                >
-                                    Overdue:{' '}
-                                    <span
-                                        className={
-                                            overdueHot ? 'font-bold' : 'font-semibold text-gray-700'
-                                        }
-                                    >
-                                        {staff.overdue}
-                                    </span>
-                                </span>
-                            </div>
-                        </button>
-                    );
-                })}
-            </div> */}
+                </div>
+            </div>
 
             <div className="contacts-category-tabs">
-                    {CATEGORY_TABS.map((tab) => (
-                            <button
-                            key={tab.key}
-                                type="button"
-                            className={`contacts-category-tab ${
-                                state.activeCategory === tab.key ? 'is-active' : ''
-                            }`}
-                            onClick={() => setState({ activeCategory: tab.key, currentPage: 1 })}
-                        >
-                            <span>{tab.label}</span>
-                            <span className="contacts-category-tab__count">{tab.count}</span>
-                            </button>
-                    ))}
-                        </div>
+                {CATEGORY_TABS.map((tab) => (
+                    <button
+                        key={tab.key}
+                        type="button"
+                        className={`contacts-category-tab ${
+                            state.activeCategory === tab.key ? 'is-active' : ''
+                        }`}
+                        onClick={() => setState({ activeCategory: tab.key, currentPage: 1 })}
+                    >
+                        <span>{tab.label}</span>
+                        <span className="contacts-category-tab__count">
+                            {state.categoryCounts[tab.key] ?? 0}
+                        </span>
+                    </button>
+                ))}
+            </div>
 
             {/* Filters */}
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-               
-
                 <div className="contacts-filters__row contacts-filters__row--4 items-center">
                     <TextInput
                         value={state.search}
@@ -965,16 +1029,37 @@ const AssignContactPage = () => {
                         icon={<Search />}
                         className="!font-medium"
                     />
+                    {/* <CustomSelect
+                        options={ROLE_OPTIONS}
+                        value={state.roleFilter}
+                        onChange={(opt) => {
+                            const nextRole = opt
+                                ? { value: String(opt.value), label: String(opt.label || '') }
+                                : null;
+                            setState({
+                                roleFilter: nextRole,
+                                staffFilter: null,
+                                selectedStaffCardId: null,
+                                bulkAssignStaff: null,
+                                currentPage: 1,
+                            });
+                            loadTelecallerList(nextRole?.value ?? null);
+                        }}
+                        placeholder="Choose Role"
+                        isClearable={false}
+                        isSearchable={false}
+                        bgColor="#f7f9f7"
+                    /> */}
                     <CustomSelect
-                        options={STAFF_SELECT_OPTIONS}
+                        options={staffSelectOptions}
                         value={staffFilterValue}
                         onChange={(opt) =>
                             setState({
-                                staffFilter: opt ? String(opt.value) : 'All Staff',
-                                selectedStaffCardId:
-                                    opt && opt.value !== 'All Staff'
-                                        ? SAMPLE_STAFF.find((s) => s.name === opt.value)?.id || null
+                                staffFilter:
+                                    opt && String(opt.value) !== 'All Staff'
+                                        ? { value: opt.value, label: String(opt.label || '') }
                                         : null,
+                                selectedStaffCardId: null,
                                 currentPage: 1,
                             })
                         }
@@ -982,8 +1067,9 @@ const AssignContactPage = () => {
                         isClearable={false}
                         isSearchable
                         bgColor="#f7f9f7"
+                        loadMore={loadMoreTelecallerList}
+                        loading={state.telecallerLoading}
                     />
-                    <FilterRowSpacer />
                     <FilterRowSpacer />
                 </div>
 
@@ -1036,7 +1122,7 @@ const AssignContactPage = () => {
                                     portalId="root-portal"
                                     popperClassName="z-[9999]"
                                 />
-                                <span className="contacts-custom-range__sep">to</span>
+                                <span className="body-text font-inter font-medium text-muted">to</span>
                                 <DatePicker
                                     selected={state.to_date}
                                     onChange={(date: Date | null) =>
@@ -1064,13 +1150,15 @@ const AssignContactPage = () => {
                             </div>
                         )}
                     </div>
-                    <p className="text-[13px] font-medium text-gray-500">
-                        Showing {totalFiltered} of {CATEGORY_TABS[0].count} contacts
+                    <p className="body-sub-text font-medium text-secondary">
+                        Showing {pageRecords.length} of {state.categoryCounts.all || totalFiltered}{' '}
+                        contacts
                     </p>
                 </div>
 
                 {(state.search.trim() ||
-                    state.staffFilter !== 'All Staff' ||
+                    (state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
+                    (state.staffFilter && String(state.staffFilter.value) !== 'All Staff') ||
                     state.datePeriod !== 'All' ||
                     state.activeCategory !== 'all') && (
                     <div className="contacts-filters__active">
@@ -1096,14 +1184,34 @@ const AssignContactPage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.staffFilter !== 'All Staff' && (
+                        {state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value && (
                             <span className="filter-chip">
-                                Staff: {state.staffFilter}
+                                Role: {state.roleFilter.label}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setState({
+                                            roleFilter: ROLE_OPTIONS[0],
+                                            staffFilter: null,
+                                            selectedStaffCardId: null,
+                                            bulkAssignStaff: null,
+                                            currentPage: 1,
+                                        });
+                                        loadTelecallerList(ROLE_OPTIONS[0].value);
+                                    }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.staffFilter && String(state.staffFilter.value) !== 'All Staff' && (
+                            <span className="filter-chip">
+                                Staff: {state.staffFilter.label}
                                 <button
                                     type="button"
                                     onClick={() =>
                                         setState({
-                                            staffFilter: 'All Staff',
+                                            staffFilter: null,
                                             selectedStaffCardId: null,
                                             currentPage: 1,
                                         })
@@ -1124,18 +1232,21 @@ const AssignContactPage = () => {
                         <button
                             type="button"
                             className="contacts-filters__clear"
-                            onClick={() =>
+                            onClick={() => {
                                 setState({
                                     activeCategory: 'all',
                                     search: '',
-                                    staffFilter: 'All Staff',
+                                    roleFilter: ROLE_OPTIONS[0],
+                                    staffFilter: null,
                                     selectedStaffCardId: null,
+                                    bulkAssignStaff: null,
                                     datePeriod: 'All',
                                     from_date: null,
                                     to_date: null,
                                     currentPage: 1,
-                                })
-                            }
+                                });
+                                loadTelecallerList(ROLE_OPTIONS[0].value);
+                            }}
                         >
                             Clear all
                         </button>
@@ -1145,34 +1256,35 @@ const AssignContactPage = () => {
 
             {/* Multi-select assign bar — above table */}
             {state.selectedIds.length > 0 && (
-                <div className="flex flex-col gap-3 rounded-lg border border-[#d5e5db] bg-[#F0F4F2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="m-0 text-[14px] font-semibold text-dgreen">
+                <div className="flex flex-col gap-3 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#246B45]/40 dark:bg-[#132a1d]">
+                    <p className="m-0 body-text font-semibold text-primary">
                         {state.selectedIds.length} student contact
                         {state.selectedIds.length === 1 ? '' : 's'} selected
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
                         <div className="assign-bulk-select w-[168px] shrink-0">
                             <CustomSelect
-                                options={REASSIGN_OPTIONS}
-                                value={
-                                    REASSIGN_OPTIONS.find((o) => o.value === state.bulkAssignStaff) ||
-                                    REASSIGN_OPTIONS[0]
-                                }
+                                options={reassignOptions}
+                                value={state.bulkAssignStaff || reassignOptions[0] || null}
                                 onChange={(opt) =>
                                     setState({
-                                        bulkAssignStaff: opt ? String(opt.value) : STAFF_NAMES[0],
+                                        bulkAssignStaff: opt
+                                            ? { value: opt.value, label: String(opt.label || '') }
+                                            : reassignOptions[0] || null,
                                     })
                                 }
                                 placeholder="Select staff"
                                 isClearable={false}
                                 isSearchable={false}
                                 bgColor="#ffffff"
+                                loadMore={loadMoreTelecallerList}
                             />
                         </div>
                         <button
                             type="button"
                             className="btn-action-solid assign-bulk-assign-btn"
                             onClick={handleBulkAssign}
+                            disabled={state.isAssigning}
                         >
                             <UserCheck />
                             <span>Assign Selected</span>
@@ -1180,7 +1292,7 @@ const AssignContactPage = () => {
                         <button
                             type="button"
                             onClick={clearSelection}
-                            className="text-[13px] font-medium text-gray-500 transition hover:text-gray-800"
+                            className="body-sub-text font-medium text-secondary transition hover:text-primary"
                         >
                             Clear
                         </button>
@@ -1192,11 +1304,12 @@ const AssignContactPage = () => {
             <div className="overview-panel contacts-data-table-wrap">
                 <DataTable
                     className="contacts-data-table table-responsive"
-                    records={paginatedRecords}
+                    records={pageRecords}
                     columns={columns}
+                    fetching={state.isLoading}
                     minHeight={280}
-                            withBorder={false}
-                            highlightOnHover
+                    withBorder={false}
+                    highlightOnHover
                     noRecordsText="No assignments match your filters."
                     onRowClick={(row: any) =>
                         handleViewContact((row?.record || row) as AssignmentContact)
@@ -1205,7 +1318,7 @@ const AssignContactPage = () => {
 
                 <div className="contacts-data-table-footer">
                     <Pagination
-                        totalPage={totalFiltered || CATEGORY_TABS[0].count}
+                        totalPage={totalFiltered}
                         pageSize={state.recordsPerPage}
                         currentPages={state.currentPage}
                         activeNumber={(page: number) => setState({ currentPage: page })}
@@ -1239,30 +1352,27 @@ const AssignContactPage = () => {
                             </div>
                         }
                     />
-                                </div>
-                            </div>
+                </div>
+            </div>
 
             <AddStudentContactModal
                 open={state.isOpenAddContact}
                 onClose={() => setState({ isOpenAddContact: false })}
-                onSave={() => {
-                    Success('Contact added and queued for assignment');
-                    setState({ isOpenAddContact: false });
+                onSave={async (payload) => {
+                    await handleCreateContact(payload);
                 }}
             />
 
             <AssignContactsModal
                 open={state.isOpenAssignContacts}
                 onClose={() => setState({ isOpenAssignContacts: false })}
-                contacts={state.assignments}
-                staff={SAMPLE_STAFF}
                 initialSelectedIds={state.selectedIds}
-                initialStaffName={
-                    state.bulkAssignStaff ||
-                    SAMPLE_STAFF.find((s) => s.id === state.selectedStaffCardId)?.name ||
-                    SAMPLE_STAFF[0]?.name
-                }
-                onAssign={handleModalAssign}
+                initialAssigneeId={state.bulkAssignStaff?.value ?? null}
+                initialStaffName={state.bulkAssignStaff?.label}
+                onSuccess={async () => {
+                    setState({ selectedIds: [], isOpenAssignContacts: false });
+                    await refreshLists(state.currentPage || 1);
+                }}
             />
 
             <ContactDetailSidebar
@@ -1279,11 +1389,11 @@ const FilterRowSpacer = () => <div className="hidden lg:block" aria-hidden />;
 
 const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => void }) => (
     <button type="button" onClick={onView} className="flex flex-col text-left">
-        <span className="text-[13px] font-bold text-gray-900 hover:text-dgreen">{row.student_name}</span>
-        <span className="mt-0.5 text-[12px] text-gray-500">
+        <span className="body-text font-semibold text-primary hover:text-green">{row.student_name}</span>
+        <span className="body-sub-text mt-0.5 font-normal text-secondary">
             Record No. {row.record_number} · {row.phone_number}
-                        </span>
-                                                </button>
-                                            );
+        </span>
+    </button>
+);
 
 export default AssignContactPage;

@@ -26,6 +26,7 @@ import {
     Download,
     UserPlus,
     Plus,
+    Tag,
 } from 'lucide-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
@@ -180,11 +181,14 @@ const ASSIGNMENT_MODES: { key: 'auto' | 'manual' | 'import_only'; title: string;
 const normalizeIssueType = (raw: any): ValidationRecord['issue_type'] => {
     const v = String(raw || '').toLowerCase().trim();
     if (!v) return 'Clean Lead';
-    if (v.includes('exact') && v.includes('duplicate')) return 'Exact Duplicate';
-    if (v.includes('blocked_duplicate') || v === 'duplicate' || v.includes('duplicate')) return 'Exact Duplicate';
-    if (v.includes('sibling')) return 'Possible Sibling';
+    // Prefer explicit review/classification statuses before broad keyword matches
+    if (v === 'blocked_invalid' || v === 'invalid' || v.includes('invalid')) return 'Invalid Contact';
+    if (v === 'blocked_duplicate' || v === 'duplicate' || (v.includes('exact') && v.includes('duplicate'))) {
+        return 'Exact Duplicate';
+    }
+    if (v.includes('duplicate')) return 'Exact Duplicate';
+    if (v.includes('sibling') || v === 'pending_review' || v === 'possible_sibling') return 'Possible Sibling';
     if (v.includes('previous')) return 'Previous Year Record Found';
-    if (v.includes('invalid')) return 'Invalid Contact';
     if (v.includes('error') || v.includes('fail')) return 'Error';
     if (v.includes('clean') || v.includes('valid') || v.includes('ready') || v.includes('new')) return 'Clean Lead';
     return 'Clean Lead';
@@ -1369,22 +1373,30 @@ const BulkImportPage = () => {
     };
 
     const handleApproveAllPendingSiblings = async () => {
-        const pendingRows = state.validationRows.filter(
-            (r) => String(r.status || '').toLowerCase() === 'under review'
-        );
+        const pendingRows = state.validationRows.filter((r) => {
+            const reviewStatus = String(r.review_status || '').toLowerCase().trim();
+            const statusLower = String(r.status || '').toLowerCase().trim();
+            return reviewStatus === 'pending_review' || (!reviewStatus && statusLower === 'under review');
+        });
         if (pendingRows.length === 0) return;
+
+        const rowIds = pendingRows.map((r) => r.id).filter((id) => id != null && id !== '');
+        if (rowIds.length === 0) {
+            Failure('No pending sibling row ids found.');
+            return;
+        }
 
         try {
             setState({ isSubmittingDecision: true });
-            await Promise.all(
-                pendingRows.map((r) =>
-                    Models.bulkimport.reviewRow(r.id, { reviewStatus: 'approved_sibling' })
-                )
-            );
+            await Models.bulkimport.reviewBulk({
+                rowIds,
+                reviewStatus: 'approved_sibling',
+            });
+            const pendingIdSet = new Set(rowIds.map((id) => String(id)));
             setState({
                 isSubmittingDecision: false,
                 validationRows: state.validationRows.map((r) =>
-                    String(r.status || '').toLowerCase() === 'under review'
+                    pendingIdSet.has(String(r.id))
                         ? {
                               ...r,
                               status: 'Ready' as const,
@@ -2228,7 +2240,7 @@ const BulkImportPage = () => {
             </Head>
 
             {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Bulk Import Contacts</h1>
                     <p className="page-subtitle">
@@ -2513,16 +2525,38 @@ const BulkImportPage = () => {
                                     </div>
                                 </div>
                                 <div className="stat-card">
-                                    <span className="stat-card-title ">Lead Source</span>
-                                    <div className="stat-card-value is-text">{defaultLeadSourceLabel}</div>
+                                    <span className="stat-card-title">Invalid Contacts</span>
+                                    <div className="stat-card-value is-compact is-warning">
+                                        {state.invalidCount || 0}
+                                    </div>
                                     <div className="stat-card-subtitle">
-                                        {fileSourceOverrideCount} row(s) keep file source
+                                        Missing / invalid fields — excluded from import
                                     </div>
                                 </div>
                             </div>
 
+                            <div className="detail-strip flex flex-wrap items-center justify-between gap-3 rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#eef5f0] text-dgreen dark:bg-[#14281c]">
+                                        <Tag className="h-4 w-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                        <div className="detail-field-label !mb-0.5">Default Lead Source</div>
+                                        <span className="lead-source-badge !text-[13px]">
+                                            {defaultLeadSourceLabel}
+                                        </span>
+                                    </div>
+                                </div>
+                                <p className="body-sub-text m-0 text-secondary">
+                                    Applied to all imported rows
+                                    {fileSourceOverrideCount > 0
+                                        ? ` · ${fileSourceOverrideCount} row(s) keep file source`
+                                        : ''}
+                                </p>
+                            </div>
+
                             <div className="overview-panel">
-                                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                                     <div>
                                         <h2 className="section-title">Duplicate &amp; Sibling Review</h2>
                                         <p className="page-subtitle !mt-1">
@@ -2547,23 +2581,72 @@ const BulkImportPage = () => {
                                             <ArrowLeft className="h-4 w-4" />
                                             <span>Back to Preview</span>
                                         </button>
+                                        <button
+                                                type="button"
+                                                className="btn-action-outline"
+                                                disabled={state.isValidating}
+                                                onClick={handleRemoveSelectedFile}
+                                            >
+                                                <X className="h-4 w-4" />
+                                                <span>Change File</span>
+                                            </button>
                                     </div>
                                 </div>
 
+                        {/* review-list */}
+
                                 <div className="review-list">
                                     {state.validationRows.map((row, idx) => {
+                                        const reviewStatus = String(row.review_status || '').toLowerCase().trim();
                                         const statusLower = String(row.status || '').toLowerCase().trim();
-                                        const isPending = statusLower === 'under review';
-                                        const isBlocked = statusLower === 'excluded';
-                                        const isValid = statusLower === 'ready' || (!isPending && !isBlocked);
+                                        const issueType = String(row.issue_type || '').toLowerCase().trim();
+
+                                        const isPending =
+                                            reviewStatus === 'pending_review' ||
+                                            (!reviewStatus && statusLower === 'under review');
+                                        const isBlockedDuplicate =
+                                            reviewStatus === 'blocked_duplicate' ||
+                                            (!reviewStatus &&
+                                                statusLower === 'excluded' &&
+                                                (issueType.includes('duplicate') || issueType === 'exact duplicate'));
+                                        const isBlockedInvalid =
+                                            reviewStatus === 'blocked_invalid' ||
+                                            (!reviewStatus &&
+                                                statusLower === 'excluded' &&
+                                                (issueType.includes('invalid') || issueType === 'error'));
+                                        const isValid =
+                                            reviewStatus === 'approved_sibling' ||
+                                            statusLower === 'ready' ||
+                                            (!isPending && !isBlockedDuplicate && !isBlockedInvalid);
+
+                                        const hasExistingMatch = !!(
+                                            row.existing_match_contact_id ??
+                                            row.matchedContactId ??
+                                            row.allData?.matchedContactId ??
+                                            row.allData?.matched_contact_id
+                                        );
+                                        // Never show for blocked_invalid — even if a match id is present
+                                        const showViewExisting =
+                                            !isBlockedInvalid &&
+                                            (isPending || isBlockedDuplicate) &&
+                                            hasExistingMatch;
+
+                                        const rowLabel =
+                                            typeof row.row_number === 'string' && row.row_number
+                                                ? row.row_number.replace(/^Row\s*/i, '') || String(idx + 1)
+                                                : String(idx + 1);
 
                                         return (
                                             <div key={row.id || idx} className="review-row">
                                                 <div className="review-row__main">
                                                     <div className="body-text font-bold text-primary flex flex-wrap items-center gap-2">
-                                                        <span className="body-sub-text font-medium text-muted">Row {idx + 1}</span>
+                                                        <span className="body-sub-text font-medium text-muted">
+                                                            Row {rowLabel}
+                                                        </span>
                                                         <span>{row.student_name}</span>
-                                                        <span className="body-sub-text font-medium text-secondary">{row.student_phone}</span>
+                                                        <span className="body-sub-text font-medium text-secondary">
+                                                            {row.student_phone}
+                                                        </span>
                                                         {row.parent_phone && (
                                                             <span className="body-sub-text font-medium text-secondary">
                                                                 · Parent: {row.parent_phone}
@@ -2575,18 +2658,20 @@ const BulkImportPage = () => {
                                                         · AY {row.academic_year || activeYearLabel} ·{' '}
                                                         {row.course || 'Program not yet collected'}
                                                     </div>
-                                                    {isBlocked && (
+                                                    {(isBlockedDuplicate || isBlockedInvalid) && (
                                                         <div className="review-row__alert is-danger">
                                                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                                                             <span>
                                                                 {row.issue_desc ||
-                                                                    `Student mobile number already exists in Record No. ${
-                                                                        row.existing_match_id || 'REC-2026-00129'
-                                                                    }${
-                                                                        row.existing_match_name
-                                                                            ? ` (${row.existing_match_name})`
-                                                                            : ''
-                                                                    }.`}
+                                                                    (isBlockedInvalid
+                                                                        ? 'This row failed validation and cannot be imported.'
+                                                                        : `Student mobile number already exists in Record No. ${
+                                                                              row.existing_match_id || '—'
+                                                                          }${
+                                                                              row.existing_match_name
+                                                                                  ? ` (${row.existing_match_name})`
+                                                                                  : ''
+                                                                          }.`)}
                                                             </span>
                                                         </div>
                                                     )}
@@ -2596,7 +2681,7 @@ const BulkImportPage = () => {
                                                             <span>
                                                                 {row.issue_desc ||
                                                                     `Parent mobile number already exists in Record No. ${
-                                                                        row.existing_match_id || 'REC-2026-00101'
+                                                                        row.existing_match_id || '—'
                                                                     }${
                                                                         row.existing_match_name
                                                                             ? ` (${row.existing_match_name})`
@@ -2607,7 +2692,7 @@ const BulkImportPage = () => {
                                                     )}
                                                 </div>
                                                 <div className="review-row__actions">
-                                                    {(isBlocked || isPending) && (
+                                                    {showViewExisting && (
                                                         <button
                                                             type="button"
                                                             className="btn-sm-outline"
@@ -2638,9 +2723,14 @@ const BulkImportPage = () => {
                                                             </button>
                                                         </>
                                                     )}
-                                                    {isBlocked && (
+                                                    {isBlockedDuplicate && (
                                                         <span className="status-pill status-pill--danger">
                                                             <XCircle className="h-3.5 w-3.5" /> Duplicate Blocked
+                                                        </span>
+                                                    )}
+                                                    {isBlockedInvalid && (
+                                                        <span className="status-pill status-pill--danger">
+                                                            <XCircle className="h-3.5 w-3.5" /> Invalid Blocked
                                                         </span>
                                                     )}
                                                     {isValid && (

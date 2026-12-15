@@ -449,7 +449,7 @@ export default function TelecallerDashboard() {
                 <title>Dashboard - Telecaller Desk</title>
             </Head>
 
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
             <div className="flex items-center gap-2">
             <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
                 <div>

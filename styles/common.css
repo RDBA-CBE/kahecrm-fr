@@ -1871,20 +1871,6 @@ table thead tr th,
     @apply overflow-hidden rounded-2xl bg-white !p-0;
 }
 
-/* Allow row action menus to escape the table clip (legacy; prefer portal menus) */
-.contacts-data-table-wrap.is-menu-open {
-    overflow: visible;
-}
-
-.contacts-data-table-wrap.is-menu-open .contacts-data-table,
-.contacts-data-table-wrap.is-menu-open .contacts-data-table table,
-.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-root,
-.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-viewport,
-.contacts-data-table-wrap.is-menu-open .mantine-datatable,
-.contacts-data-table-wrap.is-menu-open .mantine-datatable-scroll-area {
-    overflow: visible !important;
-}
-
 .dark .contacts-data-table-wrap {
     @apply bg-[#0e1726];
 }

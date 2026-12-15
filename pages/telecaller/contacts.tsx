@@ -1468,7 +1468,7 @@ const AllContactsPage = () => {
             </Head>
 
             {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">My Contacts</h1>
                     <p className="page-subtitle">

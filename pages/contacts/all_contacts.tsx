@@ -85,6 +85,11 @@ const toOpt = (v: string) => ({ value: v, label: v });
 const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
 type PeriodOption = (typeof PERIOD_OPTIONS)[number];
 
+const ROLE_OPTIONS = [
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
+];
+
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
     const today = moment().endOf('day');
     switch (period) {
@@ -240,6 +245,7 @@ const AllContactsPage = () => {
         cityFilter: null as any,
         institutionFilter: null as any,
         qualificationFilter: null as any,
+        roleFilter: ROLE_OPTIONS[0] as { value: string; label: string } | null,
         telecallerFilter: null as any,
         stageFilter: null as any,
 
@@ -542,10 +548,21 @@ const AllContactsPage = () => {
     };
 
     // ── 4. Telecaller / Assigned Staff Dropdown API Functions ────────────────
-    const loadTelecallerList = async () => {
+    const loadTelecallerList = async (role?: string | null) => {
+        const roleValue = role ?? state.roleFilter?.value ?? null;
+        if (!roleValue) {
+            setState({
+                telecallerOptions: [{ value: 'All Telecallers', label: 'All Assigned Staff' }],
+                telecallerPage: 1,
+                telecallerHasNext: false,
+                telecallerLoading: false,
+                telecallerFilter: null,
+            });
+            return;
+        }
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {});
+            const res: any = await Models.user.userList(1, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts = [
                 { value: 'All Telecallers', label: 'All Assigned Staff' },
@@ -565,10 +582,12 @@ const AllContactsPage = () => {
     };
 
     const loadMoreTelecallerList = async () => {
+        const roleValue = state.roleFilter?.value;
+        if (!roleValue || !state.telecallerHasNext || state.telecallerLoading) return;
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, {});
+            const res: any = await Models.user.userList(nextPage, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
@@ -1372,6 +1391,7 @@ const AllContactsPage = () => {
             cityFilter: null,
             institutionFilter: null,
             qualificationFilter: null,
+            roleFilter: ROLE_OPTIONS[0],
             telecallerFilter: null,
             stageFilter: null,
             leadSourceFilter: null,
@@ -1382,6 +1402,7 @@ const AllContactsPage = () => {
             activeCategory: 'all',
             currentPage: 1,
         });
+        loadTelecallerList(ROLE_OPTIONS[0].value);
     };
 
     const handlePeriodChange = (period: PeriodOption) => {
@@ -1475,6 +1496,7 @@ const AllContactsPage = () => {
         !!state.cityFilter?.value ||
         !!state.institutionFilter?.value ||
         !!state.qualificationFilter?.value ||
+        (!!state.roleFilter?.value && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
         !!state.telecallerFilter?.value ||
         !!state.stageFilter?.value ||
         !!state.leadSourceFilter?.value ||
@@ -1968,7 +1990,7 @@ const AllContactsPage = () => {
             {rowActionsMenu}
 
             {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Student Contacts</h1>
                     <p className="page-subtitle">
@@ -2195,7 +2217,7 @@ const AllContactsPage = () => {
                         />
                     </div>
 
-                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                    <div className="contacts-filters__row contacts-filters__row--5 items-center">
                         <CustomSelect
                             options={state.stageOptions}
                             value={
@@ -2215,6 +2237,25 @@ const AllContactsPage = () => {
                             }
                         />
                         <CustomSelect
+                            options={ROLE_OPTIONS}
+                            value={state.roleFilter}
+                            onChange={(e) => {
+                                const nextRole = e
+                                    ? { value: String(e.value), label: String(e.label || '') }
+                                    : null;
+                                setState({
+                                    roleFilter: nextRole,
+                                    telecallerFilter: null,
+                                    currentPage: 1,
+                                });
+                                loadTelecallerList(nextRole?.value ?? null);
+                            }}
+                            placeholder="Choose Role"
+                            isClearable={false}
+                            isSearchable={false}
+                            bgColor="#f7f9f7"
+                        />
+                        <CustomSelect
                             options={state.telecallerOptions}
                             value={
                                 state.telecallerFilter ??
@@ -2232,6 +2273,7 @@ const AllContactsPage = () => {
                                 })
                             }
                             loadMore={loadMoreTelecallerList}
+                            loading={state.telecallerLoading}
                         />
                         <CustomSelect
                             options={state.leadSourceOptions}
@@ -2397,6 +2439,25 @@ const AllContactsPage = () => {
                                 </button>
                             </span>
                         )}
+                        {state.roleFilter?.value &&
+                            state.roleFilter.value !== ROLE_OPTIONS[0].value && (
+                            <span className="filter-chip">
+                                Role: {state.roleFilter.label}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setState({
+                                            roleFilter: ROLE_OPTIONS[0],
+                                            telecallerFilter: null,
+                                            currentPage: 1,
+                                        });
+                                        loadTelecallerList(ROLE_OPTIONS[0].value);
+                                    }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
                         {state.telecallerFilter?.value && (
                             <span className="filter-chip">
                                 Staff: {state.telecallerFilter.label}
@@ -2503,11 +2564,7 @@ const AllContactsPage = () => {
                             />
                         </div>
                     )}
-                    <div
-                        className={`overview-panel contacts-data-table-wrap ${
-                            state.openRowMenuId ? 'is-menu-open' : ''
-                        }`}
-                    >
+                    <div className="overview-panel contacts-data-table-wrap">
                         <DataTable
                             className="contacts-data-table table-responsive"
                             records={pagedContactList}
