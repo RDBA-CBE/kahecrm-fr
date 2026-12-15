@@ -362,6 +362,7 @@ const AllContactsPage = () => {
             sortBy: state.sortBy?.value,
             sortStatus: state.sortStatus,
             recordsPerPage: state.recordsPerPage,
+            viewMode: state.viewMode,
         }),
         [
             debouncedSearch,
@@ -380,6 +381,7 @@ const AllContactsPage = () => {
             state.sortBy,
             state.sortStatus,
             state.recordsPerPage,
+            state.viewMode,
         ]
     );
 
@@ -647,7 +649,7 @@ const AllContactsPage = () => {
     const bodyData = () => {
         const body: any = {
             page_size: state.recordsPerPage || 10,
-            pagination: true,
+            pagination: state.viewMode !== 'kanban',
         };
 
         if (state.academicYear?.value) {
