@@ -246,8 +246,21 @@ const CRMUsersPage = () => {
 
     useEffect(() => {
         getStaffList();
+        user_list()
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const user_list = async () => {
+        try {
+            setState({ isLoading: true });
+            const res: any = await Models.user.userList(1, {}).catch(() => null);
+            console.log("user_list",res);
+            setState({ isLoading: false });
+        } catch (error) {
+            console.error('user_list error:', error);
+            setState({ isLoading: false });
+        }
+    }
 
     const getStaffList = async () => {
         try {

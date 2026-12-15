@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import Head from 'next/head';
 import moment from 'moment';
 import {
@@ -14,8 +14,9 @@ import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { useSetState } from '@/utils/functions.utils';
+import { Failure, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
+import Models from '@/imports/models.import';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -25,195 +26,50 @@ type PeriodOption = 'All' | 'Today' | 'This Week' | 'This Month' | 'This Year' |
 
 interface AuditEntry {
     id: string;
+    contactId?: number | null;
     date: string;
     time: string;
+    displayTime: string;
+    timestamp: string;
     staff_name: string;
-    staff_role: 'Admin' | 'Counsellor' | 'Telecaller';
+    staff_role: string;
     module: string;
     action: string;
     student_name: string;
     record_number: string;
     details: string;
-    stage_badge: string;
-    lead_source: string;
-    institution: string;
-    course: string;
-    city: string;
-    mobile: string;
-    email: string;
-    calls_attempted: number;
-    calls_connected: number;
-    last_outcome: string;
-    next_action: string;
 }
 
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
-const TODAY_STR = moment().format('YYYY-MM-DD');
+const capitalizeRole = (role?: string) => {
+    if (!role) return '';
+    return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+};
 
-const SAMPLE_AUDIT_ENTRIES: AuditEntry[] = [
-    {
-        id: 'aud-1',
-        date: TODAY_STR,
-        time: '09:50 AM',
-        staff_name: 'Prof. Rajesh Kumar',
-        staff_role: 'Counsellor',
-        module: 'Communication',
-        action: 'Email Sent',
-        student_name: 'Sneha Parameswaran',
-        record_number: 'REC-2026-00106',
-        details: 'Sent follow-up email regarding B.Arch application APP-2026-441 verification.',
-        stage_badge: 'Applied',
-        lead_source: 'Website',
-        institution: 'KSA — Karpagam School of Architecture',
-        course: 'B.Arch. Bachelor of Architecture',
-        city: 'Palakkad',
-        mobile: '98940 71235',
-        email: 'sneha.p@gmail.com',
-        calls_attempted: 3,
-        calls_connected: 3,
-        last_outcome: 'Counselling Needed',
-        next_action: 'Verify NATA scorecard & issue application link',
-    },
-    {
-        id: 'aud-2',
-        date: TODAY_STR,
-        time: '09:20 AM',
-        staff_name: 'Dr. Kavitha Rajan',
-        staff_role: 'Admin',
-        module: 'Assignments',
-        action: 'Contact Assigned',
-        student_name: 'Sabarish Narasimhan',
-        record_number: 'REC-2026-00122',
-        details: 'Assigned Sabarish Narasimhan from Tiruppur morning batch to Priya Nair.',
-        stage_badge: 'Counselling',
-        lead_source: 'School Outreach',
-        institution: 'KCE — Karpagam College of Engineering',
-        course: 'B.E. Computer Science & Engineering',
-        city: 'Tiruppur',
-        mobile: '94432 88519',
-        email: 'sabarish.n2026@gmail.com',
-        calls_attempted: 1,
-        calls_connected: 1,
-        last_outcome: 'Interested',
-        next_action: 'New bulk import contact allocated to Regional Outreach Desk.',
-    },
-    {
-        id: 'aud-3',
-        date: TODAY_STR,
-        time: '08:45 AM',
-        staff_name: 'Priya Nair',
-        staff_role: 'Telecaller',
-        module: 'Contacts',
-        action: 'Bulk Import',
-        student_name: 'Kaviyasri M.',
-        record_number: 'REC-2026-00118',
-        details: 'Imported Kaviyasri M. and 14 Tiruppur HSC contacts via Tiruppur_School_Expo.xlsx.',
-        stage_badge: 'New',
-        lead_source: 'Education Expo / Fair',
-        institution: 'KAHE — Karpagam Academy of Higher Education',
-        course: 'B.Tech. Artificial Intelligence & Data Science',
-        city: 'Tiruppur',
-        mobile: '98421 55410',
-        email: 'kaviyasri.m@gmail.com',
-        calls_attempted: 1,
-        calls_connected: 0,
-        last_outcome: 'Callback',
-        next_action: 'Initial introductory call scheduled for afternoon.',
-    },
-    {
-        id: 'aud-4',
-        date: moment().subtract(1, 'day').format('YYYY-MM-DD'),
-        time: '05:15 PM',
-        staff_name: 'Dr. Meenakshi V.',
-        staff_role: 'Counsellor',
-        module: 'Counselling',
-        action: 'Stage Updated',
-        student_name: 'Praveen Kumar Venkatesh',
-        record_number: 'REC-2026-00103',
-        details: 'Moved pipeline stage from Counselling to Applied after TANCET score review.',
-        stage_badge: 'Applied',
-        lead_source: 'Digital Marketing',
-        institution: 'KAHE — Karpagam Academy of Higher Education',
-        course: 'MBA Finance & Analytics',
-        city: 'Erode',
-        mobile: '90037 64812',
-        email: 'praveen.kv@yahoo.com',
-        calls_attempted: 4,
-        calls_connected: 3,
-        last_outcome: 'Interested',
-        next_action: 'Verify MBA application fee receipt',
-    },
-    {
-        id: 'aud-5',
-        date: moment().subtract(1, 'day').format('YYYY-MM-DD'),
-        time: '03:40 PM',
-        staff_name: 'Dr. Kavitha Rajan',
-        staff_role: 'Admin',
-        module: 'Admissions',
-        action: 'Admission Verified',
-        student_name: 'Nandhini Selvaraj',
-        record_number: 'REC-2026-00102',
-        details: 'Verified fee receipt #KAHE-2026-8841 and approved Admitted stage.',
-        stage_badge: 'Admitted',
-        lead_source: 'Campus Walk-in',
-        institution: 'KCP — Karpagam College of Pharmacy',
-        course: 'Pharm.D Doctor of Pharmacy',
-        city: 'Coimbatore',
-        mobile: '98942 11902',
-        email: 'nandhini.s08@gmail.com',
-        calls_attempted: 3,
-        calls_connected: 3,
-        last_outcome: 'Interested',
-        next_action: 'Completed — Orientation pass issued',
-    },
-    {
-        id: 'aud-6',
-        date: moment().subtract(2, 'days').format('YYYY-MM-DD'),
-        time: '12:32 PM',
-        staff_name: 'Priya Nair',
-        staff_role: 'Telecaller',
-        module: 'Follow-ups',
-        action: 'Call Logged',
-        student_name: 'Harishankar Balasubramanian',
-        record_number: 'REC-2026-00101',
-        details: 'Logged connected call (Interested) and scheduled scholarship counselling slot.',
-        stage_badge: 'Counselling',
-        lead_source: 'Website',
-        institution: 'KCE — Karpagam College of Engineering',
-        course: 'B.E. Computer Science & Engineering',
-        city: 'Coimbatore',
-        mobile: '98431 55210',
-        email: 'harishankar.b@gmail.com',
-        calls_attempted: 4,
-        calls_connected: 3,
-        last_outcome: 'Interested',
-        next_action: 'Confirm on-campus counselling visit with parent',
-    },
-    {
-        id: 'aud-7',
-        date: moment().subtract(3, 'days').format('YYYY-MM-DD'),
-        time: '11:05 AM',
-        staff_name: 'Arunachalam S.',
-        staff_role: 'Telecaller',
-        module: 'Communication',
-        action: 'WhatsApp Sent',
-        student_name: 'Aishwarya Lakshmi R.',
-        record_number: 'REC-2026-00104',
-        details: 'Sent Campus Visit Invitation template with Eachanari campus route details.',
-        stage_badge: 'Interested',
-        lead_source: 'Sibling Referral',
-        institution: 'KAHE — Karpagam Academy of Higher Education',
-        course: 'B.Tech. Artificial Intelligence & Data Science',
-        city: 'Tiruppur',
-        mobile: '97882 44109',
-        email: 'aishwarya.r@gmail.com',
-        calls_attempted: 2,
-        calls_connected: 2,
-        last_outcome: 'Interested',
-        next_action: 'Follow up on sibling concession form',
-    },
-];
+const mapApiActivityToEntry = (item: any): AuditEntry => {
+    const timestamp = String(item?.timestamp || '');
+    const displayTime = String(item?.displayTime || '');
+    const parsed = timestamp ? moment(timestamp) : displayTime ? moment(displayTime, 'DD MMM YYYY, hh:mm A') : null;
+    const date = parsed?.isValid() ? parsed.format('YYYY-MM-DD') : '';
+    const time = parsed?.isValid() ? parsed.format('hh:mm A') : displayTime;
+
+    return {
+        id: String(item?.id ?? ''),
+        contactId: item?.contactId ?? null,
+        date,
+        time,
+        displayTime: displayTime || (parsed?.isValid() ? parsed.format('DD MMM YYYY, hh:mm A') : '—'),
+        timestamp,
+        staff_name: item?.staffName || '—',
+        staff_role: capitalizeRole(item?.staffRole),
+        module: item?.module || '—',
+        action: item?.action || '—',
+        student_name: item?.studentName || '',
+        record_number: item?.enquiryId || '',
+        details: item?.details || '—',
+    };
+};
 
 // =============================================================================
 // PAGE COMPONENT
@@ -229,15 +85,44 @@ const ActivityLogPage = () => {
         to_date: null as Date | null,
         currentPage: 1,
         recordsPerPage: 10,
-        entries: SAMPLE_AUDIT_ENTRIES as AuditEntry[],
+        entries: [] as AuditEntry[],
+        totalEntries: 0,
+        isLoading: false,
         selectedEntry: null as AuditEntry | null,
     });
 
     const debouncedSearch = useDebounce(state.search, 250);
 
+    const loadActivityLog = useCallback(
+        async (page = state.currentPage, pageSize = state.recordsPerPage, search = debouncedSearch) => {
+            setState({ isLoading: true });
+            try {
+                const res: any = await Models.activity.activity_list(page, pageSize, search);
+                const rawList = res?.data ?? [];
+                const meta = res?.meta || {};
+                setState({
+                    entries: (Array.isArray(rawList) ? rawList : []).map(mapApiActivityToEntry),
+                    totalEntries: Number(meta.total ?? (Array.isArray(rawList) ? rawList.length : 0)),
+                    isLoading: false,
+                });
+            } catch (error) {
+                console.error('activity_log error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to load activity log.');
+                setState({ entries: [], totalEntries: 0, isLoading: false });
+            }
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [state.currentPage, state.recordsPerPage, debouncedSearch]
+    );
+
+    useEffect(() => {
+        loadActivityLog(state.currentPage, state.recordsPerPage, debouncedSearch);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.currentPage, state.recordsPerPage, debouncedSearch]);
+
     const staffOptions = useMemo(() => {
         const entries = state.entries as AuditEntry[];
-        const uniqueStaff = Array.from(new Set(entries.map((e) => e.staff_name)));
+        const uniqueStaff = Array.from(new Set(entries.map((e) => e.staff_name).filter(Boolean)));
         return [
             { value: 'All Members', label: 'Staff: All Members' },
             ...uniqueStaff.map((name) => ({ value: name, label: `Staff: ${name}` })),
@@ -255,6 +140,7 @@ const ActivityLogPage = () => {
         { value: 'Users', label: 'Module: Users' },
         { value: 'Masters', label: 'Module: Masters' },
         { value: 'Communication', label: 'Module: Communication' },
+        { value: 'Follow-ups', label: 'Module: Follow-ups' },
     ];
 
     const handlePeriodChange = (period: PeriodOption) => {
@@ -270,33 +156,32 @@ const ActivityLogPage = () => {
     };
 
     const filteredRows = useMemo(() => {
-        const q = debouncedSearch.trim().toLowerCase();
         const now = moment();
 
         return state.entries.filter((row) => {
             if (state.staffFilter !== 'All Members' && row.staff_name !== state.staffFilter) return false;
             if (state.moduleFilter !== 'All' && row.module !== state.moduleFilter) return false;
 
-            const rowMoment = moment(row.date, 'YYYY-MM-DD');
-            if (state.datePeriod === 'Today' && !rowMoment.isSame(now, 'day')) return false;
-            if (state.datePeriod === 'This Week' && !rowMoment.isSame(now, 'week')) return false;
-            if (state.datePeriod === 'This Month' && !rowMoment.isSame(now, 'month')) return false;
-            if (state.datePeriod === 'This Year' && !rowMoment.isSame(now, 'year')) return false;
-            if (state.datePeriod === 'Custom') {
-                if (state.from_date && rowMoment.isBefore(moment(state.from_date), 'day')) return false;
-                if (state.to_date && rowMoment.isAfter(moment(state.to_date), 'day')) return false;
+            const rowMoment = row.timestamp
+                ? moment(row.timestamp)
+                : row.date
+                  ? moment(row.date, 'YYYY-MM-DD')
+                  : null;
+
+            if (rowMoment?.isValid()) {
+                if (state.datePeriod === 'Today' && !rowMoment.isSame(now, 'day')) return false;
+                if (state.datePeriod === 'This Week' && !rowMoment.isSame(now, 'week')) return false;
+                if (state.datePeriod === 'This Month' && !rowMoment.isSame(now, 'month')) return false;
+                if (state.datePeriod === 'This Year' && !rowMoment.isSame(now, 'year')) return false;
+                if (state.datePeriod === 'Custom') {
+                    if (state.from_date && rowMoment.isBefore(moment(state.from_date), 'day')) return false;
+                    if (state.to_date && rowMoment.isAfter(moment(state.to_date), 'day')) return false;
+                }
+            } else if (state.datePeriod !== 'All') {
+                return false;
             }
 
-            if (!q) return true;
-            return (
-                row.student_name.toLowerCase().includes(q) ||
-                row.record_number.toLowerCase().includes(q) ||
-                row.staff_name.toLowerCase().includes(q) ||
-                row.staff_role.toLowerCase().includes(q) ||
-                row.module.toLowerCase().includes(q) ||
-                row.action.toLowerCase().includes(q) ||
-                row.details.toLowerCase().includes(q)
-            );
+            return true;
         });
     }, [
         state.entries,
@@ -305,45 +190,39 @@ const ActivityLogPage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
-        debouncedSearch,
     ]);
 
-    const paginatedRows = useMemo(() => {
-        const start = (state.currentPage - 1) * state.recordsPerPage;
-        return filteredRows.slice(start, start + state.recordsPerPage);
-    }, [filteredRows, state.currentPage, state.recordsPerPage]);
-
     const mapToSidebar = (entry: AuditEntry | null): ContactDetailData | null => {
-        if (!entry) return null;
+        if (!entry || !entry.student_name) return null;
         return {
-            id: entry.id,
+            id: entry.contactId ? String(entry.contactId) : entry.id,
             studentName: entry.student_name,
-            recordNumber: entry.record_number,
-            statusBadge: entry.stage_badge,
-            academicYear: 'AY 2026–27',
-            leadSource: entry.lead_source,
+            recordNumber: entry.record_number || '—',
+            statusBadge: '',
+            academicYear: '',
+            leadSource: '',
             owner: entry.staff_name,
             assignedOwner: entry.staff_name,
-            callsAttempted: entry.calls_attempted,
-            callsConnected: entry.calls_connected,
-            lastOutcome: entry.last_outcome,
-            nextAction: entry.next_action,
-            institution: entry.institution,
-            course: entry.course,
-            city: entry.city,
-            mobile: entry.mobile,
-            email: entry.email,
+            callsAttempted: 0,
+            callsConnected: 0,
+            lastOutcome: '',
+            nextAction: entry.details,
+            institution: '',
+            course: '',
+            city: '',
+            mobile: '',
+            email: '',
         };
     };
 
     const columns = [
         {
-            accessor: 'date',
+            accessor: 'displayTime',
             title: 'Date & Time',
             width: 190,
             render: (row: AuditEntry) => (
                 <span className="whitespace-nowrap font-mono text-[13.5px] text-secondary">
-                    {row.date} · {row.time}
+                    {row.displayTime}
                 </span>
             ),
         },
@@ -373,7 +252,7 @@ const ActivityLogPage = () => {
         {
             accessor: 'action',
             title: 'Action',
-            width: 165,
+            width: 185,
             render: (row: AuditEntry) => (
                 <span className="whitespace-nowrap text-[14px] font-medium text-primary dark:text-white">
                     {row.action}
@@ -384,24 +263,31 @@ const ActivityLogPage = () => {
             accessor: 'student_name',
             title: 'Student / Record No.',
             width: 245,
-            render: (row: AuditEntry) => (
-                <button
-                    type="button"
-                    className="flex cursor-pointer flex-col text-left"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setState({ selectedEntry: row });
-                    }}
-                >
-                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-dgreen hover:underline">
-                        <User className="h-4 w-4 shrink-0" />
-                        <span>{row.student_name}</span>
-                    </span>
-                    <span className="mt-0.5 font-mono text-[12.5px] text-secondary">
-                        Record No. {row.record_number}
-                    </span>
-                </button>
-            ),
+            render: (row: AuditEntry) => {
+                if (!row.student_name) {
+                    return <span className="text-[13px] text-secondary">—</span>;
+                }
+                return (
+                    <button
+                        type="button"
+                        className="flex cursor-pointer flex-col text-left"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setState({ selectedEntry: row });
+                        }}
+                    >
+                        <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-dgreen hover:underline">
+                            <User className="h-4 w-4 shrink-0" />
+                            <span>{row.student_name}</span>
+                        </span>
+                        {row.record_number ? (
+                            <span className="mt-0.5 font-mono text-[12.5px] text-secondary">
+                                {row.record_number}
+                            </span>
+                        ) : null}
+                    </button>
+                );
+            },
         },
         {
             accessor: 'details',
@@ -413,6 +299,13 @@ const ActivityLogPage = () => {
             ),
         },
     ];
+
+    const displayTotal =
+        state.staffFilter !== 'All Members' ||
+        state.moduleFilter !== 'All' ||
+        state.datePeriod !== 'All'
+            ? filteredRows.length
+            : state.totalEntries;
 
     return (
         <div className="main-page">
@@ -430,7 +323,7 @@ const ActivityLogPage = () => {
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3.5 py-2 text-[13px] shadow-sm dark:border-gray-700 dark:bg-[#0e1726]">
                     <ClipboardList className="h-4 w-4 text-secondary" />
-                    <span className="font-semibold text-primary dark:text-white">{filteredRows.length}</span>
+                    <span className="font-semibold text-primary dark:text-white">{displayTotal}</span>
                     <span className="text-secondary">audit entries</span>
                 </div>
             </div>
@@ -556,21 +449,23 @@ const ActivityLogPage = () => {
             <div className="overview-panel contacts-data-table-wrap !p-0">
                 <DataTable
                     className="contacts-data-table table-responsive"
-                    records={paginatedRows}
+                    records={filteredRows}
                     columns={columns as any}
                     minHeight={220}
                     withBorder={false}
                     highlightOnHover
+                    fetching={state.isLoading}
                     noRecordsText="No audit log entries match your filters."
-                    onRowClick={(row: any) =>
-                        setState({ selectedEntry: (row?.record || row) as AuditEntry })
-                    }
+                    onRowClick={(row: any) => {
+                        const entry = (row?.record || row) as AuditEntry;
+                        if (entry?.student_name) setState({ selectedEntry: entry });
+                    }}
                 />
 
-                {filteredRows.length > 0 && (
+                {state.totalEntries > 0 && (
                     <div className="contacts-data-table-footer">
                         <Pagination
-                            totalPage={filteredRows.length}
+                            totalPage={state.totalEntries}
                             pageSize={state.recordsPerPage}
                             currentPages={state.currentPage}
                             activeNumber={(page: number) => setState({ currentPage: page })}
@@ -610,7 +505,7 @@ const ActivityLogPage = () => {
 
             {/* Student Profile Sidebar */}
             <ContactDetailSidebar
-                open={Boolean(state.selectedEntry)}
+                open={Boolean(state.selectedEntry && state.selectedEntry.student_name)}
                 onClose={() => setState({ selectedEntry: null })}
                 contact={mapToSidebar(state.selectedEntry)}
                 initialTab="overview"

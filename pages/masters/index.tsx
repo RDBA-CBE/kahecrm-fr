@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import {
     Building2,
     GraduationCap,
@@ -29,8 +30,50 @@ import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
-import { confirmAction, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { confirmAction, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
+import Models from '@/imports/models.import';
+import 'react-quill/dist/quill.snow.css';
+
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
+
+const EMAIL_EDITOR_MODULES = {
+    toolbar: [
+        [{ header: [1, 2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike'],
+        [{ color: [] }, { background: [] }],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ indent: '-1' }, { indent: '+1' }],
+        [{ align: [] }],
+        ['link'],
+        ['clean'],
+    ],
+};
+
+const EMAIL_EDITOR_FORMATS = [
+    'header',
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'color',
+    'background',
+    'list',
+    'bullet',
+    'indent',
+    'align',
+    'link',
+];
+
+const isEmptyHtmlBody = (html?: string) => {
+    if (!html) return true;
+    const text = String(html)
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return !text;
+};
 
 // =============================================================================
 // TYPES & MASTER CATEGORIES CONFIG
@@ -54,6 +97,10 @@ interface MasterRecord {
     id: string;
     code: string;
     name: string;
+    fullName?: string;
+    cityId?: string;
+    institutionId?: string;
+    courseId?: string;
     col3: string;
     col4?: string;
     degreePrefix?: string;
@@ -66,11 +113,289 @@ interface MasterRecord {
     countsAsSuccessfulContact?: boolean;
     requiresFollowUp?: boolean;
     defaultTitle?: string;
+    language?: string;
+    eventDateDefault?: string;
+    venueDefault?: string;
+    ctaDefault?: string;
     subject?: string;
     body?: string;
     isApproved?: boolean;
     status: 'Active' | 'Inactive';
 }
+
+const isActiveFlag = (item: any) =>
+    item?.active === true ||
+    String(item?.status || '').toLowerCase() === 'active' ||
+    item?.isActive === true;
+
+const mapApiInstitution = (item: any): MasterRecord => {
+    const cityObj = typeof item?.city === 'object' && item?.city ? item.city : null;
+    const cityId = String(item?.cityId ?? cityObj?.id ?? item?.city ?? '').trim();
+    const cityName = String(
+        cityObj?.name || item?.cityName || item?.campusCity || (typeof item?.city === 'string' && !/^\d+$/.test(item.city) ? item.city : '') || ''
+    ).trim();
+    const code = String(item?.code || '').trim();
+    const fullName = String(item?.fullName || item?.full_name || item?.name || '').trim();
+    const shortName = String(item?.name || code || fullName).trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code,
+        name: fullName || shortName,
+        fullName: fullName || shortName,
+        cityId: cityId || undefined,
+        col3: cityName || cityId || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiCourse = (item: any): MasterRecord => {
+    const institutionObj = typeof item?.institution === 'object' && item?.institution ? item.institution : null;
+    const institutionId = String(
+        item?.institutionId ?? item?.institution_id ?? institutionObj?.id ?? ''
+    ).trim();
+    const institutionLabel = String(
+        institutionObj?.code
+            ? `${institutionObj.code}${institutionObj.fullName || institutionObj.name ? ` — ${institutionObj.fullName || institutionObj.name}` : ''}`
+            : item?.institutionName || item?.institutionCode || institutionId || '—'
+    ).trim();
+    const degreeName = String(item?.degreeName || item?.degree_name || item?.degreePrefix || '').trim();
+    const courseName = String(item?.courseName || item?.course_name || item?.name || '').trim();
+    const degreeLevel = String(item?.degreeLevel || item?.degree_level || item?.level || 'UG').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: degreeName || courseName,
+        name: courseName,
+        degreePrefix: degreeName,
+        duration: String(item?.duration || '').trim() || undefined,
+        institutionId: institutionId || undefined,
+        col3: institutionLabel || institutionId || '—',
+        col4: degreeLevel || 'UG',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiSpecialization = (item: any): MasterRecord => {
+    const institutionObj = typeof item?.institution === 'object' && item?.institution ? item.institution : null;
+    const courseObj = typeof item?.course === 'object' && item?.course ? item.course : null;
+    const institutionId = String(
+        item?.institutionId ?? item?.institution_id ?? institutionObj?.id ?? ''
+    ).trim();
+    const courseId = String(item?.courseId ?? item?.course_id ?? courseObj?.id ?? '').trim();
+    const institutionLabel = String(
+        institutionObj?.code
+            ? `${institutionObj.code}${institutionObj.fullName || institutionObj.name ? ` — ${institutionObj.fullName || institutionObj.name}` : ''}`
+            : item?.institutionName || institutionId || '—'
+    ).trim();
+    const courseLabel = String(
+        courseObj?.courseName || courseObj?.name || item?.courseName || item?.course_name || courseId || '—'
+    ).trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || '').trim(),
+        name: String(item?.name || '').trim(),
+        institutionId: institutionId || undefined,
+        courseId: courseId || undefined,
+        col3: courseLabel,
+        col4: institutionLabel,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiQualification = (item: any): MasterRecord => {
+    const name = String(item?.name || '').trim();
+    const level = String(item?.level || '').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: level || name,
+        name,
+        col3: level || '—',
+        col4: level,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const normalizeDateOnly = (val: any) => {
+    const str = String(val || '').trim();
+    if (!str) return '';
+    const match = str.match(/^\d{4}-\d{2}-\d{2}/);
+    return match ? match[0] : str;
+};
+
+const mapApiAcademicYear = (item: any): MasterRecord => {
+    const label = String(item?.label || item?.name || item?.academicYear || '').trim();
+    const startDate = normalizeDateOnly(item?.startDate ?? item?.start_date);
+    const endDate = normalizeDateOnly(item?.endDate ?? item?.end_date);
+    const isCurrent = Boolean(item?.isCurrent ?? item?.is_current ?? item?.isCurrentCycle);
+    const active = isActiveFlag(item);
+    const cycleNote = String(
+        item?.note ||
+            item?.cycleNote ||
+            (isCurrent
+                ? 'Default Active Intake'
+                : active
+                ? 'Active Cycle'
+                : 'Historical Records Preserved')
+    ).trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || label).trim(),
+        name: label,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        isCurrentCycle: isCurrent,
+        col3: cycleNote,
+        status: active ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiCity = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.cityName || item?.city_name || '').trim();
+    const stateName = String(item?.state || item?.stateName || item?.state_name || '').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col3: stateName || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiSource = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.sourceName || item?.source_name || '').trim();
+    const entryType = String(
+        item?.entryType || item?.entry_type || item?.categoryType || 'Enquiry Source'
+    ).trim();
+    const requiresDetails = Boolean(
+        item?.requiresDetails ?? item?.requires_details ?? item?.requiresReferrer
+    );
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col3: entryType || 'Enquiry Source',
+        requiresReferrer: requiresDetails,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiStage = (item: any): MasterRecord => {
+    const seq = item?.sequence ?? item?.order ?? item?.code ?? '';
+    const name = String(item?.name || item?.stageName || item?.stage_name || '').trim();
+    const description = String(item?.description || item?.rule || '').trim();
+    const adminVerificationRequired = Boolean(
+        item?.adminVerificationRequired ??
+            item?.admin_verification_required ??
+            item?.requiresAdminVerification
+    );
+
+    return {
+        id: String(item?.id ?? ''),
+        code: seq !== '' && seq !== null && seq !== undefined ? String(seq) : '—',
+        name,
+        col3: description || '—',
+        requiresAdminVerification: adminVerificationRequired,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiCallOutcome = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.outcomeName || item?.outcome_name || '').trim();
+    const countsAsSuccessfulContact = Boolean(
+        item?.countsAsSuccessfulContact ?? item?.counts_as_successful_contact
+    );
+    const requiresFollowUp = Boolean(item?.requiresFollowUp ?? item?.requires_follow_up);
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col3: countsAsSuccessfulContact
+            ? 'Yes (Successful Contact)'
+            : 'No (Call Attempt only)',
+        countsAsSuccessfulContact,
+        requiresFollowUp,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiAssignmentSetting = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.settingName || item?.setting_name || '').trim();
+    const settingType = String(
+        item?.settingType || item?.setting_type || item?.category || ''
+    ).trim();
+    const value =
+        item?.value !== undefined && item?.value !== null ? String(item.value).trim() : '';
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || settingType || name).trim(),
+        name,
+        col4: settingType || '—',
+        col3: value || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiWhatsappTemplate = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.templateName || item?.watiTemplateName || '').trim();
+    const category = String(item?.category || '').trim();
+    const language = String(item?.language || 'en').trim();
+    const purpose = String(item?.purpose || item?.description || '').trim();
+    const title = String(item?.title || item?.defaultTitle || item?.defaultHeading || '').trim();
+    const body = String(item?.body || item?.content || item?.message || '').trim();
+    const eventDateDefault = String(item?.eventDateDefault ?? item?.event_date_default ?? '').trim();
+    const venueDefault = String(item?.venueDefault ?? item?.venue_default ?? '').trim();
+    const ctaDefault = String(item?.ctaDefault ?? item?.cta_default ?? '').trim();
+    const watiStatus = String(item?.watiStatus || item?.status || '').toUpperCase();
+    const isApproved =
+        item?.approved !== undefined
+            ? Boolean(item.approved)
+            : item?.isApproved !== undefined
+              ? Boolean(item.isApproved)
+              : watiStatus
+                ? watiStatus === 'APPROVED'
+                : isActiveFlag(item);
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col4: category || 'MARKETING',
+        col3: purpose || '—',
+        language: language || 'en',
+        defaultTitle: title,
+        body,
+        eventDateDefault,
+        venueDefault,
+        ctaDefault,
+        isApproved,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiEmailTemplate = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.templateName || '').trim();
+    const category = String(item?.category || '').trim();
+    const subject = String(item?.subject || '').trim();
+    const body = String(item?.body || item?.content || item?.html || '').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col3: category || '—',
+        subject,
+        body,
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
 
 interface CategoryConfig {
     key: MasterCategoryKey;
@@ -129,7 +454,7 @@ const CATEGORIES: CategoryConfig[] = [
         searchPlaceholder: 'Search qualifications...',
         codeLabel: 'Code',
         nameLabel: 'Qualification',
-        col3Label: 'Admission Level',
+        col3Label: 'Level',
         icon: Layers,
     },
     {
@@ -225,232 +550,18 @@ const CATEGORIES: CategoryConfig[] = [
 ];
 
 const INITIAL_DATA: Record<MasterCategoryKey, MasterRecord[]> = {
-    institutions: [
-        { id: 'inst-1', code: 'KAHE', name: 'Karpagam Academy of Higher Education', col3: 'Coimbatore', status: 'Active' },
-        { id: 'inst-2', code: 'KCE', name: 'Karpagam College of Engineering', col3: 'Coimbatore', status: 'Active' },
-        { id: 'inst-3', code: 'KIT', name: 'Karpagam Institute of Technology', col3: 'Coimbatore', status: 'Active' },
-        { id: 'inst-4', code: 'KCP', name: 'Karpagam College of Pharmacy', col3: 'Coimbatore', status: 'Active' },
-        { id: 'inst-5', code: 'KSA', name: 'Karpagam School of Architecture', col3: 'Coimbatore', status: 'Active' },
-    ],
-    courses: [
-        { id: 'crs-1', code: 'BE-CSE', name: 'B.E. Computer Science & Engineering', degreePrefix: 'B.E.', col3: 'KAHE', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-2', code: 'BTECH-AIDS', name: 'B.Tech. Artificial Intelligence & Data Science', degreePrefix: 'B.Tech.', col3: 'KAHE', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-3', code: 'BSC-CS', name: 'B.Sc. Computer Science', degreePrefix: 'B.Sc.', col3: 'KAHE', col4: 'UG', duration: '3 Years', status: 'Active' },
-        { id: 'crs-4', code: 'BCOM-PA', name: 'B.Com. Professional Accounting', degreePrefix: 'B.Com.', col3: 'KAHE', col4: 'UG', duration: '3 Years', status: 'Active' },
-        { id: 'crs-5', code: 'BE-ECE', name: 'B.E. Electronics & Communication Engineering', degreePrefix: 'B.E.', col3: 'KCE', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-6', code: 'BE-MECH', name: 'B.E. Mechanical Engineering', degreePrefix: 'B.E.', col3: 'KIT', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-7', code: 'BTECH-IT', name: 'B.Tech. Information Technology', degreePrefix: 'B.Tech.', col3: 'KCE', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-8', code: 'BTECH-BT', name: 'B.Tech. Biotechnology', degreePrefix: 'B.Tech.', col3: 'KAHE', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-9', code: 'BARCH', name: 'B.Arch. Bachelor of Architecture', degreePrefix: 'B.Arch.', col3: 'KSA', col4: 'UG', duration: '5 Years', status: 'Active' },
-        { id: 'crs-10', code: 'BPHARM', name: 'B.Pharm. Bachelor of Pharmacy', degreePrefix: 'B.Pharm.', col3: 'KCP', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-11', code: 'PHARMD', name: 'Pharm.D Doctor of Pharmacy', degreePrefix: 'Pharm.D', col3: 'KCP', col4: 'PG', duration: '6 Years', status: 'Active' },
-        { id: 'crs-12', code: 'BSC-NURS', name: 'B.Sc. Nursing', degreePrefix: 'B.Sc.', col3: 'KAHE', col4: 'UG', duration: '4 Years', status: 'Active' },
-        { id: 'crs-13', code: 'BCOM-AF', name: 'B.Com. Accounting & Finance', degreePrefix: 'B.Com.', col3: 'KAHE', col4: 'UG', duration: '3 Years', status: 'Active' },
-        { id: 'crs-14', code: 'BBA', name: 'BBA Business Administration', degreePrefix: 'BBA', col3: 'KAHE', col4: 'UG', duration: '3 Years', status: 'Active' },
-        { id: 'crs-15', code: 'BCA', name: 'BCA Computer Applications', degreePrefix: 'BCA', col3: 'KAHE', col4: 'UG', duration: '3 Years', status: 'Active' },
-        { id: 'crs-16', code: 'MBA-FA', name: 'MBA Finance & Analytics', degreePrefix: 'MBA', col3: 'KAHE', col4: 'PG', duration: '2 Years', status: 'Active' },
-        { id: 'crs-17', code: 'MCA', name: 'MCA Master of Computer Applications', degreePrefix: 'MCA', col3: 'KAHE', col4: 'PG', duration: '2 Years', status: 'Active' },
-        { id: 'crs-18', code: 'MSC-BT', name: 'M.Sc. Biotechnology', degreePrefix: 'M.Sc.', col3: 'KAHE', col4: 'PG', duration: '2 Years', status: 'Active' },
-        { id: 'crs-19', code: 'ME-CSE', name: 'M.E. Computer Science & Engineering', degreePrefix: 'M.E.', col3: 'KCE', col4: 'PG', duration: '2 Years', status: 'Active' },
-        { id: 'crs-20', code: 'MPHARM', name: 'M.Pharm. Pharmaceutics', degreePrefix: 'M.Pharm.', col3: 'KCP', col4: 'PG', duration: '2 Years', status: 'Inactive' },
-    ],
-    specializations: [
-        { id: 'spc-1', code: 'CLOUD', name: 'Cloud & DevOps', col3: 'B.E. Computer Science & Engineering', col4: 'KCE', status: 'Active' },
-        { id: 'spc-2', code: 'CYBER', name: 'Cyber Security', col3: 'B.E. Computer Science & Engineering', col4: 'KCE', status: 'Active' },
-        { id: 'spc-3', code: 'VLSI', name: 'VLSI & Embedded Systems', col3: 'B.E. Electronics & Communication Engg.', col4: 'KCE', status: 'Active' },
-        { id: 'spc-4', code: 'GENAI', name: 'Generative AI & Data Engineering', col3: 'B.Tech. Artificial Intelligence & Data Science', col4: 'KAHE', status: 'Active' },
-        { id: 'spc-5', code: 'FINTECH', name: 'Financial Analytics & FinTech', col3: 'MBA Finance & Analytics', col4: 'KAHE', status: 'Active' },
-        { id: 'spc-6', code: 'HRM', name: 'Human Resource Management', col3: 'MBA Business Administration', col4: 'KAHE', status: 'Active' },
-        { id: 'spc-7', code: 'CLN-PH', name: 'Clinical Pharmacy', col3: 'Pharm.D Doctor of Pharmacy', col4: 'KCP', status: 'Active' },
-        { id: 'spc-8', code: 'SUST-AR', name: 'Sustainable Urban Design', col3: 'B.Arch. Bachelor of Architecture', col4: 'KSA', status: 'Active' },
-    ],
-    qualifications: [
-        { id: 'qlf-1', code: 'HSC-12', name: '12th / HSC', col3: 'Eligible for UG Admissions', col4: 'UG', status: 'Active' },
-        { id: 'qlf-2', code: 'DIPL', name: 'Diploma in Engineering', col3: 'Eligible for Diploma Admissions', col4: 'Diploma', status: 'Active' },
-        { id: 'qlf-3', code: 'BSC-CS', name: 'B.Sc. Computer Science', col3: 'Eligible for PG Admissions', col4: 'PG', status: 'Active' },
-        { id: 'qlf-4', code: 'BSC-BT', name: 'B.Sc. Biotechnology', col3: 'Eligible for PG Admissions', col4: 'PG', status: 'Active' },
-        { id: 'qlf-5', code: 'BCOM', name: 'B.Com.', col3: 'Eligible for PG Admissions', col4: 'PG', status: 'Active' },
-        { id: 'qlf-6', code: 'SSLC-10', name: '10th / SSLC', col3: 'Eligible for Diploma Admissions', col4: 'Diploma', status: 'Active' },
-    ],
-    academic_years: [
-        { id: 'ay-1', code: 'AY2526', name: 'AY 2025–26', startDate: '2025-04-01', endDate: '2026-03-31', col3: 'Historical Records Preserved', isCurrentCycle: false, status: 'Inactive' },
-        { id: 'ay-2', code: 'AY2627', name: 'AY 2026–27', startDate: '2026-04-01', endDate: '2027-03-31', col3: 'Default Active Intake', isCurrentCycle: true, status: 'Active' },
-        { id: 'ay-3', code: 'AY2728', name: 'AY 2027–28', startDate: '2027-04-01', endDate: '2028-03-31', col3: 'Upcoming Cycle', isCurrentCycle: false, status: 'Active' },
-    ],
-    cities: [
-        { id: 'cty-1', code: 'CBE', name: 'Coimbatore', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-2', code: 'POL', name: 'Pollachi', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-3', code: 'TPR', name: 'Tiruppur', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-4', code: 'ERD', name: 'Erode', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-5', code: 'SLM', name: 'Salem', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-6', code: 'NMK', name: 'Namakkal', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-7', code: 'KRR', name: 'Karur', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-8', code: 'MDU', name: 'Madurai', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-9', code: 'DGL', name: 'Dindigul', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-10', code: 'CHN', name: 'Chennai', col3: 'Tamil Nadu', status: 'Active' },
-        { id: 'cty-11', code: 'PKD', name: 'Palakkad', col3: 'Kerala', status: 'Active' },
-        { id: 'cty-12', code: 'UDM', name: 'Udumalpet', col3: 'Tamil Nadu', status: 'Active' },
-    ],
-    lead_sources: [
-        { id: 'src-1', code: 'DIG', name: 'Digital Marketing', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-2', code: 'SCH', name: 'School Campaign', col3: 'Enquiry Source', requiresReferrer: true, status: 'Active' },
-        { id: 'src-3', code: 'EDU', name: 'Education Fair', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-4', code: 'WEB', name: 'Website', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-5', code: 'META', name: 'Meta / Instagram Lead Ads', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-6', code: 'GADS', name: 'Google Search Ads', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-7', code: 'WA-IN', name: 'WhatsApp Inbound', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-8', code: 'WALKIN', name: 'Campus Walk-in Desk', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-9', code: 'ALUMNI', name: 'Alumni Referral', col3: 'Reference Type', requiresReferrer: true, status: 'Active' },
-        { id: 'src-10', code: 'SIBLING', name: 'Sibling / Student Referral', col3: 'Reference Type', requiresReferrer: true, status: 'Active' },
-        { id: 'src-11', code: 'FACULTY', name: 'Faculty / Staff Referral', col3: 'Reference Type', requiresReferrer: true, status: 'Active' },
-        { id: 'src-12', code: 'SHIKSHA', name: 'Shiksha Portal', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-13', code: 'COL-DUN', name: 'Collegedunia', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-14', code: 'CAR360', name: 'Careers360', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-15', code: 'NEWS', name: 'Print / Newspaper Ad', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-16', code: 'RADIO', name: 'FM Radio Campaign', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-17', code: 'HOARD', name: 'Highway Hoarding / Billboard', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-        { id: 'src-18', code: 'PARTNER', name: 'School Career Counsellor Partner', col3: 'Reference Type', requiresReferrer: true, status: 'Active' },
-        { id: 'src-19', code: 'CALL-IN', name: 'Direct Helpline Call', col3: 'Enquiry Source', requiresReferrer: false, status: 'Active' },
-    ],
-    admission_stages: [
-        { id: 'stg-1', code: '1', name: 'New', col3: 'Initial student enquiry captured or imported.', requiresAdminVerification: false, status: 'Active' },
-        { id: 'stg-2', code: '2', name: 'Contacted', col3: 'Telecaller outreach attempted or connected.', requiresAdminVerification: false, status: 'Active' },
-        { id: 'stg-3', code: '3', name: 'Interested', col3: 'Student/parent confirmed interest in a Karpagam program.', requiresAdminVerification: false, status: 'Active' },
-        { id: 'stg-4', code: '4', name: 'Counselling', col3: 'Referred to Counsellor for academic & fee guidance.', requiresAdminVerification: false, status: 'Active' },
-        { id: 'stg-5', code: '5', name: 'Applied', col3: 'Application submitted; pending Central Admissions verification.', requiresAdminVerification: false, status: 'Active' },
-        { id: 'stg-6', code: '6', name: 'Admitted', col3: 'Fee receipt verified & approved by Central Admissions Admin.', requiresAdminVerification: true, status: 'Active' },
-    ],
-    call_outcomes: [
-        { id: 'out-1', code: 'INT', name: 'Interested', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-2', code: 'CBK', name: 'Callback', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-3', code: 'BUSY', name: 'Busy', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-4', code: 'NOANS', name: 'No Answer', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: true, status: 'Active' },
-        { id: 'out-5', code: 'NOTINT', name: 'Not Interested', col3: 'Yes (Successful Contact)', countsAsSuccessfulContact: true, requiresFollowUp: false, status: 'Active' },
-        { id: 'out-6', code: 'WRONG', name: 'Wrong Number', col3: 'No (Call Attempt only)', countsAsSuccessfulContact: false, requiresFollowUp: false, status: 'Active' },
-    ],
-    staff_settings: [
-        { id: 'set-1', code: 'CAP-DAY', name: 'Daily New Assignment Cap per Telecaller', col4: 'Capacity', col3: '35 enquiries / day', status: 'Active' },
-        { id: 'set-2', code: 'ESC-OVD', name: 'Overdue Follow-up Escalation Rule', col4: 'Follow-up Rule', col3: 'Auto-flag when scheduled date < today', status: 'Active' },
-        { id: 'set-3', code: 'DEDUP-SIB', name: 'Sibling Parent Mobile Handling', col4: 'Deduplication', col3: 'Flag for Admin verification during Bulk Import', status: 'Active' },
-        { id: 'set-4', code: 'RTE-DEF', name: 'Engineering & Pharmacy Desk Default Routing', col4: 'Routing', col3: 'Round-robin across active Telecallers', status: 'Active' },
-    ],
-    whatsapp_templates: [
-        {
-            id: 'wa-1',
-            code: 'WA-ADM-ANN',
-            name: 'College Admission Announcement',
-            col4: 'Announcement',
-            col3: 'Announce admission intake opening and key program tracks across Karpagam Institutions.',
-            defaultTitle: 'Admissions Open for {{academic_year}} — Karpagam Institutions',
-            body: 'Vanakkam {{student_name}}! {{message_title}} Applications are now open across Engineering, Arts & Science, Pharmacy, Management, and Architecture for {{academic_year}}. {{venue}} · {{event_date}}. {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-        {
-            id: 'wa-2',
-            code: 'WA-VIS-INV',
-            name: 'Campus Visit Invitation',
-            col4: 'Campus Visit',
-            col3: 'Invite prospective students & parents for a guided lab, hostel, and department tour.',
-            defaultTitle: 'You are Invited to Visit Karpagam Campus',
-            body: 'Dear {{student_name}}, we invite you and your parents for a guided lab, hostel, and department tour at {{venue}} on {{event_date}}. {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-        {
-            id: 'wa-3',
-            code: 'WA-CNS',
-            name: 'Counselling Slot Confirmation',
-            col4: 'Appointments',
-            col3: 'Confirm date, time, and campus venue for 1-on-1 admission counselling.',
-            defaultTitle: 'Counselling Session Confirmed',
-            body: 'Hello {{student_name}}, your admission counselling slot is confirmed for {{event_date}} at {{venue}}. {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-        {
-            id: 'wa-4',
-            code: 'WA-DOC',
-            name: 'Document Verification Checklist',
-            col4: 'Admissions',
-            col3: 'Share original mark sheets and certificate checklist before admission verification.',
-            defaultTitle: 'Document Verification Checklist',
-            body: 'Hi {{student_name}}, please carry your mark sheets, TC, and ID proof to {{venue}} on {{event_date}}. {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-        {
-            id: 'wa-5',
-            code: 'WA-SCH',
-            name: 'Scholarship & Fee Concession Info',
-            col4: 'Scholarships',
-            col3: 'Share merit scholarship slabs and fee waiver details with eligible applicants.',
-            defaultTitle: 'Scholarship Eligibility Details — {{academic_year}}',
-            body: 'Dear {{student_name}}, merit scholarships are open for {{academic_year}}. Reach our Admissions Desk for eligibility details. {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-        {
-            id: 'wa-6',
-            code: 'WA-REM',
-            name: 'Application Follow-up Reminder',
-            col4: 'Follow-up',
-            col3: 'Follow up on incomplete enquiry or application submission for the active intake.',
-            defaultTitle: 'Complete Your Karpagam Admission Application',
-            body: 'Dear {{student_name}}, your application for {{academic_year}} is awaiting completion. Reply here or call us: {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-        {
-            id: 'wa-7',
-            code: 'WA-ADM',
-            name: 'Admission Confirmation Welcome',
-            col4: 'Onboarding',
-            col3: 'Welcome admitted students with orientation schedule and campus reporting instructions.',
-            defaultTitle: 'Welcome to Karpagam Institutions!',
-            body: 'Congratulations {{student_name}}! Your admission for {{academic_year}} is confirmed at {{venue}}. Orientation begins {{event_date}}. {{cta_info}}',
-            isApproved: true,
-            status: 'Active',
-        },
-    ],
-    email_templates: [
-        {
-            id: 'em-1',
-            code: 'EM-FLW',
-            name: 'Admission Enquiry Follow-up',
-            col3: 'Outreach',
-            subject: 'Following up on your Admission Enquiry ({{enquiry_id}}) — Karpagam Institutions',
-            body: 'Dear {{student_name}},\n\nThank you for connecting with Karpagam Institutions regarding admissions for {{academic_year}}.\n\nWe would be pleased to assist you with eligibility details, scholarship slabs, and hostel/transport information for {{course}} at {{institution}}.\n\nPlease reply to this email or call our Admissions Desk if you would like to schedule a 1-on-1 discussion.\n\nWarm regards,\nAdmissions Team\nKarpagam Institutions',
-            status: 'Active',
-        },
-        {
-            id: 'em-2',
-            code: 'EM-CRS',
-            name: 'Course Information',
-            col3: 'Program Details',
-            subject: '{{course}} Program Overview & Fee Highlights — {{academic_year}}',
-            body: 'Dear {{student_name}},\n\nThank you for your interest in {{course}} at {{institution}}.\n\nKey highlights for {{academic_year}} include industry-aligned laboratories, placement mentoring, and merit scholarships.\n\nWarm regards,\nAdmissions Office\nKarpagam Institutions',
-            status: 'Active',
-        },
-        {
-            id: 'em-3',
-            code: 'EM-CNS',
-            name: 'Counselling Appointment Confirmation',
-            col3: 'Counselling',
-            subject: 'Counselling Appointment Confirmation — Karpagam Institutions',
-            body: 'Dear {{student_name}},\n\nYour 1-on-1 academic counselling session with our Admissions Counsellor is confirmed.\n\nPlease bring copies of your mark sheets and identity proof for eligibility verification.\n\nRegards,\nCounselling Desk\nKarpagam Institutions',
-            status: 'Active',
-        },
-        {
-            id: 'em-4',
-            code: 'EM-VIS',
-            name: 'Campus Visit Information',
-            col3: 'Campus Visit',
-            subject: 'Welcome to Karpagam Campus — Visit Directions & Schedule',
-            body: 'Dear {{student_name}},\n\nWe look forward to welcoming you and your family for a guided tour of {{institution}}, Coimbatore.\n\nVisiting Hours: Monday to Saturday, 9:00 AM to 5:00 PM\nCheck-in Point: Block A Admissions Lounge, Pollachi Main Road, Eachanari, Coimbatore - 641021\n\nOur campus team will arrange a tour of academic blocks, labs, and hostel facilities during your visit.\n\nRegards,\nCampus Relations & Admissions\nKarpagam Institutions',
-            status: 'Active',
-        },
-    ],
+    institutions: [],
+    courses: [],
+    specializations: [],
+    qualifications: [],
+    academic_years: [],
+    cities: [],
+    lead_sources: [],
+    admission_stages: [],
+    call_outcomes: [],
+    staff_settings: [],
+    whatsapp_templates: [],
+    email_templates: [],
 };
 
 const STATUS_FILTER_OPTIONS = [
@@ -493,6 +604,20 @@ const MastersPage = () => {
         statusFilter: 'All Statuses',
         currentPage: 1,
         recordsPerPage: 20,
+        isLoadingInstitutions: false,
+        isLoadingCourses: false,
+        isLoadingSpecializations: false,
+        isLoadingQualifications: false,
+        isLoadingAcademicYears: false,
+        isLoadingCities: false,
+        isLoadingLeadSources: false,
+        isLoadingAdmissionStages: false,
+        isLoadingCallOutcomes: false,
+        isLoadingStaffSettings: false,
+        isLoadingWhatsappTemplates: false,
+        isLoadingEmailTemplates: false,
+        isSavingMaster: false,
+        cityOptions: [] as { value: string | number; label: string }[],
 
         // Row action menu portal
         openMenuId: null as string | null,
@@ -516,13 +641,355 @@ const MastersPage = () => {
         formCountsAsSuccessfulContact: true,
         formRequiresFollowUp: true,
         formDefaultTitle: '',
+        formLanguage: 'en',
+        formEventDateDefault: '',
+        formVenueDefault: '',
+        formCtaDefault: '',
         formSubject: '',
         formBody: '',
         formIsApproved: true,
         formStatus: 'Active' as 'Active' | 'Inactive',
     });
 
-    const debouncedSearch = useDebounce(state.search, 250);
+    const debouncedSearch = useDebounce(state.search, 300);
+    const effectiveSearch = state.search.trim() ? debouncedSearch : '';
+    const hasInitializedRef = useRef(false);
+    const recordsByCategoryRef = useRef(state.recordsByCategory);
+    recordsByCategoryRef.current = state.recordsByCategory;
+
+    const getListQueryBody = (
+        searchValue = effectiveSearch,
+        statusValue = state.statusFilter
+    ) => {
+        const body: Record<string, any> = { pagination: false };
+        const trimmedSearch = String(searchValue || '').trim();
+        if (trimmedSearch) {
+            body.search = trimmedSearch;
+        }
+        if (statusValue === 'Active') {
+            body.active = true;
+        } else if (statusValue === 'Inactive') {
+            body.active = false;
+        }
+        return body;
+    };
+
+    const loadCities = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingCities: true });
+        try {
+            const res: any = await Models.masters.city_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const rawList = Array.isArray(list) ? list : [];
+            const mapped = rawList.map(mapApiCity);
+            setState({
+                ...(body?.search || body?.active !== undefined
+                    ? {}
+                    : { cityOptions: Dropdown(rawList, 'name') || [] }),
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    cities: mapped,
+                },
+                isLoadingCities: false,
+            });
+        } catch (error) {
+            console.error('city_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load cities.');
+            setState({ isLoadingCities: false });
+        }
+    };
+
+    const loadInstitutions = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingInstitutions: true });
+        try {
+            const res: any = await Models.masters.institute_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiInstitution);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    institutions: mapped,
+                },
+                isLoadingInstitutions: false,
+            });
+        } catch (error) {
+            console.error('institute_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load institutions.');
+            setState({ isLoadingInstitutions: false });
+        }
+    };
+
+    const loadCourses = async (
+        institutionId?: string | number | null,
+        customBody?: Record<string, any>
+    ) => {
+        const filterInstitution =
+            institutionId !== undefined && institutionId !== null && String(institutionId).trim() !== '';
+        if (!filterInstitution) setState({ isLoadingCourses: true });
+        try {
+            const body: Record<string, any> = customBody ? { ...customBody } : { pagination: false };
+            if (filterInstitution) body.institutionId = institutionId;
+            const res: any = await Models.masters.course_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiCourse);
+            if (filterInstitution) {
+                // Merge institution-filtered courses into cache (for specialization dropdown)
+                const prev = recordsByCategoryRef.current.courses || [];
+                const byId = new Map(prev.map((c) => [c.id, c]));
+                mapped.forEach((c) => byId.set(c.id, c));
+                setState({
+                    recordsByCategory: {
+                        ...recordsByCategoryRef.current,
+                        courses: Array.from(byId.values()),
+                    },
+                });
+                return mapped;
+            }
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    courses: mapped,
+                },
+                isLoadingCourses: false,
+            });
+            return mapped;
+        } catch (error) {
+            console.error('course_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load courses.');
+            setState({ isLoadingCourses: false });
+            return [] as MasterRecord[];
+        }
+    };
+
+    const loadSpecializations = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingSpecializations: true });
+        try {
+            const res: any = await Models.masters.specialization_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiSpecialization);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    specializations: mapped,
+                },
+                isLoadingSpecializations: false,
+            });
+        } catch (error) {
+            console.error('specialization_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load specializations.');
+            setState({ isLoadingSpecializations: false });
+        }
+    };
+
+    const loadQualifications = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingQualifications: true });
+        try {
+            const res: any = await Models.masters.qualification_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiQualification);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    qualifications: mapped,
+                },
+                isLoadingQualifications: false,
+            });
+        } catch (error) {
+            console.error('qualification_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load qualifications.');
+            setState({ isLoadingQualifications: false });
+        }
+    };
+
+    const loadAcademicYears = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingAcademicYears: true });
+        try {
+            const res: any = await Models.masters.academic_year_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiAcademicYear);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    academic_years: mapped,
+                },
+                isLoadingAcademicYears: false,
+            });
+        } catch (error) {
+            console.error('academic_year_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load academic years.');
+            setState({ isLoadingAcademicYears: false });
+        }
+    };
+
+    const loadLeadSources = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingLeadSources: true });
+        try {
+            const res: any = await Models.masters.source_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiSource);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    lead_sources: mapped,
+                },
+                isLoadingLeadSources: false,
+            });
+        } catch (error) {
+            console.error('source_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load lead sources.');
+            setState({ isLoadingLeadSources: false });
+        }
+    };
+
+    const loadAdmissionStages = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingAdmissionStages: true });
+        try {
+            const res: any = await Models.masters.stage_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiStage);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    admission_stages: mapped,
+                },
+                isLoadingAdmissionStages: false,
+            });
+        } catch (error) {
+            console.error('stage_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load admission stages.');
+            setState({ isLoadingAdmissionStages: false });
+        }
+    };
+
+    const loadCallOutcomes = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingCallOutcomes: true });
+        try {
+            const res: any = await Models.masters.call_outcome_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiCallOutcome);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    call_outcomes: mapped,
+                },
+                isLoadingCallOutcomes: false,
+            });
+        } catch (error) {
+            console.error('call_outcome_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load call outcomes.');
+            setState({ isLoadingCallOutcomes: false });
+        }
+    };
+
+    const loadStaffSettings = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingStaffSettings: true });
+        try {
+            const res: any = await Models.masters.assignment_setting_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiAssignmentSetting);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    staff_settings: mapped,
+                },
+                isLoadingStaffSettings: false,
+            });
+        } catch (error) {
+            console.error('assignment_setting_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load assignment settings.');
+            setState({ isLoadingStaffSettings: false });
+        }
+    };
+
+    const loadWhatsappTemplates = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingWhatsappTemplates: true });
+        try {
+            const res: any = await Models.masters.whatsapp_template_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : [])
+                .filter((item: any) => String(item?.watiStatus || '').trim().toUpperCase() !== 'DELETED')
+                .map(mapApiWhatsappTemplate);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    whatsapp_templates: mapped,
+                },
+                isLoadingWhatsappTemplates: false,
+            });
+        } catch (error) {
+            console.error('whatsapp_template_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load WhatsApp templates.');
+            setState({ isLoadingWhatsappTemplates: false });
+        }
+    };
+
+    const loadEmailTemplates = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingEmailTemplates: true });
+        try {
+            const res: any = await Models.masters.email_template_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiEmailTemplate);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    email_templates: mapped,
+                },
+                isLoadingEmailTemplates: false,
+            });
+        } catch (error) {
+            console.error('email_template_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load email templates.');
+            setState({ isLoadingEmailTemplates: false });
+        }
+    };
+
+    const loadActiveCategoryData = async (
+        category: MasterCategoryKey = state.activeCategory,
+        searchValue: string = effectiveSearch,
+        statusValue: string = state.statusFilter
+    ) => {
+        const body = getListQueryBody(searchValue, statusValue);
+        if (category === 'institutions') return loadInstitutions(body);
+        if (category === 'courses') return loadCourses(null, body);
+        if (category === 'specializations') {
+            if (!recordsByCategoryRef.current.institutions?.length) loadInstitutions();
+            if (!recordsByCategoryRef.current.courses?.length) loadCourses();
+            return loadSpecializations(body);
+        }
+        if (category === 'qualifications') return loadQualifications(body);
+        if (category === 'academic_years') return loadAcademicYears(body);
+        if (category === 'cities') return loadCities(body);
+        if (category === 'lead_sources') return loadLeadSources(body);
+        if (category === 'admission_stages') return loadAdmissionStages(body);
+        if (category === 'call_outcomes') return loadCallOutcomes(body);
+        if (category === 'staff_settings') return loadStaffSettings(body);
+        if (category === 'whatsapp_templates') return loadWhatsappTemplates(body);
+        if (category === 'email_templates') return loadEmailTemplates(body);
+    };
+
+    useEffect(() => {
+        loadCities();
+        loadInstitutions();
+        loadCourses();
+        loadSpecializations();
+        loadQualifications();
+        loadAcademicYears();
+        loadLeadSources();
+        loadAdmissionStages();
+        loadCallOutcomes();
+        loadStaffSettings();
+        loadWhatsappTemplates();
+        loadEmailTemplates();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!hasInitializedRef.current) {
+            hasInitializedRef.current = true;
+            return;
+        }
+        loadActiveCategoryData(state.activeCategory, effectiveSearch, state.statusFilter);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.activeCategory, effectiveSearch, state.statusFilter]);
 
     const activeConfig = useMemo(
         () => CATEGORIES.find((c) => c.key === state.activeCategory) || CATEGORIES[0],
@@ -535,8 +1002,8 @@ const MastersPage = () => {
         () => [
             { value: 'All Institutions', label: 'All Institutions' },
             ...institutionRecords.map((inst) => ({
-                value: inst.code,
-                label: `${inst.code} — ${inst.name}`,
+                value: inst.id,
+                label: `${inst.code || inst.id} — ${inst.fullName || inst.name}`,
             })),
         ],
         [institutionRecords]
@@ -545,54 +1012,45 @@ const MastersPage = () => {
     const institutionSelectOptions = useMemo(
         () =>
             institutionRecords.map((inst) => ({
-                value: inst.code,
-                label: `${inst.code} — ${inst.name}`,
+                value: inst.id,
+                label: `${inst.code || inst.id} — ${inst.fullName || inst.name}`,
             })),
         [institutionRecords]
     );
 
     const courseRecords = state.recordsByCategory.courses || [];
 
-    const getSpecializationCourseOptions = (instCode: string) => {
-        const matched = courseRecords.filter((c) => c.col3 === instCode);
-        const list = matched.length > 0 ? matched : courseRecords;
-        return list.map((c) => ({ value: c.name, label: c.name }));
+    const getSpecializationCourseOptions = (institutionId: string) => {
+        const instId = String(institutionId || '').trim();
+        if (!instId) return [] as { value: string; label: string }[];
+        return courseRecords
+            .filter((c) => String(c.institutionId || '') === instId)
+            .map((c) => ({ value: c.id, label: c.name }));
     };
 
-    const getInstitutionDisplay = (code: string) => {
-        const inst = institutionRecords.find((i) => i.code === code);
-        return inst ? `${inst.code} — ${inst.name}` : code;
+    const getInstitutionDisplay = (idOrCode: string) => {
+        const key = String(idOrCode || '').trim();
+        const inst = institutionRecords.find((i) => i.id === key || i.code === key);
+        return inst ? `${inst.code || inst.id} — ${inst.fullName || inst.name}` : key;
     };
 
     const categoryRows = state.recordsByCategory[state.activeCategory] || [];
 
     const filteredRows = useMemo(() => {
-        const q = debouncedSearch.trim().toLowerCase();
         return categoryRows.filter((row) => {
             if (state.statusFilter !== 'All Statuses' && row.status !== state.statusFilter) return false;
             if (state.institutionFilter !== 'All Institutions') {
-                if (state.activeCategory === 'courses' && row.col3 !== state.institutionFilter) {
+                const filterId = String(state.institutionFilter);
+                if (state.activeCategory === 'courses' && String(row.institutionId || '') !== filterId) {
                     return false;
                 }
-                if (state.activeCategory === 'specializations' && row.col4 !== state.institutionFilter) {
+                if (state.activeCategory === 'specializations' && String(row.institutionId || '') !== filterId) {
                     return false;
                 }
             }
-            if (!q) return true;
-            return (
-                row.code.toLowerCase().includes(q) ||
-                row.name.toLowerCase().includes(q) ||
-                row.col3.toLowerCase().includes(q) ||
-                (row.col4 || '').toLowerCase().includes(q) ||
-                (row.degreePrefix || '').toLowerCase().includes(q) ||
-                (row.duration || '').toLowerCase().includes(q) ||
-                (row.startDate || '').toLowerCase().includes(q) ||
-                (row.endDate || '').toLowerCase().includes(q) ||
-                (row.subject || '').toLowerCase().includes(q) ||
-                (row.body || '').toLowerCase().includes(q)
-            );
+            return true;
         });
-    }, [categoryRows, debouncedSearch, state.statusFilter, state.activeCategory, state.institutionFilter]);
+    }, [categoryRows, state.statusFilter, state.activeCategory, state.institutionFilter]);
 
     const paginatedRows = useMemo(() => {
         const start = (state.currentPage - 1) * state.recordsPerPage;
@@ -612,8 +1070,8 @@ const MastersPage = () => {
     };
 
     const openAddModal = () => {
-        const defaultInst = institutionRecords[0]?.code || 'KAHE';
-        const defaultCourses = getSpecializationCourseOptions(defaultInst);
+        const defaultInstId = institutionRecords[0]?.id || '';
+        const defaultCityId = state.cityOptions[0]?.value != null ? String(state.cityOptions[0].value) : '';
         setState({
             isOpenFormModal: true,
             editingRecord: null,
@@ -621,24 +1079,28 @@ const MastersPage = () => {
                 state.activeCategory === 'admission_stages' ? String(categoryRows.length + 1) : '',
             formName: '',
             formCol3:
-                state.activeCategory === 'courses'
-                    ? defaultInst
+                state.activeCategory === 'institutions'
+                    ? defaultCityId
+                    : state.activeCategory === 'courses'
+                    ? defaultInstId
                     : state.activeCategory === 'specializations'
-                    ? defaultCourses[0]?.value || ''
+                    ? '' // course — enabled only after institution
                     : state.activeCategory === 'cities'
                     ? 'Tamil Nadu'
                     : state.activeCategory === 'lead_sources'
                     ? 'Enquiry Source'
                     : '',
             formCol4:
-                state.activeCategory === 'courses' || state.activeCategory === 'qualifications'
+                state.activeCategory === 'courses'
                     ? 'UG'
+                    : state.activeCategory === 'qualifications'
+                    ? ''
                     : state.activeCategory === 'specializations'
-                    ? defaultInst
+                    ? '' // institution — required first
                     : state.activeCategory === 'staff_settings'
-                    ? 'Capacity'
+                    ? ''
                     : state.activeCategory === 'whatsapp_templates'
-                    ? 'Admissions'
+                    ? 'MARKETING'
                     : state.activeCategory === 'email_templates'
                     ? 'Follow-up'
                     : '',
@@ -652,6 +1114,10 @@ const MastersPage = () => {
             formCountsAsSuccessfulContact: true,
             formRequiresFollowUp: true,
             formDefaultTitle: '',
+            formLanguage: 'en',
+            formEventDateDefault: '',
+            formVenueDefault: '',
+            formCtaDefault: '',
             formSubject: '',
             formBody: '',
             formIsApproved: true,
@@ -661,24 +1127,60 @@ const MastersPage = () => {
         });
     };
 
-    const openEditModal = (row: MasterRecord) => {
+    const openEditModal = async (row: MasterRecord) => {
+        const isInstitution = state.activeCategory === 'institutions';
+        const isCourse = state.activeCategory === 'courses';
+        const isSpecialization = state.activeCategory === 'specializations';
+        const isQualification = state.activeCategory === 'qualifications';
+        const isAcademicYear = state.activeCategory === 'academic_years';
+        const isCity = state.activeCategory === 'cities';
+        const isLeadSource = state.activeCategory === 'lead_sources';
+        const isAdmissionStage = state.activeCategory === 'admission_stages';
+        const isCallOutcome = state.activeCategory === 'call_outcomes';
+        const isStaffSetting = state.activeCategory === 'staff_settings';
+        const isWhatsappTemplate = state.activeCategory === 'whatsapp_templates';
+        const isEmailTemplate = state.activeCategory === 'email_templates';
         setState({
             isOpenFormModal: true,
             editingRecord: row,
-            formCode: row.code,
-            formName: row.name,
-            formCol3: row.col3,
-            formCol4: row.col4 || 'UG',
+            formCode: isAdmissionStage && row.code === '—' ? '' : row.code,
+            formName: isInstitution ? row.fullName || row.name : row.name,
+            formCol3: isInstitution
+                ? row.cityId || ''
+                : isCourse
+                  ? row.institutionId || ''
+                  : isSpecialization
+                    ? row.courseId || ''
+                    : isCity || isAdmissionStage || isStaffSetting || isWhatsappTemplate || isEmailTemplate
+                      ? row.col3 === '—'
+                          ? ''
+                          : row.col3
+                      : row.col3,
+            formCol4: isSpecialization
+                ? row.institutionId || ''
+                : isQualification
+                  ? row.col4 || ''
+                  : isStaffSetting
+                    ? row.col4 === '—'
+                        ? ''
+                        : row.col4 || ''
+                    : isWhatsappTemplate
+                      ? row.col4 || 'MARKETING'
+                      : row.col4 || 'UG',
             formDegreePrefix: row.degreePrefix || '',
             formDuration: row.duration || '',
-            formStartDate: row.startDate || '2025-04-01',
-            formEndDate: row.endDate || '2026-03-31',
+            formStartDate: row.startDate || '',
+            formEndDate: row.endDate || '',
             formIsCurrentCycle: Boolean(row.isCurrentCycle),
             formRequiresReferrer: Boolean(row.requiresReferrer),
             formRequiresAdminVerification: Boolean(row.requiresAdminVerification),
             formCountsAsSuccessfulContact: Boolean(row.countsAsSuccessfulContact),
             formRequiresFollowUp: Boolean(row.requiresFollowUp),
             formDefaultTitle: row.defaultTitle || '',
+            formLanguage: row.language || 'en',
+            formEventDateDefault: row.eventDateDefault || '',
+            formVenueDefault: row.venueDefault || '',
+            formCtaDefault: row.ctaDefault || '',
             formSubject: row.subject || '',
             formBody: row.body || '',
             formIsApproved: row.isApproved !== false,
@@ -687,66 +1189,644 @@ const MastersPage = () => {
             openMenuId: null,
             menuPos: null,
         });
+
+        // Institutions have no details API — edit uses list row data only
+        if (isInstitution || !row.id) return;
+        try {
+            if (isCourse) {
+                const res: any = await Models.masters.course_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiCourse(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.institutionId || '',
+                    formCol4: mapped.col4 || 'UG',
+                    formDegreePrefix: mapped.degreePrefix || '',
+                    formDuration: mapped.duration || '',
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isSpecialization) {
+                const res: any = await Models.masters.specialization_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiSpecialization(detail);
+                if (mapped.institutionId) {
+                    await loadCourses(mapped.institutionId);
+                }
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.courseId || '',
+                    formCol4: mapped.institutionId || '',
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isQualification) {
+                const res: any = await Models.masters.qualification_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiQualification(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.col3,
+                    formCol4: mapped.col4 || '',
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isAcademicYear) {
+                const res: any = await Models.masters.academic_year_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiAcademicYear(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formStartDate: mapped.startDate || '',
+                    formEndDate: mapped.endDate || '',
+                    formIsCurrentCycle: Boolean(mapped.isCurrentCycle),
+                    formCol3: mapped.col3,
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isCity) {
+                const res: any = await Models.masters.city_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiCity(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.col3 === '—' ? '' : mapped.col3,
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isLeadSource) {
+                const res: any = await Models.masters.source_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiSource(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.col3 || 'Enquiry Source',
+                    formRequiresReferrer: Boolean(mapped.requiresReferrer),
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isAdmissionStage) {
+                const res: any = await Models.masters.stage_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiStage(detail);
+                setState({
+                    editingRecord: mapped,
+                    formCode: mapped.code === '—' ? '' : mapped.code,
+                    formName: mapped.name,
+                    formCol3: mapped.col3 === '—' ? '' : mapped.col3,
+                    formRequiresAdminVerification: Boolean(mapped.requiresAdminVerification),
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isCallOutcome) {
+                const res: any = await Models.masters.call_outcome_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiCallOutcome(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.col3,
+                    formCountsAsSuccessfulContact: Boolean(mapped.countsAsSuccessfulContact),
+                    formRequiresFollowUp: Boolean(mapped.requiresFollowUp),
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isStaffSetting) {
+                const res: any = await Models.masters.assignment_setting_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiAssignmentSetting(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol4: mapped.col4 === '—' ? '' : mapped.col4 || '',
+                    formCol3: mapped.col3 === '—' ? '' : mapped.col3,
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isWhatsappTemplate) {
+                const res: any = await Models.masters.whatsapp_template_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiWhatsappTemplate(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol4: mapped.col4 || 'MARKETING',
+                    formLanguage: mapped.language || 'en',
+                    formCol3: mapped.col3 === '—' ? '' : mapped.col3,
+                    formDefaultTitle: mapped.defaultTitle || '',
+                    formBody: mapped.body || '',
+                    formEventDateDefault: mapped.eventDateDefault || '',
+                    formVenueDefault: mapped.venueDefault || '',
+                    formCtaDefault: mapped.ctaDefault || '',
+                    formIsApproved: mapped.isApproved !== false,
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isEmailTemplate) {
+                const res: any = await Models.masters.email_template_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiEmailTemplate(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCol3: mapped.col3 === '—' ? '' : mapped.col3,
+                    formSubject: mapped.subject || '',
+                    formBody: mapped.body || '',
+                    formStatus: mapped.status,
+                });
+            }
+        } catch (error) {
+            console.error('master details error:', error);
+        }
     };
 
-    const handleSaveForm = (e: React.FormEvent) => {
+    const buildInstitutionPayload = () => {
+        const code = state.formCode.trim();
+        const fullName = state.formName.trim();
+        return {
+            code,
+            name: code || fullName,
+            fullName,
+            city: String(state.formCol3 || '').trim(),
+            active: state.formStatus === 'Active',
+        };
+    };
+
+    const buildCoursePayload = () => ({
+        institutionId: Number(state.formCol3),
+        degreeLevel: String(state.formCol4 || 'UG').trim(),
+        degreeName: String(state.formDegreePrefix || '').trim(),
+        courseName: state.formName.trim(),
+        duration: String(state.formDuration || '').trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildSpecializationPayload = () => ({
+        institutionId: Number(state.formCol4),
+        courseId: Number(state.formCol3),
+        name: state.formName.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildQualificationPayload = () => ({
+        name: state.formName.trim(),
+        level: String(state.formCol4 || '').trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildAcademicYearPayload = () => ({
+        label: state.formName.trim(),
+        startDate: state.formStartDate,
+        endDate: state.formEndDate,
+        isCurrent: Boolean(state.formIsCurrentCycle),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildCityPayload = () => ({
+        name: state.formName.trim(),
+        state: state.formCol3.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildSourcePayload = () => ({
+        name: state.formName.trim(),
+        entryType: String(state.formCol3 || 'Enquiry Source').trim(),
+        requiresDetails: Boolean(state.formRequiresReferrer),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildStagePayload = () => ({
+        name: state.formName.trim(),
+        sequence: Number(state.formCode) || 1,
+        adminVerificationRequired: Boolean(state.formRequiresAdminVerification),
+        description: state.formCol3 === '—' ? '' : state.formCol3.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildCallOutcomePayload = () => ({
+        name: state.formName.trim(),
+        countsAsSuccessfulContact: Boolean(state.formCountsAsSuccessfulContact),
+        requiresFollowUp: Boolean(state.formRequiresFollowUp),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildAssignmentSettingPayload = () => ({
+        name: state.formName.trim(),
+        settingType: String(state.formCol4 || '').trim(),
+        value: state.formCol3 === '—' ? '' : state.formCol3.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildWhatsappTemplatePayload = () => ({
+        name: state.formName.trim(),
+        category: String(state.formCol4 || 'MARKETING').trim(),
+        language: String(state.formLanguage || 'en').trim(),
+        purpose: state.formCol3 === '—' ? '' : state.formCol3.trim(),
+        title: state.formDefaultTitle.trim(),
+        body: state.formBody.trim(),
+        eventDateDefault: state.formEventDateDefault.trim(),
+        venueDefault: state.formVenueDefault.trim(),
+        ctaDefault: state.formCtaDefault.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildEmailTemplatePayload = () => ({
+        name: state.formName.trim(),
+        category: state.formCol3 === '—' ? '' : state.formCol3.trim(),
+        subject: state.formSubject.trim(),
+        body: state.formBody.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const handleSaveForm = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (state.activeCategory === 'institutions') {
+            if (!state.formCode.trim() || !state.formName.trim()) {
+                Failure('Short Code and Institution Name are required');
+                return;
+            }
+            if (!String(state.formCol3 || '').trim()) {
+                Failure('Campus City is required');
+                return;
+            }
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildInstitutionPayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.institute_update(payload, state.editingRecord.id);
+                    Success('Institution updated');
+                } else {
+                    await Models.masters.institute_create(payload);
+                    Success('Institution added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('institutions');
+            } catch (error) {
+                console.error('institution save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save institution.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
         if (state.activeCategory === 'courses') {
             if (!state.formName.trim() || !state.formCol3.trim()) {
                 Failure('Linked Institution and Course Name are required');
                 return;
             }
-        } else if (state.activeCategory === 'specializations') {
+            if (!state.formDegreePrefix.trim()) {
+                Failure('Degree Name is required');
+                return;
+            }
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildCoursePayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.course_update(payload, state.editingRecord.id);
+                    Success('Course updated');
+                } else {
+                    await Models.masters.course_create(payload);
+                    Success('Course added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('courses');
+            } catch (error) {
+                console.error('course save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save course.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'specializations') {
             if (!state.formName.trim() || !state.formCol3.trim() || !state.formCol4.trim()) {
                 Failure('Linked Institution, Linked Course, and Specialization Name are required');
                 return;
             }
-        } else if (state.activeCategory === 'qualifications') {
-            if (!state.formName.trim()) {
-                Failure('Qualification Name is required');
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildSpecializationPayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.specialization_update(payload, state.editingRecord.id);
+                    Success('Specialization updated');
+                } else {
+                    await Models.masters.specialization_create(payload);
+                    Success('Specialization added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('specializations');
+            } catch (error) {
+                console.error('specialization save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save specialization.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'qualifications') {
+            if (!state.formName.trim() || !String(state.formCol4 || '').trim()) {
+                Failure('Qualification Name and Level are required');
                 return;
             }
-        } else if (state.activeCategory === 'academic_years') {
-            if (!state.formName.trim()) {
-                Failure('Academic Year Label is required');
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildQualificationPayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.qualification_update(payload, state.editingRecord.id);
+                    Success('Qualification updated');
+                } else {
+                    await Models.masters.qualification_create(payload);
+                    Success('Qualification added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('qualifications');
+            } catch (error) {
+                console.error('qualification save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save qualification.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'academic_years') {
+            if (!state.formName.trim() || !state.formStartDate || !state.formEndDate) {
+                Failure('Academic Year Label, Cycle Start Date, and Cycle End Date are required');
                 return;
             }
-        } else if (state.activeCategory === 'cities') {
-            if (!state.formName.trim()) {
-                Failure('City / District Name is required');
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildAcademicYearPayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.academic_year_update(payload, state.editingRecord.id);
+                    Success('Academic Year updated');
+                } else {
+                    await Models.masters.academic_year_create(payload);
+                    Success('Academic Year added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('academic_years');
+            } catch (error) {
+                console.error('academic year save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save academic year.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'cities') {
+            if (!state.formName.trim() || !state.formCol3.trim()) {
+                Failure('City / District Name and State are required');
                 return;
             }
-        } else if (state.activeCategory === 'lead_sources') {
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildCityPayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.city_update(payload, state.editingRecord.id);
+                    Success('City updated');
+                } else {
+                    await Models.masters.city_create(payload);
+                    Success('City added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('cities');
+            } catch (error) {
+                console.error('city save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save city.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'lead_sources') {
             if (!state.formName.trim()) {
                 Failure('Source / Reference Label is required');
                 return;
             }
-        } else if (state.activeCategory === 'admission_stages') {
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildSourcePayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.source_update(payload, state.editingRecord.id);
+                    Success('Lead Source updated');
+                } else {
+                    await Models.masters.source_create(payload);
+                    Success('Lead Source added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('lead_sources');
+            } catch (error) {
+                console.error('source save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save lead source.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'admission_stages') {
+            const seqNum = Number(state.formCode);
             if (!state.formName.trim()) {
                 Failure('Stage Name is required');
                 return;
             }
-        } else if (state.activeCategory === 'call_outcomes') {
+            if (!state.formCode.trim() || Number.isNaN(seqNum) || seqNum < 1) {
+                Failure('Valid Order (sequence) is required');
+                return;
+            }
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildStagePayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.stage_update(payload, state.editingRecord.id);
+                    Success('Admission Stage updated');
+                } else {
+                    await Models.masters.stage_create(payload);
+                    Success('Admission Stage added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('admission_stages');
+            } catch (error) {
+                console.error('stage save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save admission stage.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'call_outcomes') {
             if (!state.formName.trim()) {
                 Failure('Call Result Label is required');
                 return;
             }
-        } else if (state.activeCategory === 'staff_settings') {
-            if (!state.formName.trim() || !state.formCol3.trim()) {
-                Failure('Setting Name and Configured Value are required');
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildCallOutcomePayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.call_outcome_update(payload, state.editingRecord.id);
+                    Success('Call Result updated');
+                } else {
+                    await Models.masters.call_outcome_create(payload);
+                    Success('Call Result added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('call_outcomes');
+            } catch (error) {
+                console.error('call outcome save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save call result.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'staff_settings') {
+            if (!state.formName.trim() || !String(state.formCol4 || '').trim() || !state.formCol3.trim()) {
+                Failure('Setting Name, Setting Type, and Configured Value are required');
                 return;
             }
-        } else if (state.activeCategory === 'whatsapp_templates') {
-            if (!state.formName.trim() || !state.formBody.trim()) {
-                Failure('Template Name and Template Message Body are required');
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildAssignmentSettingPayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.assignment_setting_update(payload, state.editingRecord.id);
+                    Success('Assignment Setting updated');
+                } else {
+                    await Models.masters.assignment_setting_create(payload);
+                    Success('Assignment Setting added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('staff_settings');
+            } catch (error) {
+                console.error('assignment setting save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save assignment setting.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'whatsapp_templates') {
+            if (
+                !state.formName.trim() ||
+                !String(state.formCol4 || '').trim() ||
+                !String(state.formLanguage || '').trim() ||
+                !state.formBody.trim()
+            ) {
+                Failure('Template Name, Category, Language, and Template Message Body are required');
                 return;
             }
-        } else if (state.activeCategory === 'email_templates') {
-            if (!state.formName.trim() || !state.formSubject.trim() || !state.formBody.trim()) {
-                Failure('Template Name, Email Subject, and Email Body are required');
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildWhatsappTemplatePayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.whatsapp_template_update(payload, state.editingRecord.id);
+                    Success('WhatsApp Template updated');
+                } else {
+                    await Models.masters.whatsapp_template_create(payload);
+                    Success('WhatsApp Template added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('whatsapp_templates');
+            } catch (error) {
+                console.error('whatsapp template save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save WhatsApp template.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (state.activeCategory === 'email_templates') {
+            if (
+                !state.formName.trim() ||
+                !state.formCol3.trim() ||
+                !state.formSubject.trim() ||
+                isEmptyHtmlBody(state.formBody)
+            ) {
+                Failure('Template Name, Category, Email Subject, and Email Body are required');
                 return;
             }
-        } else if (!state.formCode.trim() || !state.formName.trim()) {
+            try {
+                setState({ isSavingMaster: true });
+                const payload = buildEmailTemplatePayload();
+                if (state.editingRecord?.id) {
+                    await Models.masters.email_template_update(payload, state.editingRecord.id);
+                    Success('Email Template updated');
+                } else {
+                    await Models.masters.email_template_create(payload);
+                    Success('Email Template added');
+                }
+                setState({
+                    isOpenFormModal: false,
+                    editingRecord: null,
+                    isSavingMaster: false,
+                });
+                await loadActiveCategoryData('email_templates');
+            } catch (error) {
+                console.error('email template save error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to save email template.');
+                setState({ isSavingMaster: false });
+            }
+            return;
+        }
+        if (!state.formCode.trim() || !state.formName.trim()) {
             Failure(`${activeConfig.codeLabel} and ${activeConfig.nameLabel} are required`);
             return;
         }
@@ -760,21 +1840,6 @@ const MastersPage = () => {
                 .slice(0, 12);
 
         let computedCol3 = state.formCol3.trim() || '—';
-        if (state.activeCategory === 'qualifications') {
-            computedCol3 = `Eligible for ${state.formCol4 || 'UG'} Admissions`;
-        } else if (state.activeCategory === 'academic_years') {
-            computedCol3 = state.formIsCurrentCycle
-                ? 'Default Active Intake'
-                : state.formStatus === 'Inactive'
-                ? 'Historical Records Preserved'
-                : state.editingRecord?.col3 && !state.editingRecord.isCurrentCycle
-                ? state.editingRecord.col3
-                : 'Upcoming Cycle';
-        } else if (state.activeCategory === 'call_outcomes') {
-            computedCol3 = state.formCountsAsSuccessfulContact
-                ? 'Yes (Successful Contact)'
-                : 'No (Call Attempt only)';
-        }
 
         const newRec: MasterRecord = {
             id: state.editingRecord?.id || `${state.activeCategory}-${Date.now()}`,
@@ -848,16 +1913,93 @@ const MastersPage = () => {
             title: `${actionWord} "${row.name}"?`,
             text: `Are you sure you want to ${actionWord.toLowerCase()} this record?`,
             confirmButtonText: `Yes, ${actionWord}`,
-            onConfirm: () => {
-                setState({
-                    recordsByCategory: {
-                        ...state.recordsByCategory,
-                        [state.activeCategory]: categoryRows.map((r) =>
-                            r.id === row.id ? { ...r, status: nextStatus } : r
-                        ),
-                    },
-                });
-                Success(`${row.name} marked ${nextStatus}`);
+            onConfirm: async () => {
+                try {
+                    if (state.activeCategory === 'institutions') {
+                        await Models.masters.institute_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('institutions');
+                        return;
+                    }
+                    if (state.activeCategory === 'courses') {
+                        await Models.masters.course_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('courses');
+                        return;
+                    }
+                    if (state.activeCategory === 'specializations') {
+                        await Models.masters.specialization_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('specializations');
+                        return;
+                    }
+                    if (state.activeCategory === 'qualifications') {
+                        await Models.masters.qualification_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('qualifications');
+                        return;
+                    }
+                    if (state.activeCategory === 'academic_years') {
+                        await Models.masters.academic_year_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('academic_years');
+                        return;
+                    }
+                    if (state.activeCategory === 'cities') {
+                        await Models.masters.city_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('cities');
+                        return;
+                    }
+                    if (state.activeCategory === 'lead_sources') {
+                        await Models.masters.source_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('lead_sources');
+                        return;
+                    }
+                    if (state.activeCategory === 'admission_stages') {
+                        await Models.masters.stage_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('admission_stages');
+                        return;
+                    }
+                    if (state.activeCategory === 'call_outcomes') {
+                        await Models.masters.call_outcome_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('call_outcomes');
+                        return;
+                    }
+                    if (state.activeCategory === 'staff_settings') {
+                        await Models.masters.assignment_setting_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('staff_settings');
+                        return;
+                    }
+                    if (state.activeCategory === 'whatsapp_templates') {
+                        await Models.masters.whatsapp_template_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('whatsapp_templates');
+                        return;
+                    }
+                    if (state.activeCategory === 'email_templates') {
+                        await Models.masters.email_template_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('email_templates');
+                        return;
+                    }
+                    setState({
+                        recordsByCategory: {
+                            ...recordsByCategoryRef.current,
+                            [state.activeCategory]: categoryRows.map((r) =>
+                                r.id === row.id ? { ...r, status: nextStatus } : r
+                            ),
+                        },
+                    });
+                    Success(`${row.name} marked ${nextStatus}`);
+                } catch (error) {
+                    console.error('toggle status error:', error);
+                    Failure(typeof error === 'string' ? error : 'Unable to update status.');
+                }
             },
         });
     };
@@ -868,16 +2010,168 @@ const MastersPage = () => {
             title: `Delete "${row.name}"?`,
             text: 'This action cannot be undone.',
             confirmButtonText: 'Yes, Delete',
-            onConfirm: () => {
-                setState({
-                    recordsByCategory: {
-                        ...state.recordsByCategory,
-                        [state.activeCategory]: categoryRows.filter((r) => r.id !== row.id),
-                    },
-                });
-                Success(`${row.name} removed`);
+            onConfirm: async () => {
+                try {
+                    if (state.activeCategory === 'institutions') {
+                        await Models.masters.institute_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('institutions');
+                        return;
+                    }
+                    if (state.activeCategory === 'courses') {
+                        await Models.masters.course_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('courses');
+                        return;
+                    }
+                    if (state.activeCategory === 'specializations') {
+                        await Models.masters.specialization_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('specializations');
+                        return;
+                    }
+                    if (state.activeCategory === 'qualifications') {
+                        await Models.masters.qualification_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('qualifications');
+                        return;
+                    }
+                    if (state.activeCategory === 'academic_years') {
+                        await Models.masters.academic_year_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('academic_years');
+                        return;
+                    }
+                    if (state.activeCategory === 'cities') {
+                        await Models.masters.city_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('cities');
+                        return;
+                    }
+                    if (state.activeCategory === 'lead_sources') {
+                        await Models.masters.source_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('lead_sources');
+                        return;
+                    }
+                    if (state.activeCategory === 'admission_stages') {
+                        await Models.masters.stage_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('admission_stages');
+                        return;
+                    }
+                    if (state.activeCategory === 'call_outcomes') {
+                        await Models.masters.call_outcome_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('call_outcomes');
+                        return;
+                    }
+                    if (state.activeCategory === 'staff_settings') {
+                        await Models.masters.assignment_setting_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('staff_settings');
+                        return;
+                    }
+                    if (state.activeCategory === 'whatsapp_templates') {
+                        await Models.masters.whatsapp_template_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('whatsapp_templates');
+                        return;
+                    }
+                    if (state.activeCategory === 'email_templates') {
+                        await Models.masters.email_template_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('email_templates');
+                        return;
+                    }
+                    setState({
+                        recordsByCategory: {
+                            ...recordsByCategoryRef.current,
+                            [state.activeCategory]: categoryRows.filter((r) => r.id !== row.id),
+                        },
+                    });
+                    Success(`${row.name} removed`);
+                } catch (error) {
+                    console.error('delete error:', error);
+                    Failure(typeof error === 'string' ? error : 'Unable to delete record.');
+                }
             },
         });
+    };
+
+    const openViewMaster = async (row: MasterRecord) => {
+        setState({ viewingRecord: row, openMenuId: null, menuPos: null });
+        // Institutions have no details API — show list row only
+        if (state.activeCategory === 'institutions' || !row.id) return;
+        try {
+            if (state.activeCategory === 'courses') {
+                const res: any = await Models.masters.course_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiCourse(detail) });
+                return;
+            }
+            if (state.activeCategory === 'specializations') {
+                const res: any = await Models.masters.specialization_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiSpecialization(detail) });
+                return;
+            }
+            if (state.activeCategory === 'qualifications') {
+                const res: any = await Models.masters.qualification_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiQualification(detail) });
+                return;
+            }
+            if (state.activeCategory === 'academic_years') {
+                const res: any = await Models.masters.academic_year_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiAcademicYear(detail) });
+                return;
+            }
+            if (state.activeCategory === 'cities') {
+                const res: any = await Models.masters.city_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiCity(detail) });
+                return;
+            }
+            if (state.activeCategory === 'lead_sources') {
+                const res: any = await Models.masters.source_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiSource(detail) });
+                return;
+            }
+            if (state.activeCategory === 'admission_stages') {
+                const res: any = await Models.masters.stage_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiStage(detail) });
+                return;
+            }
+            if (state.activeCategory === 'call_outcomes') {
+                const res: any = await Models.masters.call_outcome_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiCallOutcome(detail) });
+                return;
+            }
+            if (state.activeCategory === 'staff_settings') {
+                const res: any = await Models.masters.assignment_setting_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiAssignmentSetting(detail) });
+                return;
+            }
+            if (state.activeCategory === 'whatsapp_templates') {
+                const res: any = await Models.masters.whatsapp_template_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiWhatsappTemplate(detail) });
+                return;
+            }
+            if (state.activeCategory === 'email_templates') {
+                const res: any = await Models.masters.email_template_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiEmailTemplate(detail) });
+            }
+        } catch (error) {
+            console.error('master details error:', error);
+        }
     };
 
     const statusBadge = (status: 'Active' | 'Inactive') => (
@@ -892,12 +2186,14 @@ const MastersPage = () => {
         </span>
     );
 
+    const isWhatsappTemplateTab = state.activeCategory === 'whatsapp_templates';
+
     const actionsColumn = {
         accessor: 'actions',
         title: 'Actions',
         titleClassName: '!text-right',
         textAlignment: 'right' as const,
-        width: 196,
+        width: isWhatsappTemplateTab ? 96 : 196,
         render: (row: MasterRecord) => {
             const menuOpen = state.openMenuId === row.id;
             return (
@@ -908,45 +2204,47 @@ const MastersPage = () => {
                     <button
                         type="button"
                         className="btn-sm-outline"
-                        onClick={() =>
-                            setState({ viewingRecord: row, openMenuId: null, menuPos: null })
-                        }
+                        onClick={() => openViewMaster(row)}
                     >
                         <Eye />
                         <span>View</span>
                     </button>
-                    <button
-                        type="button"
-                        className="btn-sm-outline"
-                        onClick={() => openEditModal(row)}
-                    >
-                        <Pencil />
-                        <span>Edit</span>
-                    </button>
-                    <button
-                        type="button"
-                        className="btn-icon shrink-0"
-                        aria-label="More actions"
-                        onClick={(e) => {
-                            if (menuOpen) {
-                                setState({ openMenuId: null, menuPos: null });
-                                return;
-                            }
-                            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                            const menuHeight = 100;
-                            const openUp = rect.bottom + menuHeight > window.innerHeight - 12;
-                            setState({
-                                openMenuId: row.id,
-                                menuPos: {
-                                    top: openUp ? rect.top - 6 : rect.bottom + 6,
-                                    left: Math.max(8, rect.right - 176),
-                                    openUp,
-                                },
-                            });
-                        }}
-                    >
-                        <MoreHorizontal />
-                    </button>
+                    {!isWhatsappTemplateTab && (
+                        <>
+                            <button
+                                type="button"
+                                className="btn-sm-outline"
+                                onClick={() => openEditModal(row)}
+                            >
+                                <Pencil />
+                                <span>Edit</span>
+                            </button>
+                            <button
+                                type="button"
+                                className="btn-icon shrink-0"
+                                aria-label="More actions"
+                                onClick={(e) => {
+                                    if (menuOpen) {
+                                        setState({ openMenuId: null, menuPos: null });
+                                        return;
+                                    }
+                                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                    const menuHeight = 100;
+                                    const openUp = rect.bottom + menuHeight > window.innerHeight - 12;
+                                    setState({
+                                        openMenuId: row.id,
+                                        menuPos: {
+                                            top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                            left: Math.max(8, rect.right - 176),
+                                            openUp,
+                                        },
+                                    });
+                                }}
+                            >
+                                <MoreHorizontal />
+                            </button>
+                        </>
+                    )}
                 </div>
             );
         },
@@ -961,7 +2259,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -983,7 +2281,9 @@ const MastersPage = () => {
                       title: 'Linked Institution',
                       width: 145,
                       render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
+                          <span className="text-[13px] text-secondary">
+                              {getInstitutionDisplay(row.institutionId || row.col3)}
+                          </span>
                       ),
                   },
                   {
@@ -1010,7 +2310,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1029,7 +2329,9 @@ const MastersPage = () => {
                       title: 'Institution',
                       width: 110,
                       render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col4 || '—'}</span>
+                          <span className="text-[13px] text-secondary">
+                              {getInstitutionDisplay(row.institutionId || row.col4 || '')}
+                          </span>
                       ),
                   },
                   {
@@ -1048,7 +2350,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1057,7 +2359,7 @@ const MastersPage = () => {
                   },
                   {
                       accessor: 'col3',
-                      title: 'Admission Level',
+                      title: 'Level',
                       render: (row: MasterRecord) => (
                           <span className="text-[13px] text-secondary">{row.col3}</span>
                       ),
@@ -1079,7 +2381,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1118,7 +2420,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1148,7 +2450,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1196,7 +2498,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1226,7 +2528,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1265,7 +2567,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1304,7 +2606,7 @@ const MastersPage = () => {
                           <div className="max-w-[260px]">
                               <button
                                   type="button"
-                                  onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                                  onClick={() => openViewMaster(row)}
                                   className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                               >
                                   {row.name}
@@ -1355,7 +2657,7 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                           >
                               {row.name}
@@ -1402,10 +2704,10 @@ const MastersPage = () => {
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
-                              onClick={() => setState({ viewingRecord: row, openMenuId: null, menuPos: null })}
+                              onClick={() => openViewMaster(row)}
                               className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                           >
-                              {row.name}
+                              {row.fullName || row.name}
                           </button>
                       ),
                   },
@@ -1618,14 +2920,61 @@ const MastersPage = () => {
                         minHeight={220}
                         withBorder={false}
                         highlightOnHover
-                        noRecordsText={`No ${activeConfig.title.toLowerCase()} match your filters.`}
-                        onRowClick={(row: any) =>
+                        fetching={
+                            (state.activeCategory === 'institutions' && state.isLoadingInstitutions) ||
+                            (state.activeCategory === 'courses' && state.isLoadingCourses) ||
+                            (state.activeCategory === 'specializations' && state.isLoadingSpecializations) ||
+                            (state.activeCategory === 'qualifications' && state.isLoadingQualifications) ||
+                            (state.activeCategory === 'academic_years' && state.isLoadingAcademicYears) ||
+                            (state.activeCategory === 'cities' && state.isLoadingCities) ||
+                            (state.activeCategory === 'lead_sources' && state.isLoadingLeadSources) ||
+                            (state.activeCategory === 'admission_stages' && state.isLoadingAdmissionStages) ||
+                            (state.activeCategory === 'call_outcomes' && state.isLoadingCallOutcomes) ||
+                            (state.activeCategory === 'staff_settings' && state.isLoadingStaffSettings) ||
+                            (state.activeCategory === 'whatsapp_templates' && state.isLoadingWhatsappTemplates) ||
+                            (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates)
+                        }
+                        noRecordsText={
+                            (state.activeCategory === 'institutions' && state.isLoadingInstitutions) ||
+                            (state.activeCategory === 'courses' && state.isLoadingCourses) ||
+                            (state.activeCategory === 'specializations' && state.isLoadingSpecializations) ||
+                            (state.activeCategory === 'qualifications' && state.isLoadingQualifications) ||
+                            (state.activeCategory === 'academic_years' && state.isLoadingAcademicYears) ||
+                            (state.activeCategory === 'cities' && state.isLoadingCities) ||
+                            (state.activeCategory === 'lead_sources' && state.isLoadingLeadSources) ||
+                            (state.activeCategory === 'admission_stages' && state.isLoadingAdmissionStages) ||
+                            (state.activeCategory === 'call_outcomes' && state.isLoadingCallOutcomes) ||
+                            (state.activeCategory === 'staff_settings' && state.isLoadingStaffSettings) ||
+                            (state.activeCategory === 'whatsapp_templates' && state.isLoadingWhatsappTemplates) ||
+                            (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates)
+                                ? `Loading ${activeConfig.title.toLowerCase()}...`
+                                : `No ${activeConfig.title.toLowerCase()} match your filters.`
+                        }
+                        onRowClick={(row: any) => {
+                            const record = (row?.record || row) as MasterRecord;
+                            if (
+                                state.activeCategory === 'institutions' ||
+                                state.activeCategory === 'courses' ||
+                                state.activeCategory === 'specializations' ||
+                                state.activeCategory === 'qualifications' ||
+                                state.activeCategory === 'academic_years' ||
+                                state.activeCategory === 'cities' ||
+                                state.activeCategory === 'lead_sources' ||
+                                state.activeCategory === 'admission_stages' ||
+                                state.activeCategory === 'call_outcomes' ||
+                                state.activeCategory === 'staff_settings' ||
+                                state.activeCategory === 'whatsapp_templates' ||
+                                state.activeCategory === 'email_templates'
+                            ) {
+                                openViewMaster(record);
+                                return;
+                            }
                             setState({
-                                viewingRecord: (row?.record || row) as MasterRecord,
+                                viewingRecord: record,
                                 openMenuId: null,
                                 menuPos: null,
-                            })
-                        }
+                            });
+                        }}
                     />
 
                     {filteredRows.length > 0 && (
@@ -1687,8 +3036,10 @@ const MastersPage = () => {
                         state.activeCategory === 'institutions'
                             ? [
                                   { label: 'Short Code', value: rec.code },
-                                  { label: 'Institution Name', value: rec.name },
+                                  { label: 'Name', value: rec.code },
+                                  { label: 'Full Name', value: rec.fullName || rec.name },
                                   { label: 'Campus City', value: rec.col3 },
+                                  { label: 'Status', value: rec.status },
                               ]
                             : state.activeCategory === 'courses'
                             ? [
@@ -1699,19 +3050,27 @@ const MastersPage = () => {
                                           ? `${rec.degreePrefix} (${rec.col4 || 'UG'})`
                                           : rec.col4 || '—',
                                   },
-                                  { label: 'Institution', value: getInstitutionDisplay(rec.col3) },
+                                  {
+                                      label: 'Institution',
+                                      value: getInstitutionDisplay(rec.institutionId || rec.col3),
+                                  },
                                   { label: 'Duration', value: rec.duration || '—' },
+                                  { label: 'Status', value: rec.status },
                               ]
                             : state.activeCategory === 'specializations'
                             ? [
                                   { label: 'Specialization', value: rec.name },
                                   { label: 'Course', value: rec.col3 },
-                                  { label: 'Institution', value: getInstitutionDisplay(rec.col4 || 'KAHE') },
+                                  {
+                                      label: 'Institution',
+                                      value: getInstitutionDisplay(rec.institutionId || rec.col4 || ''),
+                                  },
+                                  { label: 'Status', value: rec.status },
                               ]
                             : state.activeCategory === 'qualifications'
                             ? [
                                   { label: 'Qualification', value: rec.name },
-                                  { label: 'Admission Level', value: rec.col4 || 'UG' },
+                                  { label: 'Level', value: rec.col4 || rec.col3 || '—' },
                               ]
                             : state.activeCategory === 'academic_years'
                             ? [
@@ -1770,15 +3129,27 @@ const MastersPage = () => {
                             : state.activeCategory === 'whatsapp_templates'
                             ? [
                                   { label: 'Template Name', value: rec.name },
-                                  { label: 'Category / Purpose', value: rec.col3 },
+                                  { label: 'Category', value: rec.col4 || 'MARKETING' },
+                                  { label: 'Language', value: rec.language || 'en' },
+                                  { label: 'Purpose', value: rec.col3 || '—' },
+                                  { label: 'Title', value: rec.defaultTitle || '—' },
                                   { label: 'Message Body', value: rec.body || '—', preLine: true },
+                                  ...(rec.eventDateDefault
+                                      ? [{ label: 'Event Date Default', value: rec.eventDateDefault }]
+                                      : []),
+                                  ...(rec.venueDefault
+                                      ? [{ label: 'Venue Default', value: rec.venueDefault }]
+                                      : []),
+                                  ...(rec.ctaDefault
+                                      ? [{ label: 'CTA Default', value: rec.ctaDefault }]
+                                      : []),
                               ]
                             : state.activeCategory === 'email_templates'
                             ? [
                                   { label: 'Template Name', value: rec.name },
                                   { label: 'Category', value: rec.col3 },
                                   { label: 'Subject', value: rec.subject || '—' },
-                                  { label: 'Body', value: rec.body || '—', preLine: true },
+                                  { label: 'Body', value: rec.body || '—', isHtml: true },
                               ]
                             : [
                                   { label: activeConfig.codeLabel, value: rec.code },
@@ -1789,18 +3160,25 @@ const MastersPage = () => {
                     return (
                         <div className="space-y-4">
                             <div className="max-h-[65vh] space-y-3.5 overflow-y-auto pr-1">
-                                {viewFields.map((item: { label: string; value: string; preLine?: boolean }) => (
+                                {viewFields.map((item: { label: string; value: string; preLine?: boolean; isHtml?: boolean }) => (
                                     <div key={item.label}>
                                         <div className="text-[12px] font-medium text-secondary">
                                             {item.label}
                                         </div>
-                                        <div
-                                            className={`mt-0.5 text-[13.5px] font-normal text-primary dark:text-white ${
-                                                item.preLine ? 'whitespace-pre-line leading-relaxed' : ''
-                                            }`}
-                                        >
-                                            {item.value}
-                                        </div>
+                                        {item.isHtml && item.value && item.value !== '—' ? (
+                                            <div
+                                                className="prose prose-sm mt-1 max-w-none rounded-md border border-gray-100 bg-gray-50/70 p-3 text-[13.5px] leading-relaxed text-primary dark:border-gray-800 dark:bg-gray-900/40 dark:text-white"
+                                                dangerouslySetInnerHTML={{ __html: item.value }}
+                                            />
+                                        ) : (
+                                            <div
+                                                className={`mt-0.5 text-[13.5px] font-normal text-primary dark:text-white ${
+                                                    item.preLine ? 'whitespace-pre-line leading-relaxed' : ''
+                                                }`}
+                                            >
+                                                {item.value}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                                 <div>
@@ -1809,14 +3187,16 @@ const MastersPage = () => {
                                 </div>
                             </div>
                             <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-                                <button
-                                    type="button"
-                                    className="btn-modal-outline !h-9 !px-3.5 !text-[13px]"
-                                    onClick={() => openEditModal(rec)}
-                                >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                    <span>Edit</span>
-                                </button>
+                                {state.activeCategory !== 'whatsapp_templates' && (
+                                    <button
+                                        type="button"
+                                        className="btn-modal-outline !h-9 !px-3.5 !text-[13px]"
+                                        onClick={() => openEditModal(rec)}
+                                    >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                        <span>Edit</span>
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     className="btn-modal-outline !h-9 !px-3.5 !text-[13px]"
@@ -1834,14 +3214,16 @@ const MastersPage = () => {
             <Modal
                 open={state.isOpenFormModal}
                 close={() => setState({ isOpenFormModal: false, editingRecord: null })}
-                maxWidth="max-w-md"
+                maxWidth={state.activeCategory === 'email_templates' ? 'max-w-2xl' : 'max-w-md'}
                 addHeader={
                     <div className="py-1 pr-6 text-[16px] font-semibold text-[#111827] dark:text-white">
                         {state.editingRecord ? `Edit ${activeConfig.title}` : `Add ${activeConfig.title}`}
                     </div>
                 }
                 renderComponent={() => {
-                    const specializationCourses = getSpecializationCourseOptions(state.formCol4 || 'KAHE');
+                    const selectedInstitutionId = String(state.formCol4 || '').trim();
+                    const specializationCourses = getSpecializationCourseOptions(selectedInstitutionId);
+                    const courseSelectEnabled = Boolean(selectedInstitutionId);
                     return (
                     <form onSubmit={handleSaveForm} className="space-y-4" noValidate>
                         {state.activeCategory === 'courses' ? (
@@ -1853,21 +3235,23 @@ const MastersPage = () => {
                                     <CustomSelect
                                         options={institutionSelectOptions}
                                         value={
-                                            institutionSelectOptions.find((o) => o.value === state.formCol3) ||
-                                            institutionSelectOptions[0]
+                                            institutionSelectOptions.find(
+                                                (o) => String(o.value) === String(state.formCol3)
+                                            ) || null
                                         }
                                         onChange={(opt) =>
                                             setState({ formCol3: opt ? String(opt.value) : '' })
                                         }
+                                        placeholder="Select institution..."
                                         isClearable={false}
-                                        isSearchable={false}
+                                        isSearchable
                                         bgColor="#ffffff"
                                     />
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Level
+                                            Degree Level *
                                         </label>
                                         <CustomSelect
                                             options={COURSE_LEVEL_OPTIONS}
@@ -1885,9 +3269,10 @@ const MastersPage = () => {
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Degree Prefix
+                                            Degree Name *
                                         </label>
                                         <TextInput
+                                            required
                                             value={state.formDegreePrefix}
                                             onChange={(v: string) => setState({ formDegreePrefix: v })}
                                             placeholder="e.g. B.E."
@@ -1902,7 +3287,7 @@ const MastersPage = () => {
                                         required
                                         value={state.formName}
                                         onChange={(v: string) => setState({ formName: v })}
-                                        placeholder="e.g. B.E. Computer Science & Engineering"
+                                        placeholder="e.g. B.E. Computer Science and Engineering"
                                     />
                                 </div>
                                 <div>
@@ -1925,22 +3310,23 @@ const MastersPage = () => {
                                     <CustomSelect
                                         options={institutionSelectOptions}
                                         value={
-                                            institutionSelectOptions.find((o) => o.value === state.formCol4) ||
-                                            institutionSelectOptions[0]
+                                            institutionSelectOptions.find(
+                                                (o) => String(o.value) === String(state.formCol4)
+                                            ) || null
                                         }
-                                        onChange={(opt) => {
-                                            const nextInst = opt ? String(opt.value) : 'KAHE';
-                                            const nextCourses = getSpecializationCourseOptions(nextInst);
-                                            const keepCourse = nextCourses.some((c) => c.value === state.formCol3);
+                                        onChange={async (opt) => {
+                                            const nextInst = opt ? String(opt.value) : '';
                                             setState({
                                                 formCol4: nextInst,
-                                                formCol3: keepCourse
-                                                    ? state.formCol3
-                                                    : nextCourses[0]?.value || '',
+                                                formCol3: '',
                                             });
+                                            if (nextInst) {
+                                                await loadCourses(nextInst);
+                                            }
                                         }}
+                                        placeholder="Select institution first..."
                                         isClearable={false}
-                                        isSearchable={false}
+                                        isSearchable
                                         bgColor="#ffffff"
                                     />
                                 </div>
@@ -1951,14 +3337,23 @@ const MastersPage = () => {
                                     <CustomSelect
                                         options={specializationCourses}
                                         value={
-                                            specializationCourses.find((o) => o.value === state.formCol3) ||
-                                            specializationCourses[0]
+                                            specializationCourses.find(
+                                                (o) => String(o.value) === String(state.formCol3)
+                                            ) || null
                                         }
                                         onChange={(opt) =>
                                             setState({ formCol3: opt ? String(opt.value) : '' })
                                         }
+                                        placeholder={
+                                            courseSelectEnabled
+                                                ? specializationCourses.length
+                                                    ? 'Select course...'
+                                                    : 'No courses for this institution'
+                                                : 'Select institution first'
+                                        }
+                                        disabled={!courseSelectEnabled}
                                         isClearable={false}
-                                        isSearchable={false}
+                                        isSearchable
                                         bgColor="#ffffff"
                                     />
                                 </div>
@@ -1970,7 +3365,7 @@ const MastersPage = () => {
                                         required
                                         value={state.formName}
                                         onChange={(v: string) => setState({ formName: v })}
-                                        placeholder="e.g. Cloud & DevOps"
+                                        placeholder="e.g. Artificial Intelligence"
                                     />
                                 </div>
                             </>
@@ -1989,20 +3384,13 @@ const MastersPage = () => {
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>
-                                        Target Admission Level
+                                        Level *
                                     </label>
-                                    <CustomSelect
-                                        options={COURSE_LEVEL_OPTIONS}
-                                        value={
-                                            COURSE_LEVEL_OPTIONS.find((o) => o.value === state.formCol4) ||
-                                            COURSE_LEVEL_OPTIONS[0]
-                                        }
-                                        onChange={(opt) =>
-                                            setState({ formCol4: opt ? String(opt.value) : 'UG' })
-                                        }
-                                        isClearable={false}
-                                        isSearchable={false}
-                                        bgColor="#ffffff"
+                                    <TextInput
+                                        required
+                                        value={state.formCol4}
+                                        onChange={(v: string) => setState({ formCol4: v })}
+                                        placeholder="e.g. 12th, 10th, Diploma, UG, PG"
                                     />
                                 </div>
                             </>
@@ -2063,8 +3451,9 @@ const MastersPage = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className={MODAL_LABEL_CLASS}>State</label>
+                                    <label className={MODAL_LABEL_CLASS}>State *</label>
                                     <TextInput
+                                        required
                                         value={state.formCol3}
                                         onChange={(v: string) => setState({ formCol3: v })}
                                         placeholder="Tamil Nadu"
@@ -2177,23 +3566,16 @@ const MastersPage = () => {
                                         required
                                         value={state.formName}
                                         onChange={(v: string) => setState({ formName: v })}
-                                        placeholder="e.g. Daily New Assignment Cap per Telecaller"
+                                        placeholder="e.g. Round Robin Enabled"
                                     />
                                 </div>
                                 <div>
-                                    <label className={MODAL_LABEL_CLASS}>Setting Category</label>
-                                    <CustomSelect
-                                        options={SETTING_CATEGORY_OPTIONS}
-                                        value={
-                                            SETTING_CATEGORY_OPTIONS.find((o) => o.value === state.formCol4) ||
-                                            SETTING_CATEGORY_OPTIONS[0]
-                                        }
-                                        onChange={(opt) =>
-                                            setState({ formCol4: opt ? String(opt.value) : 'Capacity' })
-                                        }
-                                        isClearable={false}
-                                        isSearchable={false}
-                                        bgColor="#ffffff"
+                                    <label className={MODAL_LABEL_CLASS}>Setting Type *</label>
+                                    <TextInput
+                                        required
+                                        value={state.formCol4}
+                                        onChange={(v: string) => setState({ formCol4: v })}
+                                        placeholder="e.g. distribution, capacity, routing, sla"
                                     />
                                 </div>
                                 <div>
@@ -2202,28 +3584,38 @@ const MastersPage = () => {
                                         required
                                         value={state.formCol3}
                                         onChange={(v: string) => setState({ formCol3: v })}
-                                        placeholder="e.g. 35 enquiries / day"
+                                        placeholder="e.g. true"
                                     />
                                 </div>
                             </>
                         ) : state.activeCategory === 'whatsapp_templates' ? (
                             <>
+                                <div>
+                                    <label className={MODAL_LABEL_CLASS}>Template Name *</label>
+                                    <TextInput
+                                        required
+                                        value={state.formName}
+                                        onChange={(v: string) => setState({ formName: v })}
+                                        placeholder="e.g. admission_welcome_2026"
+                                    />
+                                </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Template Name *</label>
+                                        <label className={MODAL_LABEL_CLASS}>Category *</label>
                                         <TextInput
                                             required
-                                            value={state.formName}
-                                            onChange={(v: string) => setState({ formName: v })}
-                                            placeholder="e.g. Open Day Invitation"
+                                            value={state.formCol4}
+                                            onChange={(v: string) => setState({ formCol4: v })}
+                                            placeholder="e.g. MARKETING"
                                         />
                                     </div>
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Category</label>
+                                        <label className={MODAL_LABEL_CLASS}>Language *</label>
                                         <TextInput
-                                            value={state.formCol4}
-                                            onChange={(v: string) => setState({ formCol4: v })}
-                                            placeholder="Admissions"
+                                            required
+                                            value={state.formLanguage}
+                                            onChange={(v: string) => setState({ formLanguage: v })}
+                                            placeholder="e.g. en"
                                         />
                                     </div>
                                 </div>
@@ -2232,15 +3624,15 @@ const MastersPage = () => {
                                     <TextInput
                                         value={state.formCol3}
                                         onChange={(v: string) => setState({ formCol3: v })}
-                                        placeholder="Short description of campaign use case"
+                                        placeholder="e.g. Welcome enquiry message"
                                     />
                                 </div>
                                 <div>
-                                    <label className={MODAL_LABEL_CLASS}>Default Message Title</label>
+                                    <label className={MODAL_LABEL_CLASS}>Title</label>
                                     <TextInput
                                         value={state.formDefaultTitle}
                                         onChange={(v: string) => setState({ formDefaultTitle: v })}
-                                        placeholder="Default announcement or header title"
+                                        placeholder="e.g. Welcome to Karpagam"
                                     />
                                 </div>
                                 <div>
@@ -2249,15 +3641,36 @@ const MastersPage = () => {
                                         rows={4}
                                         value={state.formBody}
                                         onChange={(e) => setState({ formBody: e.target.value })}
-                                        placeholder="Supports {{student_name}}, {{message_title}}, {{event_date}}, {{venue}}, {{cta_info}}"
+                                        placeholder="e.g. Hi {{1}}, thanks for contacting Karpagam!"
                                         className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 placeholder:font-normal placeholder:text-gray-400 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
                                     />
                                 </div>
-                                <CheckboxInput
-                                    checked={state.formIsApproved}
-                                    onChange={(checked) => setState({ formIsApproved: checked })}
-                                    label="Approved WhatsApp Business API template format"
-                                />
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Event Date Default</label>
+                                        <TextInput
+                                            value={state.formEventDateDefault}
+                                            onChange={(v: string) => setState({ formEventDateDefault: v })}
+                                            placeholder="Optional"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Venue Default</label>
+                                        <TextInput
+                                            value={state.formVenueDefault}
+                                            onChange={(v: string) => setState({ formVenueDefault: v })}
+                                            placeholder="Optional"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>CTA Default</label>
+                                        <TextInput
+                                            value={state.formCtaDefault}
+                                            onChange={(v: string) => setState({ formCtaDefault: v })}
+                                            placeholder="Optional"
+                                        />
+                                    </div>
+                                </div>
                             </>
                         ) : state.activeCategory === 'email_templates' ? (
                             <>
@@ -2272,11 +3685,12 @@ const MastersPage = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Category</label>
+                                        <label className={MODAL_LABEL_CLASS}>Category *</label>
                                         <TextInput
+                                            required
                                             value={state.formCol3}
                                             onChange={(v: string) => setState({ formCol3: v })}
-                                            placeholder="Follow-up"
+                                            placeholder="e.g. Enquiry"
                                         />
                                     </div>
                                 </div>
@@ -2286,18 +3700,21 @@ const MastersPage = () => {
                                         required
                                         value={state.formSubject}
                                         onChange={(v: string) => setState({ formSubject: v })}
-                                        placeholder="Email subject with placeholders"
+                                        placeholder="e.g. Welcome to Karpagam Institutions"
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Email Body *</label>
-                                    <textarea
-                                        rows={5}
-                                        value={state.formBody}
-                                        onChange={(e) => setState({ formBody: e.target.value })}
-                                        placeholder="Supports {{student_name}}, {{record_number}}, {{course}}, {{institution}}, {{academic_year}}"
-                                        className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 placeholder:font-normal placeholder:text-gray-400 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
-                                    />
+                                    <div className="email-compose-editor mt-1">
+                                        <ReactQuill
+                                            theme="snow"
+                                            value={state.formBody || ''}
+                                            onChange={(content: string) => setState({ formBody: content })}
+                                            modules={EMAIL_EDITOR_MODULES}
+                                            formats={EMAIL_EDITOR_FORMATS}
+                                            placeholder="Supports {{student_name}}, {{record_number}}, {{course}}, {{institution}}, {{academic_year}}"
+                                        />
+                                    </div>
                                 </div>
                             </>
                         ) : (
@@ -2337,16 +3754,31 @@ const MastersPage = () => {
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>
                                         {activeConfig.col3Label}
+                                        {state.activeCategory === 'institutions' ? ' *' : ''}
                                     </label>
-                                    <TextInput
-                                        value={state.formCol3}
-                                        onChange={(v: string) => setState({ formCol3: v })}
-                                        placeholder={
-                                            state.activeCategory === 'institutions'
-                                                ? 'Coimbatore'
-                                                : `Enter ${activeConfig.col3Label.toLowerCase()}...`
-                                        }
-                                    />
+                                    {state.activeCategory === 'institutions' ? (
+                                        <CustomSelect
+                                            options={state.cityOptions}
+                                            value={
+                                                state.cityOptions.find(
+                                                    (o) => String(o.value) === String(state.formCol3)
+                                                ) || null
+                                            }
+                                            onChange={(opt: any) =>
+                                                setState({
+                                                    formCol3: opt?.value != null ? String(opt.value) : '',
+                                                })
+                                            }
+                                            placeholder="Select campus city..."
+                                            isSearchable
+                                        />
+                                    ) : (
+                                        <TextInput
+                                            value={state.formCol3}
+                                            onChange={(v: string) => setState({ formCol3: v })}
+                                            placeholder={`Enter ${activeConfig.col3Label.toLowerCase()}...`}
+                                        />
+                                    )}
                                 </div>
                             </>
                         )}
@@ -2364,12 +3796,23 @@ const MastersPage = () => {
                                 type="button"
                                 className="btn-modal-outline !h-9 !px-4 !text-[13px]"
                                 onClick={() => setState({ isOpenFormModal: false, editingRecord: null })}
+                                disabled={state.isSavingMaster}
                             >
                                 Cancel
                             </button>
-                            <button type="submit" className="btn-modal-solid !h-9 !px-4 !text-[13px]">
+                            <button
+                                type="submit"
+                                className="btn-modal-solid !h-9 !px-4 !text-[13px]"
+                                disabled={state.isSavingMaster}
+                            >
                                 <CheckCircle2 className="h-4 w-4" />
-                                <span>{state.editingRecord ? 'Save Changes' : 'Add Record'}</span>
+                                <span>
+                                    {state.isSavingMaster
+                                        ? 'Saving...'
+                                        : state.editingRecord
+                                          ? 'Save Changes'
+                                          : 'Add Record'}
+                                </span>
                             </button>
                         </div>
                     </form>
