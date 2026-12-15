@@ -391,22 +391,22 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             const list = res?.data ?? [];
             const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            const preferred = preferCourse || state.interestedCourse || initialCourse;
+            // Use only the explicit preferCourse / initialCourse — never stale state.interestedCourse
+            const preferred = preferCourse !== undefined ? preferCourse : initialCourse;
             const matched =
-                (preferred &&
-                    opts.find(
-                        (o: Option) =>
-                            String(o.value) === String(preferred.value) ||
-                            String(o.label).toLowerCase() === String(preferred.label || '').toLowerCase()
-                    )) ||
-                preferred ||
-                null;
+                preferred &&
+                opts.find(
+                    (o: Option) =>
+                        String(o.value) === String(preferred.value) ||
+                        String(o.label).toLowerCase() === String(preferred.label || '').toLowerCase()
+                );
             setState({
                 courseOptions: opts,
                 coursePage: 1,
                 courseHasNext: hasNext,
                 courseLoading: false,
-                interestedCourse: matched,
+                // Keep preferred label if not in list yet; otherwise clear (do not keep previous contact's course)
+                interestedCourse: matched || preferred || null,
             });
         } catch (error) {
             setState({ courseOptions: [], courseLoading: false, interestedCourse: null });

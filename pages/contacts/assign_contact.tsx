@@ -136,6 +136,10 @@ const formatStaffLabel = (item: any) =>
 
 const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailData | null => {
     if (!contact) return null;
+    const institution =
+        contact.institution && contact.institution !== '—' ? contact.institution : undefined;
+    const course =
+        contact.target_course && contact.target_course !== '—' ? contact.target_course : undefined;
     return {
         id: contact.id,
         studentName: contact.student_name,
@@ -147,9 +151,17 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
         mobile: contact.phone_number,
         email: contact.email,
         city: contact.city,
-        institution: contact.institution,
-        course: contact.target_course,
-        assignedDate: contact.assignment_date?.split(' ')[0],
+        institution,
+        institutionId:
+            contact.interestedInstitutionId ??
+            contact.allData?.interestedInstitutionId ??
+            null,
+        course,
+        courseId: contact.interestedCourseId ?? contact.allData?.interestedCourseId ?? null,
+        assignedDate: contact.assignedDateTime
+            ? moment(contact.assignedDateTime).format('YYYY-MM-DD')
+            : contact.assignment_date || '—',
+        assignedDateTime: contact.assignedDateTime || '',
     };
 };
 
@@ -223,7 +235,6 @@ const AssignContactPage = () => {
             from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
             to_date: state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null,
             recordsPerPage: state.recordsPerPage,
-            currentPage: state.currentPage,
         }),
         [
             debouncedSearch,
@@ -233,7 +244,6 @@ const AssignContactPage = () => {
             state.from_date,
             state.to_date,
             state.recordsPerPage,
-            state.currentPage,
         ]
     );
 
@@ -244,19 +254,9 @@ const AssignContactPage = () => {
             getContactCounts();
             isInitialLoad.current = false;
         } else if (prevDeps.current !== currentDeps) {
-            // Filter/search/page-size changes reset to page 1; page-only changes keep page
-            const prev = prevDeps.current ? JSON.parse(prevDeps.current) : null;
-            const onlyPageChanged =
-                prev &&
-                prev.currentPage !== deps.currentPage &&
-                prev.search === deps.search &&
-                prev.activeCategory === deps.activeCategory &&
-                prev.staffFilter === deps.staffFilter &&
-                prev.datePeriod === deps.datePeriod &&
-                prev.from_date === deps.from_date &&
-                prev.to_date === deps.to_date &&
-                prev.recordsPerPage === deps.recordsPerPage;
-            getContactList(onlyPageChanged ? deps.currentPage : 1);
+            // Filter/search/page-size changes reload page 1; page clicks call getContactList directly
+            getContactList(1);
+            getContactCounts();
         }
         prevDeps.current = currentDeps;
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -388,21 +388,6 @@ const AssignContactPage = () => {
                 item?.assignmentStatus === 'Unassigned' ||
                 (!assignedToId && (!assignedName || assignedName === 'Unassigned'));
 
-            const assignedDateRaw =
-                item?.assignedDateTime ||
-                item?.assignedDate ||
-                item?.assigned_date ||
-                item?.updatedAt ||
-                item?.updated_at ||
-                '';
-            let assignment_date = '';
-            if (assignedDateRaw) {
-                const m = moment(assignedDateRaw);
-                assignment_date = m.isValid()
-                    ? m.format(m.hour() || m.minute() ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD')
-                    : String(assignedDateRaw);
-            }
-
             return {
                 ...item,
                 allData: item,
@@ -435,7 +420,10 @@ const AssignContactPage = () => {
                     item?.assigned_by ||
                     item?.assignedBy ||
                     '—',
-                assignment_date: assignment_date || '—',
+                assignedDateTime: item?.assignedDateTime || '',
+                assignment_date: item?.assignedDateTime
+                    ? moment(item.assignedDateTime).format('YYYY-MM-DD')
+                    : '—',
                 stage: mapStage(
                     item?.admissionStage ||
                         item?.status?.status ||
@@ -448,20 +436,20 @@ const AssignContactPage = () => {
             };
         });
 
-        const totalFromApi = res?.meta?.total ?? res?.count ?? data.length;
+        const meta = res?.meta || {};
         setState({
             assignments: data,
-            totalRecords: totalFromApi,
+            totalRecords: meta.total || 0,
+            currentPage: meta.page || 1,
         });
     };
 
     const getContactList = async (page = 1) => {
         try {
             setState({ isLoading: true });
-            const body = bodyData();
-            const res = await Models.contacts.list(page, body);
+            const res = await Models.contacts.list(page, bodyData());
             tableData(res);
-            setState({ isLoading: false, currentPage: page });
+            setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
             console.error('getContactList error:', error);
@@ -471,7 +459,7 @@ const AssignContactPage = () => {
 
     const getContactCounts = async () => {
         try {
-            const res: any = await Models.contacts.counts();
+            const res: any = await Models.contacts.counts(bodyData());
             const data = res?.data || {};
             setState({
                 categoryCounts: {
@@ -594,15 +582,19 @@ const AssignContactPage = () => {
                     email: d.email || contact.email,
                     city: capitalizeFLetter(d.city?.city_name || d.city) || contact.city,
                     institution: d.interestedInstitution || contact.institution,
+                    interestedInstitutionId:
+                        d.interestedInstitutionId ?? contact.interestedInstitutionId ?? null,
                     target_course: d.interestedCourse || contact.target_course,
+                    interestedCourseId: d.interestedCourseId ?? contact.interestedCourseId ?? null,
                     assignment_status: (isUnassigned ? 'Unassigned' : 'Assigned') as
                         | 'Assigned'
                         | 'Unassigned',
                     assigned_to: isUnassigned ? '—' : assignedName || '—',
                     assigned_to_id: assignedToId,
                     assigned_by: d.assignedByName || contact.assigned_by,
-                    assignment_date: d.assignedDateTime || d.assignedDate
-                        ? moment(d.assignedDateTime || d.assignedDate).format('YYYY-MM-DD HH:mm')
+                    assignedDateTime: d.assignedDateTime || contact.assignedDateTime || '',
+                    assignment_date: d.assignedDateTime
+                        ? moment(d.assignedDateTime).format('YYYY-MM-DD')
                         : contact.assignment_date,
                     stage: mapStage(d.admissionStage || contact.stage),
                 },
@@ -841,19 +833,9 @@ const AssignContactPage = () => {
         {
             accessor: 'assignment_date',
             title: 'Assignment Date',
-            render: (row: AssignmentContact) => {
-                const [datePart, timePart] = String(row.assignment_date).split(' ');
-                return (
-                    <div className="flex flex-col">
-                        <span className="body-text font-medium text-primary">{datePart}</span>
-                        {timePart && (
-                            <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
-                                {timePart}
-                            </span>
-                        )}
-                    </div>
-                );
-            },
+            render: (row: AssignmentContact) => (
+                <span className="body-text font-medium text-primary">{row.assignment_date}</span>
+            ),
         },
         {
             accessor: 'stage',
@@ -1318,10 +1300,10 @@ const AssignContactPage = () => {
 
                 <div className="contacts-data-table-footer">
                     <Pagination
-                        totalPage={totalFiltered}
+                        totalPage={state.totalRecords}
                         pageSize={state.recordsPerPage}
                         currentPages={state.currentPage}
-                        activeNumber={(page: number) => setState({ currentPage: page })}
+                        activeNumber={getContactList}
                         infoLabel="contacts"
                         showInfo
                         leftExtra={

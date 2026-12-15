@@ -201,6 +201,7 @@ export interface ContactDetailData {
     assignedOwner?: string;
     followUpOwner?: string;
     assignedDate?: string;
+    assignedDateTime?: string;
     createdDate?: string;
     mobile?: string;
     email?: string;
@@ -679,118 +680,28 @@ const sortWaMessages = (rawList: any[]) =>
 
 interface StageHistoryEntry {
     id: string;
-    title: string;
-    subtitle: string;
-    date: string;
-    by: string;
+    toStage: string;
+    fromStage: string;
+    summary: string;
+    displayTime: string;
+    changedByName: string;
+    changedByRole: string;
     isCurrent?: boolean;
 }
 
-const resolveStageName = (item: any) => {
-    const stageObj =
-        item?.stage ||
-        item?.admissionStage ||
-        item?.toStage ||
-        item?.newStage ||
-        item?.currentStage;
-    if (stageObj && typeof stageObj === 'object') {
-        return (
-            stageObj.name ||
-            stageObj.label ||
-            stageObj.stageName ||
-            stageObj.title ||
-            ''
-        );
-    }
-    return (
-        item?.stageName ||
-        item?.admissionStageName ||
-        item?.toStageName ||
-        item?.newStageName ||
-        (typeof stageObj === 'string' ? stageObj : '') ||
-        item?.stage ||
-        ''
-    );
-};
-
-const resolvePreviousStageName = (item: any) => {
-    const prev =
-        item?.previousStage ||
-        item?.fromStage ||
-        item?.oldStage ||
-        item?.priorStage;
-    if (prev && typeof prev === 'object') {
-        return prev.name || prev.label || prev.stageName || prev.title || '';
-    }
-    return (
-        item?.previousStageName ||
-        item?.fromStageName ||
-        item?.oldStageName ||
-        (typeof prev === 'string' ? prev : '') ||
-        ''
-    );
-};
-
-const resolveStageActor = (item: any) => {
-    const by =
-        item?.changedByName ||
-        item?.changedBy ||
-        item?.createdByName ||
-        item?.createdBy ||
-        item?.updatedByName ||
-        item?.updatedBy ||
-        item?.userName ||
-        item?.user;
-    if (by && typeof by === 'object') {
-        return (
-            by.name ||
-            `${by.first_name || by.firstName || ''} ${by.last_name || by.lastName || ''}`.trim() ||
-            by.username ||
-            ''
-        );
-    }
-    return by ? String(by) : '-';
-};
-
-const mapStageHistoryItem = (item: any, index: number, isFirst: boolean): StageHistoryEntry => {
-    const title = resolveStageName(item) || 'Stage Update';
-    const previous = resolvePreviousStageName(item);
-    const reason =
-        item?.reason ||
-        item?.notes ||
-        item?.remark ||
-        item?.remarks ||
-        item?.comment ||
-        item?.description ||
-        '';
-    const subtitleParts = [
-        previous ? `From ${previous}` : null,
-        reason ? String(reason).trim() : null,
-        !previous && !reason ? 'Admission stage update' : null,
-    ].filter(Boolean);
-
-    return {
-        id: String(item?.id ?? item?.stageHistoryId ?? `stage-${index}`),
-        title: String(title),
-        subtitle: subtitleParts.join(' · '),
-        date: formatDisplayDate(
-            item?.changedAt ||
-                item?.createdAt ||
-                item?.updatedAt ||
-                item?.date ||
-                item?.created_at ||
-                item?.updated_at
-        ),
-        by: resolveStageActor(item),
-        isCurrent:
-            Boolean(item?.isCurrent ?? item?.is_current ?? item?.current) || isFirst,
-    };
-};
+const mapStageHistoryItem = (item: any, index: number, isFirst: boolean): StageHistoryEntry => ({
+    id: String(item?.id ?? `stage-${index}`),
+    toStage: item?.toStage || '—',
+    fromStage: item?.fromStage || '—',
+    summary: String(item?.summary || '').trim(),
+    displayTime: item?.displayTime || formatDisplayDate(item?.changedAt) || '—',
+    changedByName: item?.changedByName || '—',
+    changedByRole: item?.changedByRole || '',
+    isCurrent: isFirst,
+});
 
 const mapStageHistoryList = (res: any): StageHistoryEntry[] => {
-    const list = Array.isArray(res)
-        ? res
-        : res?.data ?? res?.results ?? res?.items ?? [];
+    const list = Array.isArray(res) ? res : res?.data ?? [];
     if (!Array.isArray(list)) return [];
     return list.map((item: any, index: number) => mapStageHistoryItem(item, index, index === 0));
 };
@@ -1517,11 +1428,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         const nextAdmission = buildAdmissionFormFromContact(data);
         setState({
             currentStage: resolvedStage,
-            stageHistory: [],
-            timelineItems: [],
-            timelineLoading: false,
-            callFollowUpItems: [],
-            callFollowUpLoading: false,
             documents: data.documents || [],
             verifyReceiptId: '',
             personalForm: buildPersonalFormFromContact(data),
@@ -1548,20 +1454,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             isSavingCounsellingEval: false,
             callbackDate: parseDob(data.nextFollowUpDate),
             callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
-            callbackNote: '',
             isSavingCallback: false,
             isVerifyingAdmission: false,
             showReschedule: false,
             showVerifyAdmission: false,
-            verifyReceiptId: '',
             apptDate: null,
             apptTime: '',
             sessionMode: SESSION_MODE_OPTIONS[0],
             counsellor: null,
             apptStatus: APPOINTMENT_STATUS_OPTIONS[0],
             showApptEditor: false,
-            counsellingAppointments: [],
-            counsellingAppointmentsLoading: false,
             upcomingAppointment: data.upcomingCounsellingAppointment
                 ? mapCounsellingAppointment(data.upcomingCounsellingAppointment, 0)
                 : null,
@@ -1581,6 +1483,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             loadAdmissionDropdowns(nextAdmission.institution?.value ?? null);
             loadStageHistory(data.id);
         }
+        // Do not clear callFollowUpItems / timelineItems here — they are loaded by
+        // their own APIs and would disappear after reschedule / contact refresh.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         open,
@@ -2829,9 +2733,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 },
                 contactId
             );
-            setState({ isSavingCallback: false, showReschedule: false });
+            setState({
+                isSavingCallback: false,
+                showReschedule: false,
+                callbackNote: '',
+            });
             Success('Callback schedule updated');
             await Promise.resolve(onContactUpdated?.(contactId));
+            // Keep Call & Follow-up Summary visible after contact refresh
+            loadCallSessions(contactId);
+            loadStudentActivities(contactId);
         } catch (error: any) {
             setState({ isSavingCallback: false });
             Failure(
@@ -2900,10 +2811,19 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 stageHistory: [
                     {
                         id: `stage-${Date.now()}`,
-                        title: String(admittedStage?.label || 'Admitted'),
-                        subtitle: `Verified (${verificationReferenceId})`,
-                        date: new Date().toISOString().slice(0, 10),
-                        by: data.owner && data.owner !== '-' ? data.owner : 'Admin',
+                        toStage: String(admittedStage?.label || 'Admitted'),
+                        fromStage: state.currentStage || '—',
+                        summary: `Verified (${verificationReferenceId})`,
+                        displayTime: new Date().toLocaleString('en-GB', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                        }),
+                        changedByName: data.owner && data.owner !== '-' ? data.owner : 'Admin',
+                        changedByRole: '',
                         isCurrent: true,
                     },
                     ...state.stageHistory.map((s) => ({ ...s, isCurrent: false })),
@@ -3682,30 +3602,49 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         state.stageHistory.map((stage, idx) => (
                                             <div
                                                 key={stage.id}
-                                                className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 ${
+                                                className={`space-y-2.5 px-4 py-3.5 ${
                                                     idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
                                                 }`}
                                             >
-                                                <div className="min-w-0">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span
-                                                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
-                                                                stage.title
-                                                            )}`}
-                                                        >
-                                                            {stage.title}
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="detail-field-label !mb-0">Changed to</span>
+                                                    <span
+                                                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
+                                                            stage.toStage
+                                                        )}`}
+                                                    >
+                                                        {stage.toStage}
+                                                    </span>
+                                                    {stage.isCurrent && (
+                                                        <span className="badge-soft-green !py-0.5 !text-[10.5px] font-semibold">
+                                                            Current
                                                         </span>
-                                                        {stage.isCurrent && (
-                                                            <span className="badge-soft-green !py-0.5 !text-[10.5px] font-semibold">
-                                                                Current
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <div className="detail-field-label mt-0.5">{stage.subtitle}</div>
+                                                    )}
                                                 </div>
-                                                <div className="detail-field-label text-right">
-                                                    <div className="font-mono">{stage.date}</div>
-                                                    <div className="mt-0.5">{stage.by}</div>
+                                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                    <div>
+                                                        <div className="detail-field-label">Previous stage</div>
+                                                        <div className="detail-field-value">{stage.fromStage}</div>
+                                                    </div>
+                                                    <div>
+                                                        <div className="detail-field-label">Changed on</div>
+                                                        <div className="detail-field-value">{stage.displayTime}</div>
+                                                    </div>
+                                                    <div>
+                                                        <div className="detail-field-label">Changed by</div>
+                                                        <div className="detail-field-value">
+                                                            {stage.changedByName}
+                                                            {stage.changedByRole
+                                                                ? ` (${stage.changedByRole})`
+                                                                : ''}
+                                                        </div>
+                                                    </div>
+                                                    {stage.summary ? (
+                                                        <div>
+                                                            <div className="detail-field-label">Remark</div>
+                                                            <div className="detail-field-value">{stage.summary}</div>
+                                                        </div>
+                                                    ) : null}
                                                 </div>
                                             </div>
                                         ))
@@ -4667,7 +4606,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="detail-strip grid grid-cols-2 gap-4 rounded-md border border-gray-200 p-4 sm:grid-cols-4 dark:border-gray-700">
                                 <FieldView label="Assigned Owner" value={data.assignedOwner || '-'} />
                                 <FieldView label="Follow-up Owner" value={data.followUpOwner || '-'} />
-                                <FieldView label="Assigned Date" value={data.assignedDate || '-'} />
+                                <FieldView
+                                    label="Assigned Date"
+                                    value={data.assignedDate || data.assignedDateTime || '-'}
+                                />
                                 <FieldView
                                     label="Created / Source"
                                     value={`${data.createdDate || '-'} · ${data.leadSource || '-'}`}
@@ -5314,18 +5256,31 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 currentStage={state.currentStage}
                 currentStageId={data.admissionStageId}
                 initialInstitution={
-                    data.institutionId != null
-                        ? { value: data.institutionId, label: data.institution || String(data.institutionId) }
-                        : data.institution && data.institution !== '-'
+                    state.admissionForm.institution ||
+                    (data.institutionId != null
+                        ? {
+                              value: data.institutionId,
+                              label: data.institution || String(data.institutionId),
+                          }
+                        : data.institution &&
+                            data.institution !== '-' &&
+                            data.institution !== '—'
                           ? { value: data.institution, label: data.institution }
-                          : null
+                          : null)
                 }
                 initialCourse={
-                    data.courseId != null
-                        ? { value: data.courseId, label: data.course || String(data.courseId) }
-                        : data.course && data.course !== '-'
+                    state.admissionForm.course ||
+                    (data.courseId != null
+                        ? {
+                              value: data.courseId,
+                              label:
+                                  data.course && data.course !== '-' && data.course !== '—'
+                                      ? data.course
+                                      : String(data.courseId),
+                          }
+                        : data.course && data.course !== '-' && data.course !== '—'
                           ? { value: data.course, label: data.course }
-                          : null
+                          : null)
                 }
                 initialCallOutcome={data.lastOutcome || data.callOutcome || null}
                 initialRemarks={data.remarks || null}
@@ -5361,12 +5316,20 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         stageHistory: [
                             {
                                 id: `stage-${Date.now()}`,
-                                title: nextLabel,
-                                subtitle: reason?.trim()
-                                    ? `From ${state.currentStage}${reason.trim() ? ` · ${reason.trim()}` : ''}`
-                                    : `From ${state.currentStage}`,
-                                date: new Date().toISOString().slice(0, 10),
-                                by: data.owner && data.owner !== '-' ? data.owner : 'Admin',
+                                toStage: nextLabel,
+                                fromStage: state.currentStage || '—',
+                                summary: reason?.trim() || '',
+                                displayTime: new Date().toLocaleString('en-GB', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true,
+                                }),
+                                changedByName:
+                                    data.owner && data.owner !== '-' ? data.owner : 'Admin',
+                                changedByRole: '',
                                 isCurrent: true,
                             },
                             ...state.stageHistory.map((s) => ({ ...s, isCurrent: false })),

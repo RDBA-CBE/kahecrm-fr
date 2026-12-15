@@ -160,7 +160,7 @@ const Sidebar = () => {
                         <span className={navIconClass(active)}>{icon}</span>
                         <span className={`font-medium ${active ? '!text-white' : ''}`}>{label}</span>
                     </div>
-                    {badge !== undefined &&
+                    {/* {badge !== undefined &&
                         badge !== null &&
                         badge !== '' &&
                         Number(badge) > 0 && (
@@ -173,7 +173,7 @@ const Sidebar = () => {
                             >
                                 {badge}
                             </span>
-                        )}
+                        )} */}
                 </Link>
             </li>
         );

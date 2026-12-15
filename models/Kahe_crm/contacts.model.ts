@@ -97,10 +97,36 @@ const contacts = {
         return promise;
     },
 
-    counts: () => {
+    counts: (body?: any) => {
         let promise = new Promise((resolve, reject) => {
+            let url = `contacts/counts`;
+            const params: string[] = [];
+
+            if (body?.academic_year) params.push(`academic_year=${encodeURIComponent(body.academic_year)}`);
+            if (body?.search) params.push(`search=${encodeURIComponent(body.search)}`);
+            if (body?.quick_tab) params.push(`quick_tab=${encodeURIComponent(body.quick_tab)}`);
+            if (body?.outreach_filter) params.push(`outreach_filter=${encodeURIComponent(body.outreach_filter)}`);
+            if (body?.assignment_bucket) params.push(`assignment_bucket=${encodeURIComponent(body.assignment_bucket)}`);
+            if (body?.followup_tab) params.push(`followup_tab=${encodeURIComponent(body.followup_tab)}`);
+            if (body?.city) params.push(`city=${encodeURIComponent(body.city)}`);
+            if (body?.institution) params.push(`institution=${encodeURIComponent(body.institution)}`);
+            if (body?.course) params.push(`course=${encodeURIComponent(body.course)}`);
+            if (body?.qualification_level) params.push(`qualification_level=${encodeURIComponent(body.qualification_level)}`);
+            if (body?.stage) params.push(`stage=${encodeURIComponent(body.stage)}`);
+            if (body?.assigned_to_id) params.push(`assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`);
+            if (body?.follow_up_status) params.push(`follow_up_status=${encodeURIComponent(body.follow_up_status)}`);
+            if (body?.counselling_status) params.push(`counselling_status=${encodeURIComponent(body.counselling_status)}`);
+            if (body?.call_outcome) params.push(`call_outcome=${encodeURIComponent(body.call_outcome)}`);
+            if (body?.source) params.push(`source=${encodeURIComponent(body.source)}`);
+            if (body?.whatsapp_eligible) params.push(`whatsapp_eligible=${encodeURIComponent(body.whatsapp_eligible)}`);
+            if (body?.date_preset) params.push(`date_preset=${encodeURIComponent(body.date_preset)}`);
+            if (body?.date_from) params.push(`date_from=${encodeURIComponent(body.date_from)}`);
+            if (body?.date_to) params.push(`date_to=${encodeURIComponent(body.date_to)}`);
+
+            if (params.length) url += `?${params.join('&')}`;
+
             instance()
-                .get(`contacts/counts`)
+                .get(url)
                 .then((res) => {
                     resolve(res.data);
                 })

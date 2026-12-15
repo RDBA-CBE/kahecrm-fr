@@ -392,6 +392,7 @@ const AllContactsPage = () => {
             isInitialLoad.current = false;
         } else if (prevDeps.current !== currentDeps) {
             getContactList(1);
+            getContactCounts();
         }
 
         prevDeps.current = currentDeps;
@@ -818,13 +819,15 @@ const AllContactsPage = () => {
             };
         });
 
-        const totalFromApi = res?.meta?.total ?? res?.count ?? data.length;
-
+        const meta = res?.meta || {};
         setState({
             contactList: data,
             allData: res,
-            totalRecords: totalFromApi,
-            count: totalFromApi,
+            totalRecords: meta.total || 0,
+            count: meta.total || 0,
+            next: meta.next || null,
+            previous: meta.previous || null,
+            currentPage: meta.page || 1,
         });
     };
 
@@ -835,7 +838,7 @@ const AllContactsPage = () => {
             const body = bodyData();
             const res = await Models.contacts.list(page, body);
             tableData(res);
-            setState({ isLoading: false, next: null, previous: null, currentPage: page });
+            setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
             console.error('getContactList error:', error);
@@ -844,7 +847,7 @@ const AllContactsPage = () => {
 
     const getContactCounts = async () => {
         try {
-            const res: any = await Models.contacts.counts();
+            const res: any = await Models.contacts.counts(bodyData());
             const data = res?.data || {};
             setState({
                 categoryCounts: {
@@ -922,7 +925,10 @@ const AllContactsPage = () => {
             assignedOwner: dash(assigned),
             followUpOwner: dash(assigned),
             owner: dash(assigned),
-            assignedDate: dash(contact.assignedDate || contact.assigned_date),
+            assignedDate: contact.assignedDateTime
+                ? moment(contact.assignedDateTime).format('YYYY-MM-DD')
+                : dash(contact.assignedDate),
+            assignedDateTime: contact.assignedDateTime || '',
             createdDate: dash(
                 contact.createdAt || contact.created_at
                     ? moment(contact.createdAt || contact.created_at).format('YYYY-MM-DD')
@@ -1093,7 +1099,10 @@ const AllContactsPage = () => {
                 assignedToName: assignedName,
                 assignedToId: d.assignedToId ?? null,
                 assignmentStatus: d.assignmentStatus || '',
-                assignedDate: d.assignedDate || '',
+                assignedDate: d.assignedDateTime
+                    ? moment(d.assignedDateTime).format('YYYY-MM-DD')
+                    : '',
+                assignedDateTime: d.assignedDateTime || '',
                 follow_up_status: d.followUpStatus ?? null,
                 followUpStatus: d.followUpStatus ?? null,
                 follow_up_date: d.nextFollowUpDate || d.next_follow_up_date || '',
@@ -2182,7 +2191,7 @@ const AllContactsPage = () => {
                     })}
                 </div>
 
-                <div className="flex items-center gap-2 self-start lg:self-auto">
+                {/* <div className="flex items-center gap-2 self-start lg:self-auto">
                     <span className="detail-field-label !mt-0 whitespace-nowrap">Sort by</span>
                     <div className="min-w-[180px]">
                         <CustomSelect
@@ -2200,7 +2209,7 @@ const AllContactsPage = () => {
                             bgColor="#f7f9f7"
                         />
                     </div>
-                </div>
+                </div> */}
             </div>
 
             {/* FILTERS PANEL */}
@@ -2635,10 +2644,10 @@ const AllContactsPage = () => {
 
                         <div className="contacts-data-table-footer">
                             <Pagination
-                                totalPage={filteredCount}
+                                totalPage={state.totalRecords}
                                 pageSize={state.recordsPerPage}
-                                currentPages={state.currentPage || 1}
-                                activeNumber={(page: number) => setState({ currentPage: page })}
+                                currentPages={state.currentPage}
+                                activeNumber={getContactList}
                                 infoLabel="contacts"
                                 showInfo
                                 leftExtra={

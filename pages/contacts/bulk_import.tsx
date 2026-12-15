@@ -1084,7 +1084,10 @@ const BulkImportPage = () => {
                 owner: assignedName || undefined,
                 assignedOwner: assignedName || undefined,
                 followUpOwner: assignedName || undefined,
-                assignedDate: d.assignedDate || undefined,
+                assignedDate: d.assignedDateTime
+                    ? moment(d.assignedDateTime).format('YYYY-MM-DD')
+                    : undefined,
+                assignedDateTime: d.assignedDateTime || undefined,
                 createdDate: d.createdAt ? moment(d.createdAt).format('YYYY-MM-DD') : undefined,
                 mobile: d.mobile || row.student_phone,
                 email: d.email || row.student_email,
