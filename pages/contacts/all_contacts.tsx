@@ -718,11 +718,11 @@ const AllContactsPage = () => {
                 item?.assignedByName ||
                 (typeof item?.assigned_to === 'object' && item?.assigned_to
                     ? (
-                          capitalizeFLetter(item.assigned_to.first_name) +
-                          ' ' +
-                          capitalizeFLetter(item.assigned_to.last_name)
-                      ).trim() ||
-                      capitalizeFLetter(item.assigned_to.username)
+                        capitalizeFLetter(item.assigned_to.first_name) +
+                        ' ' +
+                        capitalizeFLetter(item.assigned_to.last_name)
+                    ).trim() ||
+                    capitalizeFLetter(item.assigned_to.username)
                     : item?.assigned_to) ||
                 (item?.assignmentStatus === 'Unassigned' || !item?.assignedToId
                     ? 'Unassigned'
@@ -769,19 +769,19 @@ const AllContactsPage = () => {
                 institution:
                     item?.interestedInstitution ||
                     capitalizeFLetter(item?.preferred_institution?.name) ||
-                    capitalizeFLetter(item?.institution) ,
+                    capitalizeFLetter(item?.institution),
                 lead_source:
                     item?.enquirySource ||
                     capitalizeFLetter(item?.lead_source_category?.name) ||
                     capitalizeFLetter(item?.lead_source?.source) ||
-                    capitalizeFLetter(item?.lead_source) ,
+                    capitalizeFLetter(item?.lead_source),
                 outreach_status: item?.callOutcome || item?.outreach_status || '',
                 assigned_to: assignedName,
                 assigned_role: item?.assigned_role,
                 status:
                     item?.admissionStage ||
                     capitalizeFLetter(item?.status?.status) ||
-                    capitalizeFLetter(item?.status) ,
+                    capitalizeFLetter(item?.status),
                 follow_up_status: item?.followUpStatus || item?.follow_up_status || null,
                 follow_up_date: item?.nextFollowUpDate || item?.follow_up_date || item?.next_followup || '',
                 next_followup: item?.nextFollowUpDate || item?.next_followup || '',
@@ -797,7 +797,7 @@ const AllContactsPage = () => {
                 remark: capitalizeFLetter(item?.remark) || '',
                 personal_remarks: capitalizeFLetter(item?.personal_remarks) || '',
             };
-        }); 
+        });
 
         const totalFromApi = res?.meta?.total ?? res?.count ?? data.length;
 
@@ -923,8 +923,8 @@ const AllContactsPage = () => {
             address: dash(contact.address),
             qualification: dash(
                 contact.qualification ||
-                    contact.currentQualification ||
-                    contact.educationLevel
+                contact.currentQualification ||
+                contact.educationLevel
             ),
             qualificationId:
                 contact.currentQualificationId ??
@@ -1178,8 +1178,8 @@ const AllContactsPage = () => {
         try {
             const body = buildContactPayload(payload);
 
-            
-            await Validation.createStudentContactValidation.validate( body, { abortEarly: false });
+
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
 
             const res: any = await Models.contacts.create(body);
             const contactId = res?.data?.id ?? res?.id;
@@ -1400,9 +1400,8 @@ const AllContactsPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
-              }`
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            }`
             : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
@@ -1426,40 +1425,95 @@ const AllContactsPage = () => {
         setState({ selectedIds: Array.from(new Set(ids)) });
     };
 
-    const handleBroadcastFilteredContacts = () => {
-        const audience: AudienceStudentOption[] = (state.contactList || []).map((contact) => {
-            const phone = String(contact.phone_number || '');
-            const city =
-                typeof contact.city === 'object' && contact.city
-                    ? contact.city.city_name || contact.city.name || '—'
-                    : contact.city || '—';
+    const mapContactToAudienceOption = (contact: any): AudienceStudentOption => {
+        const phone = String(contact.phone_number || contact.mobile || '');
+        const city =
+            typeof contact.city === 'object' && contact.city
+                ? contact.city.city_name || contact.city.name || '—'
+                : contact.city || '—';
+        const institution =
+            typeof contact.institution === 'object' && contact.institution
+                ? contact.institution.name || 'KAHE'
+                : contact.institution || 'KAHE';
 
-            return {
-                id: String(contact.id || contact.enquiry_id),
-                recordNumber: contact.record_number || contact.record_no || contact.enquiry_id || '—',
-                studentName: contact.student_name || 'Contact',
-                mobile: phone,
-                city: String(city),
-                institution: String(contact.institution || 'KAHE'),
-                course: contact.target_course || 'Course not collected',
-                qualification: contact.qualification || '—',
-                stage: contact.status || 'New',
-                source: contact.lead_source || 'Website',
-                academicYear: contact.academic_year || getActiveAcademicYearLabel(),
-                consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
-            };
-        });
+        return {
+            id: String(contact.id || contact.enquiry_id),
+            recordNumber:
+                contact.record_number || contact.record_no || contact.enquiry_id || '—',
+            studentName: contact.student_name || 'Contact',
+            mobile: phone,
+            city: String(city),
+            institution: String(institution || 'KAHE'),
+            course: contact.target_course || contact.interestedCourse || 'Course not collected',
+            qualification: contact.qualification || '—',
+            stage: contact.status || contact.admissionStage || 'New',
+            source: contact.lead_source || contact.enquirySource || 'Website',
+            academicYear: contact.academic_year || getActiveAcademicYearLabel(),
+            consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
+        };
+    };
+
+    const handleBroadcastFilteredContacts = () => {
+        const audience: AudienceStudentOption[] = (state.contactList || []).map(
+            mapContactToAudienceOption
+        );
 
         try {
             storeFilteredWhatsAppAudience(audience);
         } catch (error) {
             console.error('Failed to store filtered WhatsApp audience:', error);
-            Failure('Unable to open WhatsApp Broadcasts for the filtered contacts.');
+            Failure('Unable to open WhatsApp Bulk Messages for the filtered contacts.');
             return;
         }
 
         setState({ showWhatsAppMenu: false });
         router.push('/apps/chat?view=broadcasts&audience=filtered');
+    };
+
+    /** Selected rows → /apps/chat broadcasts with contactIds preselected */
+    const handleBroadcastSelectedContacts = () => {
+        const selectedRows = (state.contactList || []).filter((contact) => {
+            const id = String(contact.id || contact.enquiry_id);
+            return state.selectedIds.includes(id);
+        });
+
+        const audience = selectedRows
+            .map(mapContactToAudienceOption)
+            .filter(
+                (c) =>
+                    c.consent === 'Opted In' &&
+                    Boolean(String(c.mobile || '').replace(/\D/g, ''))
+            );
+
+        // Prefer eligible mapped rows; fall back to raw selected ids for URL
+        const contactIds = (
+            audience.length > 0
+                ? audience.map((c) => c.id)
+                : state.selectedIds.map(String).filter(Boolean)
+        ).join(',');
+
+        if (!contactIds) {
+            Failure('Select at least one WhatsApp-eligible contact.');
+            return;
+        }
+
+        if (audience.length > 0) {
+            try {
+                storeFilteredWhatsAppAudience(audience);
+            } catch (error) {
+                console.error('Failed to store selected WhatsApp audience:', error);
+            }
+        }
+
+        setState({ showWhatsAppMenu: false });
+        router.push({
+            pathname: '/apps/chat',
+            query: {
+                view: 'broadcasts',
+                audience: 'selected',
+                contactIds,
+            },
+        });
     };
 
     // =========================================================================
@@ -1687,11 +1741,10 @@ const AllContactsPage = () => {
                         </span>
                         {showDetail ? (
                             <span
-                                className={`body-sub-text mt-0.5 truncate ${
-                                    detail.toLowerCase().includes('pending')
+                                className={`body-sub-text mt-0.5 truncate ${detail.toLowerCase().includes('pending')
                                         ? 'italic text-secondary'
                                         : 'font-normal text-secondary'
-                                }`}
+                                    }`}
                             >
                                 {detail}
                             </span>
@@ -1818,8 +1871,8 @@ const AllContactsPage = () => {
                 const derivedLabel = follow.isBefore(today, 'day')
                     ? 'Overdue'
                     : follow.isSame(today, 'day')
-                      ? 'Due Today'
-                      : 'Upcoming';
+                        ? 'Due Today'
+                        : 'Upcoming';
                 const label = apiFollowStatus || derivedLabel;
                 return (
                     <div className="flex flex-col">
@@ -1871,6 +1924,7 @@ const AllContactsPage = () => {
                             className="btn-icon"
                             aria-label="More actions"
                             onClick={(e) => {
+                                e.stopPropagation();
                                 if (menuOpen) {
                                     setState({ openRowMenuId: null, rowMenuPos: null });
                                     return;
@@ -1879,7 +1933,7 @@ const AllContactsPage = () => {
                                     openRowMenuId: rowId,
                                     rowMenuPos: getTableRowMenuPosition(
                                         e.currentTarget as HTMLElement,
-                                        176,
+                                        192,
                                         200
                                     ),
                                 });
@@ -1895,8 +1949,8 @@ const AllContactsPage = () => {
 
     const menuRow = state.openRowMenuId
         ? pagedContactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
-          state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
-          null
+        state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+        null
         : null;
 
     const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
@@ -1906,7 +1960,7 @@ const AllContactsPage = () => {
             open={Boolean(menuRow && state.rowMenuPos)}
             position={state.rowMenuPos}
             onClose={closeRowMenu}
-            width={176}
+            width={192}
         >
             <button
                 type="button"
@@ -1948,8 +2002,11 @@ const AllContactsPage = () => {
             </button>
             <button
                 type="button"
-                className="btn-menu-item text-red-600 hover:bg-red-50 hover:text-red-700"
-                onClick={() => handleDeleteContact(menuRow)}
+                className="btn-menu-item !text-red-600 hover:!bg-red-50 hover:!text-red-700 [&>svg]:!text-red-600 hover:[&>svg]:!text-red-700"
+                onClick={() => {
+                    closeRowMenu();
+                    handleDeleteContact(menuRow);
+                }}
             >
                 <Trash2 />
                 <span>Delete</span>
@@ -2038,7 +2095,7 @@ const AllContactsPage = () => {
                                             handleBroadcastFilteredContacts();
                                         }}
                                     >
-                                        <span>Broadcast to Filtered Contacts</span>
+                                        <span>Bulk Message to Filtered Contacts</span>
                                         <span className="wa-actions-menu__count">{filteredCount || 7}</span>
                                     </button>
                                     <button
@@ -2059,7 +2116,7 @@ const AllContactsPage = () => {
                                             router.push('/apps/chat?view=broadcasts');
                                         }}
                                     >
-                                        <span>Open WhatsApp Broadcasts</span>
+                                        <span>Open WhatsApp Bulk Messages</span>
                                         <ArrowRight className="h-3.5 w-3.5" />
                                     </button>
                                 </div>
@@ -2479,9 +2536,7 @@ const AllContactsPage = () => {
                             router.push('/apps/chat');
                         }
                     }}
-                    onWhatsAppBroadcast={() => {
-                        Success(`WhatsApp broadcast queued for ${state.selectedIds.length} selected contact(s)`);
-                    }}
+                    onWhatsAppBroadcast={handleBroadcastSelectedContacts}
                     onCall={(item) => handleOpenLogCall(item.raw)}
                     onMoveStage={(item) => handleOpenUpdateStage(item.raw)}
                     onDetails={(item) => handleViewContact(item.raw)}
@@ -2499,15 +2554,11 @@ const AllContactsPage = () => {
                                 matchingCount={filteredCount}
                                 onSelectAllMatching={selectAllMatchingRows}
                                 onClearSelection={() => setState({ selectedIds: [] })}
-                                onWhatsAppBroadcast={() => router.push('/apps/chat?view=broadcasts')}
+                                onWhatsAppBroadcast={handleBroadcastSelectedContacts}
                             />
                         </div>
                     )}
-                    <div
-                        className={`overview-panel contacts-data-table-wrap ${
-                            state.openRowMenuId ? 'is-menu-open' : ''
-                        }`}
-                    >
+                    <div className="overview-panel contacts-data-table-wrap">
                         <DataTable
                             className="contacts-data-table table-responsive"
                             records={pagedContactList}
@@ -2519,9 +2570,6 @@ const AllContactsPage = () => {
                             noRecordsText="No contacts found matching criteria."
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
-                            onRowClick={(row: any) =>
-                                handleViewContact((row?.record || row) as any)
-                            }
                         />
 
                         <div className="contacts-data-table-footer">
@@ -2618,9 +2666,9 @@ const AllContactsPage = () => {
                                 ...c,
                                 ...(payload.nextAction === 'refer'
                                     ? {
-                                          status: 'Counselling',
-                                          referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
-                                      }
+                                        status: 'Counselling',
+                                        referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
+                                    }
                                     : {}),
                                 ...(payload.nextAction === 'schedule' && payload.followUpDate
                                     ? { follow_up_date: moment(payload.followUpDate).format('YYYY-MM-DD') }

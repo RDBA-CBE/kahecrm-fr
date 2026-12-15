@@ -26,6 +26,10 @@ import {
     FileText,
     ArrowLeft,
     ArrowLeftCircle,
+    Download,
+    Film,
+    Image as ImageIcon,
+    Music,
 } from 'lucide-react';
 import { DataTable } from 'mantine-datatable';
 import DatePicker from 'react-datepicker';
@@ -154,6 +158,14 @@ interface EmailThreadPart {
     body: string;
 }
 
+interface EmailAttachmentItem {
+    id: string;
+    fileName: string;
+    contentType: string;
+    size: number;
+    url: string;
+}
+
 interface EmailThreadMessage {
     id: string;
     direction: EmailThreadDirection;
@@ -166,7 +178,163 @@ interface EmailThreadMessage {
     isHtml: boolean;
     status: string;
     templateName?: string;
+    attachments?: EmailAttachmentItem[];
 }
+
+const guessEmailAttachmentContentType = (fileName: string, contentType?: string) => {
+    const typed = String(contentType || '').trim();
+    if (typed) return typed;
+    const ext = String(fileName || '')
+        .split('.')
+        .pop()
+        ?.toLowerCase();
+    if (!ext) return 'application/octet-stream';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    if (['mp4', 'webm', 'mov', 'mkv', 'avi'].includes(ext)) return `video/${ext === 'mov' ? 'quicktime' : ext}`;
+    if (['mp3', 'wav', 'ogg', 'm4a', 'aac'].includes(ext)) return `audio/${ext}`;
+    if (ext === 'pdf') return 'application/pdf';
+    return 'application/octet-stream';
+};
+
+const mapEmailAttachments = (source: any): EmailAttachmentItem[] => {
+    if (!source) return [];
+    const out: EmailAttachmentItem[] = [];
+    const seenUrls = new Set<string>();
+    const push = (raw: any, fallbackUrl?: string) => {
+        const url = String(raw?.url || raw?.fileUrl || fallbackUrl || '').trim();
+        const fileName = String(
+            raw?.fileName || raw?.filename || raw?.name || url.split('/').pop() || 'Attachment'
+        ).trim();
+        if (!url && !fileName) return;
+        // Dedupe by URL — attachmentUrls mirrors attachments with storage filenames
+        const urlKey = url || `name:${fileName}`;
+        if (seenUrls.has(urlKey)) return;
+        seenUrls.add(urlKey);
+        out.push({
+            id: String(raw?.id ?? urlKey),
+            fileName,
+            contentType: guessEmailAttachmentContentType(fileName, raw?.contentType || raw?.mimeType),
+            size: Number(raw?.size || 0) || 0,
+            url,
+        });
+    };
+    const list = source?.attachments ?? source?.files ?? [];
+    if (Array.isArray(list)) list.forEach((att) => push(att));
+    const urls = source?.attachmentUrls ?? source?.attachment_urls ?? [];
+    if (Array.isArray(urls)) {
+        urls.forEach((u) => {
+            if (typeof u === 'string' && u.trim()) push({ url: u.trim() }, u.trim());
+        });
+    }
+    return out;
+};
+
+const getEmailAttachmentKind = (contentType: string, fileName: string) => {
+    const type = String(contentType || '').toLowerCase();
+    const name = String(fileName || '').toLowerCase();
+    if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) return 'image';
+    if (type.startsWith('video/') || /\.(mp4|webm|mov|mkv|avi)$/i.test(name)) return 'video';
+    if (type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(name)) return 'audio';
+    if (type.includes('pdf') || name.endsWith('.pdf')) return 'pdf';
+    return 'file';
+};
+
+const EmailAttachmentsBlock = ({ attachments }: { attachments?: EmailAttachmentItem[] }) => {
+    if (!attachments?.length) return null;
+    return (
+        <div className="mt-3 space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-secondary">
+                Attachments ({attachments.length})
+            </p>
+            <div className="flex flex-col gap-2">
+                {attachments.map((att) => {
+                    const kind = getEmailAttachmentKind(att.contentType, att.fileName);
+                    const Icon =
+                        kind === 'image'
+                            ? ImageIcon
+                            : kind === 'video'
+                              ? Film
+                              : kind === 'audio'
+                                ? Music
+                                : kind === 'pdf'
+                                  ? FileText
+                                  : Paperclip;
+                    return (
+                        <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
+                        >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                                <Icon className="text-dgreen h-4 w-4 shrink-0" />
+                                <div className="min-w-0">
+                                    <p className="truncate text-[13px] font-medium text-primary dark:text-white">
+                                        {att.fileName}
+                                    </p>
+                                    <p className="text-[11px] text-secondary">
+                                        {att.contentType || 'file'}
+                                        {att.size > 0 ? ` · ${formatFileSize(att.size)}` : ''}
+                                    </p>
+                                </div>
+                            </div>
+                            {att.url ? (
+                                <a
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    download={att.fileName}
+                                    className="btn-sm-outline inline-flex shrink-0 items-center gap-1.5"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>Download</span>
+                                </a>
+                            ) : null}
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="space-y-2">
+                {attachments.map((att) => {
+                    const kind = getEmailAttachmentKind(att.contentType, att.fileName);
+                    if (!att.url) return null;
+                    if (kind === 'image') {
+                        return (
+                            <a
+                                key={`preview-${att.id}`}
+                                href={att.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block overflow-hidden rounded-md border border-gray-200 dark:border-gray-700"
+                            >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={att.url}
+                                    alt={att.fileName}
+                                    className="max-h-56 w-full bg-[#f8faf9] object-contain"
+                                />
+                            </a>
+                        );
+                    }
+                    if (kind === 'video') {
+                        return (
+                            <video
+                                key={`preview-${att.id}`}
+                                src={att.url}
+                                controls
+                                className="max-h-64 w-full rounded-md border border-gray-200 bg-black dark:border-gray-700"
+                            >
+                                <track kind="captions" />
+                            </video>
+                        );
+                    }
+                    if (kind === 'audio') {
+                        return <audio key={`preview-${att.id}`} src={att.url} controls className="w-full" />;
+                    }
+                    return null;
+                })}
+            </div>
+        </div>
+    );
+};
 
 /** Split a body that contains quoted reply history into Gmail-style thread parts (newest → oldest). */
 const parseEmailThreadParts = (
@@ -277,7 +445,12 @@ const EmailThreadView = ({
     staffAuthor?: string;
     className?: string;
 }) => {
-    const parts: (EmailThreadPart & { isHtml?: boolean; templateName?: string; from_email?: string })[] =
+    const parts: (EmailThreadPart & {
+        isHtml?: boolean;
+        templateName?: string;
+        from_email?: string;
+        attachments?: EmailAttachmentItem[];
+    })[] =
         threadMessages && threadMessages.length > 0
             ? threadMessages.map((m) => ({
                   id: m.id,
@@ -288,6 +461,7 @@ const EmailThreadView = ({
                   isHtml: m.isHtml,
                   templateName: m.templateName,
                   from_email: m.from_email,
+                  attachments: m.attachments || [],
               }))
             : [
                   ...parseEmailThreadParts(String(body || ''), {
@@ -310,11 +484,12 @@ const EmailThreadView = ({
     // Single part with no quote history — keep simple body render
     if (parts.length === 1) {
         return (
-            <EmailHtmlBody
-                html={parts[0].body}
-                isHtml={parts[0].isHtml}
-                className={`rounded-md border border-gray-200 bg-white text-[13px] leading-relaxed text-primary dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200 ${className}`}
-            />
+            <div
+                className={`rounded-md border border-gray-200 bg-white p-3.5 text-[13px] leading-relaxed text-primary dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200 ${className}`}
+            >
+                <EmailHtmlBody html={parts[0].body} isHtml={parts[0].isHtml} className="!p-0" />
+                <EmailAttachmentsBlock attachments={parts[0].attachments} />
+            </div>
         );
     }
 
@@ -346,12 +521,19 @@ const EmailThreadView = ({
                                 {part.from_email ? (
                                     <span className="text-[11px] text-secondary">&lt;{part.from_email}&gt;</span>
                                 ) : null}
+                                {part.attachments && part.attachments.length > 0 ? (
+                                    <span className="text-dgreen inline-flex items-center gap-1 text-[11px] font-medium">
+                                        <Paperclip className="h-3 w-3" />
+                                        {part.attachments.length}
+                                    </span>
+                                ) : null}
                             </div>
                             {part.timeLabel ? (
                                 <span className="text-[11px] text-secondary">{part.timeLabel}</span>
                             ) : null}
                         </div>
                         <EmailHtmlBody html={part.body} isHtml={part.isHtml} className="!p-0" />
+                        <EmailAttachmentsBlock attachments={part.attachments} />
                     </div>
                 );
             })}
@@ -615,6 +797,7 @@ const mapApiThreadMessages = (rawList: any): EmailThreadMessage[] => {
             isHtml,
             status: String(msg?.status || (direction === 'incoming' ? 'Received' : 'Sent')),
             templateName: msg?.templateName ? String(msg.templateName) : undefined,
+            attachments: mapEmailAttachments(msg),
         };
     });
 

@@ -69,7 +69,7 @@ const WhatsAppSelectionBar: React.FC<WhatsAppSelectionBarProps> = ({
                         className="btn-action-solid !h-9 !px-3.5 !py-0 !text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <MessageCircle />
-                        <span>WhatsApp Broadcast ({whatsappEligibleCount})</span>
+                        <span>WhatsApp Bulk Message ({whatsappEligibleCount})</span>
                     </button>
                 )}
             </div>

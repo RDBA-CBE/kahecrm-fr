@@ -785,11 +785,15 @@ body {
 }
 
 .btn-menu-item:hover {
-    @apply bg-[#f9fafb];
+    @apply bg-[#39854a]/[0.08] text-[#1b5e3a];
 }
 
 .btn-menu-item svg {
-    @apply w-3.5 h-3.5 shrink-0 text-secondary;
+    @apply w-3.5 h-3.5 shrink-0 text-secondary transition-colors duration-150 ease-in-out;
+}
+
+.btn-menu-item:hover svg {
+    @apply text-[#1b5e3a];
 }
 
 .dark .btn-menu-item {
@@ -797,11 +801,15 @@ body {
 }
 
 .dark .btn-menu-item:hover {
-    @apply bg-[#374151]/50;
+    @apply bg-[#39854a]/20 text-white;
 }
 
 .dark .btn-menu-item svg {
     @apply text-muted;
+}
+
+.dark .btn-menu-item:hover svg {
+    @apply text-[#86efac];
 }
 
 /* Selectable choice chip (call result / priority) */
@@ -1135,7 +1143,7 @@ body {
 }
 
 .wa-actions-menu__item:hover {
-    @apply bg-[#f9fafb];
+    @apply bg-[#39854a]/[0.08];
 }
 
 .wa-actions-menu__count {

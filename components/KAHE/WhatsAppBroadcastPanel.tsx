@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
     ArrowLeft,
     ArrowRight,
@@ -116,7 +116,15 @@ export interface WhatsAppBroadcastPanelProps {
     currentSenderName?: string;
     broadcasts: WhatsAppBroadcastItem[];
     templates: BroadcastTemplateItem[];
+    /** When set, Matching Student List shows only these contacts (filtered audience). */
     initialAudienceContacts?: AudienceStudentOption[];
+    /**
+     * When set (e.g. from ?contactIds=), show the full student table but
+     * pre-check only these IDs. Does not limit which rows are listed.
+     */
+    initialSelectedContactIds?: string[];
+    /** Optional full contact rows for preselected IDs (so send works across pages). */
+    initialSelectedContacts?: AudienceStudentOption[];
     initialSubTab?: 'create' | 'templates' | 'history';
     createSignal?: number;
     onCreateBroadcast: (item: WhatsAppBroadcastItem) => void;
@@ -417,6 +425,37 @@ const buildAudienceDirectory = (): AudienceStudentOption[] => {
 
 const ALL_AUDIENCE_CONTACTS = buildAudienceDirectory();
 
+/** WhatsApp-style *bold* → bold text without showing asterisks */
+export const formatWhatsAppMarkdown = (text: string): React.ReactNode[] => {
+    const raw = String(text || '');
+    if (!raw) return [];
+
+    const nodes: React.ReactNode[] = [];
+    // Match *bold* segments (non-greedy, no newlines inside)
+    const pattern = /\*([^*\n]+)\*/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+
+    while ((match = pattern.exec(raw)) !== null) {
+        if (match.index > lastIndex) {
+            nodes.push(raw.slice(lastIndex, match.index));
+        }
+        nodes.push(
+            <strong key={`wa-b-${key++}`} className="font-semibold">
+                {match[1]}
+            </strong>
+        );
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < raw.length) {
+        nodes.push(raw.slice(lastIndex));
+    }
+
+    return nodes.length > 0 ? nodes : [raw];
+};
+
 const BROADCAST_STEPS = [
     // { step: 1, label: 'Campaign Details' },
     { step: 2, label: 'Select Template' },
@@ -429,6 +468,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     broadcasts,
     templates,
     initialAudienceContacts,
+    initialSelectedContactIds,
+    initialSelectedContacts,
     initialSubTab = 'create',
     createSignal = 0,
     onCreateBroadcast,
@@ -436,6 +477,11 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     onSendCampaignMessages,
 }) => {
     const initialTpl = templates[0];
+    /** Whitelist selection from contacts page (?contactIds=) — full table still loads. */
+    const useSelectedIdWhitelist = Boolean(
+        initialSelectedContactIds && initialSelectedContactIds.length > 0
+    );
+    const appliedSelectedWhitelist = useRef(false);
 
     const [state, setState] = useSetState({
         // Broadcast History tab hidden — fall back to create
@@ -467,6 +513,13 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         stageFilter: ALL_STAGES_OPTION as any,
         sourceFilter: ALL_SOURCES_OPTION as any,
         excludedIds: [] as string[],
+        /** Whitelist of selected contact ids when opened from contacts multi-select */
+        selectedIds: (initialSelectedContactIds || []).map(String) as string[],
+        selectedContactMap: Object.fromEntries(
+            (initialSelectedContacts || [])
+                .filter((c) => c?.id)
+                .map((c) => [String(c.id), c])
+        ) as Record<string, AudienceStudentOption>,
         audiencePage: 1,
         audiencePageSize: 10,
         audienceContacts: (initialAudienceContacts || null) as AudienceStudentOption[] | null,
@@ -522,20 +575,47 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
     useEffect(() => {
         if (createSignal > 0) {
-            setState({ subTab: 'create', wizardStep: 2, editingDraftId: null });
+            appliedSelectedWhitelist.current = false;
+            setState({
+                subTab: 'create',
+                wizardStep: 2,
+                editingDraftId: null,
+                selectedIds: (initialSelectedContactIds || []).map(String),
+                selectedContactMap: Object.fromEntries(
+                    (initialSelectedContacts || [])
+                        .filter((c) => c?.id)
+                        .map((c) => [String(c.id), c])
+                ),
+            });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [createSignal]);
 
     useEffect(() => {
-        if (initialAudienceContacts) {
+        // Filtered audience still replaces the table; selected-ids mode must not.
+        if (initialAudienceContacts && !useSelectedIdWhitelist) {
             setState({
                 audienceContacts: initialAudienceContacts,
                 audienceTotal: initialAudienceContacts.length,
             });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [initialAudienceContacts]);
+    }, [initialAudienceContacts, useSelectedIdWhitelist]);
+
+    useEffect(() => {
+        if (!useSelectedIdWhitelist || appliedSelectedWhitelist.current) return;
+        if (!initialSelectedContactIds?.length) return;
+        appliedSelectedWhitelist.current = true;
+        const map = { ...state.selectedContactMap };
+        (initialSelectedContacts || []).forEach((c) => {
+            if (c?.id) map[String(c.id)] = c;
+        });
+        setState({
+            selectedIds: initialSelectedContactIds.map(String),
+            selectedContactMap: map,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [useSelectedIdWhitelist, initialSelectedContactIds, initialSelectedContacts]);
 
     const buildAudienceFilterBody = (pageSize = state.audiencePageSize) => {
         const body: Record<string, any> = {
@@ -564,7 +644,10 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     };
 
     const loadAudienceContacts = async (page = state.audiencePage) => {
-        if (initialAudienceContacts && initialAudienceContacts.length > 0) return;
+        // Only the filtered-audience preload replaces API paging
+        if (initialAudienceContacts && initialAudienceContacts.length > 0 && !useSelectedIdWhitelist) {
+            return;
+        }
         try {
             setState({ isLoadingAudience: true });
             const res: any = await Models.contacts.list(page, buildAudienceFilterBody());
@@ -760,7 +843,9 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
     // Refetch audience table when filters / page change (server-side like all_contacts)
     useEffect(() => {
-        if (initialAudienceContacts && initialAudienceContacts.length > 0) return;
+        if (initialAudienceContacts && initialAudienceContacts.length > 0 && !useSelectedIdWhitelist) {
+            return;
+        }
         loadAudienceContacts(state.audiencePage);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
@@ -770,6 +855,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         state.sourceFilter?.value,
         state.audiencePage,
         state.audiencePageSize,
+        useSelectedIdWhitelist,
     ]);
 
     const handleInstitutionChange = (opt: any) => {
@@ -827,13 +913,15 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             .replace(/\{\{\s*name\s*\}\}/gi, sampleName);
     }, [activeTemplate, state.templateBody]);
 
-    const useClientAudienceFilter = Boolean(initialAudienceContacts && initialAudienceContacts.length > 0);
+    const useClientAudienceFilter = Boolean(
+        initialAudienceContacts && initialAudienceContacts.length > 0 && !useSelectedIdWhitelist
+    );
 
     const matchingContacts = useMemo(() => {
         const audienceDirectory =
             state.audienceContacts !== null ? state.audienceContacts : ALL_AUDIENCE_CONTACTS;
 
-        // Normal create flow: contacts.list already applied filters
+        // Normal create flow / selected-ids mode: contacts.list already applied filters
         if (!useClientAudienceFilter) {
             return audienceDirectory;
         }
@@ -885,10 +973,37 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         [matchingContacts]
     );
     const excludedOptedOutCount = matchingContacts.length - eligibleContacts.length;
-    const selectedContacts = useMemo(
-        () => eligibleContacts.filter((c) => !state.excludedIds.includes(c.id)),
-        [eligibleContacts, state.excludedIds]
-    );
+
+    const isContactSelected = (contactId: string) => {
+        if (useSelectedIdWhitelist) {
+            return state.selectedIds.includes(String(contactId));
+        }
+        return !state.excludedIds.includes(String(contactId));
+    };
+
+    const selectedContacts = useMemo(() => {
+        if (useSelectedIdWhitelist) {
+            const fromMap = state.selectedIds
+                .map((id) => state.selectedContactMap[String(id)])
+                .filter(Boolean) as AudienceStudentOption[];
+            // Merge any visible eligible rows that are selected but not yet in the map
+            const seen = new Set(fromMap.map((c) => String(c.id)));
+            eligibleContacts.forEach((c) => {
+                if (state.selectedIds.includes(String(c.id)) && !seen.has(String(c.id))) {
+                    fromMap.push(c);
+                    seen.add(String(c.id));
+                }
+            });
+            return fromMap.filter((c) => c.consent === 'Opted In');
+        }
+        return eligibleContacts.filter((c) => !state.excludedIds.includes(c.id));
+    }, [
+        useSelectedIdWhitelist,
+        state.selectedIds,
+        state.selectedContactMap,
+        eligibleContacts,
+        state.excludedIds,
+    ]);
 
     const audienceStart = (state.audiencePage - 1) * state.audiencePageSize;
     const paginatedAudience = useMemo(() => {
@@ -956,25 +1071,65 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
     const handleToggleAudienceContact = (contact: AudienceStudentOption) => {
         if (contact.consent !== 'Opted In') return;
-        const isExcluded = state.excludedIds.includes(contact.id);
+        const id = String(contact.id);
+        if (useSelectedIdWhitelist) {
+            const isSelected = state.selectedIds.includes(id);
+            if (isSelected) {
+                const nextMap = { ...state.selectedContactMap };
+                delete nextMap[id];
+                setState({
+                    selectedIds: state.selectedIds.filter((x) => x !== id),
+                    selectedContactMap: nextMap,
+                });
+            } else {
+                setState({
+                    selectedIds: [...state.selectedIds, id],
+                    selectedContactMap: { ...state.selectedContactMap, [id]: contact },
+                });
+            }
+            return;
+        }
+        const isExcluded = state.excludedIds.includes(id);
         setState({
             excludedIds: isExcluded
-                ? state.excludedIds.filter((id: string) => id !== contact.id)
-                : [...state.excludedIds, contact.id],
+                ? state.excludedIds.filter((x: string) => x !== id)
+                : [...state.excludedIds, id],
         });
     };
 
     const allEligibleSelected =
         eligibleContacts.length > 0 &&
-        eligibleContacts.every((c) => !state.excludedIds.includes(c.id));
+        eligibleContacts.every((c) => isContactSelected(String(c.id)));
     const someEligibleSelected =
-        eligibleContacts.some((c) => !state.excludedIds.includes(c.id)) && !allEligibleSelected;
+        eligibleContacts.some((c) => isContactSelected(String(c.id))) && !allEligibleSelected;
 
     const handleSelectAllEligible = () => {
+        if (useSelectedIdWhitelist) {
+            const nextIds = new Set(state.selectedIds.map(String));
+            const nextMap = { ...state.selectedContactMap };
+            eligibleContacts.forEach((c) => {
+                nextIds.add(String(c.id));
+                nextMap[String(c.id)] = c;
+            });
+            setState({ selectedIds: Array.from(nextIds), selectedContactMap: nextMap });
+            return;
+        }
         setState({ excludedIds: [] });
     };
 
     const handleUnselectAllEligible = () => {
+        if (useSelectedIdWhitelist) {
+            const pageIds = new Set(eligibleContacts.map((c) => String(c.id)));
+            const nextMap = { ...state.selectedContactMap };
+            pageIds.forEach((id) => {
+                delete nextMap[id];
+            });
+            setState({
+                selectedIds: state.selectedIds.filter((id) => !pageIds.has(String(id))),
+                selectedContactMap: nextMap,
+            });
+            return;
+        }
         setState({
             excludedIds: eligibleContacts.map((c) => c.id),
         });
@@ -1230,7 +1385,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             cellsClassName: '!overflow-visible',
             render: (row) => {
                 const isOptedIn = row.consent === 'Opted In';
-                const checked = isOptedIn && !state.excludedIds.includes(row.id);
+                const checked = isOptedIn && isContactSelected(String(row.id));
                 return (
                     <input
                         type="checkbox"
@@ -1616,7 +1771,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                                                 </p>
                                                             )}
                                                             <p className="m-0 line-clamp-2 text-[12px] leading-5 text-muted">
-                                                                {tpl.body}
+                                                                {formatWhatsAppMarkdown(tpl.body)}
                                                             </p>
                                                         </div>
                                                     </button>
@@ -1645,11 +1800,11 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         </div>
                                         {state.messageHeading ? (
                                             <div className="text-[13px] leading-5 font-semibold text-primary">
-                                                {state.messageHeading}
+                                                {formatWhatsAppMarkdown(state.messageHeading)}
                                             </div>
                                         ) : null}
                                         <p className="m-0 chat-message-text whitespace-pre-line">
-                                            {renderedMessagePreview}
+                                            {formatWhatsAppMarkdown(renderedMessagePreview)}
                                         </p>
                                     </div>
                                 </div>
@@ -2047,7 +2202,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <div className="preview-callout space-y-1.5 lg:col-span-2">
                                     <div className="chat-accent">Message Preview</div>
                                     <p className="m-0 chat-message-text whitespace-pre-line">
-                                        {renderedMessagePreview}
+                                        {formatWhatsAppMarkdown(renderedMessagePreview)}
                                     </p>
                                 </div>
                             </div>
@@ -2190,7 +2345,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
                                         <div className="sub-panel">
                                             <p className="m-0 chat-sub-text text-primary line-clamp-5">
-                                                {formatTemplateSample(tpl)}
+                                                {formatWhatsAppMarkdown(formatTemplateSample(tpl))}
                                             </p>
                                         </div>
                                     </div>
@@ -2472,8 +2627,10 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     </div>
                                 )}
                                 <p className="m-0 chat-message-text whitespace-pre-line">
-                                    {state.viewingBroadcast.messageBody ||
-                                        `Template: ${state.viewingBroadcast.templateName}`}
+                                    {formatWhatsAppMarkdown(
+                                        state.viewingBroadcast.messageBody ||
+                                            `Template: ${state.viewingBroadcast.templateName}`
+                                    )}
                                 </p>
                                 <div className="mt-2 text-right chat-sub-text">
                                     {state.viewingBroadcast.createdBy} · {state.viewingBroadcast.sentAt}

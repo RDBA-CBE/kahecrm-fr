@@ -27,6 +27,7 @@ import WhatsAppBroadcastPanel, {
     AudienceStudentOption,
     BroadcastSendPayload,
     BroadcastTemplateItem,
+    formatWhatsAppMarkdown,
     WhatsAppBroadcastItem,
 } from '@/components/KAHE/WhatsAppBroadcastPanel';
 import { takeFilteredWhatsAppAudience } from '@/components/KAHE/WhatsAppBroadcastAudience';
@@ -817,37 +818,6 @@ const fillTemplatePlaceholders = (text: string, studentName: string, city = '') 
         .replace(/\{\{\s*city\s*\}\}/gi, cityValue);
 };
 
-/** WhatsApp-style *bold* → bold text without showing asterisks */
-const formatWhatsAppMarkdown = (text: string): React.ReactNode[] => {
-    const raw = String(text || '');
-    if (!raw) return [];
-
-    const nodes: React.ReactNode[] = [];
-    // Match *bold* segments (non-greedy, no newlines inside)
-    const pattern = /\*([^*\n]+)\*/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    let key = 0;
-
-    while ((match = pattern.exec(raw)) !== null) {
-        if (match.index > lastIndex) {
-            nodes.push(raw.slice(lastIndex, match.index));
-        }
-        nodes.push(
-            <strong key={`wa-b-${key++}`} className="font-semibold">
-                {match[1]}
-            </strong>
-        );
-        lastIndex = match.index + match[0].length;
-    }
-
-    if (lastIndex < raw.length) {
-        nodes.push(raw.slice(lastIndex));
-    }
-
-    return nodes.length > 0 ? nodes : [raw];
-};
-
 const sortMessagesByTimestamp = (rawList: any[]) =>
     [...rawList].sort((a, b) => {
         const aTime = new Date(a?.timestamp || 0).getTime();
@@ -986,6 +956,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         showDetailSidebar: false,
         createBroadcastSignal: 0,
         broadcastAudienceContacts: null as AudienceStudentOption[] | null,
+        broadcastSelectedContactIds: [] as string[],
+        broadcastSelectedContacts: [] as AudienceStudentOption[],
         isLoadingContacts: !skipContactFetch,
         isLoadingMessages: false,
         isLoadingTemplates: !skipTemplateFetch,
@@ -1000,6 +972,10 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     const templates: WhatsAppTemplateOption[] = state.templates;
     const permittedCount = state.permittedCount;
     const routeContactId = getRouteQueryValue(router.query.contactId);
+    const routeContactIds = String(getRouteQueryValue(router.query.contactIds) || '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
     const routeView = getRouteQueryValue(router.query.view);
     const routeAudience = getRouteQueryValue(router.query.audience);
     const routePhone = getRouteQueryValue(router.query.phone).replace(/\D/g, '');
@@ -1269,38 +1245,71 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     useEffect(() => {
         if (!router.isReady || routeView !== 'broadcasts') return;
         let audienceContacts: AudienceStudentOption[] | null = null;
-        if (routeAudience === 'filtered') {
+        let selectedContacts: AudienceStudentOption[] = [];
+        let selectedIds: string[] = routeContactIds;
+
+        // filtered → table shows only those contacts
+        // selected → table shows all students; contactIds are pre-checked only
+        if (routeAudience === 'filtered' || routeAudience === 'selected') {
             const cachedAudience = filteredAudienceCache.current;
             if (cachedAudience?.route === router.asPath) {
-                audienceContacts = cachedAudience.contacts;
+                if (routeAudience === 'filtered') {
+                    audienceContacts = cachedAudience.contacts;
+                } else {
+                    selectedContacts = cachedAudience.contacts;
+                    if (!selectedIds.length) {
+                        selectedIds = selectedContacts.map((c) => String(c.id));
+                    }
+                }
             } else {
                 try {
-                    audienceContacts = takeFilteredWhatsAppAudience();
-                    if (!audienceContacts) {
-                        Failure('Filtered contacts could not be loaded for this broadcast.');
-                        audienceContacts = [];
+                    const fromStorage = takeFilteredWhatsAppAudience();
+                    if (!fromStorage) {
+                        if (routeAudience === 'filtered') {
+                            Failure('Filtered contacts could not be loaded for this broadcast.');
+                            audienceContacts = [];
+                        } else if (!routeContactIds.length) {
+                            Failure('Selected contacts could not be loaded for this broadcast.');
+                        }
+                    } else if (routeAudience === 'filtered') {
+                        audienceContacts = fromStorage;
+                    } else {
+                        selectedContacts = fromStorage;
+                        if (!selectedIds.length) {
+                            selectedIds = selectedContacts.map((c) => String(c.id));
+                        }
                     }
                 } catch (error) {
-                    console.error('Failed to load filtered WhatsApp audience:', error);
-                    Failure('Filtered contacts could not be loaded for this broadcast.');
-                    audienceContacts = [];
+                    console.error('Failed to load preloaded WhatsApp audience:', error);
+                    Failure(
+                        routeAudience === 'selected'
+                            ? 'Selected contacts could not be loaded for this broadcast.'
+                            : 'Filtered contacts could not be loaded for this broadcast.'
+                    );
+                    if (routeAudience === 'filtered') audienceContacts = [];
                 }
 
                 filteredAudienceCache.current = {
                     route: router.asPath,
-                    contacts: audienceContacts,
+                    contacts:
+                        routeAudience === 'filtered'
+                            ? audienceContacts || []
+                            : selectedContacts,
                 };
             }
         }
 
         setState({
             activeView: 'broadcasts',
-            broadcastAudienceContacts: audienceContacts,
+            // selected mode: do NOT shrink the table to selected rows
+            broadcastAudienceContacts: routeAudience === 'selected' ? null : audienceContacts,
+            broadcastSelectedContactIds: routeAudience === 'selected' ? selectedIds : [],
+            broadcastSelectedContacts: routeAudience === 'selected' ? selectedContacts : [],
             createBroadcastSignal: state.createBroadcastSignal + 1,
         });
         // useSetState creates a new setter on each render; route parameters drive this effect.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [router.isReady, routeView, routeAudience]);
+    }, [router.isReady, routeView, routeAudience, router.asPath]);
 
     useEffect(() => {
         getContactList();
@@ -1348,12 +1357,34 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 } as AudienceStudentOption;
             });
 
+            // filtered audience preload owns the table — don't overwrite
+            if (routeAudience === 'filtered') {
+                return;
+            }
+
+            // selected mode: keep full list available as fallback seed for selected rows
+            if (routeAudience === 'selected') {
+                const selectedFromList = mapped.filter((c) =>
+                    routeContactIds.includes(String(c.id))
+                );
+                if (
+                    selectedFromList.length > 0 &&
+                    (!state.broadcastSelectedContacts ||
+                        state.broadcastSelectedContacts.length === 0)
+                ) {
+                    setState({ broadcastSelectedContacts: selectedFromList });
+                }
+                return;
+            }
+
             setState({
                 broadcastAudienceContacts: mapped,
             });
         } catch (error) {
             console.error('getContactList error:', error);
-            setState({ broadcastAudienceContacts: [] });
+            if (routeAudience !== 'filtered' && routeAudience !== 'selected') {
+                setState({ broadcastAudienceContacts: [] });
+            }
         }
     };
 
@@ -2651,6 +2682,16 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     broadcasts={broadcasts}
                     templates={templates}
                     initialAudienceContacts={state.broadcastAudienceContacts ?? undefined}
+                    initialSelectedContactIds={
+                        state.broadcastSelectedContactIds?.length
+                            ? state.broadcastSelectedContactIds
+                            : undefined
+                    }
+                    initialSelectedContacts={
+                        state.broadcastSelectedContacts?.length
+                            ? state.broadcastSelectedContacts
+                            : undefined
+                    }
                     createSignal={state.createBroadcastSignal}
                     onCreateBroadcast={(item) => setState({ broadcasts: [item, ...broadcasts] })}
                     onUpdateBroadcasts={(nextList) => setState({ broadcasts: nextList })}
