@@ -1466,66 +1466,65 @@ const AllContactsPage = () => {
         const institution =
             typeof contact.institution === 'object' && contact.institution
                 ? contact.institution.name || 'KAHE'
-                : contact.institution || 'KAHE';
+                : contact.interestedInstitution || contact.institution || 'KAHE';
 
         return {
-            id: String(contact.id || contact.enquiry_id),
+            id: String(contact.id || contact.enquiry_id || contact.enquiryId || ''),
             recordNumber:
-                contact.record_number || contact.record_no || contact.enquiry_id || '—',
-            studentName: contact.student_name || 'Contact',
+                contact.record_number ||
+                contact.record_no ||
+                contact.enquiry_id ||
+                contact.enquiryId ||
+                '—',
+            studentName:
+                contact.student_name || contact.studentName || 'Contact',
             mobile: phone,
             city: String(city),
             institution: String(institution || 'KAHE'),
-            course: contact.target_course || contact.interestedCourse || 'Course not collected',
-            qualification: contact.qualification || '—',
+            course:
+                contact.target_course ||
+                contact.interestedCourse ||
+                'Course not collected',
+            qualification:
+                contact.qualification ||
+                contact.currentQualification ||
+                contact.educationLevel ||
+                '—',
             stage: contact.status || contact.admissionStage || 'New',
-            source: contact.lead_source || contact.enquirySource || 'Website',
-            academicYear: contact.academic_year || getActiveAcademicYearLabel(),
+            source:
+                contact.lead_source || contact.enquirySource || 'Website',
+            academicYear:
+                contact.academic_year ||
+                contact.academicYear ||
+                getActiveAcademicYearLabel(),
             consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
         };
     };
 
-    const handleBroadcastFilteredContacts = () => {
-        const audience: AudienceStudentOption[] = (state.contactList || []).map(
-            mapContactToAudienceOption
-        );
-
-        try {
-            storeFilteredWhatsAppAudience(audience);
-        } catch (error) {
-            console.error('Failed to store filtered WhatsApp audience:', error);
-            Failure('Unable to open WhatsApp Bulk Messages for the filtered contacts.');
-            return;
-        }
-
-        setState({ showWhatsAppMenu: false });
-        router.push('/apps/chat?view=broadcasts&audience=filtered');
-    };
-
-    /** Selected rows → /apps/chat broadcasts with contactIds preselected */
-    const handleBroadcastSelectedContacts = () => {
-        const selectedRows = (state.contactList || []).filter((contact) => {
-            const id = String(contact.id || contact.enquiry_id);
-            return state.selectedIds.includes(id);
-        });
-
-        const audience = selectedRows
+    /** Open broadcasts with contactIds preselected (full table still loads). */
+    const openBroadcastWithContactIds = (
+        contacts: any[],
+        emptyMessage = 'No WhatsApp-eligible contacts to open.'
+    ) => {
+        const audience = contacts
             .map(mapContactToAudienceOption)
             .filter(
                 (c) =>
+                    Boolean(String(c.id || '').trim()) &&
                     c.consent === 'Opted In' &&
                     Boolean(String(c.mobile || '').replace(/\D/g, ''))
             );
 
-        // Prefer eligible mapped rows; fall back to raw selected ids for URL
         const contactIds = (
             audience.length > 0
                 ? audience.map((c) => c.id)
-                : state.selectedIds.map(String).filter(Boolean)
+                : contacts
+                      .map((c) => String(c.id || c.enquiry_id || c.enquiryId || ''))
+                      .filter(Boolean)
         ).join(',');
 
         if (!contactIds) {
-            Failure('Select at least one WhatsApp-eligible contact.');
+            Failure(emptyMessage);
             return;
         }
 
@@ -1533,7 +1532,7 @@ const AllContactsPage = () => {
             try {
                 storeFilteredWhatsAppAudience(audience);
             } catch (error) {
-                console.error('Failed to store selected WhatsApp audience:', error);
+                console.error('Failed to store WhatsApp audience:', error);
             }
         }
 
@@ -1546,6 +1545,60 @@ const AllContactsPage = () => {
                 contactIds,
             },
         });
+    };
+
+    /** Fetch all contacts matching current filters (not just current page). */
+    const fetchAllFilteredContacts = async () => {
+        const total =
+            Number(state.totalRecords || state.categoryCounts?.[state.activeCategory] || 0) ||
+            0;
+        const pageSize = Math.max(total, state.recordsPerPage || 10, 1);
+        const body = {
+            ...bodyData(),
+            page_size: pageSize,
+            pagination: true,
+        };
+        const res: any = await Models.contacts.list(1, body);
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        return Array.isArray(rawList) ? rawList : [];
+    };
+
+    /** Menu 1: filtered/matching contacts → pass ALL matching contactIds */
+    const handleBroadcastFilteredContacts = async () => {
+        try {
+            setState({ showWhatsAppMenu: false });
+            const allFiltered = await fetchAllFilteredContacts();
+            openBroadcastWithContactIds(
+                allFiltered,
+                'No filtered WhatsApp-eligible contacts to open.'
+            );
+        } catch (error) {
+            console.error('fetchAllFilteredContacts error:', error);
+            Failure('Unable to load filtered contacts for WhatsApp bulk message.');
+        }
+    };
+
+    /** Menu 2: current page rows → pass contactIds */
+    const handleBroadcastCurrentPageContacts = () => {
+        const pageRows = state.contactList || [];
+        const ids = pageRows.map((r) => String(r.id || r.enquiry_id));
+        setState({ selectedIds: ids, showWhatsAppMenu: false });
+        openBroadcastWithContactIds(
+            pageRows,
+            'No WhatsApp-eligible contacts on this page.'
+        );
+    };
+
+    /** Selection bar / kanban: checked rows → pass contactIds */
+    const handleBroadcastSelectedContacts = () => {
+        const selectedRows = (state.contactList || []).filter((contact) => {
+            const id = String(contact.id || contact.enquiry_id);
+            return state.selectedIds.includes(id);
+        });
+        openBroadcastWithContactIds(
+            selectedRows,
+            'Select at least one WhatsApp-eligible contact.'
+        );
     };
 
     // =========================================================================
@@ -2124,9 +2177,7 @@ const AllContactsPage = () => {
                                     <button
                                         type="button"
                                         className="wa-actions-menu__item"
-                                        onClick={() => {
-                                            handleBroadcastFilteredContacts();
-                                        }}
+                                        onClick={handleBroadcastFilteredContacts}
                                     >
                                         <span>Bulk Message to Filtered Contacts</span>
                                         <span className="wa-actions-menu__count">{filteredCount || 7}</span>
@@ -2134,7 +2185,7 @@ const AllContactsPage = () => {
                                     <button
                                         type="button"
                                         className="wa-actions-menu__item"
-                                        onClick={selectCurrentPageRows}
+                                        onClick={handleBroadcastCurrentPageContacts}
                                     >
                                         <span>Select Current Page Rows</span>
                                         <span className="wa-actions-menu__count wa-actions-menu__count--muted">

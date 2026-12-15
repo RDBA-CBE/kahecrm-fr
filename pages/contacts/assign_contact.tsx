@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import moment from 'moment';
 import {
     Plus,
@@ -170,6 +171,7 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
 // =============================================================================
 
 const AssignContactPage = () => {
+    const router = useRouter();
     const activeYearLabel = getActiveAcademicYearLabel() || 'AY 2026–27';
 
     const [state, setState] = useSetState({
@@ -529,13 +531,20 @@ const AssignContactPage = () => {
         setState({ selectedIds: pageRecords.map((r) => String(r.id)) });
     };
 
-    const handleWhatsAppClick = (phone?: string) => {
-        const clean = String(phone || '').replace(/[^0-9]/g, '');
-        if (clean) {
-            window.open(`https://wa.me/${clean}`, '_blank');
-        } else {
+    const handleWhatsAppClick = (phone?: string, contact?: AssignmentContact | null) => {
+        const cleanPhone = String(phone || contact?.phone_number || '').replace(/[^0-9]/g, '');
+        if (!cleanPhone) {
             Failure('No valid phone number found for WhatsApp');
+            return;
         }
+
+        router.push({
+            pathname: '/apps/chat',
+            query: {
+                contactId: String(contact?.id || ''),
+
+            },
+        });
     };
 
     const handleSendEmail = (contact: AssignmentContact) => {
@@ -923,7 +932,7 @@ const AssignContactPage = () => {
                                             className="btn-menu-item"
                                             onClick={() => {
                                                 setState({ openRowMenuId: null });
-                                                handleWhatsAppClick(row.phone_number);
+                                                handleWhatsAppClick(row.phone_number, row);
                                             }}
                                         >
                                             <MessageCircle />
