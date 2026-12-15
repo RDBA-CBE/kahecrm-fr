@@ -772,7 +772,8 @@ const mapWhatsAppApiMessage = (item: any): WhatsAppMessageItem => {
         direction: isOutgoing ? 'outgoing' : 'incoming',
         text: String(item?.text || ''),
         senderName: String(item?.senderName || (isOutgoing ? 'Staff' : 'Contact')),
-        timeLabel: String(item?.displayTime || formatChatTime(item?.timestamp) || ''),
+        // Prefer ISO timestamp; displayTime is fallback only
+        timeLabel: formatChatTime(item?.timestamp) || String(item?.displayTime || ''),
         messageType,
         attachmentName: hasMediaPayload && attachmentName ? attachmentName : undefined,
         attachmentUrl: hasMediaPayload && attachmentUrl ? attachmentUrl : undefined,
@@ -814,6 +815,37 @@ const fillTemplatePlaceholders = (text: string, studentName: string, city = '') 
         .replace(/\{\{\s*student_name\s*\}\}/gi, name)
         .replace(/\{\{\s*name\s*\}\}/gi, name)
         .replace(/\{\{\s*city\s*\}\}/gi, cityValue);
+};
+
+/** WhatsApp-style *bold* → bold text without showing asterisks */
+const formatWhatsAppMarkdown = (text: string): React.ReactNode[] => {
+    const raw = String(text || '');
+    if (!raw) return [];
+
+    const nodes: React.ReactNode[] = [];
+    // Match *bold* segments (non-greedy, no newlines inside)
+    const pattern = /\*([^*\n]+)\*/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+
+    while ((match = pattern.exec(raw)) !== null) {
+        if (match.index > lastIndex) {
+            nodes.push(raw.slice(lastIndex, match.index));
+        }
+        nodes.push(
+            <strong key={`wa-b-${key++}`} className="font-semibold">
+                {match[1]}
+            </strong>
+        );
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < raw.length) {
+        nodes.push(raw.slice(lastIndex));
+    }
+
+    return nodes.length > 0 ? nodes : [raw];
 };
 
 const sortMessagesByTimestamp = (rawList: any[]) =>
@@ -1024,6 +1056,13 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     ? String(preferredId)
                     : merged[0]?.id) || '';
 
+            const nextUnreadTotal = Number(
+                meta.unreadTotal ??
+                    (mode === 'unread'
+                        ? merged.length
+                        : merged.filter((c: WhatsAppConversation) => c.unreadCount > 0).length)
+            );
+
             setState({
                 conversations: merged,
                 selectedId: nextSelectedId,
@@ -1035,12 +1074,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 permittedCount: Number(
                     meta.permittedTotal ?? (mode === 'permitted' ? merged.length : permittedCount)
                 ),
-                unreadTotal: Number(
-                    meta.unreadTotal ??
-                        (mode === 'unread'
-                            ? merged.length
-                            : merged.filter((c: WhatsAppConversation) => c.unreadCount > 0).length)
-                ),
+                unreadTotal: nextUnreadTotal,
                 isLoadingContacts: false,
             });
 
@@ -1390,6 +1424,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         const mode = state.scopeTab;
         const datePreset = state.periodFilter;
         const search = String(debouncedSearch || '').trim();
+        const currentSelectedId = String(state.selectedId || '').trim();
 
         try {
             const res: any = await Models.whatsapp.whatsapp_contact_list(1, mode, datePreset, search);
@@ -1398,25 +1433,43 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
             const mapped = (Array.isArray(rawList) ? rawList : []).map(mapWhatsAppContactToConversation);
             const meta = res?.meta || {};
-            const prevById = new Map(conversationsRef.current.map((c) => [c.id, c]));
+            const prevById = new Map(conversationsRef.current.map((c) => [String(c.id), c]));
+            // Open chat is actively viewed — never show unread badge for it
+            const selectedStillUnread = mapped.some(
+                (c: WhatsAppConversation) =>
+                    String(c.id) === currentSelectedId && Number(c.unreadCount || 0) > 0
+            );
             const merged = mapped.map((contact: WhatsAppConversation) => {
-                const prev = prevById.get(contact.id);
-                if (!prev) return contact;
+                const prev = prevById.get(String(contact.id));
+                const isOpen = currentSelectedId && String(contact.id) === currentSelectedId;
+                if (!prev) {
+                    return isOpen ? { ...contact, unreadCount: 0 } : contact;
+                }
                 const lastFromThread = prev.messages?.[prev.messages.length - 1]?.timeLabel;
                 return {
                     ...contact,
+                    unreadCount: isOpen ? 0 : contact.unreadCount,
                     messages: prev.messages?.length ? prev.messages : contact.messages,
-                    // Keep freshest list clock: API lastMessageTime, else thread, else previous
                     lastTime: contact.lastTime || lastFromThread || prev.lastTime,
                     lastMessagePreview: contact.lastMessagePreview || prev.lastMessagePreview,
                 };
             });
 
-            const currentSelectedId = state.selectedId;
             const nextSelectedId =
-                (currentSelectedId && merged.some((c: WhatsAppConversation) => c.id === currentSelectedId)
+                (currentSelectedId &&
+                merged.some((c: WhatsAppConversation) => String(c.id) === currentSelectedId)
                     ? currentSelectedId
                     : merged[0]?.id) || '';
+
+            const unreadInList = merged.filter((c: WhatsAppConversation) => c.unreadCount > 0).length;
+            const nextUnreadTotal = Number(
+                meta.unreadTotal ?? (mode === 'unread' ? merged.length : unreadInList)
+            );
+            // If API still counts the open chat as unread, subtract locally until read sticks
+            const adjustedUnreadTotal =
+                selectedStillUnread && nextUnreadTotal > 0
+                    ? Math.max(0, nextUnreadTotal - 1)
+                    : nextUnreadTotal;
 
             setState({
                 conversations: merged,
@@ -1424,13 +1477,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 permittedCount: Number(
                     meta.permittedTotal ?? (mode === 'permitted' ? merged.length : state.permittedCount)
                 ),
-                unreadTotal: Number(
-                    meta.unreadTotal ??
-                        (mode === 'unread'
-                            ? merged.length
-                            : merged.filter((c: WhatsAppConversation) => c.unreadCount > 0).length)
-                ),
+                unreadTotal: adjustedUnreadTotal,
             });
+
+            if (selectedStillUnread && currentSelectedId) {
+                markConversationRead(currentSelectedId);
+            }
         } catch (error) {
             if (requestId !== silentContactsRequestId.current) return;
             console.error('whatsapp silent contact refresh error:', error);
@@ -1451,6 +1503,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         if (!targetId) return;
 
         const requestId = ++silentMessagesRequestId.current;
+        const isOpenChat = String(state.selectedId || '').trim() === targetId;
 
         try {
             const res: any = await Models.whatsapp.message_list(targetId);
@@ -1480,21 +1533,34 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             loadedMessagesContactIds.current.add(targetId);
             const shouldScroll =
                 mappedMessages.length > prevMessages.length || prevLastId !== nextLastId;
+            const prevUnread = Number(prev?.unreadCount || 0);
+            const receivedWhileOpen =
+                isOpenChat &&
+                (mappedMessages.length > prevMessages.length || lastMessage?.direction === 'incoming');
 
             setState({
                 conversations: conversationsRef.current.map((c) =>
                     String(c.id) === targetId
                         ? {
                               ...c,
+                              // Viewing this thread — keep unread cleared even if API still flags it
+                              unreadCount: isOpenChat ? 0 : c.unreadCount,
                               messages: mappedMessages,
                               lastMessagePreview: lastMessage?.text || c.lastMessagePreview,
                               lastTime: listTime || c.lastTime,
                           }
                         : c
                 ),
+                ...(isOpenChat && prevUnread > 0
+                    ? { unreadTotal: Math.max(0, Number(state.unreadTotal || 0) - 1) }
+                    : {}),
             });
 
-            // Incoming / campaign replies on open chat → scroll to latest
+            // Incoming while user is already inside this chat → mark read + refresh sidebar badge
+            if (receivedWhileOpen) {
+                markConversationRead(targetId);
+            }
+
             if (shouldScroll) {
                 scheduleScrollToBottom(targetId, 'auto');
             }
@@ -1599,6 +1665,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         const updated = conversations.map((c) =>
             String(c.id) === targetId ? { ...c, unreadCount: 0 } : c
         );
+        const nextUnreadTotal =
+            unreadCount > 0 ? Math.max(0, Number(state.unreadTotal || 0) - 1) : state.unreadTotal;
         setState({
             selectedId: targetId,
             conversations: updated,
@@ -1610,8 +1678,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             selectedTemplateId: null,
             selectedTemplateLabel: '',
             selectedTemplateBody: '',
-            unreadTotal:
-                unreadCount > 0 ? Math.max(0, Number(state.unreadTotal || 0) - 1) : state.unreadTotal,
+            unreadTotal: nextUnreadTotal,
         });
 
         // Always fetch full history from API; show cache only while loading
@@ -1628,11 +1695,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         const selected = conversationsRef.current.find((c) => c.id === state.selectedId);
         const unreadCount = Number(selected?.unreadCount || 0);
         if (unreadCount > 0) {
+            const nextUnreadTotal = Math.max(0, Number(state.unreadTotal || 0) - 1);
             setState({
                 conversations: conversationsRef.current.map((c) =>
                     c.id === state.selectedId ? { ...c, unreadCount: 0 } : c
                 ),
-                unreadTotal: Math.max(0, Number(state.unreadTotal || 0) - 1),
+                unreadTotal: nextUnreadTotal,
             });
         }
         loadConversationMessages(state.selectedId, unreadCount);
@@ -1836,7 +1904,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         }
 
         if (successCount === 0) {
-            throw new Error('Unable to send campaign messages.');
+            throw new Error('Unable to send bulk messages.');
         }
         if (failCount > 0) {
             Failure(`Sent to ${successCount} contact(s). Failed for ${failCount}.`);
@@ -1924,7 +1992,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                             className={`contacts-view-toggle__btn ${state.activeView === 'chats' ? 'is-active' : ''}`}
                         >
                             <MessageSquare />
-                            <span>Chats</span>
+                            <span>WhatsApp Message</span>
                         </button>
                         <button
                             type="button"
@@ -1934,7 +2002,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                             className={`contacts-view-toggle__btn ${state.activeView === 'broadcasts' ? 'is-active' : ''}`}
                         >
                             <Radio />
-                            <span>Broadcasts</span>
+                            <span>Bulk Message</span>
                         </button>
                     </div>
 
@@ -2252,7 +2320,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
 
                                                         {msg.text ? (
                                                             <p className="m-0 chat-message-text whitespace-pre-line">
-                                                                {msg.text}
+                                                                {formatWhatsAppMarkdown(msg.text)}
                                                             </p>
                                                         ) : null}
 
@@ -2273,7 +2341,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                     <div ref={messagesEndRef} />
                                 </div>
 
-                                {/* Selected Template Preview (above composer) */}
+                                {/* Selected Template Preview (above composer) — read-only */}
                                 {state.selectedTemplateId != null && (
                                     <div className="px-4 py-2.5 bg-[#f3f6f5] border-t border-[#e5e7eb] dark:bg-[#14281c] dark:border-[#1f2937]">
                                         <div className="flex items-start justify-between gap-2">
@@ -2283,12 +2351,14 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                     {state.selectedTemplateLabel || 'Template'}
                                                 </div>
                                                 {state.selectedTemplateBody ? (
-                                                    <div className="custom-scroll mt-1 max-h-28 overflow-y-auto overscroll-contain pr-1">
+                                                    <div className="custom-scroll mt-1.5 max-h-[240px] overflow-y-auto overscroll-contain pr-1">
                                                         <p className="m-0 chat-sub-text whitespace-pre-line">
-                                                            {fillTemplatePlaceholders(
-                                                                state.selectedTemplateBody,
-                                                                activeConversation.studentName,
-                                                                activeConversation.city
+                                                            {formatWhatsAppMarkdown(
+                                                                fillTemplatePlaceholders(
+                                                                    state.selectedTemplateBody,
+                                                                    activeConversation.studentName,
+                                                                    activeConversation.city
+                                                                )
                                                             )}
                                                         </p>
                                                     </div>

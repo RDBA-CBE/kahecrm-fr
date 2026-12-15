@@ -864,34 +864,22 @@ export default function CounsellorDashboard() {
             {/* HEADER — Title | Period Pills | Add Contact | Counselling      */}
             {/* ============================================================== */}
             <div className="space-y-3">
-                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-                    <div className="shrink-0">
-                    <div className="flex items-center gap-2">
-                    <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
-                        <h1 className="page-title whitespace-nowrap">Dashboard</h1>
-                        <p className="page-subtitle !mt-1">
-                            {state.counsellorName} · AY 2026–27
-                        </p>
-                    </div>
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex shrink-0 items-center gap-3">
+                        <img
+                            src="/assets/images/tele-dash.png"
+                            alt="Counsellor Dashboard"
+                            className="h-20 w-20 shrink-0 rounded-2xl object-contain"
+                        />
+                        <div>
+                            <h1 className="page-title whitespace-nowrap">Dashboard</h1>
+                            <p className="page-subtitle !mt-1">
+                                {state.counsellorName} · AY 2026–27
+                            </p>
+                        </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="contacts-category-tabs">
-                            {PERIOD_OPTIONS.map((period) => (
-                                <button
-                                    key={period}
-                                    type="button"
-                                    onClick={() => handlePeriodChange(period)}
-                                    className={`contacts-category-tab whitespace-nowrap ${
-                                        state.datePeriod === period ? 'is-active' : ''
-                                    }`}
-                                >
-                                    {period === 'Custom' && <Calendar />}
-                                    <span>{period}</span>
-                                </button>
-                            ))}
-                        </div>
-
                         <button
                             type="button"
                             onClick={() => setState({ isOpenAddContact: true })}
@@ -909,6 +897,24 @@ export default function CounsellorDashboard() {
                             <ClipboardCheck />
                             <span>Counselling</span>
                         </button>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="contacts-category-tabs">
+                        {PERIOD_OPTIONS.map((period) => (
+                            <button
+                                key={period}
+                                type="button"
+                                onClick={() => handlePeriodChange(period)}
+                                className={`contacts-category-tab whitespace-nowrap ${
+                                    state.datePeriod === period ? 'is-active' : ''
+                                }`}
+                            >
+                                {period === 'Custom' && <Calendar />}
+                                <span>{period}</span>
+                            </button>
+                        ))}
                     </div>
                 </div>
 
