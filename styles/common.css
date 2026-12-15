@@ -62,6 +62,15 @@
     @apply !z-[9999];
 }
 
+#root-portal {
+    position: relative;
+    z-index: 9999;
+}
+
+#root-portal .react-datepicker-popper {
+    z-index: 10000 !important;
+}
+
 .funnel-pipeline-chart .funnel-pipeline-chart-row .funnel-pipeline-chart-title {
     @apply !text-base !pb-0 !font-bold;
 }

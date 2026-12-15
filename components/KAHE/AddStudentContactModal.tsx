@@ -82,7 +82,7 @@ const emptyForm = () => ({
     academicTrack: null as (typeof ACADEMIC_TRACKS)[number] | null,
     resultPending: false,
     admissionEntryType: 'regular' as 'regular' | 'lateral',
-    qualifyingBoard: '',
+    qualifyingBoard: null as Option | null,
     schoolName: '',
     board: '',
     stream: '',
@@ -144,6 +144,14 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         contact.assignedToName ||
         contact.assigned_to ||
         (assignedToId ? `Staff #${assignedToId}` : '');
+    const qualificationId =
+        contact.currentQualificationId ??
+        contact.current_qualification_id ??
+        contact.qualificationId ??
+        contact.qualification_id ??
+        null;
+    const qualificationLabel =
+        contact.currentQualification || contact.qualification || contact.educationLevel || '';
 
     const academicTrack =
         educationLevelToTrack(contact.educationLevel) ||
@@ -169,7 +177,11 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         admissionEntryType: (contact.admissionEntryType === 'lateral' ? 'lateral' : 'regular') as
             | 'regular'
             | 'lateral',
-        qualifyingBoard: contact.currentQualification || contact.qualification || '',
+        qualifyingBoard: qualificationId
+            ? toOption(qualificationId, qualificationLabel)
+            : qualificationLabel
+              ? toOption(qualificationLabel, qualificationLabel)
+              : null,
         schoolName: contact.schoolOrCollege || contact.school || '',
         board: contact.boardOrUniversity || contact.board || '',
         stream: contact.streamOrDegree || contact.stream || '',
@@ -229,6 +241,10 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         leadSourcePage: 1,
         leadSourceHasNext: null as any,
         leadSourceLoading: false,
+        qualificationOptions: [] as Option[],
+        qualificationPage: 1,
+        qualificationHasNext: null as any,
+        qualificationLoading: false,
         telecallerOptions: [] as Option[],
         telecallerPage: 1,
         telecallerHasNext: null as any,
@@ -341,7 +357,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             setState({ courseLoading: true });
             const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
@@ -359,7 +375,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             const nextPage = (state.coursePage || 1) + 1;
             const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionId });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 courseOptions: [...state.courseOptions, ...opts],
@@ -450,6 +466,46 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         } catch (error) {
             setState({ leadSourceLoading: false });
             console.error('loadMoreLeadSourceList error:', error);
+        }
+    };
+
+    const loadQualificationList = async () => {
+        try {
+            setState({ qualificationLoading: true });
+            const res: any = await Models.masters.qualification_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                qualificationOptions: opts,
+                qualificationPage: 1,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setState({ qualificationLoading: false });
+            console.error('loadQualificationList error:', error);
+        }
+    };
+
+    const loadMoreQualificationList = async () => {
+        if (!state.qualificationHasNext || state.qualificationLoading) return;
+        try {
+            setState({ qualificationLoading: true });
+            const nextPage = (state.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                qualificationOptions: [...state.qualificationOptions, ...opts],
+                qualificationPage: nextPage,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setState({ qualificationLoading: false });
+            console.error('loadMoreQualificationList error:', error);
         }
     };
 
@@ -554,6 +610,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         loadInstitutionList();
         loadSpecializationList();
         loadLeadSourceList();
+        loadQualificationList();
         loadTelecallerList();
         if (nextForm.institution?.value) {
             loadCourseList(nextForm.institution.value);
@@ -581,6 +638,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         if (!open || !isEdit) return;
         const nextCity = rematchOption(state.form.city, state.cityOptions);
         const nextLead = rematchOption(state.form.leadSource, state.leadSourceOptions);
+        const nextQualification = rematchOption(state.form.qualifyingBoard, state.qualificationOptions);
         const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
         const nextCourse = rematchOption(state.form.course, state.courseOptions);
         const nextSpec = rematchOption(state.form.specialization, state.specializationOptions);
@@ -590,6 +648,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         const changed =
             optionChanged(state.form.city, nextCity) ||
             optionChanged(state.form.leadSource, nextLead) ||
+            optionChanged(state.form.qualifyingBoard, nextQualification) ||
             optionChanged(state.form.institution, nextInstitution) ||
             optionChanged(state.form.course, nextCourse) ||
             optionChanged(state.form.specialization, nextSpec) ||
@@ -602,6 +661,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 ...state.form,
                 city: nextCity,
                 leadSource: nextLead,
+                qualifyingBoard: nextQualification,
                 institution: nextInstitution,
                 course: nextCourse,
                 specialization: nextSpec,
@@ -615,6 +675,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         isEdit,
         state.cityOptions,
         state.leadSourceOptions,
+        state.qualificationOptions,
         state.institutionOptions,
         state.courseOptions,
         state.specializationOptions,
@@ -951,7 +1012,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
                         {form.academicTrack && (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <TextInput
+                            <CustomSelect
                                 title={
                                     form.academicTrack === 'UG Completed / PG Admission'
                                         ? 'UG Qualification / Degree'
@@ -959,15 +1020,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                         ? 'Diploma Course / Programme'
                                         : 'Qualifying Board / Exam'
                                 }
+                                options={state.qualificationOptions}
                                 value={form.qualifyingBoard}
-                                onChange={(v: string) => setField({ qualifyingBoard: v })}
-                                placeholder={
-                                    form.academicTrack === 'UG Completed / PG Admission'
-                                        ? 'B.Sc. / B.E.'
-                                        : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'Diploma in Engineering'
-                                        : '12th / HSC'
-                                }
+                                onChange={(opt) => setField({ qualifyingBoard: opt })}
+                                placeholder="Select qualification"
+                                loadMore={loadMoreQualificationList}
+                                loading={state.qualificationLoading}
                             />
                             <TextInput
                                 title={

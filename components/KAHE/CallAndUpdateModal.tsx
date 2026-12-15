@@ -154,6 +154,7 @@ export interface CallAndUpdateModalProps {
     parentRelation?: string;
     parentMobile?: string;
     qualification?: string;
+    qualificationId?: string | number | null;
     statusBadge?: string;
     institutionShort?: string;
     course?: string;
@@ -202,6 +203,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     parentRelation = '',
     parentMobile = '',
     qualification = '',
+    qualificationId = null,
     statusBadge = '',
     institutionShort = '',
     course = '',
@@ -254,6 +256,10 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         referencePage: 1,
         referenceHasNext: null as string | null,
         referenceLoading: false,
+        qualificationOptions: [] as Option[],
+        qualificationPage: 1,
+        qualificationHasNext: null as string | null,
+        qualificationLoading: false,
         isSavingPartial: false,
         isSavingActivity: false,
     });
@@ -292,7 +298,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         parentName,
         relation: matchRelation(parentRelation),
         parentMobile,
-        qualification,
+        qualification: toInitialOption(qualificationId, qualification) as Option | null,
         school,
         board,
         stream,
@@ -458,7 +464,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             setListState({ courseLoading: true });
             const res: any = await Models.masters.course_list(1, { institution_id: instId });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setListState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
@@ -476,7 +482,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             const nextPage = (listState.coursePage || 1) + 1;
             const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionValue });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setListState({
                 courseOptions: [...listState.courseOptions, ...opts],
@@ -570,10 +576,51 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         }
     };
 
+    const loadQualificationList = async () => {
+        try {
+            setListState({ qualificationLoading: true });
+            const res: any = await Models.masters.qualification_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                qualificationOptions: opts,
+                qualificationPage: 1,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setListState({ qualificationLoading: false });
+            console.error('loadQualificationList error:', error);
+        }
+    };
+
+    const loadMoreQualificationList = async () => {
+        if (!listState.qualificationHasNext || listState.qualificationLoading) return;
+        try {
+            setListState({ qualificationLoading: true });
+            const nextPage = (listState.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                qualificationOptions: [...listState.qualificationOptions, ...opts],
+                qualificationPage: nextPage,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setListState({ qualificationLoading: false });
+            console.error('loadMoreQualificationList error:', error);
+        }
+    };
+
     const loadAdmissionDropdowns = (instId?: string | number | null) => {
         loadInstitutionList();
         loadSpecializationList();
         loadReferenceList();
+        loadQualificationList();
         if (instId) loadCourseList(instId);
         else setListState({ courseOptions: [], coursePage: 1, courseHasNext: null });
     };
@@ -600,7 +647,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             gender: form.gender?.value ?? null,
             dateOfBirth: formatDobForApi(form.dob),
             educationLevel,
-            currentQualification: form.qualification?.trim() || '',
+            currentQualification: form.qualification?.value ?? null,
             schoolOrCollege: form.school?.trim() || '',
             boardOrUniversity: form.board?.trim() || '',
             streamOrDegree: form.stream?.trim() || '',
@@ -706,14 +753,24 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                 followUpTime: to12HourTime(followUpTime),
             };
         } else if (nextAction === 'refer') {
+            const appointmentDate = toYyyyMmDd(apptDate);
+            const appointmentTime = to12HourTime(apptTime);
+            if (!appointmentDate) {
+                setErrors((prev) => ({ ...prev, followUpDate: 'Please select appointment date' }));
+                return;
+            }
+            if (!appointmentTime) {
+                setErrors((prev) => ({ ...prev, followUpTime: 'Please select appointment time' }));
+                return;
+            }
             body = {
                 ...body,
                 nextActionType: 'refer_counsellor',
                 referToCounsellorId: counsellor!.value,
                 referralReason: referralReason.trim(),
-                appointmentDate: toYyyyMmDd(apptDate) || undefined,
-                appointmentTime: apptTime.trim() || undefined,
-                appointmentMode: sessionMode?.label || undefined,
+                appointmentDate,
+                appointmentTime,
+                appointmentMode: sessionMode?.label || sessionMode?.value || undefined,
             };
         } else {
             body = {
@@ -725,7 +782,24 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         try {
             setListState({ isSavingActivity: true });
             await Models.contacts.call_log(contactId, body);
-            Success('Call activity saved');
+
+            if (nextAction === 'refer') {
+                await Models.contacts.counselling_appointments({
+                    contactId,
+                    date: toYyyyMmDd(apptDate),
+                    time: to12HourTime(apptTime),
+                    mode: String(sessionMode?.label || sessionMode?.value || 'On-Campus'),
+                    counsellorId: counsellor!.value,
+                    status: 'Scheduled',
+                    notes: referralReason.trim() || remarks.trim() || '',
+                });
+            }
+
+            Success(
+                nextAction === 'refer'
+                    ? 'Call activity and counselling appointment saved'
+                    : 'Call activity saved'
+            );
 
             const legacyPayload = {
                 outcome: String(outcomeId),
@@ -761,6 +835,27 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     }, [open]);
 
     useEffect(() => {
+        if (!open || !listState.qualificationOptions.length || !form.qualification) return;
+        const byValue = listState.qualificationOptions.find(
+            (o) => String(o.value) === String(form.qualification?.value)
+        );
+        const byLabel = listState.qualificationOptions.find(
+            (o) =>
+                String(o.label).toLowerCase() === String(form.qualification?.label || '').toLowerCase()
+        );
+        const matched = byValue || byLabel;
+        if (!matched) return;
+        if (
+            String(matched.value) === String(form.qualification.value) &&
+            String(matched.label) === String(form.qualification.label)
+        ) {
+            return;
+        }
+        setForm((p) => ({ ...p, qualification: matched }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, listState.qualificationOptions]);
+
+    useEffect(() => {
         if (!open) return;
         const parsed = parseScheduledDateAndTime(scheduledAt);
         setInfoOpen(false);
@@ -785,7 +880,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             parentName,
             relation: matchRelation(parentRelation),
             parentMobile,
-            qualification,
+            qualification: toInitialOption(qualificationId, qualification),
             school,
             board,
             stream,
@@ -813,6 +908,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         parentRelation,
         parentMobile,
         qualification,
+        qualificationId,
         scheduledAt,
         institutionId,
         courseId,
@@ -1003,7 +1099,15 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         {academicTrack === '12th Completed / UG Admission' && (
                                             <>
-                                                <TextInput title="Qualification / Exam" value={form.qualification} onChange={(v: string) => setForm((p) => ({ ...p, qualification: v }))} />
+                                                <CustomSelect
+                                                    title="Qualification / Exam"
+                                                    options={listState.qualificationOptions}
+                                                    value={form.qualification}
+                                                    onChange={(opt) => setForm((p) => ({ ...p, qualification: opt }))}
+                                                    placeholder="Select qualification"
+                                                    loadMore={loadMoreQualificationList}
+                                                    loading={listState.qualificationLoading}
+                                                />
                                                 <TextInput title="School Name" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />
                                                 <TextInput title="Board" value={form.board} onChange={(v: string) => setForm((p) => ({ ...p, board: v }))} />
                                                 <TextInput title="Stream / Subjects" value={form.stream} onChange={(v: string) => setForm((p) => ({ ...p, stream: v }))} />
@@ -1020,7 +1124,15 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
 
                                         {academicTrack === 'UG Completed / PG Admission' && (
                                             <>
-                                                <TextInput title="UG Qualification / Degree" value={form.qualification} onChange={(v: string) => setForm((p) => ({ ...p, qualification: v }))} />
+                                                <CustomSelect
+                                                    title="UG Qualification / Degree"
+                                                    options={listState.qualificationOptions}
+                                                    value={form.qualification}
+                                                    onChange={(opt) => setForm((p) => ({ ...p, qualification: opt }))}
+                                                    placeholder="Select qualification"
+                                                    loadMore={loadMoreQualificationList}
+                                                    loading={listState.qualificationLoading}
+                                                />
                                                 <TextInput title="UG Institution / College" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />
                                                 <TextInput title="University" value={form.board} onChange={(v: string) => setForm((p) => ({ ...p, board: v }))} />
                                                 <TextInput title="Branch / Specialization" value={form.stream} onChange={(v: string) => setForm((p) => ({ ...p, stream: v }))} />
@@ -1040,7 +1152,15 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
 
                                         {academicTrack === 'Diploma / Lateral Entry' && (
                                             <>
-                                                <TextInput title="Diploma Programme" value={form.qualification} onChange={(v: string) => setForm((p) => ({ ...p, qualification: v }))} />
+                                                <CustomSelect
+                                                    title="Diploma Programme"
+                                                    options={listState.qualificationOptions}
+                                                    value={form.qualification}
+                                                    onChange={(opt) => setForm((p) => ({ ...p, qualification: opt }))}
+                                                    placeholder="Select qualification"
+                                                    loadMore={loadMoreQualificationList}
+                                                    loading={listState.qualificationLoading}
+                                                />
                                                 <TextInput title="Diploma Institution / Polytechnic" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />
                                                 <TextInput title="Board (e.g. DOTE)" value={form.board} onChange={(v: string) => setForm((p) => ({ ...p, board: v }))} />
                                                 <TextInput title="Branch / Specialization" value={form.stream} onChange={(v: string) => setForm((p) => ({ ...p, stream: v }))} />
@@ -1286,8 +1406,43 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                         isClearable={false}
                                     />
                                     <CustomSelect title="Session Mode" options={SESSION_OPTIONS} value={sessionMode} onChange={(o) => setSessionMode(o || SESSION_OPTIONS[0])} isClearable={false} />
-                                    <CustomeDatePicker title="Appointment Date" value={apptDate} onChange={setApptDate} placeholder="dd-mm-yyyy" showTimeSelect={false} dateFormat="dd-MM-yyyy" showCalendarIcon />
-                                    <TextInput title="Time" value={apptTime} onChange={setApptTime} />
+                                    <div>
+                                        <label className="field-label">
+                                            Appointment Date <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            type="date"
+                                            required
+                                            value={toYyyyMmDd(apptDate)}
+                                            onChange={(e) => {
+                                                setApptDate(fromYyyyMmDd(e.target.value));
+                                                if (errors.followUpDate) {
+                                                    setErrors((prev) => ({ ...prev, followUpDate: undefined }));
+                                                }
+                                            }}
+                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:bg-gray-800 dark:text-white ${
+                                                errors.followUpDate
+                                                    ? 'border-red-500'
+                                                    : 'border-gray-200 dark:border-gray-700'
+                                            }`}
+                                        />
+                                        {errors.followUpDate && (
+                                            <p className="mt-1.5 text-xs text-red-600">{errors.followUpDate}</p>
+                                        )}
+                                    </div>
+                                    <TextInput
+                                        title="Appointment Time"
+                                        type="time"
+                                        required
+                                        value={apptTime}
+                                        onChange={(v: string) => {
+                                            setApptTime(v);
+                                            if (errors.followUpTime) {
+                                                setErrors((prev) => ({ ...prev, followUpTime: undefined }));
+                                            }
+                                        }}
+                                        error={errors.followUpTime}
+                                    />
                                 </div>
                                 <TextInput
                                     title="Referral Reason"

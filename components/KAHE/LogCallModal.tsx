@@ -296,14 +296,14 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
         if (state.scheduleFollowUp) {
             body = {
                 ...body,
-                nextActionType: 'schedule',
+                nextActionType: 'Schedule Next Follow-up',
                 followUpDate: toYyyyMmDd(state.callbackDate),
                 followUpTime: to12HourTime(state.callbackTime),
             };
         } else if (state.referCounsellor) {
             body = {
                 ...body,
-                nextActionType: 'refer_counsellor',
+                nextActionType: 'Refer to Counsellor',
                 referToCounsellorId: state.selectedCounsellor!.value,
                 referralReason: state.referralReason.trim(),
                 appointmentDate: toYyyyMmDd(state.appointmentDate) || null,
@@ -315,7 +315,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
         } else {
             body = {
                 ...body,
-                nextActionType: 'complete',
+                nextActionType: 'Complete Follow-up',
             };
         }
 

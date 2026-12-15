@@ -879,6 +879,11 @@ const AllContactsPage = () => {
             typeof contact.city === 'object' && contact.city
                 ? (contact.city as any).city_name || (contact.city as any).name
                 : contact.city;
+        const cityId =
+            (contact as any).cityId ??
+            (contact as any).city_id ??
+            (typeof contact.city === 'object' && contact.city ? (contact.city as any).id : null) ??
+            null;
         return {
             id: contact.id,
             studentName: contact.student_name,
@@ -891,6 +896,7 @@ const AllContactsPage = () => {
             mobile: contact.phone_number,
             email: (contact as any).email,
             city: cityStr || '—',
+            cityId,
             qualification: contact.qualification,
             institution: contact.institution,
             course: contact.target_course,

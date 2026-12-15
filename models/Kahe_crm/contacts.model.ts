@@ -71,6 +71,9 @@ const contacts = {
             if (body?.date_to) {
                 url += `&date_to=${encodeURIComponent(body.date_to)}`;
             }
+            if (body?.sort) {
+                url += `&sort=${encodeURIComponent(body.sort)}`;
+            }
             if (body?.sort_field) {
                 url += `&sort_field=${encodeURIComponent(body.sort_field)}`;
             }
@@ -80,6 +83,24 @@ const contacts = {
 
             instance()
                 .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    counts: () => {
+        let promise = new Promise((resolve, reject) => {
+            instance()
+                .get(`contacts/counts`)
                 .then((res) => {
                     resolve(res.data);
                 })
@@ -255,6 +276,127 @@ const contacts = {
     call_log: (id: string | number, data: Record<string, any>) => {
         let promise = new Promise((resolve, reject) => {
             let url = `contacts/${id}/call-log`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    student_activities: (data: { contactId: string | number; action: string; remarks: string }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `student-activities`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    student_activities_list: (contactId: string | number, body?: { pagination?: boolean | string }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `student-activities?contact_id=${encodeURIComponent(String(contactId))}`;
+            if (body?.pagination !== undefined) {
+                url += `&pagination=${encodeURIComponent(String(body.pagination))}`;
+            } else {
+                url += `&pagination=false`;
+            }
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    call_sessions: (contactId: string | number, body?: { pagination?: boolean | string }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `call-sessions?contact_id=${encodeURIComponent(String(contactId))}`;
+            if (body?.pagination !== undefined) {
+                url += `&pagination=${encodeURIComponent(String(body.pagination))}`;
+            } else {
+                url += `&pagination=false`;
+            }
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    counselling_appointments_list: (
+        contactId: string | number,
+        body?: { pagination?: boolean | string }
+    ) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `counselling-appointments?contact_id=${encodeURIComponent(String(contactId))}`;
+            if (body?.pagination !== undefined) {
+                url += `&pagination=${encodeURIComponent(String(body.pagination))}`;
+            } else {
+                url += `&pagination=false`;
+            }
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    counselling_appointments: (data: {
+        contactId: string | number;
+        date: string;
+        time: string;
+        mode: string;
+        counsellorId: string | number;
+        status: string;
+        notes?: string;
+    }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `counselling-appointments`;
             instance()
                 .post(url, data)
                 .then((res) => {

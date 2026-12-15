@@ -9,7 +9,6 @@ import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Models from '@/imports/models.import';
 import {
-    CONTACT_COUNSELLOR_OPTIONS,
     CONTACT_SESSION_MODE_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
 import {
@@ -30,7 +29,6 @@ const CALL_OUTCOME_OPTIONS: Option[] = [
     { value: 'Wrong Number', label: 'Wrong Number' },
 ];
 
-const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
 const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
 
 export interface UpdateAdmissionStagePayload {
@@ -67,6 +65,23 @@ export interface UpdateAdmissionStageModalProps {
     initialTargetStage?: string;
     initialInstitution?: Option | null;
     initialCourse?: Option | null;
+    initialCallOutcome?: string | null;
+    initialRemarks?: string | null;
+    initialConversationSummary?: string | null;
+    initialReason?: string | null;
+    initialFollowUpDate?: string | Date | null;
+    initialFollowUpTime?: string | null;
+    initialScheduleFollowUp?: boolean;
+    initialCounsellorId?: string | number | null;
+    initialCounsellorName?: string | null;
+    initialSessionMode?: string | null;
+    initialAppointmentDate?: string | Date | null;
+    initialAppointmentTime?: string | null;
+    initialCounsellingReason?: string | null;
+    initialApplicationNo?: string | null;
+    initialApplicationDate?: string | Date | null;
+    initialApplicationNotes?: string | null;
+    initialVerificationRef?: string | null;
     /** Admin can finalize Admitted; telecaller sees verification warning. */
     mode?: 'admin' | 'telecaller';
     onConfirm?: (payload: UpdateAdmissionStagePayload) => void | Promise<void>;
@@ -99,6 +114,79 @@ const resolveStageOption = (stage?: string | number | null, options: Option[] = 
     );
 };
 
+const resolveOptionByValueOrLabel = (
+    raw?: string | number | null,
+    options: Option[] = [],
+    fallbackLabel?: string | null
+) => {
+    if (raw == null || raw === '') {
+        if (!fallbackLabel) return null;
+        return (
+            options.find(
+                (o) => String(o.label).toLowerCase() === String(fallbackLabel).toLowerCase()
+            ) || { value: fallbackLabel, label: fallbackLabel }
+        );
+    }
+    const byValue = options.find((o) => String(o.value) === String(raw));
+    if (byValue) return byValue;
+    const byLabel = options.find(
+        (o) =>
+            String(o.label).toLowerCase() === String(raw).toLowerCase() ||
+            String(o.label).toLowerCase() === String(fallbackLabel || '').toLowerCase()
+    );
+    if (byLabel) return byLabel;
+    return {
+        value: raw,
+        label: fallbackLabel || String(raw),
+    };
+};
+
+const parseDateValue = (raw: any): Date | null => {
+    if (!raw || raw === '-') return null;
+    if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+    const str = String(raw).trim();
+    const dmy = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+    if (dmy) {
+        const d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        const d = new Date(`${str.slice(0, 10)}T00:00:00`);
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? null : d;
+};
+
+const to24HourTime = (value: string) => {
+    const trimmed = String(value || '').trim();
+    const match24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+    if (match24) {
+        return `${String(Number(match24[1])).padStart(2, '0')}:${match24[2]}`;
+    }
+    const match12 = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!match12) return '';
+    let hour = Number(match12[1]);
+    const minutes = match12[2];
+    const period = match12[3].toUpperCase();
+    if (period === 'AM') {
+        if (hour === 12) hour = 0;
+    } else if (hour !== 12) {
+        hour += 12;
+    }
+    return `${String(hour).padStart(2, '0')}:${minutes}`;
+};
+
+const to12HourTime = (value: string) => {
+    const match = String(value || '')
+        .trim()
+        .match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return String(value || '').trim();
+    const hour24 = Number(match[1]);
+    const hour12 = hour24 % 12 || 12;
+    return `${hour12}:${match[2]} ${hour24 < 12 ? 'AM' : 'PM'}`;
+};
+
 const stageLabelKey = (opt?: Option | null) =>
     String(opt?.label || opt?.value || '')
         .toLowerCase()
@@ -117,6 +205,23 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     initialTargetStage,
     initialInstitution = null,
     initialCourse = null,
+    initialCallOutcome = null,
+    initialRemarks = null,
+    initialConversationSummary = null,
+    initialReason = null,
+    initialFollowUpDate = null,
+    initialFollowUpTime = null,
+    initialScheduleFollowUp,
+    initialCounsellorId = null,
+    initialCounsellorName = null,
+    initialSessionMode = null,
+    initialAppointmentDate = null,
+    initialAppointmentTime = null,
+    initialCounsellingReason = null,
+    initialApplicationNo = null,
+    initialApplicationDate = null,
+    initialApplicationNotes = null,
+    initialVerificationRef = null,
     mode = 'admin',
     submitLabel = 'Confirm Stage Update',
     onConfirm,
@@ -135,6 +240,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         coursePage: 1,
         courseHasNext: null as any,
         courseLoading: false,
+        counsellorOptions: [] as Option[],
+        counsellorLoading: false,
         moveTo: null as Option | null,
         institution: null as Option | null,
         interestedCourse: null as Option | null,
@@ -142,8 +249,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         callOutcome: CALL_OUTCOME_OPTIONS[0] as Option | null,
         conversationSummary: '',
         scheduleFollowUp: false,
+        followUpDate: null as Date | null,
+        followUpTime: '',
         remarks: '',
-        counsellor: COUNSELLOR_OPTIONS[0] as Option | null,
+        counsellor: null as Option | null,
         sessionMode: SESSION_MODE_OPTIONS[0] as Option | null,
         appointmentDate: null as Date | null,
         appointmentTime: '',
@@ -280,7 +389,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             setState({ courseLoading: true });
             const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             const preferred = preferCourse || state.interestedCourse || initialCourse;
             const matched =
@@ -316,7 +425,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 institution_id: institutionId,
             });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = Dropdown(list, 'courseName');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 courseOptions: [...state.courseOptions, ...opts],
@@ -330,23 +439,95 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         }
     };
 
+    const loadCounsellorList = async (preferCounsellor?: Option | null) => {
+        try {
+            setState({ counsellorLoading: true });
+            const res: any = await Models.user.userList(1, { role: 'counsellor' });
+            const users = res?.results ?? res?.data ?? [];
+            const options: Option[] = (Array.isArray(users) ? users : [])
+                .filter((user: any) => user?.id != null)
+                .map((user: any) => ({
+                    value: user.id,
+                    label:
+                        user.name ||
+                        `${user.first_name || ''} ${user.last_name || ''}`.trim() ||
+                        user.username ||
+                        String(user.id),
+                }));
+            const preferred =
+                preferCounsellor ||
+                (initialCounsellorId != null || initialCounsellorName
+                    ? {
+                          value: initialCounsellorId ?? initialCounsellorName ?? '',
+                          label: initialCounsellorName || String(initialCounsellorId ?? ''),
+                      }
+                    : null);
+            const matched =
+                resolveOptionByValueOrLabel(
+                    preferred?.value ?? null,
+                    options,
+                    preferred?.label || null
+                ) ||
+                preferred ||
+                null;
+            setState({
+                counsellorOptions: options,
+                counsellor: matched,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            console.error('loadCounsellorList error:', error);
+            setState({ counsellorOptions: [], counsellor: null, counsellorLoading: false });
+            Failure('Unable to load counsellors.');
+        }
+    };
+
     useEffect(() => {
         if (!open) return;
+
+        const followUpDate = parseDateValue(initialFollowUpDate);
+        const appointmentDate = parseDateValue(initialAppointmentDate);
+        const applicationDate = parseDateValue(initialApplicationDate) || new Date();
+        const callOutcome =
+            resolveOptionByValueOrLabel(initialCallOutcome, CALL_OUTCOME_OPTIONS) ||
+            CALL_OUTCOME_OPTIONS[0];
+        const sessionMode =
+            resolveOptionByValueOrLabel(initialSessionMode, SESSION_MODE_OPTIONS) ||
+            SESSION_MODE_OPTIONS[0];
+        const remarksText = String(initialRemarks || '').trim();
+        const counsellingReasonText = String(
+            initialCounsellingReason || remarksText || ''
+        ).trim();
+        const counsellorSeed =
+            initialCounsellorId != null || initialCounsellorName
+                ? {
+                      value: initialCounsellorId ?? initialCounsellorName ?? '',
+                      label: initialCounsellorName || String(initialCounsellorId ?? ''),
+                  }
+                : null;
+
         setState({
-            reason: '',
-            callOutcome: CALL_OUTCOME_OPTIONS[0],
-            conversationSummary: '',
-            scheduleFollowUp: false,
-            remarks: '',
-            counsellor: COUNSELLOR_OPTIONS[0],
-            sessionMode: SESSION_MODE_OPTIONS[0],
-            appointmentDate: null,
-            appointmentTime: '',
-            counsellingReason: '',
-            applicationNo: deriveApplicationNumber(recordNumber),
-            applicationDate: new Date(),
-            applicationNotes: '',
-            verificationRef: '',
+            reason: String(initialReason || remarksText || ''),
+            callOutcome,
+            conversationSummary: String(initialConversationSummary || remarksText || ''),
+            scheduleFollowUp:
+                typeof initialScheduleFollowUp === 'boolean'
+                    ? initialScheduleFollowUp
+                    : Boolean(followUpDate),
+            followUpDate,
+            followUpTime: to24HourTime(String(initialFollowUpTime || '')),
+            remarks: remarksText,
+            counsellor: counsellorSeed,
+            sessionMode,
+            appointmentDate,
+            appointmentTime: to24HourTime(String(initialAppointmentTime || '')),
+            counsellingReason: counsellingReasonText,
+            applicationNo:
+                String(initialApplicationNo || '').trim() ||
+                deriveApplicationNumber(recordNumber),
+            applicationDate,
+            applicationNotes: String(initialApplicationNotes || ''),
+            verificationRef: String(initialVerificationRef || ''),
             error: '',
             isSubmitting: false,
             courseOptions: [],
@@ -355,14 +536,37 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         });
         loadStageList();
         loadInstitutionList();
+        loadCounsellorList(counsellorSeed);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, initialTargetStage, recordNumber, currentStage, currentStageId, isTelecaller]);
+    }, [
+        open,
+        initialTargetStage,
+        recordNumber,
+        currentStage,
+        currentStageId,
+        isTelecaller,
+        initialInstitution?.value,
+        initialCourse?.value,
+        initialCallOutcome,
+        initialRemarks,
+        initialFollowUpDate,
+        initialFollowUpTime,
+        initialCounsellorId,
+        initialAppointmentDate,
+        initialApplicationNo,
+    ]);
 
     const handleConfirm = async () => {
         const validationSchema = Yup.object().shape({
             moveTo: Yup.object().nullable().required('Please select a stage to move to'),
             ...(stageKey === 'contacted'
                 ? { callOutcome: Yup.mixed().required('Call result is required') }
+                : {}),
+            ...(stageKey === 'interested' && state.scheduleFollowUp
+                ? {
+                      followUpDate: Yup.mixed().required('Follow-up date is required'),
+                      followUpTime: Yup.string().trim().required('Follow-up time is required'),
+                  }
                 : {}),
             ...(stageKey === 'counselling'
                 ? {
@@ -407,16 +611,49 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             state.verificationRef?.trim() ||
             '';
 
-        const payloadBody = {
+        const payloadBody: Record<string, string | number | boolean | null> = {
             targetStageId: confirmedStage?.value ?? null,
             stageId: confirmedStage?.value ?? null,
-            targetStage: String(confirmedStage?.value ?? ''),
             remarks: remarksText || null,
             applicationNumber: state.applicationNo?.trim() || null,
             applicationDate: formatApiDate(state.applicationDate),
             institutionId: state.institution?.value ?? null,
             courseId: state.interestedCourse?.value ?? null,
         };
+
+        if (stageKey === 'new') {
+            payloadBody.reason = state.reason.trim() || null;
+        }
+        if (stageKey === 'contacted') {
+            payloadBody.callOutcome = state.callOutcome?.value ?? null;
+            payloadBody.conversationSummary = state.conversationSummary.trim() || null;
+        }
+        if (stageKey === 'interested') {
+            payloadBody.interestedCourse = state.interestedCourse?.label ?? null;
+            payloadBody.scheduleFollowUp = Boolean(state.scheduleFollowUp);
+            payloadBody.followUpDate = state.scheduleFollowUp
+                ? formatApiDate(state.followUpDate)
+                : null;
+            payloadBody.followUpTime = state.scheduleFollowUp
+                ? to12HourTime(state.followUpTime) || null
+                : null;
+            payloadBody.remarks = state.remarks.trim() || null;
+        }
+        if (stageKey === 'counselling') {
+            payloadBody.counsellorId = state.counsellor?.value ?? null;
+            payloadBody.sessionMode = state.sessionMode?.label ?? null;
+            payloadBody.appointmentDate = formatApiDate(state.appointmentDate);
+            payloadBody.appointmentTime = to12HourTime(state.appointmentTime) || null;
+            payloadBody.referralReason = state.counsellingReason.trim() || null;
+        }
+        if (stageKey === 'applied') {
+            payloadBody.applicationNumber = state.applicationNo.trim() || null;
+            payloadBody.applicationDate = formatApiDate(state.applicationDate);
+            payloadBody.applicationNotes = state.applicationNotes.trim() || null;
+        }
+        if (stageKey === 'admitted') {
+            payloadBody.verificationReferenceId = state.verificationRef.trim() || null;
+        }
 
         if (contactId == null || contactId === '') {
             setState({ error: 'Contact id not found' });
@@ -594,6 +831,27 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 onChange={(v) => setState({ scheduleFollowUp: v })}
                                 label="Schedule next follow-up call"
                             />
+                            {state.scheduleFollowUp && (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <CustomeDatePicker
+                                        title="Follow-up Date"
+                                        required
+                                        value={state.followUpDate}
+                                        onChange={(v) => setState({ followUpDate: v })}
+                                        placeholder="dd-mm-yyyy"
+                                        showTimeSelect={false}
+                                        dateFormat="dd-MM-yyyy"
+                                        showCalendarIcon
+                                    />
+                                    <TextInput
+                                        title="Follow-up Time"
+                                        type="time"
+                                        required
+                                        value={state.followUpTime}
+                                        onChange={(v) => setState({ followUpTime: v })}
+                                    />
+                                </div>
+                            )}
                             <TextArea
                                 title="Remarks"
                                 value={state.remarks}
@@ -610,10 +868,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 <CustomSelect
                                     title="Assign Counsellor"
                                     required
-                                    options={COUNSELLOR_OPTIONS}
+                                    options={state.counsellorOptions}
                                     value={state.counsellor}
-                                    onChange={(o) => setState({ counsellor: o || COUNSELLOR_OPTIONS[0] })}
+                                    onChange={(o) => setState({ counsellor: o })}
                                     isClearable={false}
+                                    loading={state.counsellorLoading}
                                 />
                                 <CustomSelect
                                     title="Session Mode"
@@ -633,9 +892,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 />
                                 <TextInput
                                     title="Appointment Time"
+                                    type="time"
                                     value={state.appointmentTime}
                                     onChange={(v) => setState({ appointmentTime: v })}
-                                    placeholder="11:30 AM"
                                 />
                             </div>
                             <TextArea
