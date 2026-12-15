@@ -104,7 +104,7 @@ const UserTargetYear = () => {
 
     const getRole = async () => {
         try {
-            const res: any = await Models.auth.userById(user_id);
+            const res: any = await Models.test.details(user_id);
             let designation = res?.groups?.name;
             setState({ role: designation, userId: res?.id, name: res?.full_name });
 

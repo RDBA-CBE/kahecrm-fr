@@ -25,6 +25,7 @@ import whatsapp from '@/models/Kahe_crm/whatsapp.model';
 import email from '@/models/Kahe_crm/email.model';
 import activity from '@/models/Kahe_crm/activity.model';
 import bulkimport from '@/models/Kahe_crm/bulkimport.model';
+import legacyBulkimport from '@/models/kahe/bulkimport.model';
 
 export const Models = {
     email,
@@ -57,7 +58,7 @@ export const Models = {
     qualifications,
     call_outcomes,
     reference_types,
-    bulkimport,
+    bulkimport: { ...legacyBulkimport, ...bulkimport },
     user,
 };
 

@@ -2,6 +2,14 @@ import instance from '@/utils/axios.utils';
 import axios from 'axios';
 
 const auth = {
+    userDetails: () => {
+        const user = typeof window !== 'undefined' ? window.localStorage.getItem('crmUser') : null;
+        if (!user) {
+            throw new Error('Current user details are unavailable');
+        }
+        return JSON.parse(user);
+    },
+
     login: (data: any) => {
         let promise = new Promise((resolve, reject) => {
             const url = `auth/login`;

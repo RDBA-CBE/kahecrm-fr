@@ -215,6 +215,74 @@ const normalizeRowStatus = (raw: any, issueType?: ValidationRecord['issue_type']
     return 'Ready';
 };
 
+/** Shorten API validation / match messages into clear one-liners. */
+const shortenReviewErrorPart = (raw: string): string => {
+    let msg = String(raw || '').trim();
+    if (!msg) return '';
+
+    // Duplicate mobile
+    let m = msg.match(/Exact student mobile match with\s+(.+)/i);
+    if (m) return `Duplicate student mobile — already in ${m[1].trim()}`;
+
+    m = msg.match(/Exact parent mobile match with\s+(.+)/i);
+    if (m) return `Duplicate parent mobile — already in ${m[1].trim()}`;
+
+    // Invalid mobiles
+    m = msg.match(/Invalid student mobile number\s+"([^"]+)"/i);
+    if (m) return `Invalid student mobile "${m[1]}" — enter a 10-digit number (starts with 6–9)`;
+
+    m = msg.match(/Invalid parent mobile number\s+"([^"]+)"/i);
+    if (m) return `Invalid parent mobile "${m[1]}" — enter a 10-digit number (starts with 6–9)`;
+
+    // Master lookups: Invalid X "value" (not found in active ...)
+    m = msg.match(/Invalid course\s+"([^"]+)"/i);
+    if (m) return `Course "${m[1]}" not available in masters`;
+
+    m = msg.match(/Invalid\s+Lead\s+Source\s+"([^"]+)"/i);
+    if (m) return `Lead source "${m[1]}" not available in masters`;
+
+    m = msg.match(/Invalid\s+City\s+"([^"]+)"/i);
+    if (m) return `City "${m[1]}" not available in masters`;
+
+    m = msg.match(/Invalid\s+Institution\s+"([^"]+)"/i);
+    if (m) return `Institution "${m[1]}" not available in masters`;
+
+    m = msg.match(/Invalid\s+([^"]+)\s+"([^"]+)"/i);
+    if (m) return `${m[1].trim()} "${m[2]}" not available in masters`;
+
+    // Strip long parenthetical rules if still present
+    msg = msg.replace(/\s*\([^)]*not found in active[^)]*\)/gi, '');
+    msg = msg.replace(/\s*\(must be a valid 10-digit[^)]*\)/gi, ' — use 10-digit mobile (6–9)');
+
+    return msg.trim();
+};
+
+const formatReviewErrors = (raw?: string | null): string[] => {
+    if (!raw || !String(raw).trim()) return [];
+    return String(raw)
+        .split(';')
+        .map((part) => shortenReviewErrorPart(part))
+        .filter(Boolean);
+};
+
+const ReviewErrorLines = ({
+    message,
+    fallback,
+}: {
+    message?: string | null;
+    fallback?: string;
+}) => {
+    const lines = formatReviewErrors(message);
+    const display = lines.length ? lines : fallback ? [fallback] : [];
+    if (!display.length) return null;
+    return (
+        <ul className="m-0 list-none space-y-0.5 p-0">
+            {display.map((line, i) => (
+                <li key={`${i}-${line}`}>{line}</li>
+            ))}
+        </ul>
+    );
+};
 
 // =============================================================================
 // MAIN COMPONENT: BulkImportPage
@@ -1897,7 +1965,7 @@ const BulkImportPage = () => {
 
                             <div className="review-row__alert is-danger !mt-0">
                                 <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                                <span>{row.error_message || row.issue_desc}</span>
+                                <ReviewErrorLines message={row.error_message || row.issue_desc} />
                             </div>
                         </div>
                     );
@@ -2643,54 +2711,83 @@ const BulkImportPage = () => {
                                             <div key={row.id || idx} className="review-row">
                                                 <div className="review-row__main">
                                                     <div className="body-text font-bold text-primary flex flex-wrap items-center gap-2">
-                                                        <span className="body-sub-text font-medium text-muted">
+                                                        <span className="badge-soft-green !py-0.5 !text-[11px] !font-bold">
                                                             Row {rowLabel}
                                                         </span>
                                                         <span>{row.student_name}</span>
-                                                        <span className="body-sub-text font-medium text-secondary">
+                                                        <span className="body-sub-text font-semibold text-primary">
                                                             {row.student_phone}
                                                         </span>
                                                         {row.parent_phone && (
-                                                            <span className="body-sub-text font-medium text-secondary">
-                                                                · Parent: {row.parent_phone}
+                                                            <span className="body-sub-text font-medium">
+                                                                <span className="text-secondary">· Parent:</span>{' '}
+                                                                <span className="font-semibold text-primary">
+                                                                    {row.parent_phone}
+                                                                </span>
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <div className="body-sub-text text-secondary mt-1">
-                                                        {row.city} · Lead Source: {row.lead_source || defaultLeadSourceLabel}{' '}
-                                                        · AY {row.academic_year || activeYearLabel} ·{' '}
-                                                        {row.course || 'Program not yet collected'}
+                                                    <div className="body-sub-text mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                                        <span>
+                                                            <span className="text-secondary">City:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.city || '—'}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">Lead Source:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.lead_source || defaultLeadSourceLabel}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">AY:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.academic_year || activeYearLabel}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">Course:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.course || 'Program not yet collected'}
+                                                            </span>
+                                                        </span>
                                                     </div>
                                                     {(isBlockedDuplicate || isBlockedInvalid) && (
                                                         <div className="review-row__alert is-danger">
                                                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                                            <span>
-                                                                {row.issue_desc ||
-                                                                    (isBlockedInvalid
+                                                            <ReviewErrorLines
+                                                                message={row.issue_desc}
+                                                                fallback={
+                                                                    isBlockedInvalid
                                                                         ? 'This row failed validation and cannot be imported.'
-                                                                        : `Student mobile number already exists in Record No. ${
+                                                                        : `Duplicate student mobile — already in ${
                                                                               row.existing_match_id || '—'
                                                                           }${
                                                                               row.existing_match_name
                                                                                   ? ` (${row.existing_match_name})`
                                                                                   : ''
-                                                                          }.`)}
-                                                            </span>
+                                                                          }`
+                                                                }
+                                                            />
                                                         </div>
                                                     )}
                                                     {isPending && (
                                                         <div className="review-row__alert is-warning">
                                                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                                            <span>
-                                                                {row.issue_desc ||
-                                                                    `Parent mobile number already exists in Record No. ${
-                                                                        row.existing_match_id || '—'
-                                                                    }${
-                                                                        row.existing_match_name
-                                                                            ? ` (${row.existing_match_name})`
-                                                                            : ''
-                                                                    }.`}
-                                                            </span>
+                                                            <ReviewErrorLines
+                                                                message={row.issue_desc}
+                                                                fallback={`Possible sibling — parent mobile matches ${
+                                                                    row.existing_match_id || '—'
+                                                                }${
+                                                                    row.existing_match_name
+                                                                        ? ` (${row.existing_match_name})`
+                                                                        : ''
+                                                                }`}
+                                                            />
                                                         </div>
                                                     )}
                                                 </div>

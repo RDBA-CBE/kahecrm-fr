@@ -1119,7 +1119,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
     const handleUnselectAllEligible = () => {
         if (useSelectedIdWhitelist) {
-            const pageIds = new Set(eligibleContacts.map((c) => String(c.id)));
+            const pageIds = new Set<string>(eligibleContacts.map((c) => String(c.id)));
             const nextMap = { ...state.selectedContactMap };
             pageIds.forEach((id) => {
                 delete nextMap[id];

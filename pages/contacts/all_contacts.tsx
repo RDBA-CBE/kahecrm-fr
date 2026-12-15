@@ -163,6 +163,7 @@ const CONTACT_CATEGORY_TABS = [
     { key: 'all', label: 'All Contacts' },
     { key: 'new', label: 'New' },
     { key: 'unassigned', label: 'Unassigned' },
+    { key: 'assigned', label: 'Assigned' },
     { key: 'overdue', label: 'Overdue Follow-ups' },
     { key: 'counselling', label: 'Counselling' },
 ] as const;
@@ -214,7 +215,7 @@ const AllContactsPage = () => {
         viewMode: 'table' as 'table' | 'kanban',
         showFilters: true,
         showWhatsAppMenu: false,
-        activeCategory: 'all' as 'all' | 'new' | 'unassigned' | 'overdue' | 'counselling',
+        activeCategory: 'all' as ContactCategoryKey,
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
         to_date: null as Date | null,
@@ -236,6 +237,7 @@ const AllContactsPage = () => {
             all: 0,
             new: 0,
             unassigned: 0,
+            assigned: 0,
             overdue: 0,
             counselling: 0,
         } as Record<ContactCategoryKey, number>,
@@ -330,7 +332,7 @@ const AllContactsPage = () => {
         if (typeof stage === 'string' && stage) updates.stageFilter = { value: stage, label: stage };
         if (
             typeof category === 'string' &&
-            ['all', 'new', 'unassigned', 'overdue', 'counselling'].includes(category)
+            ['all', 'new', 'unassigned', 'assigned', 'overdue', 'counselling'].includes(category)
         ) {
             updates.activeCategory = category;
         }
@@ -856,6 +858,7 @@ const AllContactsPage = () => {
                     all: data.allContacts || 0,
                     new: data.new || 0,
                     unassigned: data.unassigned || 0,
+                    assigned: data.assigned || data.allAssigned || 0,
                     overdue: data.overdueFollowUps || 0,
                     counselling: data.counselling || 0,
                 },
