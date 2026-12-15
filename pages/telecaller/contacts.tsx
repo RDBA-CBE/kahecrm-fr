@@ -1978,6 +1978,7 @@ const AllContactsPage = () => {
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, targetStageForModal: undefined })}
+                contactId={state.actionContact?.id}
                 studentName={state.actionContact?.student_name}
                 recordNumber={
                     (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id

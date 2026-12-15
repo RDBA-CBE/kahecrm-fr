@@ -726,6 +726,43 @@ export const leadSourceColor = (source) => {
     }
 };
 
+/** Active academic year stored at login (`localStorage.activeAcademicYear`). */
+export const getActiveAcademicYear = (): {
+    id?: string | number;
+    label?: string;
+    year_name?: string;
+    name?: string;
+    [key: string]: any;
+} | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw = localStorage.getItem('activeAcademicYear');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+};
+
+export const getActiveAcademicYearLabel = (fallback = '') => {
+    const year = getActiveAcademicYear();
+    if (!year) return fallback;
+    const label =
+        year.label ||
+        year.year_name ||
+        year.name ||
+        year.code ||
+        (year.id != null ? `AY #${year.id}` : '');
+    return label ? String(label) : fallback;
+};
+
+export const getActiveAcademicYearId = (): string | number | null => {
+    const year = getActiveAcademicYear();
+    if (!year || year.id === '' || year.id == null) return null;
+    return year.id;
+};
+
 let activeModalScrollLocks = 0;
 
 /** Reference-counted scroll lock across nested/concurrent modals and drawers. */

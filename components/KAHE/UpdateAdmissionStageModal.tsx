@@ -1,21 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import * as Yup from 'yup';
 import Modal from '@/common_component/modal';
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
+import Models from '@/imports/models.import';
 import {
     CONTACT_COUNSELLOR_OPTIONS,
-    CONTACT_COURSE_OPTIONS,
-    CONTACT_FORM_STAGE_OPTIONS,
     CONTACT_SESSION_MODE_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
+import {
+    Dropdown,
+    Failure,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
 
 type Option = { value: string | number; label: string };
-
-const BASE_STAGE_OPTIONS: Option[] = CONTACT_FORM_STAGE_OPTIONS;
 
 const CALL_OUTCOME_OPTIONS: Option[] = [
     { value: 'Interested', label: 'Interested' },
@@ -26,7 +30,6 @@ const CALL_OUTCOME_OPTIONS: Option[] = [
     { value: 'Wrong Number', label: 'Wrong Number' },
 ];
 
-const COURSE_OPTIONS: Option[] = CONTACT_COURSE_OPTIONS;
 const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
 const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
 
@@ -35,6 +38,7 @@ export interface UpdateAdmissionStagePayload {
     reason?: string;
     callOutcome?: Option | null;
     conversationSummary?: string;
+    institution?: Option | null;
     interestedCourse?: Option | null;
     scheduleFollowUp?: boolean;
     remarks?: string;
@@ -48,162 +52,417 @@ export interface UpdateAdmissionStagePayload {
     applicationNotes?: string;
     verificationRef?: string;
     notes?: string;
+    apiResponse?: any;
 }
 
 export interface UpdateAdmissionStageModalProps {
     open: boolean;
     onClose: () => void;
+    contactId?: string | number | null;
     studentName?: string;
     recordNumber?: string;
     institutionShort?: string;
     currentStage?: string;
+    currentStageId?: string | number | null;
     initialTargetStage?: string;
+    initialInstitution?: Option | null;
+    initialCourse?: Option | null;
     /** Admin can finalize Admitted; telecaller sees verification warning. */
     mode?: 'admin' | 'telecaller';
-    onConfirm?: (payload: UpdateAdmissionStagePayload) => void;
+    onConfirm?: (payload: UpdateAdmissionStagePayload) => void | Promise<void>;
     /** Submit button label — page can override (default: Confirm Stage Update) */
     submitLabel?: string;
-   
 }
 
 const deriveApplicationNumber = (recordNumber: string) =>
-    recordNumber ? recordNumber.replace(/^REC-/i, 'APP-') : 'APP-2026-00101';
+    recordNumber ? recordNumber.replace(/^REC-/i, 'APP-') : '';
 
-const resolveStageOption = (stage?: string, options: Option[] = BASE_STAGE_OPTIONS) => {
-    if (!stage) return null;
-    const key = stage.toLowerCase().trim();
+const formatApiDate = (date: Date | null | undefined) => {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
+const resolveStageOption = (stage?: string | number | null, options: Option[] = []) => {
+    if (stage == null || stage === '') return null;
+    const key = String(stage).toLowerCase().trim();
     return (
         options.find(
             (s) =>
                 s.label.toLowerCase() === key ||
                 String(s.value).toLowerCase() === key ||
-                key.includes(String(s.value))
+                key.includes(String(s.value).toLowerCase()) ||
+                String(s.label).toLowerCase().includes(key)
         ) || null
     );
 };
 
+const stageLabelKey = (opt?: Option | null) =>
+    String(opt?.label || opt?.value || '')
+        .toLowerCase()
+        .replace(/\s*\(.*?\)\s*/g, '')
+        .trim();
+
 const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     open,
     onClose,
-    studentName = 'Sabarish Narasimhan',
-    recordNumber = 'REC-2026-00122',
-    institutionShort = 'KCE',
-    currentStage = 'Interested',
+    contactId = null,
+    studentName = '-',
+    recordNumber = '-',
+    institutionShort = '-',
+    currentStage = '-',
+    currentStageId = null,
     initialTargetStage,
+    initialInstitution = null,
+    initialCourse = null,
     mode = 'admin',
     submitLabel = 'Confirm Stage Update',
     onConfirm,
 }) => {
     const isTelecaller = mode === 'telecaller';
+    const [state, setState] = useSetState({
+        stageOptions: [] as Option[],
+        stagePage: 1,
+        stageHasNext: null as any,
+        stageLoading: false,
+        institutionOptions: [] as Option[],
+        institutionPage: 1,
+        institutionHasNext: null as any,
+        institutionLoading: false,
+        courseOptions: [] as Option[],
+        coursePage: 1,
+        courseHasNext: null as any,
+        courseLoading: false,
+        moveTo: null as Option | null,
+        institution: null as Option | null,
+        interestedCourse: null as Option | null,
+        reason: '',
+        callOutcome: CALL_OUTCOME_OPTIONS[0] as Option | null,
+        conversationSummary: '',
+        scheduleFollowUp: false,
+        remarks: '',
+        counsellor: COUNSELLOR_OPTIONS[0] as Option | null,
+        sessionMode: SESSION_MODE_OPTIONS[0] as Option | null,
+        appointmentDate: null as Date | null,
+        appointmentTime: '',
+        counsellingReason: '',
+        applicationNo: '',
+        applicationDate: null as Date | null,
+        applicationNotes: '',
+        verificationRef: '',
+        error: '',
+        isSubmitting: false,
+    });
 
-    const stageOptions = useMemo(
-        () =>
-            BASE_STAGE_OPTIONS.map((opt) =>
-                String(opt.value).toLowerCase() === 'admitted' && isTelecaller
-                    ? { ...opt, label: 'Admitted (Admin Verification Only)' }
+    const stageKey = stageLabelKey(state.moveTo);
+
+    const loadStageList = async () => {
+        try {
+            setState({ stageLoading: true });
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const decorated = opts.map((opt: Option) =>
+                stageLabelKey(opt) === 'admitted' && isTelecaller
+                    ? { ...opt, label: `${opt.label} (Admin Verification Only)` }
                     : opt
-            ),
-        [isTelecaller]
-    );
+            );
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            const matched =
+                resolveStageOption(initialTargetStage, decorated) ||
+                resolveStageOption(currentStageId, decorated) ||
+                resolveStageOption(currentStage, decorated) ||
+                decorated[0] ||
+                null;
+            setState({
+                stageOptions: decorated,
+                stagePage: 1,
+                stageHasNext: hasNext,
+                stageLoading: false,
+                moveTo: matched,
+            });
+        } catch (error) {
+            setState({ stageLoading: false, stageOptions: [] });
+            console.error('loadStageList error:', error);
+        }
+    };
 
-    const [moveTo, setMoveTo] = useState<Option>(stageOptions[2]);
-    const [reason, setReason] = useState('');
-    const [callOutcome, setCallOutcome] = useState<Option>(CALL_OUTCOME_OPTIONS[0]);
-    const [conversationSummary, setConversationSummary] = useState('');
-    const [interestedCourse, setInterestedCourse] = useState<Option>(COURSE_OPTIONS[0]);
-    const [scheduleFollowUp, setScheduleFollowUp] = useState(false);
-    const [remarks, setRemarks] = useState('');
-    const [counsellor, setCounsellor] = useState<Option>(COUNSELLOR_OPTIONS[0]);
-    const [sessionMode, setSessionMode] = useState<Option>(SESSION_MODE_OPTIONS[0]);
-    const [appointmentDate, setAppointmentDate] = useState<Date | null>(new Date(2026, 11, 9));
-    const [appointmentTime, setAppointmentTime] = useState('11:30 AM');
-    const [counsellingReason, setCounsellingReason] = useState('');
-    const [applicationNo, setApplicationNo] = useState(() => deriveApplicationNumber(recordNumber));
-    const [applicationDate, setApplicationDate] = useState<Date | null>(new Date(2026, 11, 8));
-    const [applicationNotes, setApplicationNotes] = useState('');
-    const [verificationRef, setVerificationRef] = useState('');
-    const [error, setError] = useState('');
+    const loadMoreStageList = async () => {
+        if (!state.stageHasNext || state.stageLoading) return;
+        try {
+            setState({ stageLoading: true });
+            const nextPage = (state.stagePage || 1) + 1;
+            const res: any = await Models.masters.stage_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const decorated = opts.map((opt: Option) =>
+                stageLabelKey(opt) === 'admitted' && isTelecaller
+                    ? { ...opt, label: `${opt.label} (Admin Verification Only)` }
+                    : opt
+            );
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stageOptions: [...state.stageOptions, ...decorated],
+                stagePage: nextPage,
+                stageHasNext: hasNext,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadMoreStageList error:', error);
+        }
+    };
 
-    const stageKey = String(moveTo?.value || '').toLowerCase();
+    const loadInstitutionList = async () => {
+        try {
+            setState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            const matched =
+                (initialInstitution &&
+                    opts.find(
+                        (o: Option) =>
+                            String(o.value) === String(initialInstitution.value) ||
+                            String(o.label).toLowerCase() === String(initialInstitution.label || '').toLowerCase()
+                    )) ||
+                initialInstitution ||
+                null;
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+                institution: matched,
+            });
+            if (matched?.value) {
+                loadCourseList(matched.value, initialCourse);
+            }
+        } catch (error) {
+            setState({ institutionLoading: false, institutionOptions: [] });
+            console.error('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            setState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: [...state.institutionOptions, ...opts],
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadCourseList = async (
+        institutionId?: string | number | null,
+        preferCourse?: Option | null
+    ) => {
+        if (!institutionId) {
+            setState({ courseOptions: [], coursePage: 1, courseHasNext: null, interestedCourse: null });
+            return;
+        }
+        try {
+            setState({ courseLoading: true });
+            const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            const preferred = preferCourse || state.interestedCourse || initialCourse;
+            const matched =
+                (preferred &&
+                    opts.find(
+                        (o: Option) =>
+                            String(o.value) === String(preferred.value) ||
+                            String(o.label).toLowerCase() === String(preferred.label || '').toLowerCase()
+                    )) ||
+                preferred ||
+                null;
+            setState({
+                courseOptions: opts,
+                coursePage: 1,
+                courseHasNext: hasNext,
+                courseLoading: false,
+                interestedCourse: matched,
+            });
+        } catch (error) {
+            setState({ courseOptions: [], courseLoading: false, interestedCourse: null });
+            console.error('loadCourseList error:', error);
+        }
+    };
+
+    const loadMoreCourseList = async () => {
+        if (!state.courseHasNext || state.courseLoading) return;
+        const institutionId = state.institution?.value;
+        if (!institutionId) return;
+        try {
+            setState({ courseLoading: true });
+            const nextPage = (state.coursePage || 1) + 1;
+            const res: any = await Models.masters.course_list(nextPage, {
+                institution_id: institutionId,
+            });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                courseOptions: [...state.courseOptions, ...opts],
+                coursePage: nextPage,
+                courseHasNext: hasNext,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.error('loadMoreCourseList error:', error);
+        }
+    };
 
     useEffect(() => {
         if (!open) return;
-        const matched =
-            resolveStageOption(initialTargetStage, stageOptions) ||
-            resolveStageOption('interested', stageOptions) ||
-            stageOptions[2];
-        setMoveTo(matched);
-        setReason('');
-        setCallOutcome(CALL_OUTCOME_OPTIONS[0]);
-        setConversationSummary('');
-        setInterestedCourse(COURSE_OPTIONS[0]);
-        setScheduleFollowUp(false);
-        setRemarks('');
-        setCounsellor(COUNSELLOR_OPTIONS[0]);
-        setSessionMode(SESSION_MODE_OPTIONS[0]);
-        setAppointmentDate(new Date(2026, 11, 9));
-        setAppointmentTime('11:30 AM');
-        setCounsellingReason('');
-        setApplicationNo(deriveApplicationNumber(recordNumber));
-        setApplicationDate(new Date(2026, 11, 8));
-        setApplicationNotes('');
-        setVerificationRef('');
-        setError('');
-    }, [open, initialTargetStage, recordNumber, stageOptions]);
+        setState({
+            reason: '',
+            callOutcome: CALL_OUTCOME_OPTIONS[0],
+            conversationSummary: '',
+            scheduleFollowUp: false,
+            remarks: '',
+            counsellor: COUNSELLOR_OPTIONS[0],
+            sessionMode: SESSION_MODE_OPTIONS[0],
+            appointmentDate: null,
+            appointmentTime: '',
+            counsellingReason: '',
+            applicationNo: deriveApplicationNumber(recordNumber),
+            applicationDate: new Date(),
+            applicationNotes: '',
+            verificationRef: '',
+            error: '',
+            isSubmitting: false,
+            courseOptions: [],
+            interestedCourse: initialCourse,
+            institution: initialInstitution,
+        });
+        loadStageList();
+        loadInstitutionList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, initialTargetStage, recordNumber, currentStage, currentStageId, isTelecaller]);
 
-    const handleConfirm = () => {
-        if (stageKey === 'contacted' && !callOutcome) {
-            setError('Call result is required');
-            return;
-        }
-        if (stageKey === 'counselling') {
-            if (!counsellor) {
-                setError('Assign counsellor is required');
-                return;
-            }
-            if (!counsellingReason.trim()) {
-                setError('Counselling referral reason is required');
-                return;
-            }
-        }
-        if (stageKey === 'applied' && !applicationNo.trim()) {
-            setError('Application number is required');
-            return;
-        }
-        if (stageKey === 'admitted' && !isTelecaller && !verificationRef.trim()) {
-            setError('Fee receipt / verification reference ID is required');
+    const handleConfirm = async () => {
+        const validationSchema = Yup.object().shape({
+            moveTo: Yup.object().nullable().required('Please select a stage to move to'),
+            ...(stageKey === 'contacted'
+                ? { callOutcome: Yup.mixed().required('Call result is required') }
+                : {}),
+            ...(stageKey === 'counselling'
+                ? {
+                      counsellor: Yup.mixed().required('Assign counsellor is required'),
+                      counsellingReason: Yup.string()
+                          .trim()
+                          .required('Counselling referral reason is required'),
+                  }
+                : {}),
+            ...(stageKey === 'applied'
+                ? { applicationNo: Yup.string().trim().required('Application number is required') }
+                : {}),
+            ...(stageKey === 'admitted' && !isTelecaller
+                ? {
+                      verificationRef: Yup.string()
+                          .trim()
+                          .required('Fee receipt / verification reference ID is required'),
+                  }
+                : {}),
+        });
+        try {
+            await validationSchema.validate(state);
+        } catch (error) {
+            if (!(error instanceof Yup.ValidationError)) throw error;
+            setState({ error: error.message });
             return;
         }
 
         // Telecaller cannot finalize Admitted — guide them to Applied.
-        const confirmedStage =
-            stageKey === 'admitted' && isTelecaller
-                ? stageOptions.find((s) => String(s.value).toLowerCase() === 'applied') || moveTo
-                : {
-                      value: moveTo.value,
-                      label:
-                          BASE_STAGE_OPTIONS.find((s) => s.value === moveTo.value)?.label || moveTo.label,
-                  };
+        let confirmedStage = state.moveTo;
+        if (stageKey === 'admitted' && isTelecaller) {
+            confirmedStage =
+                state.stageOptions.find((s) => stageLabelKey(s) === 'applied') || state.moveTo;
+        }
 
-        onConfirm?.({
-            stage: confirmedStage,
-            reason,
-            callOutcome,
-            conversationSummary,
-            interestedCourse,
-            scheduleFollowUp,
-            remarks,
-            counsellor,
-            sessionMode,
-            appointmentDate,
-            appointmentTime,
-            counsellingReason,
-            applicationNo,
-            applicationDate,
-            applicationNotes,
-            verificationRef,
-        });
-        onClose();
+        const remarksText =
+            state.remarks?.trim() ||
+            state.reason?.trim() ||
+            state.counsellingReason?.trim() ||
+            state.applicationNotes?.trim() ||
+            state.conversationSummary?.trim() ||
+            state.verificationRef?.trim() ||
+            '';
+
+        const payloadBody = {
+            targetStageId: confirmedStage?.value ?? null,
+            stageId: confirmedStage?.value ?? null,
+            targetStage: String(confirmedStage?.value ?? ''),
+            remarks: remarksText || null,
+            applicationNumber: state.applicationNo?.trim() || null,
+            applicationDate: formatApiDate(state.applicationDate),
+            institutionId: state.institution?.value ?? null,
+            courseId: state.interestedCourse?.value ?? null,
+        };
+
+        if (contactId == null || contactId === '') {
+            setState({ error: 'Contact id not found' });
+            return;
+        }
+
+        try {
+            setState({ isSubmitting: true, error: '' });
+            const apiResponse: any = await Models.contacts.update_stage(contactId, payloadBody);
+            Success(apiResponse?.message || 'Admission stage updated successfully');
+            await Promise.resolve(
+                onConfirm?.({
+                    stage: {
+                        value: confirmedStage!.value,
+                        label: confirmedStage!.label.replace(/\s*\(Admin Verification Only\)\s*$/i, ''),
+                    },
+                    reason: remarksText,
+                    callOutcome: state.callOutcome,
+                    conversationSummary: state.conversationSummary,
+                    institution: state.institution,
+                    interestedCourse: state.interestedCourse,
+                    scheduleFollowUp: state.scheduleFollowUp,
+                    remarks: state.remarks,
+                    counsellor: state.counsellor,
+                    sessionMode: state.sessionMode,
+                    appointmentDate: state.appointmentDate,
+                    appointmentTime: state.appointmentTime,
+                    counsellingReason: state.counsellingReason,
+                    applicationNo: state.applicationNo,
+                    applicationDate: state.applicationDate,
+                    applicationNotes: state.applicationNotes,
+                    verificationRef: state.verificationRef,
+                    apiResponse,
+                })
+            );
+            setState({ isSubmitting: false });
+            onClose();
+        } catch (error: any) {
+            setState({ isSubmitting: false });
+            const message =
+                error?.message ||
+                error?.error ||
+                (typeof error === 'string' ? error : 'Failed to update admission stage');
+            setState({ error: message });
+            Failure(message);
+        }
     };
 
     const currentStageBadgeClass =
@@ -213,10 +472,15 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
               ? 'bg-gray-100 text-secondary'
               : 'badge-soft-green';
 
+    const showInstitutionCourse = stageKey === 'interested' || stageKey === 'counselling';
+
     return (
         <Modal
             open={open}
-            close={onClose}
+            close={() => {
+                if (state.isSubmitting) return;
+                onClose();
+            }}
             maxWidth="max-w-xl"
             zClass="z-[80]"
             addHeader={
@@ -238,7 +502,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             <div className="shrink-0">
                                 <div className="field-label">Current Stage</div>
                                 <div className="flex h-[42px] items-center">
-                                    <span className={`${currentStageBadgeClass} rounded-md px-2.5 py-1 font-semibold`}>
+                                    <span
+                                        className={`${currentStageBadgeClass} rounded-md px-2.5 py-1 font-semibold`}
+                                    >
                                         {currentStage}
                                     </span>
                                 </div>
@@ -251,76 +517,93 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             <div className="min-w-0 flex-1">
                                 <CustomSelect
                                     title="Move to Stage"
-                                    options={stageOptions}
-                                    value={moveTo}
+                                    options={state.stageOptions}
+                                    value={state.moveTo}
                                     onChange={(o) => {
-                                        setError('');
-                                        setMoveTo(o || stageOptions[2]);
+                                        setState({ error: '', moveTo: o });
                                     }}
                                     isClearable={false}
                                     isSearchable={false}
+                                    loading={state.stageLoading}
+                                    loadMore={loadMoreStageList}
                                 />
                             </div>
                         </div>
                     </div>
 
-                    {/* ── New ─────────────────────────────────────────────── */}
                     {stageKey === 'new' && (
                         <TextInput
                             title="Reason for Stage Update"
-                            value={reason}
-                            onChange={setReason}
+                            value={state.reason}
+                            onChange={(v) => setState({ reason: v })}
                             placeholder="Brief note..."
                         />
                     )}
 
-                    {/* ── Contacted ───────────────────────────────────────── */}
                     {stageKey === 'contacted' && (
                         <>
                             <CustomSelect
                                 title="Call Result"
                                 required
                                 options={CALL_OUTCOME_OPTIONS}
-                                value={callOutcome}
-                                onChange={(o) => setCallOutcome(o || CALL_OUTCOME_OPTIONS[0])}
+                                value={state.callOutcome}
+                                onChange={(o) => setState({ callOutcome: o || CALL_OUTCOME_OPTIONS[0] })}
                                 isClearable={false}
                             />
                             <TextArea
                                 title="Conversation Summary"
-                                value={conversationSummary}
-                                onChange={setConversationSummary}
+                                value={state.conversationSummary}
+                                onChange={(v) => setState({ conversationSummary: v })}
                                 rows={3}
                                 placeholder="Record student response or preferred callback time..."
                             />
                         </>
                     )}
 
-                    {/* ── Interested ──────────────────────────────────────── */}
-                    {stageKey === 'interested' && (
+                    {showInstitutionCourse && (
                         <>
                             <CustomSelect
-                                title="Interested Course"
-                                options={COURSE_OPTIONS}
-                                value={interestedCourse}
-                                onChange={(o) => setInterestedCourse(o || COURSE_OPTIONS[0])}
-                                isClearable={false}
+                                title="Preferred Institution"
+                                options={state.institutionOptions}
+                                value={state.institution}
+                                onChange={(o) => {
+                                    setState({ institution: o, interestedCourse: null });
+                                    loadCourseList(o?.value ?? null, null);
+                                }}
+                                isClearable
+                                loading={state.institutionLoading}
+                                loadMore={loadMoreInstitutionList}
                             />
+                            <CustomSelect
+                                title="Interested Course"
+                                options={state.courseOptions}
+                                value={state.interestedCourse}
+                                onChange={(o) => setState({ interestedCourse: o })}
+                                isClearable
+                                loading={state.courseLoading}
+                                loadMore={loadMoreCourseList}
+                                disabled={!state.institution?.value}
+                            />
+                        </>
+                    )}
+
+                    {stageKey === 'interested' && (
+                        <>
                             <CheckboxInput
-                                checked={scheduleFollowUp}
-                                onChange={setScheduleFollowUp}
+                                checked={state.scheduleFollowUp}
+                                onChange={(v) => setState({ scheduleFollowUp: v })}
                                 label="Schedule next follow-up call"
                             />
                             <TextArea
                                 title="Remarks"
-                                value={remarks}
-                                onChange={setRemarks}
+                                value={state.remarks}
+                                onChange={(v) => setState({ remarks: v })}
                                 rows={3}
                                 placeholder="Course preference, hostel/scholarship query..."
                             />
                         </>
                     )}
 
-                    {/* ── Counselling ─────────────────────────────────────── */}
                     {stageKey === 'counselling' && (
                         <>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -328,60 +611,59 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                     title="Assign Counsellor"
                                     required
                                     options={COUNSELLOR_OPTIONS}
-                                    value={counsellor}
-                                    onChange={(o) => setCounsellor(o || COUNSELLOR_OPTIONS[0])}
+                                    value={state.counsellor}
+                                    onChange={(o) => setState({ counsellor: o || COUNSELLOR_OPTIONS[0] })}
                                     isClearable={false}
                                 />
                                 <CustomSelect
                                     title="Session Mode"
                                     options={SESSION_MODE_OPTIONS}
-                                    value={sessionMode}
-                                    onChange={(o) => setSessionMode(o || SESSION_MODE_OPTIONS[0])}
+                                    value={state.sessionMode}
+                                    onChange={(o) => setState({ sessionMode: o || SESSION_MODE_OPTIONS[0] })}
                                     isClearable={false}
                                 />
                                 <CustomeDatePicker
                                     title="Appointment Date"
-                                    value={appointmentDate}
-                                    onChange={setAppointmentDate}
-                                    placeholder="09-12-2026"
+                                    value={state.appointmentDate}
+                                    onChange={(v) => setState({ appointmentDate: v })}
+                                    placeholder="dd-mm-yyyy"
                                     showTimeSelect={false}
                                     dateFormat="dd-MM-yyyy"
                                     showCalendarIcon
                                 />
                                 <TextInput
                                     title="Appointment Time"
-                                    value={appointmentTime}
-                                    onChange={setAppointmentTime}
+                                    value={state.appointmentTime}
+                                    onChange={(v) => setState({ appointmentTime: v })}
                                     placeholder="11:30 AM"
                                 />
                             </div>
                             <TextArea
                                 title="Counselling Referral Reason"
                                 required
-                                value={counsellingReason}
-                                onChange={setCounsellingReason}
+                                value={state.counsellingReason}
+                                onChange={(v) => setState({ counsellingReason: v })}
                                 rows={3}
                                 placeholder="Why does this student require Counsellor guidance?"
                             />
                         </>
                     )}
 
-                    {/* ── Applied ─────────────────────────────────────────── */}
                     {stageKey === 'applied' && (
                         <>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <TextInput
                                     title="Application Number"
                                     required
-                                    value={applicationNo}
-                                    onChange={setApplicationNo}
-                                    placeholder={deriveApplicationNumber(recordNumber)}
+                                    value={state.applicationNo}
+                                    onChange={(v) => setState({ applicationNo: v })}
+                                    placeholder={deriveApplicationNumber(recordNumber) || 'Application number'}
                                 />
                                 <CustomeDatePicker
                                     title="Application Date"
-                                    value={applicationDate}
-                                    onChange={setApplicationDate}
-                                    placeholder="08-12-2026"
+                                    value={state.applicationDate}
+                                    onChange={(v) => setState({ applicationDate: v })}
+                                    placeholder="dd-mm-yyyy"
                                     showTimeSelect={false}
                                     dateFormat="dd-MM-yyyy"
                                     showCalendarIcon
@@ -389,15 +671,14 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             </div>
                             <TextArea
                                 title="Application Notes"
-                                value={applicationNotes}
-                                onChange={setApplicationNotes}
+                                value={state.applicationNotes}
+                                onChange={(v) => setState({ applicationNotes: v })}
                                 rows={3}
                                 placeholder="Documents submitted, allotment quota, or fee payment status..."
                             />
                         </>
                     )}
 
-                    {/* ── Admitted: telecaller warning vs admin verification ─ */}
                     {stageKey === 'admitted' && isTelecaller && (
                         <div className="rounded-md border border-[#f0d4a8] bg-[#fff4e5] px-4 py-3 dark:border-amber-800/50 dark:bg-amber-950/30">
                             <p className="body-text leading-relaxed text-[#9a3412] dark:text-amber-200">
@@ -420,26 +701,40 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             <TextInput
                                 title="Fee Receipt / Verification Reference ID"
                                 required
-                                value={verificationRef}
+                                value={state.verificationRef}
                                 onChange={(v) => {
-                                    setVerificationRef(v);
-                                    setError('');
+                                    setState({ verificationRef: v, error: '' });
                                 }}
                                 placeholder="e.g. KAHE-2026-9041"
                             />
                         </>
                     )}
 
-                    {error && <p className="body-sub-text font-medium text-red-600">{error}</p>}
+                    {state.error && <p className="body-sub-text font-medium text-red-600">{state.error}</p>}
 
                     <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-                        <button type="button" onClick={onClose} className="btn-modal-outline">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="btn-modal-outline"
+                            disabled={state.isSubmitting}
+                        >
                             Cancel
                         </button>
-                        <button type="button" onClick={handleConfirm} className={`btn-modal-solid`} disabled={stageKey === 'admitted' && isTelecaller}>
-                        {submitLabel}
-                        
-                           
+                        <button
+                            type="button"
+                            onClick={handleConfirm}
+                            className="btn-modal-solid"
+                            disabled={(stageKey === 'admitted' && isTelecaller) || state.isSubmitting}
+                        >
+                            {state.isSubmitting ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <span>Updating…</span>
+                                </>
+                            ) : (
+                                submitLabel
+                            )}
                         </button>
                     </div>
                 </div>

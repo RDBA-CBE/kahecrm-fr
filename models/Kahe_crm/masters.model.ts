@@ -475,9 +475,12 @@ const masters = {
     // =========================================================================
     // ACADEMIC YEARS
     // =========================================================================
-    academic_year_list: (page?: any) => {
+    academic_year_list: (page?: any, body?:any) => {
         let promise = new Promise((resolve, reject) => {
             let url = page ? `masters/academic-years?page=${page}` : `masters/academic-years`;
+            if (body?.is_current){
+                url += `?is_current=true`;
+            }
             instance()
                 .get(url)
                 .then((res) => {

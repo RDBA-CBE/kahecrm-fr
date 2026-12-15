@@ -593,7 +593,7 @@ body {
 }
 
 .btn-action-solid {
-    @apply bg-green text-white;
+    @apply bg-green text-white ;
 }
 
 .btn-action-solid svg {
@@ -605,11 +605,11 @@ body {
 }
 
 .btn-action-solid:disabled {
-    @apply bg-[#93b5a2] border-[#93b5a2] text-white cursor-not-allowed shadow-none;
+    @apply bg-green/30 border-none text-white cursor-not-allowed shadow-none !bg-none;
 }
 
 .dark .btn-action-solid:disabled {
-    @apply bg-[#2c4a39] border-[#2c4a39] text-muted;
+    @apply !bg-[#2c4a39] border-[#2c4a39] text-muted;
 }
 
 /* Compact outline — table row actions (View Details, secondary CTAs) */
@@ -1834,6 +1834,8 @@ table thead tr th,
     overflow: visible;
 }
 
+.contacts-data-table-wrap.is-menu-open .contacts-data-table,
+.contacts-data-table-wrap.is-menu-open .contacts-data-table table,
 .contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-root,
 .contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-viewport,
 .contacts-data-table-wrap.is-menu-open .mantine-datatable,
@@ -2487,6 +2489,14 @@ body.modal-scroll-lock {
 
 .row-actions-menu {
     @apply absolute right-0 top-[calc(100%+0.35rem)] z-40 w-48 overflow-hidden rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)];
+}
+
+/* Portal variant — fixed to viewport so last-row menus aren't clipped by DataTable */
+.row-actions-menu.row-actions-menu--portal {
+    position: fixed;
+    right: auto;
+    top: auto;
+    @apply py-1;
 }
 
 .dark .row-actions-menu {

@@ -34,8 +34,15 @@ import Modal from '@/common_component/modal';
 import Pagination from '@/common_component/pagination';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
-import { CONTACT_LEAD_SOURCE_OPTIONS, CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
-import { capitalizeFLetter, Dropdown, Failure, Success, useModalScrollLock, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearLabel,
+    Success,
+    useModalScrollLock,
+    useSetState,
+} from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -152,17 +159,6 @@ const WIZARD_STEPS = [
     { step: 4 as WizardStep, label: 'Import Summary' },
 ];
 
-const LEAD_SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS.filter((o) => o.value !== 'All Lead Sources');
-
-const SAMPLE_ROW_OPTIONS = [6, 10, 20, 50].map((n) => ({ value: String(n), label: `${n} rows` }));
-
-const IMPORT_TELECALLERS = CONTACT_STAFF_OPTIONS.filter(
-    (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned' && o.label.includes('Telecaller')
-).map((o, idx) => ({
-    id: ['priya', 'arun', 'deepika'][idx] || o.value.toLowerCase().replace(/\s+/g, '_'),
-    name: o.value,
-}));
-
 const ASSIGNMENT_MODES: { key: 'auto' | 'manual' | 'import_only'; title: string; desc: string }[] = [
     {
         key: 'auto',
@@ -181,243 +177,40 @@ const ASSIGNMENT_MODES: { key: 'auto' | 'manual' | 'import_only'; title: string;
     },
 ];
 
-const initialValidationRows: ValidationRecord[] = [
-    {
-        id: 'ROW-1',
-        row_number: 'Row 1',
-        field: 'Clean',
-        student_name: 'Kavya Shanmugam',
-        student_email: 'kavya.shanmugam@example.com',
-        city: 'Trichy',
-        course: '',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '94431 56655',
-        parent_name: 'S. Shanmugam',
-        parent_phone: '',
-        academic_year: '2026–27',
-        lead_source: 'Digital Marketing',
-        issue_type: 'Clean Lead',
-        issue_desc: '',
-        status: 'Ready',
-    },
-    {
-        id: 'ROW-2',
-        row_number: 'Row 2',
-        field: 'Mobile',
-        student_name: 'Ranjith Manickam',
-        student_email: 'ranjith.m@example.com',
-        city: 'Karur',
-        course: '',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '97891 56302',
-        parent_name: 'M. Manickam',
-        parent_phone: '',
-        academic_year: '2026–27',
-        lead_source: 'Website',
-        issue_type: 'Exact Duplicate',
-        issue_desc: 'Student mobile number already exists in Record No. REC-2026-00129 (Ranjith Manickam).',
-        suggested_correction: 'Duplicate student mobile number — blocked automatically',
-        status: 'Excluded',
-        existing_match_name: 'Ranjith Manickam',
-        existing_match_id: 'REC-2026-00129',
-        existing_match_ay: '2026-27',
-        review_id: 'REV-001',
-    },
-    {
-        id: 'ROW-3',
-        row_number: 'Row 3',
-        field: 'Parent Mobile',
-        student_name: 'Praveen Balasubramanian',
-        student_email: 'praveen.b@example.com',
-        city: 'Coimbatore',
-        course: '',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '96551 56674',
-        parent_name: 'Harishankar Balasubramanian',
-        parent_phone: '94430 11820',
-        academic_year: '2026–27',
-        lead_source: 'Education Fair',
-        issue_type: 'Possible Sibling',
-        issue_desc: 'Parent mobile number already exists in Record No. REC-2026-00101 (Harishankar Balasubramanian).',
-        suggested_correction: 'Confirm sibling relationship or skip as duplicate',
-        status: 'Under Review',
-        existing_match_name: 'Harishankar Balasubramanian',
-        existing_match_id: 'REC-2026-00101',
-        existing_match_ay: '2026-27',
-        review_id: 'REV-002',
-    },
-    {
-        id: 'ROW-4',
-        row_number: 'Row 4',
-        field: 'Clean',
-        student_name: 'Sanjay Subramanian',
-        student_email: 'sanjay.s@example.com',
-        city: 'Dindigul',
-        course: 'B.Arch. Bachelor of Architecture',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '98941 56693',
-        parent_name: 'S. Subramanian',
-        parent_phone: '',
-        academic_year: '2026–27',
-        lead_source: 'Digital Marketing',
-        issue_type: 'Clean Lead',
-        issue_desc: '',
-        status: 'Ready',
-    },
-    {
-        id: 'ROW-5',
-        row_number: 'Row 5',
-        field: 'Clean',
-        student_name: 'Sneha Krishnamurthy',
-        student_email: 'sneha.k@example.com',
-        city: 'Hosur',
-        course: '',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '97511 56712',
-        parent_name: 'K. Krishnamurthy',
-        parent_phone: '',
-        academic_year: '2026–27',
-        lead_source: 'Digital Marketing',
-        issue_type: 'Clean Lead',
-        issue_desc: '',
-        status: 'Ready',
-    },
-    {
-        id: 'ROW-6',
-        row_number: 'Row 6',
-        field: 'Clean',
-        student_name: 'Vaishnavi Rajagopal',
-        student_email: 'vaishnavi.r@example.com',
-        city: 'Palakkad',
-        course: 'B.Sc. Computer Science',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        student_phone: '99401 56731',
-        parent_name: 'R. Rajagopal',
-        parent_phone: '',
-        academic_year: '2026–27',
-        lead_source: 'School Campaign',
-        issue_type: 'Clean Lead',
-        issue_desc: '',
-        status: 'Ready',
-    },
-];
-
-const buildSampleValidationRows = (count: number): ValidationRecord[] => {
-    if (count <= initialValidationRows.length) {
-        return initialValidationRows.slice(0, count);
-    }
-    const extraCities = ['Salem', 'Madurai', 'Erode', 'Pollachi', 'Namakkal', 'Tiruppur'];
-    const extraCourses = ['B.Tech CSE', 'B.Com (PA)', 'BBA', 'B.Sc AI & DS', ''];
-    const result = [...initialValidationRows];
-    for (let i = initialValidationRows.length; i < count; i++) {
-        const idx = i + 1;
-        result.push({
-            id: `ROW-${idx}`,
-            row_number: `Row ${idx}`,
-            field: 'Clean',
-            student_name: `Student Sample ${idx}`,
-            student_email: `student.${idx}@example.com`,
-            city: extraCities[i % extraCities.length],
-            course: extraCourses[i % extraCourses.length],
-            college: 'Karpagam Academy of Higher Education (KAHE)',
-            student_phone: `98${String(40000000 + idx * 12345).slice(0, 8)}`,
-            parent_name: `Parent ${idx}`,
-            parent_phone: '',
-            academic_year: '2026–27',
-            lead_source: 'Digital Marketing',
-            issue_type: 'Clean Lead',
-            issue_desc: '',
-            status: 'Ready',
-        });
-    }
-    return result;
+const normalizeIssueType = (raw: any): ValidationRecord['issue_type'] => {
+    const v = String(raw || '').toLowerCase().trim();
+    if (!v) return 'Clean Lead';
+    if (v.includes('exact') && v.includes('duplicate')) return 'Exact Duplicate';
+    if (v.includes('blocked_duplicate') || v === 'duplicate' || v.includes('duplicate')) return 'Exact Duplicate';
+    if (v.includes('sibling')) return 'Possible Sibling';
+    if (v.includes('previous')) return 'Previous Year Record Found';
+    if (v.includes('invalid')) return 'Invalid Contact';
+    if (v.includes('error') || v.includes('fail')) return 'Error';
+    if (v.includes('clean') || v.includes('valid') || v.includes('ready') || v.includes('new')) return 'Clean Lead';
+    return 'Clean Lead';
 };
 
-const initialReviewRequests: ReviewRequest[] = [
-    {
-        id: 'REV-001',
-        student_name: 'K. Vignesh',
-        student_phone: '+91 98421 98210',
-        city: 'Coimbatore',
-        parent_name: 'R. Krishnan',
-        parent_phone: '+91 98420 11990',
-        academic_year: '2026–27 (Current Cycle)',
-        course: 'Computer Science & Engineering',
-        college: 'Karpagam Academy of Higher Education (KAHE)',
-        issue_type: 'Exact Duplicate',
-        existing_match_name: 'K. Vignesh',
-        existing_match_id: 'ENQ-2026-0101',
-        existing_match_ay: '2026-27',
-        existing_parent_name: 'Uncollected',
-        existing_parent_phone: 'Not recorded',
-        existing_city: 'Coimbatore',
-        existing_course: 'Computer Science & Engineering',
-        existing_college: 'Karpagam Academy of Higher Education (KAHE)',
-        submitted_by: 'Prof. R. Natarajan (Admin)',
-        submitted_on: '2026-05-05 11:20',
-        reviewed_by: 'Prof. R. Natarajan (ADMIN)',
-        reviewed_on: '2026-11-13 06:36',
-        status: 'Pending Decision',
-        internal_notes:
-            'Sheet row from Coimbatore Education Fair leads list. Needs verification if this is re-enquiry or duplicate entry.',
-        decision_reason: 'Kept pending further document / identity verification.',
-        is_verified: false,
-    },
-    {
-        id: 'REV-002',
-        student_name: 'S. Nithya Devi',
-        student_phone: '+91 97890 55123',
-        city: 'Tiruppur',
-        parent_name: 'S. Subramaniam',
-        parent_phone: '+91 98421 44552',
-        academic_year: '2026–27 (Current Cycle)',
-        course: 'B.Sc Nursing',
-        college: 'Karpagam College of Nursing (KCN)',
-        issue_type: 'Possible Sibling',
-        existing_match_name: 'S. Priya (Sibling)',
-        existing_match_id: 'ENQ-2026-0102',
-        existing_match_ay: '2026-27',
-        existing_parent_name: 'S. Subramaniam (Father)',
-        existing_parent_phone: '+91 98421 44552',
-        existing_city: 'Tiruppur',
-        existing_course: 'B.Pharm',
-        existing_college: 'Karpagam College of Pharmacy (KCP)',
-        submitted_by: 'Prof. R. Natarajan (Admin)',
-        submitted_on: '2026-05-05 11:25',
-        status: 'Pending Decision',
-        internal_notes:
-            'Parent mobile number matches enrolled student Priya. High likelihood of genuine sibling enrollment.',
-        decision_reason: 'Verify parent Aadhaar / family ration card copy before linking.',
-        is_verified: false,
-    },
-    {
-        id: 'REV-003',
-        student_name: 'S. Karthi',
-        student_phone: '+91 98428 33410',
-        city: 'Tiruppur',
-        parent_name: 'S. Sundaram',
-        parent_phone: '+91 98428 11099',
-        academic_year: '2026–27 (Current Cycle)',
-        course: 'B.Tech Artificial Intelligence & Data Science',
-        college: 'Karpagam Institute of Technology (KIT)',
-        issue_type: 'Previous Year Match',
-        existing_match_name: 'S. Karthi (AY 2025–26 Applicant)',
-        existing_match_id: 'ENQ-2025-0842',
-        existing_match_ay: '2025-26 (Archived)',
-        existing_parent_name: 'S. Sundaram',
-        existing_parent_phone: '+91 98428 11099',
-        existing_city: 'Tiruppur',
-        existing_course: 'B.E. Mechanical Engineering',
-        existing_college: 'Karpagam College of Engineering (KCE)',
-        submitted_by: 'Prof. R. Natarajan (Admin)',
-        submitted_on: '2026-05-05 11:30',
-        status: 'Pending Decision',
-        internal_notes:
-            'Student previously enquired in AY 2025–26 but did not confirm admission. Re-applying for AI & DS in 2026-27.',
-        decision_reason: 'Previous year non-admitted candidate re-enquiring. Re-activate profile.',
-        is_verified: false,
-    },
-];
+const normalizeRowStatus = (raw: any, issueType?: ValidationRecord['issue_type']): ValidationRecord['status'] => {
+    const v = String(raw || '').toLowerCase().trim();
+    if (v.includes('exclu') || v.includes('reject') || v.includes('block') || v.includes('blocked_duplicate')) {
+        return 'Excluded';
+    }
+    if (v.includes('review') || v.includes('pending') || v.includes('sibling')) return 'Under Review';
+    if (v.includes('ready') || v.includes('valid') || v.includes('clean') || v.includes('ok') || v.includes('new')) {
+        return 'Ready';
+    }
+    if (
+        issueType === 'Exact Duplicate' ||
+        issueType === 'Duplicate Found' ||
+        issueType === 'Invalid Contact' ||
+        issueType === 'Error'
+    ) {
+        return 'Excluded';
+    }
+    if (issueType === 'Possible Sibling' || issueType === 'Previous Year Record Found') return 'Under Review';
+    return 'Ready';
+};
+
 
 // =============================================================================
 // MAIN COMPONENT: BulkImportPage
@@ -439,18 +232,18 @@ const BulkImportPage = () => {
         selectedFile: null as File | null,
         uploadedFileName: '',
         fileSize: '',
-        defaultLeadSource: { value: 'Digital Marketing', label: 'Digital Marketing' } as {
-            value: string;
-            label: string;
-        } | null,
-        leadSourceOptions: LEAD_SOURCE_OPTIONS as { value: string; label: string }[],
+        defaultLeadSource: null as { value: string | number; label: string } | null,
+        leadSourceOptions: [] as { value: string | number; label: string }[],
+        leadSourcePage: 1,
+        leadSourceHasNext: null as any,
+        leadSourceLoading: false,
         isOpenAddLeadSource: false,
         newLeadSourceName: '',
         newLeadSourceError: '',
-        sampleRowCount: { value: '6', label: '6 rows' } as { value: string; label: string } | null,
-
-        // Validation Records & Filters
-        validationRows: initialValidationRows as ValidationRecord[],
+        isSavingLeadSource: false,
+        // Validation Records & Filters (from /imports/batches/validate)
+        validationRows: [] as ValidationRecord[],
+        validateApiResponse: null as any,
         validationSearch: '',
         validationIssueFilter: null as { value: string; label: string } | null,
         validationStatusFilter: null as { value: string; label: string } | null,
@@ -459,16 +252,18 @@ const BulkImportPage = () => {
         validationSortStatus: { columnAccessor: 'student_name', direction: 'asc' } as DataTableSortStatus,
 
         // Statistics
-        newContactsCount: 4,
-        duplicatesCount: 1,
-        siblingsCount: 1,
-        needReviewCount: 1,
+        newContactsCount: 0,
+        duplicatesCount: 0,
+        siblingsCount: 0,
+        needReviewCount: 0,
         invalidCount: 0,
 
         // Step 3 Assignment During Import State
         assignmentMode: 'auto' as 'auto' | 'manual' | 'import_only',
-        selectedTelecallerIds: ['priya', 'arun', 'deepika'] as string[],
-        manualAllocations: { priya: 2, arun: 1, deepika: 1 } as Record<string, number>,
+        importTelecallers: [] as { id: string | number; name: string }[],
+        selectedTelecallerIds: [] as (string | number)[],
+        manualAllocations: {} as Record<string, number>,
+        telecallerLoading: false,
         importSummary: null as null | {
             totalRows: number;
             validImported: number;
@@ -481,8 +276,10 @@ const BulkImportPage = () => {
         },
 
         // Review Requests Data & Filters
-        reviewRequests: initialReviewRequests as ReviewRequest[],
+        reviewRequests: [] as ReviewRequest[],
         allReviewData: null as any,
+        allData: null as any,
+        totalRecords: 0,
         isFetchingReviews: false,
         isSubmittingDecision: false,
         reviewFilter: 'Pending Review' as ReviewFilterType,
@@ -503,67 +300,392 @@ const BulkImportPage = () => {
         discussionNotes: '',
         decisionReason: '',
         selectedDecisionOption: null as { value: string; label: string } | null,
+        activeAcademicYear: null as {
+            id?: string | number;
+            label?: string;
+            isCurrent?: boolean;
+            active?: boolean;
+        } | null,
     });
 
     const debouncedValidationSearch = useDebounce(state.validationSearch, 400);
     const debouncedReviewSearch = useDebounce(state.reviewSearch, 400);
+    const activeYearLabel =
+        state.activeAcademicYear?.label || getActiveAcademicYearLabel() || '';
 
     // ── Body Scroll Lock for Review Drawer ───────────────────────────────────
     useModalScrollLock(Boolean(state.isOpenDrawer));
+
+    // ── Effects (kept together at top below useSetState) ─────────────────────
+    useEffect(() => {
+        try {
+            const storedYear = localStorage.getItem('activeAcademicYear');
+            if (storedYear) {
+                const year = JSON.parse(storedYear);
+                setState({
+                    activeAcademicYear: {
+                        ...year,
+                        label:
+                            year?.label ||
+                            year?.year_name ||
+                            year?.name ||
+                            (year?.id != null ? `AY #${year.id}` : undefined),
+                    },
+                });
+            }
+        } catch (e) {
+            console.error('Failed to read activeAcademicYear:', e);
+            setState({ activeAcademicYear: null });
+        }
+        loadLeadSourceList();
+        loadImportTelecallerList();
+    }, []);
+
+    useEffect(() => {
+        if (state.currentTab === 'reviews') {
+            getReviewList(state.reviewPage);
+        }
+    }, [state.currentTab, state.reviewFilter, debouncedReviewSearch, state.reviewIssueFilter, state.reviewPage]);
 
     // =========================================================================
     // API FUNCTIONS & FUNCTIONALITY FUNCTIONS (GROUPED AT TOP OF MAIN COMPONENT)
     // =========================================================================
 
-    // ── 1. Initial Data Loader ───────────────────────────────────────────────
-    const loadInitialData = async () => {
+    // ── 1. Lead Source Category (same API as AddStudentContactModal / all_contacts) ─
+    const loadLeadSourceList = async (selectId?: string | number) => {
         try {
-            // Check status or existing contacts from backend
-            await Models.contact.status().catch(() => null);
+            setState({ leadSourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name') || [];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            const selected =
+                selectId != null
+                    ? opts.find((o) => String(o.value) === String(selectId)) || opts[0] || null
+                    : opts[0] || null;
+            setState({
+                leadSourceOptions: opts,
+                defaultLeadSource: selected,
+                leadSourcePage: 1,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
         } catch (error) {
-            console.error('loadInitialData error:', error);
+            setState({
+                leadSourceLoading: false,
+                leadSourceOptions: [],
+                defaultLeadSource: null,
+                leadSourceHasNext: null,
+            });
+            console.error('loadLeadSourceList error:', error);
         }
     };
 
-    useEffect(() => {
-        loadInitialData();
-    }, []);
+    const loadMoreLeadSourceList = async () => {
+        if (!state.leadSourceHasNext || state.leadSourceLoading) return;
+        try {
+            setState({ leadSourceLoading: true });
+            const nextPage = (state.leadSourcePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name') || [];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: [...state.leadSourceOptions, ...opts],
+                leadSourcePage: nextPage,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.error('loadMoreLeadSourceList error:', error);
+        }
+    };
+
+    // ── Telecallers for assignment (real staff ids for commit payload) ───────
+    const loadImportTelecallerList = async () => {
+        try {
+            setState({ telecallerLoading: true });
+            const res: any = await Models.user.userList(1, {role: 'telecaller'});
+            const list = res?.data ?? res?.results ?? [];
+            const telecallers = (list || []).map((item: any) => ({
+                id: item?.id,
+                name:
+                    item?.name ||
+                    [capitalizeFLetter(item?.first_name), capitalizeFLetter(item?.last_name)]
+                        .filter(Boolean)
+                        .join(' ')
+                        .trim() ||
+                    capitalizeFLetter(item?.username) ||
+                    `Staff #${item?.id}`,
+            }));
+            const ids = telecallers.map((t: any) => t.id).filter((id: any) => id != null);
+            setState({
+                importTelecallers: telecallers,
+                selectedTelecallerIds: ids,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false, importTelecallers: [], selectedTelecallerIds: [] });
+            console.error('loadImportTelecallerList error:', error);
+        }
+    };
 
     // ── Table Data Mapper (Same pattern as /contacts/all_contacts tableData) ───
     const tableData = (res: any) => {
+        const payload = res?.data ?? res;
+        const batch = payload?.batch ?? {};
+        const rawList =
+            (Array.isArray(payload?.rows) && payload.rows) ||
+            (Array.isArray(payload?.data) && payload.data) ||
+            (Array.isArray(payload?.results) && payload.results) ||
+            (Array.isArray(res?.rows) && res.rows) ||
+            (Array.isArray(res?.results) && res.results) ||
+            (Array.isArray(payload) && payload) ||
+            [];
+
+        const batchDefaultSource = batch?.defaultLeadSource || batch?.default_lead_source || '';
+
+        const data = rawList.map((item: any, index: number) => {
+            const classification = item?.classification || item?.issue_type || item?.issueType || '';
+            const reviewStatus =
+                item?.reviewStatus ||
+                item?.review_status ||
+                item?.status ||
+                item?.rowStatus ||
+                item?.import_status ||
+                '';
+            const issueType = normalizeIssueType(classification || reviewStatus);
+            const status = normalizeRowStatus(reviewStatus || classification, issueType);
+            const rowNum = item?.rowNumber || item?.row_number || item?.row || index + 1;
+            const matchReason = item?.matchReason || item?.match_reason || '';
+
+            return {
+                ...item,
+                allData: item,
+                id: item?.id ?? `ROW-${index + 1}`,
+                batch_id: item?.batchId ?? item?.batch_id ?? batch?.id,
+                row_number:
+                    typeof rowNum === 'number'
+                        ? `Row ${rowNum}`
+                        : String(rowNum).startsWith('Row')
+                          ? String(rowNum)
+                          : `Row ${rowNum}`,
+                field:
+                    item?.field ||
+                    item?.error_field ||
+                    item?.errorField ||
+                    (status === 'Excluded' ? 'Mobile' : status === 'Ready' ? 'Clean' : 'Review'),
+                student_name:
+                    capitalizeFLetter(item?.studentName || item?.student_name || item?.name) || '—',
+                student_email: item?.studentEmail || item?.student_email || item?.email || '',
+                student_phone: item?.mobile || item?.student_phone || item?.studentPhone || item?.phone_number || '—',
+                phone_number: item?.mobile || item?.phone_number || item?.student_phone || '',
+                parent_name: capitalizeFLetter(item?.parentName || item?.parent_name) || '',
+                parent_phone:
+                    item?.parentMobile || item?.parent_phone || item?.parentPhone || item?.secondary_phone_number || '',
+                city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
+                city_id: item?.cityId ?? item?.city_id,
+                academic_year:
+                    item?.academicYear ||
+                    item?.academic_year ||
+                    batch?.academicYear ||
+                    activeYearLabel,
+                course:
+                    capitalizeFLetter(
+                        item?.interestedCourse ||
+                            item?.interested_course ||
+                            item?.course ||
+                            item?.target_course
+                    ) || '',
+                target_course:
+                    capitalizeFLetter(item?.interestedCourse || item?.target_course || item?.course) || '—',
+                college:
+                    capitalizeFLetter(
+                        item?.college || item?.institution || item?.preferred_institution?.name
+                    ) || 'KAHE',
+                lead_source:
+                    item?.enquirySource ||
+                    item?.enquiry_source ||
+                    item?.lead_source ||
+                    item?.leadSource ||
+                    batchDefaultSource ||
+                    '',
+                enquiry_source_id: item?.enquirySourceId ?? item?.enquiry_source_id,
+                classification,
+                issue_type: issueType,
+                issue_desc:
+                    matchReason ||
+                    item?.issue_desc ||
+                    item?.issueDesc ||
+                    item?.message ||
+                    item?.error_message ||
+                    item?.remark ||
+                    '',
+                error_message: matchReason || item?.error_message || item?.errorMessage || '',
+                suggested_correction:
+                    item?.suggested_correction ||
+                    item?.suggestedCorrection ||
+                    item?.suggestion ||
+                    (status === 'Excluded' && matchReason ? 'Exclude duplicate — already exists in CRM' : ''),
+                status,
+                existing_match_name:
+                    capitalizeFLetter(
+                        item?.matchedStudentName ||
+                            item?.matched_student_name ||
+                            item?.existing_match_name ||
+                            item?.existingMatchName
+                    ) || '',
+                existing_match_id:
+                    item?.matchedEnquiryId ||
+                    item?.matched_enquiry_id ||
+                    item?.existing_match_id ||
+                    item?.existingMatchId ||
+                    '',
+                existing_match_contact_id: item?.matchedContactId ?? item?.matched_contact_id,
+                existing_match_ay:
+                    item?.existing_match_ay || item?.existingMatchAy || item?.academicYear || '',
+                review_id: item?.review_id || item?.reviewId || '',
+                review_status: reviewStatus,
+            };
+        });
+
+        const stats = {
+            newContactsCount:
+                batch?.validCount ??
+                batch?.valid_count ??
+                data.filter((r) => r.status === 'Ready').length,
+            duplicatesCount:
+                batch?.duplicateCount ??
+                batch?.duplicate_count ??
+                data.filter(
+                    (r) =>
+                        r.status === 'Excluded' ||
+                        r.issue_type === 'Exact Duplicate' ||
+                        r.issue_type === 'Duplicate Found'
+                ).length,
+            siblingsCount:
+                batch?.siblingCount ??
+                batch?.sibling_count ??
+                data.filter((r) => r.issue_type === 'Possible Sibling').length,
+            needReviewCount:
+                batch?.reviewCount ??
+                batch?.review_count ??
+                data.filter((r) => r.status === 'Under Review').length,
+            invalidCount:
+                batch?.invalidCount ??
+                batch?.invalid_count ??
+                data.filter((r) => r.issue_type === 'Invalid Contact' || r.issue_type === 'Error').length,
+        };
+
+        const batchSourceId = batch?.defaultLeadSourceId ?? batch?.default_lead_source_id;
+        const batchSourceLabel = batch?.defaultLeadSource || batch?.default_lead_source;
+        const matchedSource =
+            batchSourceId != null
+                ? state.leadSourceOptions.find((o) => String(o.value) === String(batchSourceId))
+                : null;
+
+        setState({
+            validationRows: data,
+            validateApiResponse: res,
+            allData: res,
+            uploadedFileName: batch?.fileName || batch?.file_name || state.uploadedFileName,
+            ...(matchedSource
+                ? { defaultLeadSource: matchedSource }
+                : batchSourceLabel
+                  ? {
+                        defaultLeadSource: {
+                            value: batchSourceId ?? state.defaultLeadSource?.value,
+                            label: batchSourceLabel,
+                        },
+                    }
+                  : {}),
+            ...stats,
+            validationPage: 1,
+            importSummary: null,
+            totalRecords: batch?.totalRows ?? data.length,
+        });
+
+        return data;
+    };
+
+    // ── Review Table Data Mapper ─────────────────────────────────────────────
+    const reviewTableData = (res: any) => {
         const rawList = res?.results || res?.data || (Array.isArray(res) ? res : []);
         const data = rawList.map((item: any, index: number) => {
             return {
                 ...item,
                 allData: item,
                 id: item?.id ? String(item.id) : `REV-${String(index + 1).padStart(3, '0')}`,
-                student_name: capitalizeFLetter(item?.student_name) || item?.student_name || '—',
-                student_phone: item?.student_phone || item?.phone_number || '—',
+                student_name:
+                    capitalizeFLetter(item?.studentName || item?.student_name) || item?.student_name || '—',
+                student_phone: item?.mobile || item?.student_phone || item?.phone_number || '—',
                 student_email: item?.student_email || item?.email || '',
-                city: capitalizeFLetter(item?.city?.city_name) || capitalizeFLetter(item?.city) || '—',
-                parent_name: capitalizeFLetter(item?.parent_name) || capitalizeFLetter(item?.father_name) || capitalizeFLetter(item?.mother_name) || 'Uncollected',
-                parent_phone: item?.parent_phone || item?.secondary_phone_number || 'Not recorded',
-                academic_year: item?.academic_year || '2026–27',
-                course: capitalizeFLetter(item?.course) || capitalizeFLetter(item?.target_course) || '—',
-                college: capitalizeFLetter(item?.college) || capitalizeFLetter(item?.preferred_institution?.name) || 'KAHE',
-                issue_type: item?.issue_type || (item?.siblings_count && Number(item?.siblings_count) > 0 ? 'Possible Sibling' : 'Exact Duplicate'),
-                existing_match_name: capitalizeFLetter(item?.existing_match_name) || item?.existing_match_name || item?.student_name || '—',
-                existing_match_id: item?.existing_match_id || (item?.id ? `ENQ-2026-${String(item?.id).padStart(4, '0')}` : 'ENQ-2026-0001'),
-                existing_match_ay: item?.existing_match_ay || '2026-27',
-                existing_parent_name: capitalizeFLetter(item?.existing_parent_name) || item?.existing_parent_name || 'Uncollected',
+                city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
+                parent_name:
+                    capitalizeFLetter(item?.parentName || item?.parent_name) ||
+                    capitalizeFLetter(item?.father_name) ||
+                    capitalizeFLetter(item?.mother_name) ||
+                    'Uncollected',
+                parent_phone: item?.parentMobile || item?.parent_phone || item?.secondary_phone_number || 'Not recorded',
+                academic_year: item?.academicYear || item?.academic_year || activeYearLabel,
+                course:
+                    capitalizeFLetter(item?.interestedCourse || item?.course) ||
+                    capitalizeFLetter(item?.target_course) ||
+                    '—',
+                college:
+                    capitalizeFLetter(item?.college) ||
+                    capitalizeFLetter(item?.preferred_institution?.name) ||
+                    'KAHE',
+                issue_type:
+                    item?.issue_type ||
+                    (item?.siblings_count && Number(item?.siblings_count) > 0
+                        ? 'Possible Sibling'
+                        : 'Exact Duplicate'),
+                existing_match_name:
+                    capitalizeFLetter(item?.matchedStudentName || item?.existing_match_name) ||
+                    item?.existing_match_name ||
+                    item?.student_name ||
+                    '—',
+                existing_match_id:
+                    item?.matchedEnquiryId ||
+                    item?.existing_match_id ||
+                    (item?.id ? `ENQ-2026-${String(item?.id).padStart(4, '0')}` : 'ENQ-2026-0001'),
+                existing_match_ay: item?.existing_match_ay || activeYearLabel,
+                existing_parent_name:
+                    capitalizeFLetter(item?.existing_parent_name) || item?.existing_parent_name || 'Uncollected',
                 existing_parent_phone: item?.existing_parent_phone || 'Not recorded',
                 existing_city: capitalizeFLetter(item?.existing_city) || capitalizeFLetter(item?.city) || '—',
                 existing_course: capitalizeFLetter(item?.existing_course) || capitalizeFLetter(item?.course) || '—',
-                existing_college: capitalizeFLetter(item?.existing_college) || capitalizeFLetter(item?.college) || 'KAHE',
-                submitted_by: item?.submitted_by ? (capitalizeFLetter(item?.submitted_by?.first_name) + ' ' + capitalizeFLetter(item?.submitted_by?.last_name)).trim() || capitalizeFLetter(item?.submitted_by?.username) || item?.submitted_by : 'Bulk Import Validation Engine',
-                submitted_on: item?.submitted_on || (item?.created_at ? moment(item?.created_at).format('YYYY-MM-DD HH:mm') : moment().format('YYYY-MM-DD HH:mm')),
-                status: item?.status === 'Approved' ? 'Approved' : item?.status === 'Linked Sibling' ? 'Linked Sibling' : item?.status === 'Rejected' ? 'Rejected' : 'Pending Decision',
+                existing_college:
+                    capitalizeFLetter(item?.existing_college) || capitalizeFLetter(item?.college) || 'KAHE',
+                submitted_by: item?.submitted_by
+                    ? (
+                          capitalizeFLetter(item?.submitted_by?.first_name) +
+                          ' ' +
+                          capitalizeFLetter(item?.submitted_by?.last_name)
+                      ).trim() ||
+                      capitalizeFLetter(item?.submitted_by?.username) ||
+                      item?.submitted_by
+                    : 'Bulk Import Validation Engine',
+                submitted_on:
+                    item?.submitted_on ||
+                    (item?.created_at
+                        ? moment(item?.created_at).format('YYYY-MM-DD HH:mm')
+                        : moment().format('YYYY-MM-DD HH:mm')),
+                status:
+                    item?.status === 'Approved'
+                        ? 'Approved'
+                        : item?.status === 'Linked Sibling'
+                          ? 'Linked Sibling'
+                          : item?.status === 'Rejected'
+                            ? 'Rejected'
+                            : 'Pending Decision',
                 internal_notes: item?.internal_notes || item?.remark || '',
                 decision_reason: item?.decision_reason || item?.personal_remarks || '',
                 is_verified: Boolean(item?.is_verified),
             };
         });
-        console.log('✌️data --->', data);
 
         setState({ reviewRequests: data, allReviewData: res });
     };
@@ -598,7 +720,7 @@ const BulkImportPage = () => {
             });
 
             if (res && (res?.results || res?.data || Array.isArray(res))) {
-                tableData(res);
+                reviewTableData(res);
             }
         } catch (error) {
             console.error('getReviewList error:', error);
@@ -606,13 +728,6 @@ const BulkImportPage = () => {
             setState({ isFetchingReviews: false });
         }
     };
-
-    // Auto-fetch review list on tab or filter change
-    useEffect(() => {
-        if (state.currentTab === 'reviews') {
-            getReviewList(state.reviewPage);
-        }
-    }, [state.currentTab, state.reviewFilter, debouncedReviewSearch, state.reviewIssueFilter, state.reviewPage]);
 
     // ── 2. File Selection Handler (Does NOT validate immediately) ────────────
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -644,88 +759,75 @@ const BulkImportPage = () => {
         }
     };
 
-    // ── 4. Submit & Validate File API Function ────────────────────────────────
+    // ── 4. Submit & Validate File → POST /imports/batches/validate ───────────
     const handleSubmitAndValidate = async () => {
         if (!state.selectedFile) {
             Failure('Please select a spreadsheet file before validating.');
             return;
         }
 
+        if (!state.defaultLeadSource?.value) {
+            Failure('Please select a Lead Source Category before validating.');
+            return;
+        }
+
         try {
             setState({ isValidating: true });
+
+            const fileName = state.selectedFile.name || 'leads.csv';
+            const sourceId = state.defaultLeadSource.value;
+
+            const academicYearId = state.activeAcademicYear?.id;
+            if (academicYearId === '' || academicYearId == null) {
+                Failure('Active academic year not found. Please sign in again.');
+                setState({ isValidating: false });
+                return;
+            }
+
             const formData = new FormData();
             formData.append('file', state.selectedFile);
+            formData.append('fileName', fileName);
+            formData.append('academicYearId', String(academicYearId));
+            formData.append('defaultLeadSourceId', String(sourceId));
 
-            // Call CRM contact import API
-            const res: any = await Models.bulkimport.import(formData).catch(() => null);
-            console.log('contact import API response:', res);
+            const res: any = await Models.bulkimport.validateBatch(formData);
+            console.log('imports/batches/validate response:', res);
 
-            // If API returned parsed rows, format them; otherwise fallback to validation preview
-            if (res?.data && Array.isArray(res.data)) {
-                setState({
-                    isValidating: false,
-                    wizardStep: 2,
-                    validationRows: res.data,
-                    newContactsCount: res.new_count ?? res.data.filter((r: any) => r.status === 'Ready').length,
-                    duplicatesCount: res.duplicate_count ?? res.data.filter((r: any) => r.status === 'Excluded').length,
-                    siblingsCount: res.sibling_count ?? res.data.filter((r: any) => r.status === 'Under Review').length,
-                    needReviewCount: res.review_count ?? res.data.filter((r: any) => r.status === 'Under Review').length,
-                    invalidCount: res.invalid_count ?? 0,
-                    validationPage: 1,
-                });
-                Success('Spreadsheet submitted and validated successfully!');
-            } else {
-                // Fallback to sample validation dataset for demonstration
-                setTimeout(() => {
-                    const sampleRows = buildSampleValidationRows(Number(state.sampleRowCount?.value || 6));
-                    setState({
-                        isValidating: false,
-                        wizardStep: 2,
-                        validationRows: sampleRows,
-                        newContactsCount: sampleRows.filter((r) => r.status === 'Ready').length,
-                        duplicatesCount: sampleRows.filter((r) => r.status === 'Excluded').length,
-                        siblingsCount: sampleRows.filter((r) => r.status === 'Under Review').length,
-                        needReviewCount: sampleRows.filter((r) => r.status === 'Under Review').length,
-                        invalidCount: 0,
-                        validationPage: 1,
-                    });
-                    Success('Spreadsheet submitted and validated successfully!');
-                }, 750);
+            const rows = tableData(res);
+            if (!rows.length) {
+                setState({ isValidating: false, validateApiResponse: res });
+                Failure(res?.message || 'No parsed records returned from validate API.');
+                return;
             }
+
+            const batch = res?.data?.batch ?? res?.batch ?? {};
+            setState({
+                isValidating: false,
+                wizardStep: 2,
+                uploadedFileName: batch?.fileName || batch?.file_name || fileName,
+            });
+            Success(
+                res?.message ||
+                    `Spreadsheet validated — ${batch?.totalRows ?? rows.length} row(s) ready for preview.`
+            );
         } catch (error: any) {
             setState({ isValidating: false });
-            Failure(error?.message || 'Failed to submit and validate file');
+            const msg =
+                error?.response?.data?.message ||
+                error?.response?.data?.error ||
+                error?.message ||
+                'Failed to submit and validate file';
+            Failure(msg);
         }
     };
 
-    // ── 5. Load Sample Batch Function ────────────────────────────────────────
-    const handleLoadSampleBatch = (stayOnCurrentStep: boolean | React.MouseEvent = false) => {
-        const rows = Number(state.sampleRowCount?.value || 6);
-        const fileName = `Sample_Outreach_Batch_2_${rows}rows.csv`;
-        const nextStep: WizardStep = stayOnCurrentStep === true && state.wizardStep === 3 ? 3 : 2;
-        setState({ isValidating: true, uploadedFileName: fileName });
-        setTimeout(() => {
-            const sampleRows = buildSampleValidationRows(rows);
-            const ready = sampleRows.filter((r) => String(r.status).toLowerCase() === 'ready').length;
-            const dupes = sampleRows.filter((r) => String(r.status).toLowerCase() === 'excluded').length;
-            const siblings = sampleRows.filter((r) => String(r.status).toLowerCase() === 'under review').length;
-            setState({
-                isValidating: false,
-                wizardStep: nextStep,
-                selectedFile: null,
-                uploadedFileName: fileName,
-                fileSize: `${rows} rows`,
-                validationRows: sampleRows,
-                newContactsCount: ready,
-                duplicatesCount: dupes,
-                siblingsCount: siblings,
-                needReviewCount: siblings,
-                invalidCount: 0,
-                validationPage: 1,
-                importSummary: null,
-            });
-            Success(`Sample outreach batch loaded (${sampleRows.length} rows).`);
-        }, 500);
+    const handleGoToAssignmentStep = () => {
+        if (!state.validationRows.length) {
+            Failure('No validated records to configure. Submit & validate a file first.');
+            return;
+        }
+        // Step 3 uses the same /imports/batches/validate response already stored in state
+        setState({ wizardStep: 3 });
     };
 
     const handleDownloadTemplate = () => {
@@ -743,7 +845,7 @@ const BulkImportPage = () => {
             '9876543210',
             'Coimbatore',
             state.defaultLeadSource?.value || 'Digital Marketing',
-            '2026–27',
+            activeYearLabel || getActiveAcademicYearLabel('Academic Year'),
             'B.Tech CSE',
             '9876501234',
         ];
@@ -768,13 +870,13 @@ const BulkImportPage = () => {
             city: row.city,
             parent_name: row.parent_name || 'Uncollected',
             parent_phone: row.parent_phone || 'Not recorded',
-            academic_year: `${row.academic_year || '2026–27'} (Current Cycle)`,
+            academic_year: `${row.academic_year || activeYearLabel} (Current Cycle)`,
             course: row.course,
             college: row.college,
             issue_type: row.issue_type === 'Possible Sibling' ? 'Possible Sibling' : 'Exact Duplicate',
             existing_match_name: row.existing_match_name || row.student_name,
             existing_match_id: row.existing_match_id || 'ENQ-2026-0110',
-            existing_match_ay: row.existing_match_ay || '2026-27',
+            existing_match_ay: row.existing_match_ay || activeYearLabel,
             existing_parent_name: row.parent_name || 'Uncollected',
             existing_parent_phone: row.parent_phone || 'Not recorded',
             existing_city: row.city,
@@ -853,7 +955,7 @@ const BulkImportPage = () => {
                 city: row.city || 'Coimbatore',
                 course: row.course || 'Computer Science & Engineering',
                 college: row.college || 'Karpagam Academy of Higher Education (KAHE)',
-                academic_year: row.existing_match_ay || '2026-27',
+                academic_year: row.existing_match_ay || activeYearLabel,
                 stage: 'Enquiry / Application In Progress',
                 assigned_telecaller: 'Divya Bharathi (Senior Counsellor)',
                 created_at: moment().subtract(20, 'days').format('YYYY-MM-DD HH:mm'),
@@ -877,13 +979,13 @@ const BulkImportPage = () => {
                 city: row.city,
                 parent_name: row.parent_name || 'Uncollected',
                 parent_phone: row.parent_phone || 'Not recorded',
-                academic_year: row.academic_year || '2026–27',
+                academic_year: row.academic_year || activeYearLabel,
                 course: row.course,
                 college: row.college,
                 issue_type: (row.issue_type === 'Possible Sibling' ? 'Possible Sibling' : 'Exact Duplicate') as any,
                 existing_match_name: studentData.student_name || row.existing_match_name || row.student_name,
                 existing_match_id: studentData.id || studentId,
-                existing_match_ay: studentData.academic_year || row.existing_match_ay || '2026-27',
+                existing_match_ay: studentData.academic_year || row.existing_match_ay || activeYearLabel,
                 existing_parent_name: studentData.parent_name || row.existing_parent_name || 'Uncollected',
                 existing_parent_phone: studentData.parent_phone || row.existing_parent_phone || 'Not recorded',
                 existing_city: studentData.city || row.existing_city || row.city,
@@ -917,43 +1019,107 @@ const BulkImportPage = () => {
         }
     };
 
-    // ── 4b-ii. Open Existing Record in Shared ContactDetailSidebar ──────────
+    // ── 4b-ii. Open Existing Record → contacts details API (matchedContactId) ─
     const handleViewExistingRecord = async (row: ValidationRecord) => {
-        const recordNo = row.existing_match_id || row.id || 'REC-2026-00101';
-        const res: any = await Models.bulkimport
-            .get_existing_student(recordNo, {
-                student_phone: row.student_phone,
-                student_name: row.student_name,
-            })
-            .catch(() => null);
+        const matchedContactId =
+            row.existing_match_contact_id ??
+            row.matchedContactId ??
+            row.allData?.matchedContactId ??
+            row.allData?.matched_contact_id;
 
-        const existing = res?.data || res?.results || res || {};
-        const matchedName = existing.student_name || row.existing_match_name || row.student_name;
+        if (matchedContactId == null || matchedContactId === '') {
+            Failure('No matched contact id found for this record.');
+            return;
+        }
+
+        const enquiryNo = row.existing_match_id || row.matchedEnquiryId || '';
         const defaultSource = state.defaultLeadSource?.label || 'Digital Marketing';
 
-        const detailData: ContactDetailData = {
-            id: existing.id || recordNo,
-            studentName: matchedName,
-            statusBadge: existing.stage || existing.status || 'Interested',
-            recordNumber: existing.record_number || recordNo,
-            academicYear: existing.academic_year || row.existing_match_ay || 'AY 2026–27',
-            leadSource: existing.lead_source || row.lead_source || defaultSource,
-            owner: existing.assigned_telecaller || existing.owner || 'Priya Nair',
-            assignedOwner: existing.assigned_telecaller || existing.assigned_owner || 'Priya Nair',
-            followUpOwner: existing.assigned_telecaller || existing.follow_up_owner || 'Priya Nair',
-            mobile: existing.student_phone || existing.phone_number || row.student_phone,
-            email: existing.student_email || existing.email || row.student_email,
-            city: existing.city || row.city || '—',
-            parentName: existing.parent_name || row.parent_name,
-            parentMobile: existing.parent_phone || row.parent_phone || undefined,
-            institution: existing.college || existing.institution || row.college || 'KAHE',
-            course: existing.course || existing.target_course || row.course || 'Pending',
-        };
-
+        // Open sidebar immediately with row fallback, then refresh from details API
         setState({
-            existingDetailContact: detailData,
+            isFetchingStudent: true,
             isOpenExistingDetail: true,
+            existingDetailContact: {
+                id: matchedContactId,
+                studentName: row.existing_match_name || row.student_name || '—',
+                statusBadge: 'Loading…',
+                recordNumber: enquiryNo || String(matchedContactId),
+                academicYear: row.existing_match_ay || row.academic_year || activeYearLabel,
+                leadSource: row.lead_source || defaultSource,
+                mobile: row.student_phone,
+                city: row.city || '—',
+                parentName: row.parent_name,
+                parentMobile: row.parent_phone || undefined,
+                institution: row.college || 'KAHE',
+                course: row.course || 'Pending',
+            },
         });
+
+        try {
+            const res: any = await Models.contacts.details(matchedContactId);
+            const d = res?.data ?? res;
+            if (!d) {
+                setState({ isFetchingStudent: false });
+                Failure('Contact details not found.');
+                return;
+            }
+
+            const assignedName =
+                d.assignedToName ||
+                d.assignedByName ||
+                (d.assignmentStatus && String(d.assignmentStatus).trim()) ||
+                '';
+
+            const detailData: ContactDetailData = {
+                id: d.id ?? matchedContactId,
+                studentName: d.studentName || row.existing_match_name || row.student_name || '—',
+                statusBadge: d.admissionStage || d.assignmentStatus || d.status || 'Interested',
+                recordNumber: d.enquiryId || enquiryNo || String(d.id ?? matchedContactId),
+                academicYear: d.academicYear || row.existing_match_ay || activeYearLabel,
+                leadSource: d.enquirySource || row.lead_source || defaultSource,
+                owner: assignedName || undefined,
+                assignedOwner: assignedName || undefined,
+                followUpOwner: assignedName || undefined,
+                assignedDate: d.assignedDate || undefined,
+                createdDate: d.createdAt ? moment(d.createdAt).format('YYYY-MM-DD') : undefined,
+                mobile: d.mobile || row.student_phone,
+                email: d.email || row.student_email,
+                city: d.city || row.city || '—',
+                parentName: d.parentName || row.parent_name,
+                parentRelation: d.parentRelation || undefined,
+                parentMobile: d.parentMobile || row.parent_phone || undefined,
+                address: d.address || undefined,
+                qualification: d.currentQualification || d.educationLevel || undefined,
+                school: d.schoolOrCollege || undefined,
+                board: d.boardOrUniversity || undefined,
+                stream: d.streamOrDegree || undefined,
+                marks10th: d.tenthPercentage || undefined,
+                specialization: d.interestedSpecialization || undefined,
+                institution: d.interestedInstitution || row.college || 'KAHE',
+                course: d.interestedCourse || row.course || 'Pending',
+                applicationNo: d.applicationNumber || undefined,
+                hostel: d.hostelRequired != null ? String(d.hostelRequired) : undefined,
+                transport: d.transportRequired != null ? String(d.transportRequired) : undefined,
+                scholarship: d.scholarshipInterest != null ? String(d.scholarshipInterest) : undefined,
+                callsAttempted: d.callAttempts ?? undefined,
+                callsConnected: d.successfulContacts ?? undefined,
+                lastOutcome: d.callOutcome || undefined,
+                nextAction: d.nextActionText || undefined,
+            };
+
+            setState({
+                isFetchingStudent: false,
+                existingDetailContact: detailData,
+                isOpenExistingDetail: true,
+            });
+        } catch (error: any) {
+            setState({ isFetchingStudent: false });
+            Failure(
+                error?.message ||
+                    error?.error ||
+                    'Failed to load existing contact details.'
+            );
+        }
     };
 
     // ── 4c. Re-import Corrected Excel Sheet Handler ───────────────────────────
@@ -1171,62 +1337,126 @@ const BulkImportPage = () => {
     };
 
     // ── 6. Step 3 Sibling / Duplicate Review & Telecaller Assignment Handlers ─
-    const handleApproveSiblingRow = (rowId: string) => {
-        setState({
-            validationRows: state.validationRows.map((r) =>
-                r.id === rowId ? { ...r, status: 'Ready' as const, issue_type: 'Clean Lead' as const } : r
-            ),
-        });
-        Success('Sibling approved and added to valid contacts for import.');
+    const handleApproveSiblingRow = async (rowId: string | number) => {
+        if (rowId == null || rowId === '') {
+            Failure('Row id not found.');
+            return;
+        }
+        try {
+            setState({ isSubmittingDecision: true });
+            await Models.bulkimport.reviewRow(rowId, { reviewStatus: 'approved_sibling' });
+            setState({
+                isSubmittingDecision: false,
+                validationRows: state.validationRows.map((r) =>
+                    String(r.id) === String(rowId)
+                        ? {
+                              ...r,
+                              status: 'Ready' as const,
+                              issue_type: 'Clean Lead' as const,
+                              review_status: 'approved_sibling',
+                          }
+                        : r
+                ),
+                siblingsCount: Math.max(0, state.siblingsCount - 1),
+                needReviewCount: Math.max(0, state.needReviewCount - 1),
+                newContactsCount: state.newContactsCount + 1,
+            });
+            Success('Sibling approved and added to valid contacts for import.');
+        } catch (error: any) {
+            setState({ isSubmittingDecision: false });
+            Failure(error?.message || error?.error || 'Failed to approve sibling.');
+        }
     };
 
-    const handleApproveAllPendingSiblings = () => {
-        const pendingCount = state.validationRows.filter(
+    const handleApproveAllPendingSiblings = async () => {
+        const pendingRows = state.validationRows.filter(
             (r) => String(r.status || '').toLowerCase() === 'under review'
-        ).length;
-        if (pendingCount === 0) return;
+        );
+        if (pendingRows.length === 0) return;
 
-        setState({
-            validationRows: state.validationRows.map((r) =>
-                String(r.status || '').toLowerCase() === 'under review'
-                    ? { ...r, status: 'Ready' as const, issue_type: 'Clean Lead' as const }
-                    : r
-            ),
-        });
-        Success(`Approved ${pendingCount} pending sibling record(s).`);
+        try {
+            setState({ isSubmittingDecision: true });
+            await Promise.all(
+                pendingRows.map((r) =>
+                    Models.bulkimport.reviewRow(r.id, { reviewStatus: 'approved_sibling' })
+                )
+            );
+            setState({
+                isSubmittingDecision: false,
+                validationRows: state.validationRows.map((r) =>
+                    String(r.status || '').toLowerCase() === 'under review'
+                        ? {
+                              ...r,
+                              status: 'Ready' as const,
+                              issue_type: 'Clean Lead' as const,
+                              review_status: 'approved_sibling',
+                          }
+                        : r
+                ),
+                siblingsCount: Math.max(0, state.siblingsCount - pendingRows.length),
+                needReviewCount: Math.max(0, state.needReviewCount - pendingRows.length),
+                newContactsCount: state.newContactsCount + pendingRows.length,
+            });
+            Success(`Approved ${pendingRows.length} pending sibling record(s).`);
+        } catch (error: any) {
+            setState({ isSubmittingDecision: false });
+            Failure(error?.message || error?.error || 'Failed to approve pending siblings.');
+        }
     };
 
-    const handleSkipDuplicateRow = (rowId: string) => {
-        setState({
-            validationRows: state.validationRows.map((r) =>
-                r.id === rowId ? { ...r, status: 'Excluded' as const, issue_type: 'Exact Duplicate' as const } : r
-            ),
-        });
-        Success('Record marked as duplicate and excluded from import.');
+    const handleSkipDuplicateRow = async (rowId: string | number) => {
+        if (rowId == null || rowId === '') {
+            Failure('Row id not found.');
+            return;
+        }
+        try {
+            setState({ isSubmittingDecision: true });
+            await Models.bulkimport.reviewRow(rowId, { reviewStatus: 'blocked_duplicate' });
+            setState({
+                isSubmittingDecision: false,
+                validationRows: state.validationRows.map((r) =>
+                    String(r.id) === String(rowId)
+                        ? {
+                              ...r,
+                              status: 'Excluded' as const,
+                              issue_type: 'Exact Duplicate' as const,
+                              review_status: 'blocked_duplicate',
+                          }
+                        : r
+                ),
+                needReviewCount: Math.max(0, state.needReviewCount - 1),
+                siblingsCount: Math.max(0, state.siblingsCount - 1),
+                duplicatesCount: state.duplicatesCount + 1,
+            });
+            Success('Record marked as duplicate and excluded from import.');
+        } catch (error: any) {
+            setState({ isSubmittingDecision: false });
+            Failure(error?.message || error?.error || 'Failed to skip duplicate.');
+        }
     };
 
-    const handleToggleTelecaller = (telecallerId: string) => {
-        const exists = state.selectedTelecallerIds.includes(telecallerId);
+    const handleToggleTelecaller = (telecallerId: string | number) => {
+        const exists = state.selectedTelecallerIds.some((id) => String(id) === String(telecallerId));
         const nextIds = exists
-            ? state.selectedTelecallerIds.filter((id) => id !== telecallerId)
+            ? state.selectedTelecallerIds.filter((id) => String(id) !== String(telecallerId))
             : [...state.selectedTelecallerIds, telecallerId];
         setState({ selectedTelecallerIds: nextIds });
     };
 
     const handleSelectAllTelecallers = () => {
-        setState({ selectedTelecallerIds: IMPORT_TELECALLERS.map((t) => t.id) });
+        setState({ selectedTelecallerIds: state.importTelecallers.map((t) => t.id) });
     };
 
     const handleClearTelecallers = () => {
         setState({ selectedTelecallerIds: [] });
     };
 
-    const handleManualAllocationChange = (telecallerId: string, rawVal: string) => {
+    const handleManualAllocationChange = (telecallerId: string | number, rawVal: string) => {
         const parsed = Math.max(0, parseInt(rawVal || '0', 10) || 0);
         setState({
             manualAllocations: {
                 ...state.manualAllocations,
-                [telecallerId]: parsed,
+                [String(telecallerId)]: parsed,
             },
         });
     };
@@ -1240,14 +1470,31 @@ const BulkImportPage = () => {
             return;
         }
 
-        const readyRows = state.validationRows.filter((r) => {
-            const s = String(r.status || '').toLowerCase().trim();
-            return s === 'ready' || s === 'ready to import' || s === 'ready_to_import';
-        });
+        const batchId =
+            state.validateApiResponse?.data?.batch?.id ??
+            state.validateApiResponse?.batch?.id ??
+            state.validationRows?.[0]?.batch_id;
 
-        if (readyRows.length === 0) {
-            Failure('No valid contacts available for import.');
+        if (batchId == null || batchId === '') {
+            Failure('Import batch id not found. Please re-validate the file.');
             return;
+        }
+
+        if (state.assignmentMode !== 'import_only') {
+            if (!state.importTelecallers.length) {
+                Failure(
+                    'No telecaller list is found for assignment. Switch to "Import Only" mode to import contacts.'
+                );
+                return;
+            }
+            if (!state.selectedTelecallerIds.length) {
+                Failure('Select at least one telecaller for assignment.');
+                return;
+            }
+            if (manualOverflow) {
+                Failure('Manual allocation exceeds valid contact count.');
+                return;
+            }
         }
 
         const summarySnapshot = {
@@ -1264,27 +1511,45 @@ const BulkImportPage = () => {
         try {
             setState({ isImporting: true });
 
-            await Models.bulkimport
-                .import({
-                    contacts: readyRows,
-                    assignment_mode: state.assignmentMode,
-                    allocations: telecallerAllocations,
-                })
-                .catch((err) => {
-                    console.warn('API import fallback:', err);
-                });
+            let payload: Record<string, any> | null = null;
+            if (state.assignmentMode === 'import_only') {
+                // Import only — no body
+                payload = null;
+            } else {
+                const selectedTelecallerIds = state.selectedTelecallerIds
+                    .map((id) => Number(id))
+                    .filter((id) => !Number.isNaN(id));
+                const allocations = telecallerAllocations
+                    .map((a) => ({
+                        staffId: Number(a.id),
+                        count: Number(a.count) || 0,
+                    }))
+                    .filter((a) => !Number.isNaN(a.staffId) && a.count > 0);
 
-            setTimeout(() => {
-                setState({
-                    isImporting: false,
-                    importSummary: summarySnapshot,
-                    wizardStep: 4,
-                });
-                Success('Valid contact batch imported into Academic Year 2026–27.');
-            }, 400);
-        } catch (error) {
+                payload = {
+                    assignmentMode: state.assignmentMode === 'manual' ? 'manual' : 'auto',
+                    selectedTelecallerIds,
+                    allocations,
+                };
+            }
+
+            const res: any = await Models.bulkimport.commitBatch(batchId, payload);
+            console.log('imports/batches/commit response:', res);
+
+            setState({
+                isImporting: false,
+                importSummary: summarySnapshot,
+                wizardStep: 4,
+            });
+            Success(res?.message || 'Valid contact batch imported successfully.');
+        } catch (error: any) {
             setState({ isImporting: false });
-            Failure('Failed to import contacts.');
+            Failure(
+                error?.response?.data?.message ||
+                    error?.message ||
+                    error?.error ||
+                    'Failed to commit import batch.'
+            );
         }
     };
 
@@ -1295,6 +1560,13 @@ const BulkImportPage = () => {
             selectedFile: null,
             uploadedFileName: '',
             fileSize: '',
+            validationRows: [],
+            validateApiResponse: null,
+            newContactsCount: 0,
+            duplicatesCount: 0,
+            siblingsCount: 0,
+            needReviewCount: 0,
+            invalidCount: 0,
             validationPage: 1,
             validationSearch: '',
             validationIssueFilter: null,
@@ -1484,7 +1756,7 @@ const BulkImportPage = () => {
                 accessor: 'academic_year',
                 title: 'Academic Year',
                 render: (row: ValidationRecord) => (
-                    <span className="body-text text-primary font-medium">{row.academic_year || '2026–27'}</span>
+                    <span className="body-text text-primary font-medium">{row.academic_year || activeYearLabel}</span>
                 ),
             },
             {
@@ -1853,7 +2125,7 @@ const BulkImportPage = () => {
     const duplicateReviewCount = excludedCount + pendingSiblingCount;
     const defaultLeadSourceLabel = state.defaultLeadSource?.label || 'Digital Marketing';
 
-    const handleSaveLeadSource = (e: React.FormEvent) => {
+    const handleSaveLeadSource = async (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = state.newLeadSourceName.trim();
         if (!trimmed) {
@@ -1863,20 +2135,34 @@ const BulkImportPage = () => {
         const existing = state.leadSourceOptions.find(
             (o) => o.label.toLowerCase() === trimmed.toLowerCase()
         );
-        const created = existing || { value: trimmed, label: trimmed };
-        const nextOptions = existing ? state.leadSourceOptions : [...state.leadSourceOptions, created];
-        setState({
-            leadSourceOptions: nextOptions,
-            defaultLeadSource: created,
-            isOpenAddLeadSource: false,
-            newLeadSourceName: '',
-            newLeadSourceError: '',
-        });
-        Success(
-            existing
-                ? `Selected existing lead source "${existing.label}"`
-                : `Lead source "${trimmed}" added and selected`
-        );
+        if (existing) {
+            setState({
+                defaultLeadSource: existing,
+                isOpenAddLeadSource: false,
+                newLeadSourceName: '',
+                newLeadSourceError: '',
+            });
+            Success(`Selected existing lead source "${existing.label}"`);
+            return;
+        }
+
+        try {
+            setState({ isSavingLeadSource: true, newLeadSourceError: '' });
+            const res: any = await Models.masters.source_create({ name: trimmed, isActive: true });
+            const createdItem = res?.data ?? res;
+            const newId = createdItem?.id ?? createdItem?.value;
+            await loadLeadSourceList(newId);
+            setState({
+                isSavingLeadSource: false,
+                isOpenAddLeadSource: false,
+                newLeadSourceName: '',
+                newLeadSourceError: '',
+            });
+            Success(`Lead source "${trimmed}" added and selected`);
+        } catch (error: any) {
+            setState({ isSavingLeadSource: false });
+            Failure(error?.message || error?.error || 'Failed to create lead source');
+        }
     };
     const fileSourceOverrideCount = useMemo(
         () =>
@@ -1888,7 +2174,9 @@ const BulkImportPage = () => {
 
     const telecallerAllocations = useMemo(() => {
         if (state.assignmentMode === 'import_only') return [];
-        const activeList = IMPORT_TELECALLERS.filter((t) => state.selectedTelecallerIds.includes(t.id));
+        const activeList = state.importTelecallers.filter((t) =>
+            state.selectedTelecallerIds.some((id) => String(id) === String(t.id))
+        );
         if (activeList.length === 0) return [];
 
         if (state.assignmentMode === 'auto') {
@@ -1904,9 +2192,15 @@ const BulkImportPage = () => {
         return activeList.map((tc) => ({
             id: tc.id,
             name: tc.name,
-            count: Math.max(0, Number(state.manualAllocations[tc.id] ?? 0)),
+            count: Math.max(0, Number(state.manualAllocations[String(tc.id)] ?? 0)),
         }));
-    }, [state.assignmentMode, state.selectedTelecallerIds, state.manualAllocations, validImportCount]);
+    }, [
+        state.assignmentMode,
+        state.importTelecallers,
+        state.selectedTelecallerIds,
+        state.manualAllocations,
+        validImportCount,
+    ]);
 
     const rawAssignedTotal = useMemo(
         () => telecallerAllocations.reduce((sum, item) => sum + item.count, 0),
@@ -1938,7 +2232,8 @@ const BulkImportPage = () => {
                 <div>
                     <h1 className="page-title">Bulk Import Contacts</h1>
                     <p className="page-subtitle">
-                        Upload enquiry spreadsheets, tag Lead Source categories, and assign valid records · AY 2026–27
+                        Upload enquiry spreadsheets, tag Lead Source categories, and assign valid records
+                        {state.activeAcademicYear?.label ? ` · ${state.activeAcademicYear.label}` : ''}
                     </p>
                 </div>
 
@@ -2024,8 +2319,12 @@ const BulkImportPage = () => {
                                         options={state.leadSourceOptions}
                                         value={state.defaultLeadSource}
                                         onChange={(opt) => setState({ defaultLeadSource: opt })}
+                                        placeholder={state.leadSourceLoading ? 'Loading sources…' : 'Select lead source'}
                                         isClearable={false}
-                                        isSearchable={false}
+                                        isSearchable
+                                        loading={state.leadSourceLoading}
+                                        disabled={state.leadSourceLoading}
+                                        loadMore={loadMoreLeadSourceList}
                                         bgColor="#ffffff"
                                         compact
                                     />
@@ -2083,37 +2382,8 @@ const BulkImportPage = () => {
                                             <UploadCloud />
                                             <span>Select CSV File</span>
                                         </button>
-                                        {/* <div className="bulk-upload-actions__rows">
-                                            <CustomSelect
-                                                options={SAMPLE_ROW_OPTIONS}
-                                                value={state.sampleRowCount}
-                                                onChange={(opt) => setState({ sampleRowCount: opt })}
-                                                isClearable={false}
-                                                isSearchable={false}
-                                                bgColor="#ffffff"
-                                                compact
-                                            />
-                                        </div> */}
-                                        <button
-                                            type="button"
-                                            className="btn-action-outline"
-                                            disabled={state.isValidating}
-                                            onClick={handleLoadSampleBatch}
-                                        >
-                                            {state.isValidating ? (
-                                                <RefreshCw className="h-4 w-4 animate-spin" />
-                                            ) : (
-                                                <RefreshCw />
-                                            )}
-                                            <span>Load Sample Outreach Batch</span>
-                                        </button> */}
                                     </div>
                                 )}
-
-                                {/* <p className="body-text text-secondary m-0 max-w-[36rem]">
-                                    Sample Outreach Batch generates demo Tamil Nadu enquiry rows so you can preview,
-                                    validate duplicates/siblings, and walk through assignment without uploading a file.
-                                </p> */}
                             </div>
                         </div>
                     )}
@@ -2135,8 +2405,12 @@ const BulkImportPage = () => {
                                             options={state.leadSourceOptions}
                                             value={state.defaultLeadSource}
                                             onChange={(opt) => setState({ defaultLeadSource: opt })}
+                                            placeholder={state.leadSourceLoading ? 'Loading…' : 'Select source'}
                                             isClearable={false}
-                                            isSearchable={false}
+                                            isSearchable
+                                            loading={state.leadSourceLoading}
+                                            disabled={state.leadSourceLoading}
+                                            loadMore={loadMoreLeadSourceList}
                                             bgColor="#ffffff"
                                             compact
                                         />
@@ -2148,17 +2422,13 @@ const BulkImportPage = () => {
                                     >
                                         + Add New Source
                                     </button>
-                                    <button type="button" className="btn-action-outline" onClick={handleLoadSampleBatch}>
-                                        <RefreshCw />
-                                        <span>Reload Sample</span>
-                                    </button>
                                     <button type="button" className="btn-action-outline" onClick={handleReset}>
                                         <span>Change File</span>
                                     </button>
                                     <button
                                         type="button"
                                         className="btn-action-solid"
-                                        onClick={() => setState({ wizardStep: 3 })}
+                                        onClick={handleGoToAssignmentStep}
                                     >
                                         <span>Validate &amp; Configure Assignment</span>
                                         <ArrowRight />
@@ -2227,7 +2497,7 @@ const BulkImportPage = () => {
                                     <span className="stat-card-title ">Total Contacts</span>
                                     <div className="stat-card-value is-compact">{totalPreviewRows}</div>
                                     <div className="stat-card-subtitle break-words">
-                                        {state.uploadedFileName || 'Sample_Outreach_Batch_2_6rows.csv'}
+                                        {state.uploadedFileName || 'No file'}
                                     </div>
                                 </div>
                                 <div className="stat-card">
@@ -2272,14 +2542,6 @@ const BulkImportPage = () => {
                                         <button
                                             type="button"
                                             className="btn-action-outline rounded-md"
-                                            onClick={() => handleLoadSampleBatch(true)}
-                                        >
-                                            <RefreshCw />
-                                            <span>Reload Sample</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-action-outline rounded-md"
                                             onClick={() => setState({ wizardStep: 2 })}
                                         >
                                             <ArrowLeft className="h-4 w-4" />
@@ -2310,7 +2572,7 @@ const BulkImportPage = () => {
                                                     </div>
                                                     <div className="body-sub-text text-secondary mt-1">
                                                         {row.city} · Lead Source: {row.lead_source || defaultLeadSourceLabel}{' '}
-                                                        · AY {row.academic_year || '2026–27'} ·{' '}
+                                                        · AY {row.academic_year || activeYearLabel} ·{' '}
                                                         {row.course || 'Program not yet collected'}
                                                     </div>
                                                     {isBlocked && (
@@ -2432,7 +2694,7 @@ const BulkImportPage = () => {
                                             <div className="sub-panel__head">
                                                 <span className="body-sub-text font-bold text-primary">
                                                     Select Active Telecallers ({state.selectedTelecallerIds.length} of{' '}
-                                                    {IMPORT_TELECALLERS.length})
+                                                    {state.importTelecallers.length})
                                                 </span>
                                                 <div className="body-sub-text font-semibold flex items-center gap-3">
                                                     <button
@@ -2453,9 +2715,23 @@ const BulkImportPage = () => {
                                             </div>
 
                                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                                                {IMPORT_TELECALLERS.map((tc) => {
-                                                    const isChecked = state.selectedTelecallerIds.includes(tc.id);
-                                                    const alloc = telecallerAllocations.find((a) => a.id === tc.id);
+                                                {state.telecallerLoading && (
+                                                    <p className="body-sub-text text-muted col-span-full">
+                                                        Loading telecallers…
+                                                    </p>
+                                                )}
+                                                {!state.telecallerLoading && state.importTelecallers.length === 0 && (
+                                                    <p className="body-sub-text text-muted col-span-full">
+                                                        No telecallers found.
+                                                    </p>
+                                                )}
+                                                {state.importTelecallers.map((tc) => {
+                                                    const isChecked = state.selectedTelecallerIds.some(
+                                                        (id) => String(id) === String(tc.id)
+                                                    );
+                                                    const alloc = telecallerAllocations.find(
+                                                        (a) => String(a.id) === String(tc.id)
+                                                    );
                                                     const countVal = alloc ? alloc.count : 0;
 
                                                     return (
@@ -2477,7 +2753,9 @@ const BulkImportPage = () => {
                                                                     type="number"
                                                                     min={0}
                                                                     max={validImportCount}
-                                                                    value={state.manualAllocations[tc.id] ?? 0}
+                                                                    value={
+                                                                        state.manualAllocations[String(tc.id)] ?? 0
+                                                                    }
                                                                     onChange={(e) =>
                                                                         handleManualAllocationChange(
                                                                             tc.id,
@@ -2554,7 +2832,7 @@ const BulkImportPage = () => {
                                         )}
                                         <button
                                             type="button"
-                                            className="btn-action-solid !w-full rounded-md"
+                                            className={`btn-action-solid !w-full rounded-md` }
                                             disabled={
                                                 pendingSiblingCount > 0 ||
                                                 state.isImporting ||
@@ -2588,7 +2866,12 @@ const BulkImportPage = () => {
                                     <CheckCircle2 className="h-5 w-5" />
                                 </div>
                                 <div>
-                                    <h2 className="summary-hero__title">Import Complete — AY 2026–27</h2>
+                                    <h2 className="summary-hero__title">
+                                        Import Complete
+                                        {state.activeAcademicYear?.label
+                                            ? ` — ${state.activeAcademicYear.label}`
+                                            : ''}
+                                    </h2>
                                     <p className="body-text text-secondary mt-1 mb-0">
                                         Default Lead Source: <strong>{summaryData.leadSource}</strong> · Assigned
                                         records are now visible in each Telecaller&apos;s Newly Assigned Contacts list.
@@ -2667,14 +2950,6 @@ const BulkImportPage = () => {
                                 >
                                     View Contacts Directory
                                 </button>
-                                <button
-                                    type="button"
-                                    className="btn-action-outline rounded-md"
-                                    onClick={() => handleLoadSampleBatch(false)}
-                                >
-                                    <RefreshCw />
-                                    <span>Load New Sample Batch</span>
-                                </button>
                             </div>
                             <div className="mt-3">
                                 <button
@@ -2738,9 +3013,13 @@ const BulkImportPage = () => {
                             >
                                 Cancel
                             </button>
-                            <button type="submit" className="btn-modal-solid">
+                            <button
+                                type="submit"
+                                className="btn-modal-solid"
+                                disabled={state.isSavingLeadSource}
+                            >
                                 <Plus />
-                                <span>Save &amp; Select</span>
+                                <span>{state.isSavingLeadSource ? 'Saving…' : 'Save & Select'}</span>
                             </button>
                         </div>
                     </form>

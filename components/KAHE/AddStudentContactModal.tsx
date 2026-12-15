@@ -7,7 +7,14 @@ import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
+    useSetState,
+} from '@/utils/functions.utils';
 import { Validation } from '@/utils/imports.utils';
 
 type Option = { value: string | number; label: string };
@@ -200,6 +207,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     const isEdit = Boolean(editContact?.id);
     const [state, setState] = useSetState({
         form: emptyForm(),
+        activeAcademicYearLabel: getActiveAcademicYearLabel(),
+        activeAcademicYearId: getActiveAcademicYearId(),
         cityOptions: [] as Option[],
         cityPage: 1,
         cityHasNext: null as any,
@@ -447,7 +456,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     const loadTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {});
+            const res: any = await Models.user.userList(1, {role: 'telecaller'});
             const list = res?.data ?? res?.results ?? [];
             const opts = (list || []).map((item: any) => ({
                 value: item?.id,
@@ -500,51 +509,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         }
     };
 
-    const loadReferenceList = async () => {
-        try {
-            setState({ referenceLoading: true });
-            const res: any = await Models.reference_types.list(1, { page_size: 50 });
-            const list = res?.data ?? res?.results ?? [];
-            const opts = (list || []).map((item: any) => ({
-                value: item?.id ?? item?.source_name ?? item?.name,
-                label: capitalizeFLetter(item?.source_name || item?.name || String(item?.id || '')),
-            }));
-            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
-            setState({
-                referenceOptions: opts,
-                referencePage: 1,
-                referenceHasNext: hasNext,
-                referenceLoading: false,
-            });
-        } catch (error) {
-            setState({ referenceLoading: false });
-            console.error('loadReferenceList error:', error);
-        }
-    };
 
-    const loadMoreReferenceList = async () => {
-        if (!state.referenceHasNext || state.referenceLoading) return;
-        try {
-            setState({ referenceLoading: true });
-            const nextPage = (state.referencePage || 1) + 1;
-            const res: any = await Models.reference_types.list(nextPage, { page_size: 50 });
-            const list = res?.data ?? res?.results ?? [];
-            const opts = (list || []).map((item: any) => ({
-                value: item?.id ?? item?.source_name ?? item?.name,
-                label: capitalizeFLetter(item?.source_name || item?.name || String(item?.id || '')),
-            }));
-            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
-            setState({
-                referenceOptions: [...state.referenceOptions, ...opts],
-                referencePage: nextPage,
-                referenceHasNext: hasNext,
-                referenceLoading: false,
-            });
-        } catch (error) {
-            setState({ referenceLoading: false });
-            console.error('loadMoreReferenceList error:', error);
-        }
-    };
+    
 
     useEffect(() => {
         if (!open) return;
@@ -566,6 +532,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
         setState({
             form: nextForm,
+            activeAcademicYearLabel: getActiveAcademicYearLabel(),
+            activeAcademicYearId: getActiveAcademicYearId(),
             courseOptions: [],
             coursePage: 1,
             courseHasNext: null,
@@ -587,7 +555,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         loadSpecializationList();
         loadLeadSourceList();
         loadTelecallerList();
-        loadReferenceList();
         if (nextForm.institution?.value) {
             loadCourseList(nextForm.institution.value);
         }
@@ -736,9 +703,21 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 { abortEarly: false }
             );
 
+            const academicYearId = state.activeAcademicYearId ?? getActiveAcademicYearId();
+            const academicYear = state.activeAcademicYearLabel || getActiveAcademicYearLabel();
+            const basePayload = {
+                ...form,
+                academicYearId,
+                academicYear: academicYear || null,
+            };
             const payload = isTelecaller
-                ? { ...form, assignment: 'telecaller' as const, assignToSelf: true, saveTo: 'my_contacts' }
-                : form;
+                ? {
+                      ...basePayload,
+                      assignment: 'telecaller' as const,
+                      assignToSelf: true,
+                      saveTo: 'my_contacts',
+                  }
+                : basePayload;
 
             await Promise.resolve(onSave?.(payload));
             resetAndClose();
@@ -776,7 +755,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         <p className="page-subtitle !mt-0.5">
                             {isEdit
                                 ? `${editContact?.enquiryId || editContact?.enquiry_id || editContact?.record_number || 'Contact'} · Update enquiry details`
-                                : 'AY 2026–27 · A unique Record Number will be generated automatically'}
+                                : `${state.activeAcademicYearLabel || getActiveAcademicYearLabel('Academic Year')} · A unique Record Number will be generated automatically`}
                         </p>
                     </div>
                 </div>
@@ -1100,16 +1079,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         />
                     </CollapsibleSection>
 
-                    <CollapsibleSection title="Reference Details" open={sections.reference} onToggle={() => toggleSection('reference')}>
-                        <CustomSelect
-                            title="Reference Source"
-                            options={state.referenceOptions}
-                            value={form.reference}
-                            onChange={(opt) => setField({ reference: opt })}
-                            loadMore={loadMoreReferenceList}
-                            loading={state.referenceLoading}
-                        />
-                    </CollapsibleSection>
 
                     <CollapsibleSection
                         title="Documents"

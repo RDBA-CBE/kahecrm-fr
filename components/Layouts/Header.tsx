@@ -77,8 +77,12 @@ const Header = () => {
     const [userRole, setUserRole] = useState<string>('Staff');
     const [searchQuery, setSearchQuery] = useState('');
     const [notifications] = useState<NotificationItem[]>(SAMPLE_NOTIFICATIONS);
+    const [activeAcademicYear, setActiveAcademicYear] = useState<{
+        id?: number | string;
+        label?: string;
+    } | null>(null);
 
-    // ── Load Logged-in User Data ─────────────────────────────────────────────
+    // ── Load Logged-in User Data + Active Academic Year ──────────────────────
     useEffect(() => {
         try {
             const userString = localStorage.getItem('crmUser');
@@ -91,8 +95,21 @@ const Header = () => {
             } else if (storedRole) {
                 setUserRole(capitalizeFLetter(String(storedRole)));
             }
+
+            const yearString = localStorage.getItem('activeAcademicYear');
+            if (yearString) {
+                const year = JSON.parse(yearString);
+                setActiveAcademicYear({
+                    ...year,
+                    label:
+                        year?.label ||
+                        year?.year_name ||
+                        year?.name ||
+                        (year?.id != null ? `AY #${year.id}` : undefined),
+                });
+            }
         } catch (error) {
-            console.error('Failed to parse crmUser:', error);
+            console.error('Failed to parse crmUser / activeAcademicYear:', error);
         }
     }, []);
 
@@ -124,10 +141,15 @@ const Header = () => {
             localStorage.removeItem('crmUser');
             localStorage.removeItem('role');
             localStorage.removeItem('crmRole');
+            localStorage.removeItem('activeAcademicYear');
             dispatch(resetAll());
             router.replace('/auth/signin');
         }
     };
+
+    const academicYearLabel =
+        activeAcademicYear?.label ||
+        (activeAcademicYear?.id != null ? `AY #${activeAcademicYear.id}` : '');
 
     // ── User Display Name & Role ─────────────────────────────────────────────
     const fullName = userInfo
@@ -186,26 +208,16 @@ const Header = () => {
 
                 {/* ── RIGHT SECTION: CONTROLS & PROFILE ────────────────────── */}
                 <div className="flex items-center gap-2 sm:gap-3 ms-auto">
-                    {/* Academic Session Badge (Tablet/Mobile) */}
-                    <div className="flex lg:hidden">
-                        <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-extrabold text-[#2e7d32] dark:bg-emerald-950/60 dark:text-emerald-300">
-                            AY 26–27
+                    {/* Active Academic Year — before notifications */}
+                    {academicYearLabel ? (
+                        <span
+                            className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-[11px] font-extrabold text-[#2e7d32] dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-nowrap"
+                            title="Active academic year"
+                            suppressHydrationWarning
+                        >
+                            {academicYearLabel}
                         </span>
-                    </div>
-
-                    {/* Dark / Light Mode Toggle */}
-                    {/* <button
-                        type="button"
-                        onClick={handleToggleTheme}
-                        title={themeConfig.theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-100 bg-white text-gray-600 shadow-2xs transition hover:bg-gray-50 hover:text-gray-900 active:scale-95 dark:border-gray-800 dark:bg-[#121e32] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer"
-                    >
-                        {themeConfig.theme === 'dark' ? (
-                            <Sun className="h-4 w-4 text-amber-400" />
-                        ) : (
-                            <Moon className="h-4 w-4 text-gray-600" />
-                        )}
-                    </button> */}
+                    ) : null}
 
                     {/* Notifications Dropdown */}
                     <Dropdown

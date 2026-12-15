@@ -1,16 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, Phone, Save } from 'lucide-react';
+import { ChevronDown, Loader2, Phone, Save } from 'lucide-react';
+import * as Yup from 'yup';
 import Modal from '@/common_component/modal';
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
+import Models from '@/imports/models.import';
+import { Validation } from '@/utils/imports.utils';
 import {
-    CONTACT_COUNSELLOR_OPTIONS,
-    CONTACT_FORM_COURSE_OPTIONS,
-    CONTACT_FORM_INSTITUTION_OPTIONS,
-    CONTACT_FORM_SPECIALIZATION_OPTIONS,
+    capitalizeFLetter,
+    Dropdown,
+    Failure,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+import {
     CONTACT_GENDER_OPTIONS_WITH_UNKNOWN,
     CONTACT_REFERENCE_OPTIONS,
     CONTACT_RELATION_OPTIONS,
@@ -19,14 +25,15 @@ import {
 
 type Option = { value: string | number; label: string };
 
-const OUTCOMES = [
-    { id: 'interested', label: 'Interested', hint: 'Counts as Attempt + Successful Contact' },
-    { id: 'callback', label: 'Callback', hint: 'Counts as Call Attempt only' },
-    { id: 'busy', label: 'Busy', hint: 'Counts as Call Attempt only' },
-    { id: 'no_answer', label: 'No Answer', hint: 'Counts as Call Attempt only' },
-    { id: 'not_interested', label: 'Not Interested', hint: 'Counts as Attempt + Successful Contact' },
-    { id: 'wrong', label: 'Wrong Number', hint: 'Counts as Call Attempt only' },
-] as const;
+type CallOutcomeRow = {
+    id: string | number;
+    name?: string;
+    outcome_name?: string;
+    hint?: string;
+    description?: string;
+    suggested_next_action?: string;
+    requires_callback?: boolean;
+};
 
 const NEXT_ACTIONS = [
     { id: 'complete', label: 'Complete Follow-up' },
@@ -34,25 +41,111 @@ const NEXT_ACTIONS = [
     { id: 'refer', label: 'Refer to Counsellor' },
 ] as const;
 
-const nextActionForOutcome = (outcomeId: (typeof OUTCOMES)[number]['id']): (typeof NEXT_ACTIONS)[number]['id'] => {
-    if (outcomeId === 'interested' || outcomeId === 'callback') return 'schedule';
-    return 'complete';
-};
+type NextActionId = (typeof NEXT_ACTIONS)[number]['id'];
 
 const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
 
 const GENDER_OPTIONS: Option[] = CONTACT_GENDER_OPTIONS_WITH_UNKNOWN;
 const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
-const INSTITUTION_OPTIONS: Option[] = CONTACT_FORM_INSTITUTION_OPTIONS.filter((o) => o.value !== '');
-const COURSE_OPTIONS: Option[] = CONTACT_FORM_COURSE_OPTIONS.filter((o) => o.value !== '');
-const SPECIALIZATION_OPTIONS: Option[] = CONTACT_FORM_SPECIALIZATION_OPTIONS;
 const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
-const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
 const SESSION_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
+
+const normalizeOutcomeRows = (list: any[]): CallOutcomeRow[] =>
+    (list || []).map((item) => ({
+        ...item,
+        name: item?.name || item?.outcome_name || '',
+    }));
+
+const outcomeHint = (item: CallOutcomeRow | undefined) =>
+    item?.hint || item?.description || item?.suggested_next_action || '';
+
+const nextActionForOutcome = (outcomeId: string | number | undefined, rows: CallOutcomeRow[]): NextActionId => {
+    if (outcomeId == null || !rows?.length) return 'complete';
+    const item = rows.find((r) => String(r.id) === String(outcomeId));
+    if (item?.requires_callback) return 'schedule';
+    const action = String(item?.suggested_next_action || '').toLowerCase();
+    if (action.includes('refer') || action.includes('counsellor')) return 'refer';
+    if (action.includes('schedule') || action.includes('callback') || action.includes('follow')) return 'schedule';
+    return 'complete';
+};
+
+const toYyyyMmDd = (d: Date | null) => {
+    if (!d || Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
+
+const fromYyyyMmDd = (value: string): Date | null => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const date = new Date(`${value}T00:00:00`);
+    return Number.isNaN(date.getTime()) || toYyyyMmDd(date) !== value ? null : date;
+};
+
+const to12HourTime = (value: string) => {
+    const match = value.match(/^(\d{2}):(\d{2})$/);
+    if (!match) return value.trim();
+    const hour24 = Number(match[1]);
+    const hour12 = hour24 % 12 || 12;
+    return `${hour12}:${match[2]} ${hour24 < 12 ? 'AM' : 'PM'}`;
+};
+
+const formatDobForApi = (dob: Date | null) => {
+    if (!dob || Number.isNaN(dob.getTime())) return null;
+    return `${String(dob.getDate()).padStart(2, '0')}-${String(dob.getMonth() + 1).padStart(2, '0')}-${dob.getFullYear()}`;
+};
+
+const parseScheduledDateAndTime = (scheduledAtStr: string): { date: Date | null; time: string } => {
+    const trimmed = String(scheduledAtStr || '').trim();
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(.+))?$/);
+    if (match) {
+        const [, y, m, d, t] = match;
+        return { date: new Date(Number(y), Number(m) - 1, Number(d)), time: t || '' };
+    }
+    return { date: null, time: '' };
+};
+
+const matchRelation = (parentRelation?: string) => {
+    if (!parentRelation) return RELATION_OPTIONS[0];
+    return (
+        RELATION_OPTIONS.find((r) => r.label.toLowerCase() === parentRelation.toLowerCase()) ||
+        RELATION_OPTIONS.find((r) => String(r.value).toLowerCase() === parentRelation.toLowerCase()) ||
+        RELATION_OPTIONS[0]
+    );
+};
+
+const matchGender = (gender?: string) => {
+    if (!gender) return GENDER_OPTIONS[0];
+    return (
+        GENDER_OPTIONS.find((g) => g.label.toLowerCase() === gender.toLowerCase()) ||
+        GENDER_OPTIONS.find((g) => String(g.value).toLowerCase() === gender.toLowerCase()) ||
+        GENDER_OPTIONS[0]
+    );
+};
+
+const parseDob = (raw: any): Date | null => {
+    if (!raw || raw === '-') return null;
+    if (raw instanceof Date) return raw;
+    const str = String(raw).trim();
+    const m = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+    if (m) {
+        const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? null : d;
+};
+
+const toInitialOption = (id?: string | number | null, label?: string) => {
+    if (id == null || id === '') return null;
+    return { value: id, label: label || String(id) };
+};
 
 export interface CallAndUpdateModalProps {
     open: boolean;
     onClose: () => void;
+    contactId?: string | number | null;
     studentName?: string;
     recordNumber?: string;
     mobile?: string;
@@ -65,12 +158,26 @@ export interface CallAndUpdateModalProps {
     institutionShort?: string;
     course?: string;
     city?: string;
+    institutionId?: string | number | null;
+    courseId?: string | number | null;
+    specializationId?: string | number | null;
+    specialization?: string;
+    leadSourceId?: string | number | null;
+    dob?: string | Date | null;
+    gender?: string;
+    school?: string;
+    board?: string;
+    stream?: string;
+    marks10th?: string;
+    batch?: string;
+    resultPendingProp?: boolean;
     callsAttempted?: number;
     callsConnected?: number;
     scheduledAt?: string;
     referredCounsellor?: string;
-    /** Submit button label — page can override (default: Save Activity & Update) */
     submitLabel?: string;
+    onContactUpdated?: () => void;
+    onSaved?: (payload: Record<string, unknown>) => void;
     onSave?: (payload: {
         outcome: string;
         outcomeLabel: string;
@@ -83,126 +190,669 @@ export interface CallAndUpdateModalProps {
     }) => void;
 }
 
-const parseScheduledDateAndTime = (scheduledAtStr: string): { date: Date; time: string } => {
-    const trimmed = String(scheduledAtStr || '').trim();
-    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})\s+(.+)$/);
-    if (match) {
-        const [, y, m, d, t] = match;
-        return { date: new Date(Number(y), Number(m) - 1, Number(d)), time: t };
-    }
-    return { date: new Date(2026, 11, 7), time: '11:00 AM' };
-};
-
 const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     open,
     onClose,
-    studentName = 'Harishankar Balasubramanian',
-    recordNumber = 'REC-2026-00101',
-    mobile = '98431 55210',
-    email = 'harishankar.b@gmail.com',
-    parentName = 'Balasubramanian S.',
-    parentRelation = 'Father',
-    parentMobile = '94430 11820',
-    qualification = '12th / HSC',
-    statusBadge = 'Counselling',
-    institutionShort = 'KCE',
-    course = 'B.E. Computer Science & Engineering',
-    city = 'Coimbatore',
-    callsAttempted = 3,
-    callsConnected = 3,
-    scheduledAt = '2026-12-07 11:00 AM',
+    contactId,
+    studentName = '',
+    recordNumber = '',
+    mobile = '',
+    email = '',
+    parentName = '',
+    parentRelation = '',
+    parentMobile = '',
+    qualification = '',
+    statusBadge = '',
+    institutionShort = '',
+    course = '',
+    city = '',
+    institutionId,
+    courseId,
+    specializationId,
+    specialization = '',
+    leadSourceId,
+    dob,
+    gender,
+    school = '',
+    board = '',
+    stream = '',
+    marks10th = '',
+    batch = '',
+    resultPendingProp,
+    callsAttempted = 0,
+    callsConnected = 0,
+    scheduledAt = '',
     referredCounsellor,
     submitLabel = 'Save Activity & Update',
+    onContactUpdated,
+    onSaved,
     onSave,
 }) => {
-    const initialSchedule = parseScheduledDateAndTime(scheduledAt);
+    const [listState, setListState] = useSetState({
+        outcomeRows: [] as CallOutcomeRow[],
+        outcomeOptions: [] as Option[],
+        outcomePage: 1,
+        outcomeHasNext: null as string | null,
+        outcomeLoading: false,
+        counsellorOptions: [] as Option[],
+        counsellorPage: 1,
+        counsellorHasNext: null as string | null,
+        counsellorLoading: false,
+        institutionOptions: [] as Option[],
+        institutionPage: 1,
+        institutionHasNext: null as string | null,
+        institutionLoading: false,
+        courseOptions: [] as Option[],
+        coursePage: 1,
+        courseHasNext: null as string | null,
+        courseLoading: false,
+        specializationOptions: [] as Option[],
+        specializationPage: 1,
+        specializationHasNext: null as string | null,
+        specializationLoading: false,
+        referenceOptions: [] as Option[],
+        referencePage: 1,
+        referenceHasNext: null as string | null,
+        referenceLoading: false,
+        isSavingPartial: false,
+        isSavingActivity: false,
+    });
+
     const [infoOpen, setInfoOpen] = useState(false);
-    const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]['id']>('interested');
+    const [selectedOutcome, setSelectedOutcome] = useState<Option | null>(null);
     const [remarks, setRemarks] = useState('');
     const [errors, setErrors] = useState<{
+        outcome?: string;
         remarks?: string;
         nextAction?: string;
         followUpDate?: string;
         followUpTime?: string;
+        counsellor?: string;
+        referralReason?: string;
     }>({});
-    const [nextAction, setNextAction] = useState<(typeof NEXT_ACTIONS)[number]['id']>('schedule');
+    const [nextAction, setNextAction] = useState<NextActionId>('complete');
     const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th Completed / UG Admission');
-    const [resultPending, setResultPending] = useState(true);
+    const [resultPending, setResultPending] = useState(Boolean(resultPendingProp));
     const [entryType, setEntryType] = useState<'regular' | 'lateral'>('regular');
-    const [followUpDate, setFollowUpDate] = useState<Date | null>(initialSchedule.date);
-    const [followUpTime, setFollowUpTime] = useState(initialSchedule.time);
-    const [apptDate, setApptDate] = useState<Date | null>(initialSchedule.date);
-    const [apptTime, setApptTime] = useState('03:00 PM');
+    const [followUpDate, setFollowUpDate] = useState<Date | null>(null);
+    const [followUpTime, setFollowUpTime] = useState('');
+    const [apptDate, setApptDate] = useState<Date | null>(null);
+    const [apptTime, setApptTime] = useState('');
     const [referralReason, setReferralReason] = useState('');
-    const [counsellor, setCounsellor] = useState(COUNSELLOR_OPTIONS[0]);
+    const [counsellor, setCounsellor] = useState<Option | null>(null);
     const [sessionMode, setSessionMode] = useState(SESSION_OPTIONS[0]);
 
     const [form, setForm] = useState({
         studentName,
         mobile,
         email,
-        dob: null as Date | null,
-        gender: GENDER_OPTIONS[0],
+        dob: parseDob(dob) as Date | null,
+        gender: matchGender(gender),
         city,
         parentName,
-        relation: RELATION_OPTIONS.find((r) => r.label.toLowerCase() === parentRelation.toLowerCase()) || RELATION_OPTIONS[0],
+        relation: matchRelation(parentRelation),
         parentMobile,
         qualification,
-        school: 'Kongu Vellalar Matric Hr. Sec. School',
-        board: 'Tamil Nadu State Board',
-        stream: 'Maths, Physics, Chemistry, Computer Science',
-        marks10th: '',
+        school,
+        board,
+        stream,
+        marks10th,
         marks12th: '',
         ugMarks: '',
         entranceScore: '',
         diplomaMarks: '',
         cutoff: '',
-        year: '2026',
-        institution: INSTITUTION_OPTIONS[0],
-        course: COURSE_OPTIONS[0],
-        specialization: SPECIALIZATION_OPTIONS[0],
-        reference: REFERENCE_OPTIONS[0],
+        year: batch || '',
+        institution: toInitialOption(institutionId, institutionShort) as Option | null,
+        course: toInitialOption(courseId, course) as Option | null,
+        specialization: toInitialOption(specializationId, specialization) as Option | null,
+        reference: toInitialOption(leadSourceId, '') as Option | null,
         schoolDesk: '',
         contactNotes: '',
     });
+
+    const loadCallOutcomeList = async () => {
+        try {
+            setListState({ outcomeLoading: true });
+            const res: any = await Models.masters.call_outcome_list(1);
+            const list = normalizeOutcomeRows(res?.data ?? []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                outcomeRows: list,
+                outcomeOptions: opts,
+                outcomePage: 1,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setListState({ outcomeLoading: false });
+            console.error('loadCallOutcomeList error:', error);
+        }
+    };
+
+    const loadMoreCallOutcomeList = async () => {
+        if (!listState.outcomeHasNext || listState.outcomeLoading) return;
+        try {
+            setListState({ outcomeLoading: true });
+            const nextPage = (listState.outcomePage || 1) + 1;
+            const res: any = await Models.masters.call_outcome_list(nextPage);
+            const list = normalizeOutcomeRows(res?.data ?? []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                outcomeRows: [...listState.outcomeRows, ...list],
+                outcomeOptions: [...listState.outcomeOptions, ...opts],
+                outcomePage: nextPage,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setListState({ outcomeLoading: false });
+            console.error('loadMoreCallOutcomeList error:', error);
+        }
+    };
+
+    const loadCounsellorList = async () => {
+        try {
+            setListState({ counsellorLoading: true });
+            const res: any = await Models.user.userList(1, { role: 'counsellor' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setListState({
+                counsellorOptions: opts,
+                counsellorPage: 1,
+                counsellorHasNext: hasNext,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            setListState({ counsellorLoading: false });
+            console.error('loadCounsellorList error:', error);
+        }
+    };
+
+    const loadMoreCounsellorList = async () => {
+        if (!listState.counsellorHasNext || listState.counsellorLoading) return;
+        try {
+            setListState({ counsellorLoading: true });
+            const nextPage = (listState.counsellorPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: 'counsellor' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setListState({
+                counsellorOptions: [...listState.counsellorOptions, ...opts],
+                counsellorPage: nextPage,
+                counsellorHasNext: hasNext,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            setListState({ counsellorLoading: false });
+            console.error('loadMoreCounsellorList error:', error);
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            setListState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setListState({ institutionLoading: false });
+            console.error('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!listState.institutionHasNext || listState.institutionLoading) return;
+        try {
+            setListState({ institutionLoading: true });
+            const nextPage = (listState.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                institutionOptions: [...listState.institutionOptions, ...opts],
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setListState({ institutionLoading: false });
+            console.error('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadCourseList = async (instId?: string | number | null) => {
+        if (!instId) {
+            setListState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+            return;
+        }
+        try {
+            setListState({ courseLoading: true });
+            const res: any = await Models.masters.course_list(1, { institution_id: instId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
+        } catch (error) {
+            setListState({ courseOptions: [], courseLoading: false });
+            console.error('loadCourseList error:', error);
+        }
+    };
+
+    const loadMoreCourseList = async () => {
+        if (!listState.courseHasNext || listState.courseLoading) return;
+        const institutionValue = form.institution?.value;
+        if (!institutionValue) return;
+        try {
+            setListState({ courseLoading: true });
+            const nextPage = (listState.coursePage || 1) + 1;
+            const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionValue });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                courseOptions: [...listState.courseOptions, ...opts],
+                coursePage: nextPage,
+                courseHasNext: hasNext,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setListState({ courseLoading: false });
+            console.error('loadMoreCourseList error:', error);
+        }
+    };
+
+    const loadSpecializationList = async () => {
+        try {
+            setListState({ specializationLoading: true });
+            const res: any = await Models.masters.specialization_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                specializationOptions: opts,
+                specializationPage: 1,
+                specializationHasNext: hasNext,
+                specializationLoading: false,
+            });
+        } catch (error) {
+            setListState({ specializationLoading: false });
+            console.error('loadSpecializationList error:', error);
+        }
+    };
+
+    const loadMoreSpecializationList = async () => {
+        if (!listState.specializationHasNext || listState.specializationLoading) return;
+        try {
+            setListState({ specializationLoading: true });
+            const nextPage = (listState.specializationPage || 1) + 1;
+            const res: any = await Models.masters.specialization_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                specializationOptions: [...listState.specializationOptions, ...opts],
+                specializationPage: nextPage,
+                specializationHasNext: hasNext,
+                specializationLoading: false,
+            });
+        } catch (error) {
+            setListState({ specializationLoading: false });
+            console.error('loadMoreSpecializationList error:', error);
+        }
+    };
+
+    const loadReferenceList = async () => {
+        try {
+            setListState({ referenceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                referenceOptions: opts.length ? opts : REFERENCE_OPTIONS,
+                referencePage: 1,
+                referenceHasNext: hasNext,
+                referenceLoading: false,
+            });
+        } catch (error) {
+            setListState({ referenceOptions: REFERENCE_OPTIONS, referenceLoading: false });
+            console.error('loadReferenceList error:', error);
+        }
+    };
+
+    const loadMoreReferenceList = async () => {
+        if (!listState.referenceHasNext || listState.referenceLoading) return;
+        try {
+            setListState({ referenceLoading: true });
+            const nextPage = (listState.referencePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setListState({
+                referenceOptions: [...listState.referenceOptions, ...opts],
+                referencePage: nextPage,
+                referenceHasNext: hasNext,
+                referenceLoading: false,
+            });
+        } catch (error) {
+            setListState({ referenceLoading: false });
+            console.error('loadMoreReferenceList error:', error);
+        }
+    };
+
+    const loadAdmissionDropdowns = (instId?: string | number | null) => {
+        loadInstitutionList();
+        loadSpecializationList();
+        loadReferenceList();
+        if (instId) loadCourseList(instId);
+        else setListState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+    };
+
+    const buildPartialUpdatePayload = () => {
+        const track = String(academicTrack || '');
+        let educationLevel: string | null = null;
+        if (track.includes('PG')) educationLevel = 'PG';
+        else if (track.includes('Diploma')) educationLevel = 'Diploma';
+        else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+
+        return {
+            studentName: form.studentName?.trim() || '',
+            mobile: String(form.mobile || '')
+                .replace(/\D/g, '')
+                .slice(0, 10),
+            email: form.email?.trim() || '',
+            parentName: form.parentName?.trim() || '',
+            parentRelation: form.relation?.value ?? null,
+            parentMobile: String(form.parentMobile || '')
+                .replace(/\D/g, '')
+                .slice(0, 10),
+            city: form.city?.trim() || null,
+            gender: form.gender?.value ?? null,
+            dateOfBirth: formatDobForApi(form.dob),
+            educationLevel,
+            currentQualification: form.qualification?.trim() || '',
+            schoolOrCollege: form.school?.trim() || '',
+            boardOrUniversity: form.board?.trim() || '',
+            streamOrDegree: form.stream?.trim() || '',
+            resultPending: Boolean(resultPending),
+            tenthPercentage: form.marks10th?.trim() || '',
+            passingYear: form.year?.trim() || '',
+            interestedInstitution: form.institution?.value ?? null,
+            interestedCourse: form.course?.value ?? null,
+            interestedSpecialization: form.specialization?.value ?? null,
+            refSourceType: form.reference?.value ?? null,
+        };
+    };
+
+    const handleSavePartialDetails = async () => {
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+        try {
+            setListState({ isSavingPartial: true });
+            const body = buildPartialUpdatePayload();
+            await Validation.createStudentContactValidation.validate(
+                {
+                    studentName: body.studentName,
+                    mobile: body.mobile,
+                    email: body.email,
+                    parentMobile: body.parentMobile,
+                },
+                { abortEarly: false }
+            );
+            await Models.contacts.update(body, contactId);
+            Success('Contact details saved');
+            await Promise.resolve(onContactUpdated?.());
+        } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                Failure(error.inner?.[0]?.message || 'Please enter valid contact details');
+                return;
+            }
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to save contact details'
+            );
+        } finally {
+            setListState({ isSavingPartial: false });
+        }
+    };
+
+    const handleSaveActivity = async () => {
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        const validationAction =
+            nextAction === 'refer' ? 'refer_counsellor' : nextAction;
+        try {
+            await Validation.callLogValidation(validationAction).validate(
+                {
+                    outcomeId: selectedOutcome?.value,
+                    remarks,
+                    followUpDate: toYyyyMmDd(followUpDate),
+                    followUpTime: to12HourTime(followUpTime),
+                    referToCounsellorId: counsellor?.value,
+                    referralReason,
+                },
+                { abortEarly: false }
+            );
+        } catch (error) {
+            if (!(error instanceof Yup.ValidationError)) throw error;
+
+            const fieldNames: Record<string, keyof typeof errors> = {
+                outcomeId: 'outcome',
+                remarks: 'remarks',
+                followUpDate: 'followUpDate',
+                followUpTime: 'followUpTime',
+                referToCounsellorId: 'counsellor',
+                referralReason: 'referralReason',
+            };
+            const validationErrors: typeof errors = {};
+            error.inner.forEach((validationError) => {
+                const field = validationError.path ? fieldNames[validationError.path] : undefined;
+                if (field && !validationErrors[field]) {
+                    validationErrors[field] = validationError.message;
+                }
+            });
+            setErrors(validationErrors);
+            return;
+        }
+        setErrors({});
+
+        const outcomeId = selectedOutcome!.value;
+        let body: Record<string, unknown> = {
+            outcomeId,
+            remarks: remarks.trim(),
+        };
+
+        if (nextAction === 'schedule') {
+            body = {
+                ...body,
+                nextActionType: 'schedule',
+                followUpDate: toYyyyMmDd(followUpDate),
+                followUpTime: to12HourTime(followUpTime),
+            };
+        } else if (nextAction === 'refer') {
+            body = {
+                ...body,
+                nextActionType: 'refer_counsellor',
+                referToCounsellorId: counsellor!.value,
+                referralReason: referralReason.trim(),
+                appointmentDate: toYyyyMmDd(apptDate) || undefined,
+                appointmentTime: apptTime.trim() || undefined,
+                appointmentMode: sessionMode?.label || undefined,
+            };
+        } else {
+            body = {
+                ...body,
+                nextActionType: 'complete',
+            };
+        }
+
+        try {
+            setListState({ isSavingActivity: true });
+            await Models.contacts.call_log(contactId, body);
+            Success('Call activity saved');
+
+            const legacyPayload = {
+                outcome: String(outcomeId),
+                outcomeLabel: selectedOutcome?.label || '',
+                remarks: remarks.trim(),
+                nextAction,
+                followUpDate,
+                followUpTime: to12HourTime(followUpTime),
+                countsConnected: false,
+                referredCounsellor: nextAction === 'refer' ? counsellor?.label : referredCounsellor,
+            };
+            onSave?.(legacyPayload);
+            onSaved?.(body);
+            await Promise.resolve(onContactUpdated?.());
+            onClose();
+        } catch (error: any) {
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to save call activity'
+            );
+        } finally {
+            setListState({ isSavingActivity: false });
+        }
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        loadCallOutcomeList();
+        loadCounsellorList();
+        loadAdmissionDropdowns(institutionId ?? form.institution?.value ?? null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
 
     useEffect(() => {
         if (!open) return;
         const parsed = parseScheduledDateAndTime(scheduledAt);
         setInfoOpen(false);
-        setOutcome('interested');
         setRemarks('');
         setErrors({});
-        setNextAction(nextActionForOutcome('interested'));
         setAcademicTrack('12th Completed / UG Admission');
-        setResultPending(true);
+        setResultPending(resultPendingProp != null ? Boolean(resultPendingProp) : true);
         setEntryType('regular');
         setFollowUpDate(parsed.date);
         setFollowUpTime(parsed.time);
         setApptDate(parsed.date);
-        setApptTime('03:00 PM');
+        setApptTime('');
         setReferralReason('');
-        const matchedCounsellor = referredCounsellor
-            ? COUNSELLOR_OPTIONS.find((c) =>
-                  c.label.toLowerCase().includes(referredCounsellor.toLowerCase())
-              ) || { value: referredCounsellor, label: referredCounsellor }
-            : COUNSELLOR_OPTIONS[0];
-        setCounsellor(matchedCounsellor);
         setSessionMode(SESSION_OPTIONS[0]);
-        setForm((p) => ({
-            ...p,
+        setForm({
             studentName,
             mobile,
             email,
+            dob: parseDob(dob),
+            gender: matchGender(gender),
             city,
             parentName,
-            relation: RELATION_OPTIONS.find((r) => r.label.toLowerCase() === parentRelation.toLowerCase()) || RELATION_OPTIONS[0],
+            relation: matchRelation(parentRelation),
             parentMobile,
             qualification,
-        }));
-    }, [open, studentName, mobile, email, city, parentName, parentRelation, parentMobile, qualification, scheduledAt]);
+            school,
+            board,
+            stream,
+            marks10th,
+            marks12th: '',
+            ugMarks: '',
+            entranceScore: '',
+            diplomaMarks: '',
+            cutoff: '',
+            year: batch || '',
+            institution: toInitialOption(institutionId, institutionShort),
+            course: toInitialOption(courseId, course),
+            specialization: toInitialOption(specializationId, specialization),
+            reference: toInitialOption(leadSourceId, ''),
+            schoolDesk: '',
+            contactNotes: '',
+        });
+    }, [
+        open,
+        studentName,
+        mobile,
+        email,
+        city,
+        parentName,
+        parentRelation,
+        parentMobile,
+        qualification,
+        scheduledAt,
+        institutionId,
+        courseId,
+        specializationId,
+        specialization,
+        institutionShort,
+        course,
+        leadSourceId,
+        dob,
+        gender,
+        school,
+        board,
+        stream,
+        marks10th,
+        batch,
+        resultPendingProp,
+    ]);
 
-    const selectedOutcome = OUTCOMES.find((o) => o.id === outcome);
+    useEffect(() => {
+        if (!open || !listState.counsellorOptions.length) return;
+        const matched = referredCounsellor
+            ? listState.counsellorOptions.find((c) =>
+                  c.label.toLowerCase().includes(String(referredCounsellor).toLowerCase())
+              ) || { value: referredCounsellor, label: referredCounsellor }
+            : listState.counsellorOptions[0] || null;
+        setCounsellor(matched);
+    }, [open, referredCounsellor, listState.counsellorOptions]);
+
+    useEffect(() => {
+        if (!open) return;
+        const firstOutcome = listState.outcomeOptions[0];
+        if (firstOutcome) {
+            setSelectedOutcome(firstOutcome);
+            setNextAction(nextActionForOutcome(firstOutcome.value, listState.outcomeRows));
+        }
+    }, [open, listState.outcomeOptions, listState.outcomeRows]);
+
+    const selectedOutcomeRow = listState.outcomeRows.find(
+        (r) => String(r.id) === String(selectedOutcome?.value)
+    );
 
     const pendingLabel =
         academicTrack === '12th Completed / UG Admission'
@@ -210,6 +860,14 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             : academicTrack === 'UG Completed / PG Admission'
               ? 'UG Result Pending'
               : 'Diploma Result Pending';
+
+    const institutionOpts =
+        listState.institutionOptions.length > 0 ? listState.institutionOptions : [];
+    const courseOpts = listState.courseOptions.length > 0 ? listState.courseOptions : [];
+    const specializationOpts =
+        listState.specializationOptions.length > 0 ? listState.specializationOptions : [];
+    const referenceOpts =
+        listState.referenceOptions.length > 0 ? listState.referenceOptions : REFERENCE_OPTIONS;
 
     return (
         <Modal
@@ -225,9 +883,13 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                     <div>
                         <div className="detail-section-title !text-[16px]">Call &amp; Update</div>
                         <p className="detail-section-helper !mt-1">
-                            Record No. {recordNumber}
-                            <span className="detail-meta-sep">·</span>
-                            {mobile}
+                            {recordNumber ? `Record No. ${recordNumber}` : 'Contact'}
+                            {mobile ? (
+                                <>
+                                    <span className="detail-meta-sep">·</span>
+                                    {mobile}
+                                </>
+                            ) : null}
                         </p>
                     </div>
                 </div>
@@ -236,26 +898,29 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                 <div className="max-h-[72vh] space-y-4 overflow-y-auto pr-1">
                     <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="detail-meta-strong text-[14px]">{studentName}</span>
-                            <span className="badge-stage-warning !py-0.5 !text-[11px]">{statusBadge}</span>
+                            <span className="detail-meta-strong text-[14px]">{studentName || '—'}</span>
+                            {statusBadge ? (
+                                <span className="badge-stage-warning !py-0.5 !text-[11px]">{statusBadge}</span>
+                            ) : null}
                             {referredCounsellor && (
                                 <span className="badge-soft-green !py-0.5 !text-[11px] font-semibold">
                                     Referred Counsellor: {referredCounsellor}
                                 </span>
                             )}
                         </div>
-                        <p className="detail-field-label mt-1">
-                            {institutionShort} · {course} · {city}
-                        </p>
+                        {(institutionShort || course || city) && (
+                            <p className="detail-field-label mt-1">
+                                {[institutionShort, course, city].filter(Boolean).join(' · ')}
+                            </p>
+                        )}
                         <p className="detail-field-label mt-1">
                             <span className="font-bold text-primary">
-                                {callsAttempted} attempts · {callsConnected} connected
+                                {callsAttempted ?? 0} attempts · {callsConnected ?? 0} connected
                             </span>
                         </p>
-                        <p className="detail-field-label mt-0.5">Scheduled: {scheduledAt}</p>
+                        {scheduledAt ? <p className="detail-field-label mt-0.5">Scheduled: {scheduledAt}</p> : null}
                     </div>
 
-                    {/* Student Information Collection */}
                     <div className="overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
                         <button
                             type="button"
@@ -393,19 +1058,68 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
 
                                     <div className="mt-4 space-y-4 border-t border-gray-100 pt-4 dark:border-gray-800">
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            <CustomSelect title="Preferred Institution" options={INSTITUTION_OPTIONS} value={form.institution} onChange={(o) => setForm((p) => ({ ...p, institution: o || INSTITUTION_OPTIONS[0] }))} isClearable={false} />
-                                            <CustomSelect title="Interested Course" options={COURSE_OPTIONS} value={form.course} onChange={(o) => setForm((p) => ({ ...p, course: o || COURSE_OPTIONS[0] }))} isClearable={false} />
+                                            <CustomSelect
+                                                title="Preferred Institution"
+                                                options={institutionOpts}
+                                                value={form.institution}
+                                                onChange={(o) => {
+                                                    setForm((p) => ({
+                                                        ...p,
+                                                        institution: o,
+                                                        course: null,
+                                                    }));
+                                                    loadCourseList(o?.value ?? null);
+                                                }}
+                                                loadMore={loadMoreInstitutionList}
+                                                isClearable={false}
+                                            />
+                                            <CustomSelect
+                                                title="Interested Course"
+                                                options={courseOpts}
+                                                value={form.course}
+                                                onChange={(o) => setForm((p) => ({ ...p, course: o }))}
+                                                loadMore={loadMoreCourseList}
+                                                isClearable={false}
+                                            />
                                         </div>
-                                        <CustomSelect title="Specialization" options={SPECIALIZATION_OPTIONS} value={form.specialization} onChange={(o) => setForm((p) => ({ ...p, specialization: o || SPECIALIZATION_OPTIONS[0] }))} isClearable={false} />
-                                        <CustomSelect title="Reference Source" options={REFERENCE_OPTIONS} value={form.reference} onChange={(o) => setForm((p) => ({ ...p, reference: o || REFERENCE_OPTIONS[0] }))} isClearable={false} />
+                                        <CustomSelect
+                                            title="Specialization"
+                                            options={specializationOpts}
+                                            value={form.specialization}
+                                            onChange={(o) => setForm((p) => ({ ...p, specialization: o }))}
+                                            loadMore={loadMoreSpecializationList}
+                                            isClearable={false}
+                                        />
+                                        <CustomSelect
+                                            title="Reference Source"
+                                            options={referenceOpts}
+                                            value={form.reference}
+                                            onChange={(o) =>
+                                                setForm((p) => ({
+                                                    ...p,
+                                                    reference: o || referenceOpts[0] || null,
+                                                }))
+                                            }
+                                            loadMore={loadMoreReferenceList}
+                                            isClearable={false}
+                                        />
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <TextInput title="School / Guidance Desk Name" value={form.schoolDesk} onChange={(v: string) => setForm((p) => ({ ...p, schoolDesk: v }))} />
                                             <TextInput title="Contact / Notes" value={form.contactNotes} onChange={(v: string) => setForm((p) => ({ ...p, contactNotes: v }))} />
                                         </div>
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <p className="detail-field-label">Save available fields now without requiring unavailable details.</p>
-                                            <button type="button" className="btn-soft-green">
-                                                <Save className="h-3.5 w-3.5" />
+                                            <button
+                                                type="button"
+                                                className="btn-soft-green"
+                                                disabled={listState.isSavingPartial}
+                                                onClick={handleSavePartialDetails}
+                                            >
+                                                {listState.isSavingPartial ? (
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                ) : (
+                                                    <Save className="h-3.5 w-3.5" />
+                                                )}
                                                 Save Partial Details
                                             </button>
                                         </div>
@@ -415,36 +1129,55 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         )}
                     </div>
 
-                    {/* Call Result */}
                     <div>
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <label className="field-label !mb-0">
                                 Call Result <span className="text-red-500">*</span>
                             </label>
-                            <span className="detail-field-label">{selectedOutcome?.hint}</span>
+                            <span className="detail-field-label">{outcomeHint(selectedOutcomeRow)}</span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            {OUTCOMES.map((item) => {
-                                const active = outcome === item.id;
-                                return (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setOutcome(item.id);
-                                            setNextAction(nextActionForOutcome(item.id));
-                                        }}
-                                        className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                            active
-                                                ? 'border-[#246B45] bg-[#e8f3ee] text-dgreen'
-                                                : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
-                                        }`}
-                                    >
-                                        {item.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        {listState.outcomeLoading && !listState.outcomeOptions.length ? (
+                            <p className="text-xs text-gray-500">Loading call outcomes…</p>
+                        ) : (
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                {listState.outcomeOptions.map((item) => {
+                                    const active = String(selectedOutcome?.value) === String(item.value);
+                                    return (
+                                        <button
+                                            key={String(item.value)}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedOutcome(item);
+                                                setNextAction(
+                                                    nextActionForOutcome(item.value, listState.outcomeRows)
+                                                );
+                                                setErrors((prev) => ({ ...prev, outcome: undefined }));
+                                            }}
+                                            className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                                active
+                                                    ? 'border-[#246B45] bg-[#e8f3ee] text-dgreen'
+                                                    : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                                            }`}
+                                        >
+                                            {item.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        {listState.outcomeHasNext ? (
+                            <button
+                                type="button"
+                                className="mt-2 text-xs font-semibold text-dgreen"
+                                onClick={loadMoreCallOutcomeList}
+                                disabled={listState.outcomeLoading}
+                            >
+                                Load more outcomes
+                            </button>
+                        ) : null}
+                        {errors.outcome && (
+                            <p className="mt-1 text-xs text-red-600">{errors.outcome}</p>
+                        )}
                     </div>
 
                     <TextArea
@@ -460,7 +1193,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                         placeholder="Summarize call attempt or conversation with student/parent..."
                     />
 
-                    {/* Next Action */}
                     <div>
                         <label className="field-label">
                             Next Action <span className="text-red-500">*</span>
@@ -479,6 +1211,8 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 nextAction: undefined,
                                                 followUpDate: undefined,
                                                 followUpTime: undefined,
+                                                counsellor: undefined,
+                                                referralReason: undefined,
                                             }));
                                         }}
                                         className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
@@ -498,24 +1232,31 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
 
                         {nextAction === 'schedule' && (
                             <div className="mt-3 grid grid-cols-1 gap-4 rounded-md border border-gray-200 p-4 sm:grid-cols-2 dark:border-gray-700">
-                                <CustomeDatePicker
-                                    title="Follow-up Date"
-                                    required
-                                    value={followUpDate}
-                                    onChange={(d: Date | null) => {
-                                        setFollowUpDate(d);
-                                        if (errors.followUpDate) {
-                                            setErrors((prev) => ({ ...prev, followUpDate: undefined }));
-                                        }
-                                    }}
-                                    error={errors.followUpDate}
-                                    placeholder="07-12-2026"
-                                    showTimeSelect={false}
-                                    dateFormat="dd-MM-yyyy"
-                                    showCalendarIcon
-                                />
+                                <div>
+                                    <label className="field-label">
+                                        Follow-up Date <span className="text-red-500">*</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={toYyyyMmDd(followUpDate)}
+                                        onChange={(e) => {
+                                            setFollowUpDate(fromYyyyMmDd(e.target.value));
+                                            if (errors.followUpDate) {
+                                                setErrors((prev) => ({ ...prev, followUpDate: undefined }));
+                                            }
+                                        }}
+                                        className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:bg-gray-800 dark:text-white ${
+                                            errors.followUpDate ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
+                                        }`}
+                                    />
+                                    {errors.followUpDate && (
+                                        <p className="mt-1.5 text-xs text-red-600">{errors.followUpDate}</p>
+                                    )}
+                                </div>
                                 <TextInput
                                     title="Preferred Time"
+                                    type="time"
                                     required
                                     value={followUpTime}
                                     onChange={(v: string) => {
@@ -525,7 +1266,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                         }
                                     }}
                                     error={errors.followUpTime}
-                                    placeholder="11:00 AM"
                                 />
                             </div>
                         )}
@@ -534,70 +1274,59 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                             <div className="referral-panel mt-3 space-y-4">
                                 <div className="referral-panel-title">Counsellor Referral &amp; Appointment</div>
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <CustomSelect title="Counsellor" options={COUNSELLOR_OPTIONS} value={counsellor} onChange={(o) => setCounsellor(o || COUNSELLOR_OPTIONS[0])} isClearable={false} />
+                                    <CustomSelect
+                                        title="Counsellor"
+                                        options={listState.counsellorOptions}
+                                        value={counsellor}
+                                        onChange={(o) => {
+                                            setCounsellor(o);
+                                            if (errors.counsellor) setErrors((prev) => ({ ...prev, counsellor: undefined }));
+                                        }}
+                                        loadMore={loadMoreCounsellorList}
+                                        isClearable={false}
+                                    />
                                     <CustomSelect title="Session Mode" options={SESSION_OPTIONS} value={sessionMode} onChange={(o) => setSessionMode(o || SESSION_OPTIONS[0])} isClearable={false} />
                                     <CustomeDatePicker title="Appointment Date" value={apptDate} onChange={setApptDate} placeholder="dd-mm-yyyy" showTimeSelect={false} dateFormat="dd-MM-yyyy" showCalendarIcon />
                                     <TextInput title="Time" value={apptTime} onChange={setApptTime} />
                                 </div>
                                 <TextInput
                                     title="Referral Reason"
+                                    required
                                     value={referralReason}
-                                    onChange={setReferralReason}
+                                    onChange={(v) => {
+                                        setReferralReason(v);
+                                        if (errors.referralReason) {
+                                            setErrors((prev) => ({ ...prev, referralReason: undefined }));
+                                        }
+                                    }}
+                                    error={errors.referralReason}
                                     placeholder="e.g. Scholarship slab evaluation / branch comparison"
                                 />
+                                {errors.counsellor && (
+                                    <p className="text-xs text-red-600">{errors.counsellor}</p>
+                                )}
                             </div>
                         )}
                     </div>
 
                     <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-                        <button type="button" onClick={onClose} className="btn-modal-outline">
+                        <button type="button" onClick={onClose} className="btn-modal-outline" disabled={listState.isSavingActivity}>
                             Cancel
                         </button>
                         <button
                             type="button"
-                            onClick={() => {
-                                const nextErrors: {
-                                    remarks?: string;
-                                    nextAction?: string;
-                                    followUpDate?: string;
-                                    followUpTime?: string;
-                                } = {};
-                                if (!remarks.trim()) {
-                                    nextErrors.remarks = 'Please enter call remarks';
-                                }
-                                if (!nextAction) {
-                                    nextErrors.nextAction = 'Please select a next action';
-                                }
-                                if (nextAction === 'schedule') {
-                                    if (!followUpDate) {
-                                        nextErrors.followUpDate = 'Please select a follow-up date';
-                                    }
-                                    if (!followUpTime.trim()) {
-                                        nextErrors.followUpTime = 'Please enter preferred time';
-                                    }
-                                }
-                                if (Object.keys(nextErrors).length > 0) {
-                                    setErrors(nextErrors);
-                                    return;
-                                }
-                                setErrors({});
-                                const countsConnected = ['interested', 'counselling', 'not_interested'].includes(outcome);
-                                onSave?.({
-                                    outcome,
-                                    outcomeLabel: selectedOutcome?.label || 'Interested',
-                                    remarks: remarks.trim(),
-                                    nextAction,
-                                    followUpDate,
-                                    followUpTime: followUpTime.trim(),
-                                    countsConnected,
-                                    referredCounsellor:
-                                        nextAction === 'refer' ? counsellor.label : referredCounsellor,
-                                });
-                                onClose();
-                            }}
+                            onClick={handleSaveActivity}
                             className="btn-modal-solid"
+                            disabled={listState.isSavingActivity}
                         >
-                            {submitLabel}
+                            {listState.isSavingActivity ? (
+                                <>
+                                    <Loader2 className="mr-1 inline h-4 w-4 animate-spin" />
+                                    Saving…
+                                </>
+                            ) : (
+                                submitLabel
+                            )}
                         </button>
                     </div>
                 </div>

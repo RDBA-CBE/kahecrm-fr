@@ -558,6 +558,36 @@ export const createStudentContactValidation = Yup.object().shape({
         .matches(/^\d{10}$/, 'Enter a valid 10-digit parent mobile number'),
 });
 
+export const callLogValidation = (nextAction: 'schedule' | 'refer_counsellor' | 'complete') => {
+    const schema = Yup.object().shape({
+        outcomeId: Yup.mixed().required('Please select a call result'),
+        remarks: Yup.string().trim().required('Please enter call remarks'),
+    });
+
+    if (nextAction === 'schedule') {
+        return schema.shape({
+            followUpDate: Yup.string()
+                .required('Please select a follow-up date')
+                .matches(/^\d{4}-\d{2}-\d{2}$/, 'Please select a valid follow-up date'),
+            followUpTime: Yup.string()
+                .required('Please select preferred time')
+                .matches(
+                    /^(?:[1-9]|1[0-2]):[0-5]\d (?:AM|PM)$/i,
+                    'Please select a valid preferred time'
+                ),
+        });
+    }
+
+    if (nextAction === 'refer_counsellor') {
+        return schema.shape({
+            referToCounsellorId: Yup.mixed().required('Please select a counsellor'),
+            referralReason: Yup.string().trim().required('Please enter referral reason'),
+        });
+    }
+
+    return schema;
+};
+
 export const crm_users = crmUserValidation;
 
 

@@ -42,12 +42,25 @@ import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, confirmAction, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    confirmAction,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import TableRowActionsMenu, {
+    getTableRowMenuPosition,
+    type RowMenuPosition,
+} from '@/components/KAHE/TableRowActionsMenu';
 import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
 import WhatsAppSelectionBar from '@/components/KAHE/WhatsAppSelectionBar';
 import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastPanel';
@@ -282,6 +295,7 @@ const AllContactsPage = () => {
         isOpenViewDetails: false,
         isOpenUpdateStage: false,
         openRowMenuId: null as string | null,
+        rowMenuPos: null as RowMenuPosition | null,
 
         // Student Details Modal State (legacy keep for now)
         viewingContact: null as any | null,
@@ -810,7 +824,7 @@ const AllContactsPage = () => {
             Failure('Contact id not found');
             return;
         }
-        setState({ openRowMenuId: null });
+        setState({ openRowMenuId: null, rowMenuPos: null });
         confirmAction({
             title: 'Delete this contact?',
             text: `Delete ${contact?.student_name || contact?.enquiry_id || 'this contact'}? This cannot be undone.`,
@@ -855,6 +869,7 @@ const AllContactsPage = () => {
             statusBadge: dash(contact.status || contact.admissionStage),
             recordNumber: dash(contact.record_number || contact.enquiry_id || contact.enquiryId),
             academicYear: dash(contact.academicYear || contact.academic_year),
+            academicYearId: contact.academicYearId ?? contact.academic_year_id ?? null,
             leadSource: dash(contact.lead_source || contact.enquirySource),
             assignedOwner: dash(assigned),
             followUpOwner: dash(assigned),
@@ -890,8 +905,12 @@ const AllContactsPage = () => {
             stream: dash(contact.streamOrDegree || contact.stream),
             marks10th: dash(contact.tenthPercentage || contact.marks10th),
             specialization: dash(contact.interestedSpecialization || contact.specialization),
+            specializationId: contact.interestedSpecializationId ?? null,
             institution: dash(contact.institution || contact.interestedInstitution),
+            institutionId: contact.interestedInstitutionId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
+            courseId: contact.interestedCourseId ?? null,
+            leadSourceId: contact.enquirySourceId ?? null,
             applicationNo: dash(contact.applicationNumber || contact.application_no),
             hostel: dash(
                 contact.hostelRequired === undefined && contact.hostel === undefined
@@ -909,10 +928,22 @@ const AllContactsPage = () => {
                     : contact.scholarship ?? contact.scholarshipInterest
             ),
             referenceType: dash(contact.refSourceType || contact.referenceType),
-            callsAttempted: contact.callAttempts ?? contact.calls_count ?? contact.callsAttempted,
-            callsConnected: contact.successfulContacts ?? contact.calls_connected ?? contact.callsConnected,
+            callsAttempted: contact.callAttempts ?? contact.calls_count ?? contact.callsAttempted ?? 0,
+            callsConnected:
+                contact.successfulContacts ?? contact.calls_connected ?? contact.callsConnected ?? 0,
+            callsCompleted: contact.callsCompleted ?? contact.calls_completed ?? null,
             lastOutcome: dash(contact.callOutcome || contact.outreach_status || contact.lastOutcome),
             nextAction: dash(contact.nextActionText || contact.next_action || contact.nextAction),
+            followUpStatus: contact.followUpStatus ?? contact.follow_up_status ?? null,
+            nextFollowUpDate:
+                contact.nextFollowUpDate ||
+                contact.follow_up_date ||
+                contact.next_followup ||
+                null,
+            counsellingStatus: contact.counsellingStatus ?? contact.counselling_status ?? null,
+            admissionStage: contact.admissionStage || contact.status || null,
+            admissionStageId: contact.admissionStageId ?? contact.admission_stage_id ?? null,
+            resultPending: Boolean(contact.resultPending ?? contact.result_pending),
         };
     };
 
@@ -922,6 +953,7 @@ const AllContactsPage = () => {
             actionContact: contact,
             isOpenViewDetails: true,
             openRowMenuId: null,
+            rowMenuPos: null,
             viewingContact: contact,
         });
 
@@ -978,6 +1010,7 @@ const AllContactsPage = () => {
                 refSourceType: d.refSourceType || '',
                 status: d.admissionStage || '',
                 admissionStage: d.admissionStage || '',
+                admissionStageId: d.admissionStageId ?? null,
                 assigned_to: assignedName,
                 assignedToName: assignedName,
                 assignedToId: d.assignedToId ?? null,
@@ -992,13 +1025,15 @@ const AllContactsPage = () => {
                 counsellingStatus: d.counsellingStatus ?? null,
                 callOutcome: d.callOutcome ?? null,
                 callAttempts: d.callAttempts ?? 0,
+                callsCompleted: d.callsCompleted ?? 0,
                 successfulContacts: d.successfulContacts ?? 0,
                 hostelRequired: Boolean(d.hostelRequired),
                 transportRequired: Boolean(d.transportRequired),
                 scholarshipInterest: Boolean(d.scholarshipInterest),
                 whatsappOptIn: d.whatsappOptIn ?? true,
                 applicationNumber: d.applicationNumber || '',
-                academicYear: d.academicYear || '',
+                academicYear: d.academicYear || getActiveAcademicYearLabel() || '',
+                academicYearId: d.academicYearId ?? getActiveAcademicYearId(),
                 address: d.address || '',
                 createdAt: d.createdAt || '',
                 updatedAt: d.updatedAt || '',
@@ -1023,7 +1058,15 @@ const AllContactsPage = () => {
         }
 
         return {
-            academicYear: payload.academicYear || state.academicYear?.value || null,
+            academicYearId:
+                payload.academicYearId ??
+                state.academicYear?.value ??
+                getActiveAcademicYearId(),
+            academicYear:
+                payload.academicYear ||
+                state.academicYear?.label ||
+                getActiveAcademicYearLabel() ||
+                null,
             studentName: payload.studentName?.trim() || '',
             mobile: payload.mobile?.trim() || '',
             email: payload.email?.trim() || '',
@@ -1152,6 +1195,7 @@ const AllContactsPage = () => {
             editingContact: target,
             isOpenAddContact: true,
             openRowMenuId: null,
+            rowMenuPos: null,
         });
     };
 
@@ -1207,6 +1251,7 @@ const AllContactsPage = () => {
             actionContact: contact,
             isOpenCallUpdate: true,
             openRowMenuId: null,
+            rowMenuPos: null,
             callingContact: contact,
         });
     };
@@ -1221,6 +1266,7 @@ const AllContactsPage = () => {
             isOpenUpdateStage: true,
             targetStageForModal: targetStage,
             openRowMenuId: null,
+            rowMenuPos: null,
         });
     };
 
@@ -1322,7 +1368,7 @@ const AllContactsPage = () => {
                 qualification: contact.qualification || '—',
                 stage: contact.status || 'New',
                 source: contact.lead_source || 'Website',
-                academicYear: contact.academic_year || 'AY 2026–27',
+                academicYear: contact.academic_year || getActiveAcademicYearLabel(),
                 consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
             };
         });
@@ -1740,81 +1786,96 @@ const AllContactsPage = () => {
                         >
                             <span>View Details</span>
                         </button>
-                        <div className="relative">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setState({ openRowMenuId: menuOpen ? null : rowId })
+                        <button
+                            type="button"
+                            className="btn-icon"
+                            aria-label="More actions"
+                            onClick={(e) => {
+                                if (menuOpen) {
+                                    setState({ openRowMenuId: null, rowMenuPos: null });
+                                    return;
                                 }
-                                className="btn-icon"
-                                aria-label="More actions"
-                            >
-                                <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                            {menuOpen && (
-                                <>
-                                    <button
-                                        type="button"
-                                        className="fixed inset-0 z-30 cursor-default"
-                                        aria-label="Close row menu"
-                                        onClick={() => setState({ openRowMenuId: null })}
-                                    />
-                                    <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => handleOpenUpdateStage(row)}
-                                        >
-                                            <ArrowRightFromLine />
-                                            <span>Update Stage</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => {
-                                                setState({ openRowMenuId: null });
-                                                handleWhatsAppClick(row.phone_number, row);
-                                            }}
-                                        >
-                                            <MessageCircle />
-                                            <span>WhatsApp Chat</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => {
-                                                setState({ openRowMenuId: null });
-                                                const email =
-                                                    (row as any).email ||
-                                                    (row as any).student_email ||
-                                                    (row as any).email_id ||
-                                                    '';
-                                                router.push({
-                                                    pathname: '/email',
-                                                    query: { tab: 'compose', to: email },
-                                                });
-                                            }}
-                                        >
-                                            <Mail />
-                                            <span>Send Email</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item text-red-600 hover:bg-red-50 hover:text-red-700"
-                                            onClick={() => handleDeleteContact(row)}
-                                        >
-                                            <Trash2 />
-                                            <span>Delete</span>
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                                setState({
+                                    openRowMenuId: rowId,
+                                    rowMenuPos: getTableRowMenuPosition(
+                                        e.currentTarget as HTMLElement,
+                                        176,
+                                        200
+                                    ),
+                                });
+                            }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
                     </div>
                 );
             },
         },
     ];
+
+    const menuRow = state.openRowMenuId
+        ? pagedContactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+          state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+          null
+        : null;
+
+    const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
+
+    const rowActionsMenu = (
+        <TableRowActionsMenu
+            open={Boolean(menuRow && state.rowMenuPos)}
+            position={state.rowMenuPos}
+            onClose={closeRowMenu}
+            width={176}
+        >
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    handleOpenUpdateStage(menuRow);
+                }}
+            >
+                <ArrowRightFromLine />
+                <span>Update Stage</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    handleWhatsAppClick(menuRow?.phone_number, menuRow);
+                }}
+            >
+                <MessageCircle />
+                <span>WhatsApp Chat</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    const email =
+                        menuRow?.email || menuRow?.student_email || menuRow?.email_id || '';
+                    router.push({
+                        pathname: '/email',
+                        query: { tab: 'compose', to: email },
+                    });
+                }}
+            >
+                <Mail />
+                <span>Send Email</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item text-red-600 hover:bg-red-50 hover:text-red-700"
+                onClick={() => handleDeleteContact(menuRow)}
+            >
+                <Trash2 />
+                <span>Delete</span>
+            </button>
+        </TableRowActionsMenu>
+    );
 
     // =========================================================================
     // MAIN PAGE DOM (RETURN)
@@ -1824,6 +1885,7 @@ const AllContactsPage = () => {
             <Head>
                 <title>Student Contacts - KAHE CRM</title>
             </Head>
+            {rowActionsMenu}
 
             {/* PAGE HEADER */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -1831,7 +1893,10 @@ const AllContactsPage = () => {
                     <h1 className="page-title">Student Contacts</h1>
                     <p className="page-subtitle">
                         {(CONTACT_CATEGORY_TABS.find((t) => t.key === state.activeCategory)?.count ?? filteredCount)} of{' '}
-                        {CONTACT_CATEGORY_TABS[0].count} contacts · AY 2026–27
+                        {CONTACT_CATEGORY_TABS[0].count} contacts
+                        {getActiveAcademicYearLabel()
+                            ? ` · ${getActiveAcademicYearLabel()}`
+                            : ''}
                     </p>
                 </div>
 
@@ -2352,7 +2417,11 @@ const AllContactsPage = () => {
                             />
                         </div>
                     )}
-                    <div className="overview-panel contacts-data-table-wrap">
+                    <div
+                        className={`overview-panel contacts-data-table-wrap ${
+                            state.openRowMenuId ? 'is-menu-open' : ''
+                        }`}
+                    >
                         <DataTable
                             className="contacts-data-table table-responsive"
                             records={pagedContactList}
@@ -2475,17 +2544,23 @@ const AllContactsPage = () => {
                 contact={mapContactToSidebar(state.actionContact)}
                 mode="admin"
                 onEditContact={() => handleEditContact(state.actionContact)}
+                onContactUpdated={async (contactId) => {
+                    await handleViewContact({ id: contactId });
+                    getContactList(state.currentPage || 1);
+                }}
             />
 
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, targetStageForModal: undefined })}
+                contactId={state.actionContact?.id}
                 studentName={state.actionContact?.student_name}
                 recordNumber={
                     (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id
                 }
                 institutionShort={state.actionContact?.institution || 'KAHE'}
                 currentStage={String(state.actionContact?.status || 'New')}
+                currentStageId={(state.actionContact as any)?.admissionStageId}
                 initialTargetStage={state.targetStageForModal}
                 mode="admin"
                 onConfirm={({ stage }) => {
@@ -2499,7 +2574,6 @@ const AllContactsPage = () => {
                             targetStageForModal: undefined,
                         });
                     }
-                    Success('Admission stage updated');
                 }}
             />
         </div>
@@ -2595,7 +2669,10 @@ const renderStudentDetailsModal = ({
                                 <p className="body-text mt-1 font-medium text-secondary">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-green">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-green">{targetCourse}</span>
+                                    {getActiveAcademicYearLabel()
+                                        ? ` · ${getActiveAcademicYearLabel()}`
+                                        : ''}
                                 </p>
                             </div>
                         </div>
@@ -2763,7 +2840,10 @@ const renderStudentDetailsModal = ({
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
                     <span className="body-text font-semibold text-secondary">
-                        Contact Record · Academic Year 2026–27
+                        Contact Record
+                        {getActiveAcademicYearLabel()
+                            ? ` · ${getActiveAcademicYearLabel()}`
+                            : ''}
                     </span>
                     <div className="flex items-center gap-3">
                         <button

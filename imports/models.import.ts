@@ -4,12 +4,11 @@ import lead from '@/models/lead.model';
 import opportunity from '@/models/opportunity.model';
 import master from '@/models/master.model';
 import test from '@/models/test.model';
-import user from '@/models/user.model';
+import user from '@/models/Kahe_crm/user.model';
 import task from '@/models/task.model';
 import report from '@/models/report.model';
 import log from '@/models/log.model';
 import notication from '@/models/notification.model';
-import bulkimport from '@/models/kahe/bulkimport.model';
 import city from '@/models/kahe/city.model';
 import tellecaller from '@/models/kahe/tellecaller.model';
 import admission_stage from '@/models/kahe/admission_stage.model';
@@ -24,12 +23,12 @@ import contacts from '@/models/Kahe_crm/contacts.model';
 import masters from '@/models/Kahe_crm/masters.model';
 import whatsapp from '@/models/Kahe_crm/whatsapp.model';
 import email from '@/models/Kahe_crm/email.model';
+import bulkimport from '@/models/Kahe_crm/bulkimport.model';
 
 export const Models = {
     email,
     
     test,
-    user,
     contact,
     lead,
     master,
@@ -42,7 +41,6 @@ export const Models = {
 
     // kahe
     auth,
-    bulkimport,
     city,
     tellecaller,
     contacts,
@@ -58,6 +56,8 @@ export const Models = {
     qualifications,
     call_outcomes,
     reference_types,
+    bulkimport,
+    user,
 };
 
 export const Model = Models;

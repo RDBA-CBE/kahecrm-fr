@@ -1,3 +1,5 @@
+export const baseUrl = "https://crmbaend.kahedu.edu.in/api/v1/";
+
 export const ROLE = {
     ADMIN: 'Admin',
     BDM: 'BDM',
