@@ -35,13 +35,8 @@ const user = {
     includeAdminuserList: (page: number, body: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = `users/?page=${page}`;
-<<<<<<< HEAD:models/user.model.ts
-            if (body?.group) {
-                url += `&group=${encodeURIComponent(body.group)}`;
-=======
             if (body?.role) {
                 url += `&role=${encodeURIComponent(body.role)}`;
->>>>>>> 7100daf1f1c9bf77c01f57621be39c60835990bc:models/Kahe_crm/user.model.ts
             }
 
             if (body?.search) {
