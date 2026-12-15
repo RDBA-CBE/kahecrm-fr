@@ -1,12 +1,19 @@
 import React, { useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
     CalendarClock,
+    Download,
     FileText,
+    Film,
+    Image as ImageIcon,
     Loader2,
     LogIn,
     Mail,
     MessageCircle,
+    Music,
+    Paperclip,
     Pencil,
     Phone,
     PhoneOutgoing,
@@ -20,6 +27,103 @@ import {
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
+import Pagination from '@/common_component/pagination';
+import 'react-quill/dist/quill.snow.css';
+
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
+
+const CONTACT_EMAIL_EDITOR_MODULES = {
+    toolbar: [
+        [{ header: [1, 2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike'],
+        [{ color: [] }, { background: [] }],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ indent: '-1' }, { indent: '+1' }],
+        [{ align: [] }],
+        ['link'],
+        ['clean'],
+    ],
+};
+
+const CONTACT_EMAIL_EDITOR_FORMATS = [
+    'header',
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'color',
+    'background',
+    'list',
+    'bullet',
+    'indent',
+    'align',
+    'link',
+];
+
+const CONTACT_EMAIL_MAX_ATTACHMENTS = 10;
+const CONTACT_EMAIL_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+type ContactComposeAttachment = {
+    id: string;
+    file: File;
+    name: string;
+    size: number;
+    type: string;
+};
+
+const formatContactEmailFileSize = (bytes: number) => {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const isEmptyContactEmailHtml = (html?: string) => {
+    if (!html) return true;
+    const text = String(html)
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return !text;
+};
+
+const hasContactEmailHtmlTags = (value?: string) => {
+    const str = String(value || '');
+    return /<\/(?:p|div|br|span|strong|em|b|i|u|ul|ol|li|a|table|thead|tbody|tr|td|th|h[1-6]|blockquote|pre)\b[^>]*>|<(?:p|div|br|hr|span|strong|em|b|i|u|ul|ol|li|a|table|tr|td|th|h[1-6]|blockquote|pre|html|body)(?:\s+[^>]*)?\/?>/i.test(
+        str
+    );
+};
+
+const ContactEmailHtmlBody = ({
+    html,
+    className = '',
+}: {
+    html?: string;
+    className?: string;
+}) => {
+    const content = String(html || '').trim();
+    if (!content) {
+        return (
+            <div className={className}>
+                <p className="text-[13px] text-gray-500">(Empty message body)</p>
+            </div>
+        );
+    }
+    if (!hasContactEmailHtmlTags(content)) {
+        return (
+            <div className={`email-compose-preview ql-editor whitespace-pre-line !p-0 ${className}`}>
+                {content}
+            </div>
+        );
+    }
+    return (
+        <div
+            className={`email-compose-preview ql-editor !p-0 ${className}`}
+            dangerouslySetInnerHTML={{ __html: content }}
+        />
+    );
+};
 import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
@@ -204,38 +308,374 @@ const displayValue = (value: any, fallback = '-') => {
     return String(value);
 };
 
-const SAMPLE_EMAILS = [
-    {
-        id: 'em-1',
-        status: 'Sent',
-        subject: 'Proposal',
-        to: 'sabarish.n2026@gmail.com',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 5:11 pm',
-        body: 'Hellow',
-    },
-];
+type ContactEmailAttachment = {
+    id: string;
+    fileName: string;
+    contentType: string;
+    size: number;
+    url: string;
+};
 
-const SAMPLE_WHATSAPP = [
-    {
-        id: 'wa-1',
-        text: 'Hello Sabarish, this is Dr. Kavitha from Karpagam. Based on your interest in CSE, we invite you for a campus counselling visit this week.',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 4:20 pm',
-    },
-    {
-        id: 'wa-2',
-        text: 'dsf',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 4:35 pm',
-    },
-    {
-        id: 'wa-3',
-        text: 'ewfewfwe',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 4:37 pm',
-    },
-];
+type ContactEmailItem = {
+    id: string;
+    status: string;
+    subject: string;
+    to: string;
+    from: string;
+    by: string;
+    when: string;
+    body: string;
+    bodyHtml: string;
+    direction: 'Sent' | 'Received';
+    sortTs: number;
+    attachments: ContactEmailAttachment[];
+};
+
+type ContactEmailTemplate = Option & { subject: string; body: string; bodyHtml: string };
+
+const formatContactEmailTime = (iso?: string | null) => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso);
+    const datePart = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `${datePart} · ${timePart}`;
+};
+
+const stripEmailHtml = (html?: string) =>
+    String(html || '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>/gi, '\n')
+        .replace(/<\/div>/gi, '\n')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n[ \t]+/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+
+const plainEmailToHtml = (text?: string) => {
+    const value = String(text || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    if (!value) return '';
+    if (hasContactEmailHtmlTags(value)) return value;
+    return value
+        .split(/\n/)
+        .map((line) => `<p>${line ? line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '<br>'}</p>`)
+        .join('');
+};
+
+const cleanContactEmailSubject = (subject?: string) =>
+    String(subject || '')
+        .replace(/^\s*\*{0,2}\s*Subject\s*:\s*\*{0,2}\s*/i, '')
+        .trim();
+
+const applyContactEmailVars = (text: string, contact: ContactDetailData) =>
+    String(text || '')
+        .replace(/\{\{student_name\}\}/gi, contact.studentName || '')
+        .replace(/\{\{course\}\}/gi, contact.course || '')
+        .replace(/\{\{institution\}\}/gi, contact.institution || '')
+        .replace(/\{\{record_number\}\}/gi, contact.recordNumber || '')
+        .replace(/\{\{enquiry_id\}\}/gi, contact.recordNumber || '')
+        .replace(/\{\{academic_year\}\}/gi, contact.academicYear || 'AY 2026–27')
+        .replace(/\{name\}/gi, contact.studentName || '')
+        .replace(/\{email\}/gi, contact.email || '')
+        .replace(/\{course\}/gi, contact.course || '')
+        .replace(/\{institution\}/gi, contact.institution || '')
+        .replace(/\{enquiry_id\}/gi, contact.recordNumber || '');
+
+const resolveContactEmailDirection = (item: any): 'Sent' | 'Received' => {
+    const raw = String(item?.folder || item?.direction || item?.type || '').toLowerCase();
+    if (['inbox', 'received', 'incoming', 'receive', 'in'].includes(raw)) return 'Received';
+    if (['sent', 'outgoing', 'outbox', 'send', 'out'].includes(raw)) return 'Sent';
+    if (item?.receivedAt || item?.read !== undefined) return 'Received';
+    return 'Sent';
+};
+
+const guessContactEmailContentType = (fileName: string, contentType?: string) => {
+    const typed = String(contentType || '').trim();
+    if (typed) return typed;
+    const ext = String(fileName || '')
+        .split('.')
+        .pop()
+        ?.toLowerCase();
+    if (!ext) return 'application/octet-stream';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    if (['mp4', 'webm', 'mov', 'mkv', 'avi'].includes(ext)) return `video/${ext === 'mov' ? 'quicktime' : ext}`;
+    if (['mp3', 'wav', 'ogg', 'm4a', 'aac'].includes(ext)) return `audio/${ext}`;
+    if (ext === 'pdf') return 'application/pdf';
+    if (['doc', 'docx'].includes(ext)) return 'application/msword';
+    if (['xls', 'xlsx', 'csv'].includes(ext)) return 'application/vnd.ms-excel';
+    if (['ppt', 'pptx'].includes(ext)) return 'application/vnd.ms-powerpoint';
+    if (['zip', 'rar', '7z'].includes(ext)) return 'application/zip';
+    return 'application/octet-stream';
+};
+
+const collectContactEmailAttachments = (item: any): ContactEmailAttachment[] => {
+    // One email card = root message only (don't flatten threadMessages — that duplicates files)
+    if (!item) return [];
+    const out: ContactEmailAttachment[] = [];
+    const seenUrls = new Set<string>();
+
+    const push = (raw: any, fallbackUrl?: string) => {
+        const url = String(raw?.url || raw?.fileUrl || fallbackUrl || '').trim();
+        const fileName = String(
+            raw?.fileName || raw?.filename || raw?.name || url.split('/').pop() || 'Attachment'
+        ).trim();
+        if (!url && !fileName) return;
+        const urlKey = url || `name:${fileName}`;
+        if (seenUrls.has(urlKey)) return;
+        seenUrls.add(urlKey);
+        out.push({
+            id: String(raw?.id ?? urlKey),
+            fileName,
+            contentType: guessContactEmailContentType(fileName, raw?.contentType || raw?.mimeType),
+            size: Number(raw?.size || 0) || 0,
+            url,
+        });
+    };
+
+    const list = item?.attachments ?? item?.files ?? [];
+    if (Array.isArray(list)) {
+        list.forEach((att) => push(att));
+    }
+    // attachmentUrls is a mirror of attachments — only add URLs not already present
+    const urls = item?.attachmentUrls ?? item?.attachment_urls ?? [];
+    if (Array.isArray(urls)) {
+        urls.forEach((u) => {
+            if (typeof u === 'string' && u.trim()) push({ url: u.trim() }, u.trim());
+        });
+    }
+
+    return out;
+};
+
+const getContactEmailAttachmentKind = (contentType: string, fileName: string) => {
+    const type = String(contentType || '').toLowerCase();
+    const name = String(fileName || '').toLowerCase();
+    if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) return 'image';
+    if (type.startsWith('video/') || /\.(mp4|webm|mov|mkv|avi)$/i.test(name)) return 'video';
+    if (type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(name)) return 'audio';
+    if (type.includes('pdf') || name.endsWith('.pdf')) return 'pdf';
+    return 'file';
+};
+
+const ContactEmailAttachmentIcon = ({ kind }: { kind: string }) => {
+    if (kind === 'image') return <ImageIcon className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    if (kind === 'video') return <Film className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    if (kind === 'audio') return <Music className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    if (kind === 'pdf') return <FileText className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    return <Paperclip className="h-4 w-4 shrink-0 text-[#39854a]" />;
+};
+
+const ContactEmailAttachmentsList = ({
+    attachments,
+}: {
+    attachments: ContactEmailAttachment[];
+}) => {
+    if (!attachments?.length) return null;
+    return (
+        <div className="mt-3 space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                Attachments ({attachments.length})
+            </p>
+            <div className="flex flex-col gap-2">
+                {attachments.map((att) => {
+                    const kind = getContactEmailAttachmentKind(att.contentType, att.fileName);
+                    return (
+                        <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
+                        >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                                <ContactEmailAttachmentIcon kind={kind} />
+                                <div className="min-w-0">
+                                    <p className="truncate text-[13px] font-medium text-gray-900 dark:text-white">
+                                        {att.fileName}
+                                    </p>
+                                    <p className="text-[11px] text-gray-500">
+                                        {att.contentType || 'file'}
+                                        {att.size > 0 ? ` · ${formatContactEmailFileSize(att.size)}` : ''}
+                                    </p>
+                                </div>
+                            </div>
+                            {att.url ? (
+                                <a
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    download={att.fileName}
+                                    className="btn-sm-outline shrink-0 inline-flex items-center gap-1.5"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>Download</span>
+                                </a>
+                            ) : null}
+                        </div>
+                    );
+                })}
+            </div>
+            {/* Inline previews for images / video / audio */}
+            <div className="space-y-2">
+                {attachments.map((att) => {
+                    const kind = getContactEmailAttachmentKind(att.contentType, att.fileName);
+                    if (!att.url) return null;
+                    if (kind === 'image') {
+                        return (
+                            <a
+                                key={`preview-${att.id}`}
+                                href={att.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block overflow-hidden rounded-md border border-gray-200 dark:border-gray-700"
+                            >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={att.url}
+                                    alt={att.fileName}
+                                    className="max-h-48 w-full object-contain bg-[#f8faf9]"
+                                />
+                            </a>
+                        );
+                    }
+                    if (kind === 'video') {
+                        return (
+                            <video
+                                key={`preview-${att.id}`}
+                                src={att.url}
+                                controls
+                                className="max-h-56 w-full rounded-md border border-gray-200 bg-black dark:border-gray-700"
+                            >
+                                <track kind="captions" />
+                            </video>
+                        );
+                    }
+                    if (kind === 'audio') {
+                        return (
+                            <audio
+                                key={`preview-${att.id}`}
+                                src={att.url}
+                                controls
+                                className="w-full"
+                            />
+                        );
+                    }
+                    return null;
+                })}
+            </div>
+        </div>
+    );
+};
+
+const mapApiContactEmail = (item: any): ContactEmailItem => {
+    const direction = resolveContactEmailDirection(item);
+    const when = item?.sentAt || item?.receivedAt || item?.createdAt || '';
+    const sortTs = when ? new Date(when).getTime() : 0;
+    const rawBody = String(item?.body || '');
+    return {
+        id: String(item?.id ?? `em-${Math.random()}`),
+        status:
+            direction === 'Received'
+                ? item?.read === true || String(item?.status || '').toLowerCase() === 'read'
+                    ? 'Read'
+                    : 'Unread'
+                : String(item?.status || 'Sent'),
+        subject: cleanContactEmailSubject(item?.subject) || '(No Subject)',
+        to: String(item?.toEmail || ''),
+        from: String(item?.fromEmail || ''),
+        by:
+            direction === 'Received'
+                ? String(item?.studentName || item?.fromEmail || 'Student')
+                : String(item?.sentByName || item?.fromEmail || 'Staff'),
+        when: formatContactEmailTime(when),
+        body: stripEmailHtml(rawBody),
+        bodyHtml: hasContactEmailHtmlTags(rawBody) ? rawBody : plainEmailToHtml(rawBody),
+        direction,
+        sortTs: Number.isFinite(sortTs) ? sortTs : 0,
+        attachments: collectContactEmailAttachments(item),
+    };
+};
+
+type WaChatMessage = {
+    id: string;
+    text: string;
+    by: string;
+    when: string;
+    direction: 'incoming' | 'outgoing';
+};
+
+const formatWaChatTime = (iso?: string | number | null) => {
+    if (iso == null || iso === '') return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso).trim();
+    const datePart = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `${datePart} · ${timePart}`;
+};
+
+const fillWaPlaceholders = (text: string, studentName: string) => {
+    const name = String(studentName || 'Contact').trim() || 'Contact';
+    return String(text || '')
+        .replace(/\{\{\s*1\s*\}\}/g, name)
+        .replace(/\{\{\s*student_name\s*\}\}/gi, name)
+        .replace(/\{\{\s*name\s*\}\}/gi, name);
+};
+
+/** WhatsApp-style *bold* without showing asterisks */
+const formatWaMarkdown = (text: string): React.ReactNode[] => {
+    const raw = String(text || '');
+    if (!raw) return [];
+    const nodes: React.ReactNode[] = [];
+    const pattern = /\*([^*\n]+)\*/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+    while ((match = pattern.exec(raw)) !== null) {
+        if (match.index > lastIndex) nodes.push(raw.slice(lastIndex, match.index));
+        nodes.push(
+            <strong key={`wa-b-${key++}`} className="font-semibold">
+                {match[1]}
+            </strong>
+        );
+        lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < raw.length) nodes.push(raw.slice(lastIndex));
+    return nodes.length > 0 ? nodes : [raw];
+};
+
+const mapWaApiMessage = (item: any): WaChatMessage => {
+    const senderType = String(item?.senderType || '').toLowerCase();
+    const isOutgoing = senderType === 'staff' || senderType === 'system' || senderType === 'bot';
+    return {
+        id: String(item?.id ?? item?.watiMessageId ?? `msg-${Date.now()}`),
+        text: String(item?.text || ''),
+        by: String(item?.senderName || (isOutgoing ? 'Staff' : 'Contact')),
+        when: formatWaChatTime(item?.timestamp) || String(item?.displayTime || ''),
+        direction: isOutgoing ? 'outgoing' : 'incoming',
+    };
+};
+
+const extractWaMessageList = (res: any): any[] => {
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.data)) return res.data;
+    if (Array.isArray(res?.results)) return res.results;
+    if (Array.isArray(res?.data?.data)) return res.data.data;
+    if (Array.isArray(res?.messages)) return res.messages;
+    return [];
+};
+
+const sortWaMessages = (rawList: any[]) =>
+    [...rawList].sort((a, b) => {
+        const aTime = new Date(a?.timestamp || 0).getTime();
+        const bTime = new Date(b?.timestamp || 0).getTime();
+        if (aTime !== bTime) return aTime - bTime;
+        return Number(a?.id || 0) - Number(b?.id || 0);
+    });
 
 interface StageHistoryEntry {
     id: string;
@@ -987,11 +1427,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         sessionMode: SESSION_MODE_OPTIONS[0] as Option | null,
         counsellor: null as Option | null,
         apptStatus: APPOINTMENT_STATUS_OPTIONS[0] as Option | null,
-        waTemplate: null as Option | null,
+        waTemplate: null as (Option & { body?: string }) | null,
         waMessage: '',
-        waMessages: SAMPLE_WHATSAPP,
+        waMessages: [] as WaChatMessage[],
+        waLoading: false,
+        waSending: false,
         whatsappTemplates: [] as Array<Option & { body: string }>,
-        expandedEmailId: null,
+        emailMessages: [] as ContactEmailItem[],
+        emailLoading: false,
+        emailSending: false,
+        emailPage: 1,
+        emailPageSize: 10,
+        emailTotal: 0,
+        emailTemplates: [] as ContactEmailTemplate[],
+        emailTemplate: null as ContactEmailTemplate | null,
+        composeAttachments: [] as ContactComposeAttachment[],
+        expandedEmailId: null as string | null,
         showComposeEmail: false,
         composeSubject: '',
         composeBody: '',
@@ -1044,6 +1495,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     });
 
     const docFileInputRef = useRef<HTMLInputElement | null>(null);
+    const waMessagesEndRef = useRef<HTMLDivElement | null>(null);
+    const waMessagesScrollRef = useRef<HTMLDivElement | null>(null);
+    const emailAttachmentInputRef = useRef<HTMLInputElement | null>(null);
+
+    const scrollWaToLatest = (behavior: ScrollBehavior = 'smooth') => {
+        const end = waMessagesEndRef.current;
+        const box = waMessagesScrollRef.current;
+        if (end) {
+            end.scrollIntoView({ behavior, block: 'end' });
+            return;
+        }
+        if (box) {
+            box.scrollTo({ top: box.scrollHeight, behavior });
+        }
+    };
 
     useModalScrollLock(open);
 
@@ -1195,8 +1661,19 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             isSavingCounsellingEval: false,
             waTemplate: null,
             waMessage: '',
-            waMessages: SAMPLE_WHATSAPP,
+            waMessages: [],
+            waLoading: false,
+            waSending: false,
             whatsappTemplates: [],
+            emailMessages: [],
+            emailLoading: false,
+            emailSending: false,
+            emailPage: 1,
+            emailPageSize: 10,
+            emailTotal: 0,
+            emailTemplates: [],
+            emailTemplate: null,
+            composeAttachments: [],
             expandedEmailId: null,
             showComposeEmail: false,
             composeSubject: '',
@@ -1215,9 +1692,39 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     }, [open, initialTab]);
 
     useEffect(() => {
-        if (open) loadWhatsAppTemplates();
+        if (open) {
+            loadWhatsAppTemplates();
+            loadEmailTemplates();
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
+
+    useEffect(() => {
+        if (!open || state.activeTab !== 'whatsapp') return;
+        loadWhatsAppMessages(data.id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, data.id]);
+
+    useEffect(() => {
+        if (!open) return;
+        setState({ emailPage: 1, emailTotal: 0, emailMessages: [] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.id]);
+
+    useEffect(() => {
+        if (!open || state.activeTab !== 'emails') return;
+        loadContactEmails(data.id, state.emailPage, state.emailPageSize);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, data.id, state.emailPage, state.emailPageSize]);
+
+    // Smooth scroll to latest when WhatsApp tab is open and messages update
+    useEffect(() => {
+        if (!open || state.activeTab !== 'whatsapp' || state.waLoading) return;
+        if (!state.waMessages.length) return;
+        const t = window.setTimeout(() => scrollWaToLatest('smooth'), 50);
+        return () => window.clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, state.waLoading, state.waMessages.length]);
 
     const loadCityList = async () => {
         try {
@@ -1502,8 +2009,20 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             const templates = (Array.isArray(list) ? list : [])
                 .map((item: any) => {
                     const value = item?.id ?? item?.code ?? item?.name ?? item?.templateName;
-                    const label = item?.title || item?.name || item?.templateName || item?.label || item?.code;
+                    const label =
+                        item?.name ||
+                        item?.watiTemplateName ||
+                        item?.title ||
+                        item?.templateName ||
+                        item?.label ||
+                        item?.code;
                     if (value == null || !label) return null;
+                    const watiStatus = String(item?.watiStatus || item?.status || '').toUpperCase();
+                    const approved =
+                        item?.approved === true ||
+                        watiStatus === 'APPROVED' ||
+                        item?.active === true;
+                    if (item?.approved === false && !approved) return null;
                     return {
                         value,
                         label: String(label),
@@ -1523,6 +2042,328 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             console.error('whatsapp.template_list error:', error);
             Failure('Unable to load WhatsApp templates.');
             setState({ whatsappTemplates: [] });
+        }
+    };
+
+    const loadWhatsAppMessages = async (contactId?: string | number | null) => {
+        if (contactId == null || contactId === '') {
+            setState({ waMessages: [], waLoading: false });
+            return;
+        }
+        try {
+            setState({ waLoading: true });
+            const res: any = await Models.whatsapp.message_list(contactId);
+            const sorted = sortWaMessages(extractWaMessageList(res));
+            setState({
+                waMessages: sorted.map(mapWaApiMessage),
+                waLoading: false,
+            });
+            // Mark thread read (same as apps/chat)
+            Models.whatsapp.read_msg(contactId).catch(() => null);
+            requestAnimationFrame(() => scrollWaToLatest('smooth'));
+        } catch (error) {
+            console.error('whatsapp.message_list error:', error);
+            Failure('Unable to load WhatsApp messages.');
+            setState({ waMessages: [], waLoading: false });
+        }
+    };
+
+    const handleSendWhatsAppMessage = async () => {
+        const contactId = Number(data.id);
+        if (!Number.isFinite(contactId)) {
+            Failure('Invalid contact selected.');
+            return;
+        }
+        const trimmed = String(state.waMessage || '').trim();
+        const templateRaw = String(state.waTemplate?.body || '').trim();
+        const templateId = Number(state.waTemplate?.value);
+        const hasTemplate = state.waTemplate != null && Number.isFinite(templateId);
+        const hasText = Boolean(trimmed);
+        // One send at a time: template takes priority; otherwise text
+        if (!hasTemplate && !hasText) return;
+
+        const staffName = data.owner && data.owner !== '-' ? data.owner : 'Staff';
+        const templateBody = fillWaPlaceholders(
+            templateRaw || String(state.waTemplate?.label || '').trim(),
+            data.studentName
+        );
+        const textBody = fillWaPlaceholders(trimmed, data.studentName);
+
+        try {
+            setState({ waSending: true });
+            const nowLabel = formatWaChatTime(new Date().toISOString()) || 'Just now';
+            let outgoing: WaChatMessage;
+
+            if (hasTemplate) {
+                await Models.whatsapp.send_msg({
+                    contactId,
+                    messageType: 'template',
+                    text: templateBody,
+                    templateId,
+                });
+                outgoing = {
+                    id: `wa-out-tpl-${Date.now()}`,
+                    text: templateBody || String(state.waTemplate?.label || 'Template'),
+                    by: staffName,
+                    when: nowLabel,
+                    direction: 'outgoing',
+                };
+            } else {
+                await Models.whatsapp.send_msg({
+                    contactId,
+                    messageType: 'text',
+                    text: textBody,
+                });
+                outgoing = {
+                    id: `wa-out-txt-${Date.now()}`,
+                    text: textBody,
+                    by: staffName,
+                    when: nowLabel,
+                    direction: 'outgoing',
+                };
+            }
+
+            setState({
+                waMessages: [...state.waMessages, outgoing],
+                waMessage: '',
+                waTemplate: null,
+                waSending: false,
+            });
+            Success('Message sent.');
+            requestAnimationFrame(() => scrollWaToLatest('smooth'));
+            loadWhatsAppMessages(contactId);
+        } catch (error) {
+            console.error('whatsapp.send_msg error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to send WhatsApp message.');
+            setState({ waSending: false });
+        }
+    };
+
+    const loadEmailTemplates = async () => {
+        try {
+            const res: any = await Models.email.email_templates(1, 50, '');
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const templates = (Array.isArray(list) ? list : [])
+                .map((item: any): ContactEmailTemplate | null => {
+                    const value = item?.id ?? item?.name;
+                    const label = item?.name || item?.title || item?.label;
+                    if (value == null || !label) return null;
+                    const rawBody = String(item?.body || '');
+                    return {
+                        value,
+                        label: String(label),
+                        subject: cleanContactEmailSubject(item?.subject),
+                        body: stripEmailHtml(rawBody),
+                        bodyHtml: hasContactEmailHtmlTags(rawBody) ? rawBody : plainEmailToHtml(rawBody),
+                    };
+                })
+                .filter((item): item is ContactEmailTemplate => item !== null);
+            setState({ emailTemplates: templates });
+        } catch (error) {
+            console.error('email.email_templates error:', error);
+            Failure('Unable to load email templates.');
+            setState({ emailTemplates: [] });
+        }
+    };
+
+    const loadContactEmails = async (
+        contactId?: string | number | null,
+        page = state.emailPage,
+        pageSize = state.emailPageSize
+    ) => {
+        if (contactId == null || contactId === '') {
+            setState({ emailMessages: [], emailLoading: false, emailTotal: 0 });
+            return;
+        }
+        try {
+            setState({ emailLoading: true });
+            const res: any = await Models.email.email_list(
+                null,
+                page,
+                pageSize,
+                '',
+                'all',
+                null,
+                null,
+                contactId
+            );
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const meta = res?.meta || {};
+            const contactKey = String(contactId);
+            const contactEmail = String(data.email || '')
+                .trim()
+                .toLowerCase();
+            const list = Array.isArray(rawList) ? rawList : [];
+            // Prefer API contactId filter; only fall back to email match when contactId missing on items
+            const filtered = list.filter((item: any) => {
+                const itemContact = String(item?.contactId ?? item?.contact_id ?? '');
+                if (itemContact) return itemContact === contactKey;
+                if (!contactEmail) return true;
+                const to = String(item?.toEmail || '').trim().toLowerCase();
+                const from = String(item?.fromEmail || '').trim().toLowerCase();
+                return to === contactEmail || from === contactEmail;
+            });
+            const mapped = filtered
+                .map(mapApiContactEmail)
+                .sort((a, b) => b.sortTs - a.sortTs);
+            const total = Number(meta.total ?? meta.count ?? mapped.length) || 0;
+            // If current page is empty but total says earlier pages exist, snap back
+            if (mapped.length === 0 && total > 0 && page > 1) {
+                setState({ emailPage: 1, emailLoading: false });
+                return;
+            }
+            setState({
+                emailMessages: mapped,
+                emailTotal: total,
+                emailLoading: false,
+            });
+        } catch (error) {
+            console.error('email.email_list error:', error);
+            Failure('Unable to load emails.');
+            setState({ emailMessages: [], emailTotal: 0, emailLoading: false });
+        }
+    };
+
+    const clearEmailCompose = () => {
+        setState({
+            emailTemplate: null,
+            composeSubject: '',
+            composeBody: '',
+            composeAttachments: [],
+            showComposeEmail: false,
+        });
+        if (emailAttachmentInputRef.current) emailAttachmentInputRef.current.value = '';
+    };
+
+    const handleSelectEmailTemplate = (o: Option | null) => {
+        if (!o) {
+            setState({ emailTemplate: null, composeSubject: '', composeBody: '' });
+            return;
+        }
+        const next = state.emailTemplates.find((t) => String(t.value) === String(o.value));
+        if (!next) {
+            setState({ emailTemplate: null });
+            return;
+        }
+        const filledSubject = cleanContactEmailSubject(applyContactEmailVars(next.subject, data));
+        const filledBody = plainEmailToHtml(applyContactEmailVars(next.bodyHtml || next.body, data));
+        setState({
+            emailTemplate: next,
+            composeSubject: filledSubject,
+            composeBody: filledBody,
+            showComposeEmail: true,
+        });
+    };
+
+    const handleAttachEmailFiles = (fileList: FileList | null) => {
+        if (!fileList || fileList.length === 0) return;
+        const current = state.composeAttachments || [];
+        const next: ContactComposeAttachment[] = [...current];
+        let skipped = 0;
+
+        for (const file of Array.from(fileList)) {
+            if (next.length >= CONTACT_EMAIL_MAX_ATTACHMENTS) {
+                skipped += 1;
+                continue;
+            }
+            if (file.size > CONTACT_EMAIL_MAX_ATTACHMENT_BYTES) {
+                Failure(`"${file.name}" exceeds 10 MB limit.`);
+                continue;
+            }
+            const alreadyAdded = next.some(
+                (a) => a.name === file.name && a.size === file.size && a.type === file.type
+            );
+            if (alreadyAdded) continue;
+            next.push({
+                id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                file,
+                name: file.name,
+                size: file.size,
+                type: file.type || 'application/octet-stream',
+            });
+        }
+
+        setState({ composeAttachments: next, showComposeEmail: true });
+        if (emailAttachmentInputRef.current) emailAttachmentInputRef.current.value = '';
+        if (skipped > 0) {
+            Failure(`Maximum ${CONTACT_EMAIL_MAX_ATTACHMENTS} attachments allowed.`);
+        }
+    };
+
+    const handleRemoveEmailAttachment = (id: string) => {
+        setState({
+            composeAttachments: (state.composeAttachments || []).filter((a) => a.id !== id),
+        });
+    };
+
+    const handleSendContactEmail = async () => {
+        const contactId = Number(data.id);
+        if (!Number.isFinite(contactId)) {
+            Failure('Invalid contact selected.');
+            return;
+        }
+        const toEmail = String(data.email || '').trim();
+        if (!toEmail) {
+            Failure('Recipient email is required.');
+            return;
+        }
+        const subject = cleanContactEmailSubject(state.composeSubject);
+        const bodyHtml = String(state.composeBody || '');
+        if (!subject) {
+            Failure('Email subject is required.');
+            return;
+        }
+        if (isEmptyContactEmailHtml(bodyHtml)) {
+            Failure('Message body is required.');
+            return;
+        }
+
+        const templateId = Number(state.emailTemplate?.value);
+        const hasTemplate = state.emailTemplate != null && Number.isFinite(templateId) && templateId > 0;
+        const files = (state.composeAttachments || []).map((a) => a.file);
+        const attachmentCount = files.length;
+        const wasOnFirstPage = state.emailPage === 1;
+
+        try {
+            setState({ emailSending: true });
+            const payload: Record<string, any> = {
+                contactId,
+                toEmail,
+                subject: subject || '(No Subject)',
+                body: bodyHtml,
+                isHtml: true,
+            };
+            if (hasTemplate) {
+                payload.templateId = templateId;
+            } else {
+                payload.templateName = 'Custom Email';
+            }
+
+            await Models.email.send_email(payload, attachmentCount > 0 ? files : undefined);
+
+            setState({
+                emailTemplate: null,
+                composeSubject: '',
+                composeBody: '',
+                composeAttachments: [],
+                showComposeEmail: false,
+                emailSending: false,
+                emailPage: 1,
+            });
+            if (emailAttachmentInputRef.current) emailAttachmentInputRef.current.value = '';
+            Success(
+                attachmentCount > 0
+                    ? `Email sent to ${toEmail} with ${attachmentCount} attachment${attachmentCount > 1 ? 's' : ''}`
+                    : `Email sent to ${toEmail}`
+            );
+            // If already on page 1, effect won't re-run — refresh explicitly
+            if (wasOnFirstPage) {
+                loadContactEmails(contactId, 1, state.emailPageSize);
+            }
+        } catch (error) {
+            console.error('email.send_email error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to send email.');
+            setState({ emailSending: false });
         }
     };
 
@@ -3353,75 +4194,175 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <div>
                                     <h3 className="detail-section-title">WhatsApp Conversation</h3>
                                     <p className="detail-section-helper">
-                                        {data.mobile || '94432 88519'}
+                                        {data.mobile || '—'}
                                         <span className="detail-meta-sep">·</span>
-                                        Opted in (Simulated Messaging)
+                                        Live chat via WhatsApp API
                                     </p>
                                 </div>
-                                <button type="button" className="btn-soft-green">
+                                <Link
+                                    href={`/apps/chat?contactId=${encodeURIComponent(String(data.id ?? ''))}`}
+                                    className="btn-soft-green inline-flex items-center gap-1.5"
+                                >
                                     <MessageCircle className="h-3.5 w-3.5" />
                                     Open Full WhatsApp View
-                                </button>
+                                </Link>
                             </div>
 
-                            <div className="detail-strip min-h-[280px] space-y-3 rounded-md border border-gray-200 p-4 dark:border-gray-700">
-                                {state.waMessages.map((msg) => (
-                                    <div key={msg.id} className="flex justify-end">
-                                        <div className="max-w-[85%] rounded-md border border-[#c2d6cd] bg-[#e8f3ee] px-3 py-2.5 sm:max-w-[75%]">
-                                            <p className="text-[13px] font-medium text-gray-900 dark:text-gray-900">{msg.text}</p>
-                                            <p className="mt-1.5 text-right text-[11px] text-gray-500">
-                                                {msg.by} · {msg.when}
-                                            </p>
-                                        </div>
+                            <div
+                                ref={waMessagesScrollRef}
+                                className="detail-strip custom-scroll flex max-h-[360px] min-h-[280px] flex-col gap-3 overflow-y-auto rounded-md border border-gray-200 p-4 dark:border-gray-700"
+                            >
+                                {state.waLoading ? (
+                                    <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-gray-500">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Loading messages...
                                     </div>
-                                ))}
+                                ) : state.waMessages.length === 0 ? (
+                                    <div className="flex flex-1 items-center justify-center text-[13px] text-gray-500">
+                                        No WhatsApp messages yet for this contact.
+                                    </div>
+                                ) : (
+                                    <>
+                                        {state.waMessages.map((msg) => {
+                                            const isOutgoing = msg.direction === 'outgoing';
+                                            return (
+                                                <div
+                                                    key={msg.id}
+                                                    className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
+                                                >
+                                                    <div
+                                                        className={`max-w-[85%] rounded-md border px-3 py-2.5 sm:max-w-[75%] ${
+                                                            isOutgoing
+                                                                ? 'border-[#c2d6cd] bg-[#e8f3ee]'
+                                                                : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-[#0e1726]'
+                                                        }`}
+                                                    >
+                                                        <p
+                                                            className={`whitespace-pre-line text-[13px] font-medium ${
+                                                                isOutgoing
+                                                                    ? 'text-gray-900 dark:text-gray-900'
+                                                                    : 'text-gray-900 dark:text-gray-100'
+                                                            }`}
+                                                        >
+                                                            {formatWaMarkdown(msg.text)}
+                                                        </p>
+                                                        <p className="mt-1.5 text-right text-[11px] text-gray-500">
+                                                            {msg.by}
+                                                            {msg.when ? ` · ${msg.when}` : ''}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        <div ref={waMessagesEndRef} />
+                                    </>
+                                )}
                             </div>
 
                             <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
+                                {/* Selected template preview — above dropdown (same as apps/chat) */}
+                                {state.waTemplate ? (
+                                    <div className="rounded-md border border-[#e5e7eb] bg-[#f3f6f5] px-3 py-2.5 dark:border-[#1f2937] dark:bg-[#14281c]">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6b7280]">
+                                                    Selected template
+                                                </div>
+                                                <div className="mt-0.5 truncate text-[13px] font-semibold text-[#39854a]">
+                                                    {state.waTemplate.label}
+                                                </div>
+                                                {state.waTemplate.body ? (
+                                                    <div className="custom-scroll mt-1.5 max-h-[160px] overflow-y-auto pr-1">
+                                                        <p className="m-0 whitespace-pre-line text-[13px] leading-5 text-gray-700 dark:text-gray-200">
+                                                            {formatWaMarkdown(
+                                                                fillWaPlaceholders(
+                                                                    state.waTemplate.body,
+                                                                    data.studentName
+                                                                )
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="btn-icon-ghost shrink-0"
+                                                aria-label="Remove template"
+                                                onClick={() =>
+                                                    setState({ waTemplate: null, waMessage: '' })
+                                                }
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : null}
+
                                 <CustomSelect
+                                    title="WhatsApp Template"
+                                    placeholder="Select approved template..."
                                     options={state.whatsappTemplates}
                                     value={state.waTemplate}
                                     menuPlacement="top"
                                     onChange={(o) => {
+                                        if (!o) {
+                                            setState({ waTemplate: null });
+                                            return;
+                                        }
                                         const next = state.whatsappTemplates.find(
                                             (template) => String(template.value) === String(o?.value)
                                         );
+                                        // Keep input for optional extra text — don't dump body into textbox
                                         setState({
                                             waTemplate: next || null,
-                                            waMessage: next?.body || '',
+                                            waMessage: '',
                                         });
                                     }}
-                                    isClearable={false}
-                                    isSearchable={false}
+                                    isClearable
+                                    isSearchable
                                 />
+
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                    <div className="min-w-0 flex-1">
-                                        <TextInput
-                                            value={state.waMessage}
-                                            onChange={(v) => setState({ waMessage: v })}
-                                            placeholder={`Send WhatsApp message to ${data.studentName}...`}
-                                        />
+                                    <div className="flex min-h-[42px] min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 dark:border-gray-700 dark:bg-[#0e1726]">
+                                        {state.waTemplate ? (
+                                            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[12px] font-semibold text-[#39854a]">
+                                                <span className="truncate">{state.waTemplate.label}</span>
+                                                <button
+                                                    type="button"
+                                                    className="shrink-0 rounded-full p-0.5 hover:bg-[#d5e8de]"
+                                                    aria-label="Remove selected template"
+                                                    onClick={() =>
+                                                        setState({ waTemplate: null, waMessage: '' })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        ) : (
+                                            <input
+                                                type="text"
+                                                value={state.waMessage}
+                                                onChange={(e) => setState({ waMessage: e.target.value })}
+                                                placeholder={`Send WhatsApp message to ${data.studentName}...`}
+                                                className="min-w-[120px] flex-1 border-0 bg-transparent py-1 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 dark:text-white"
+                                            />
+                                        )}
                                     </div>
                                     <button
                                         type="button"
-                                        className="btn-modal-solid shrink-0"
-                                        onClick={() => {
-                                            if (!state.waMessage.trim()) return;
-                                            setState({ waMessages: [
-                                                ...state.waMessages,
-                                                {
-                                                    id: `wa-${Date.now()}`,
-                                                    text: state.waMessage.trim(),
-                                                    by: data.owner && data.owner !== '-' ? data.owner : 'Staff',
-                                                    when: 'Just now',
-                                                },
-                                            ] });
-                                            setState({ waMessage: '' });
-                                            setState({ waTemplate: null });
-                                        }}
+                                        className="btn-modal-solid shrink-0 disabled:opacity-60"
+                                        disabled={
+                                            state.waSending ||
+                                            (!state.waTemplate && !String(state.waMessage || '').trim())
+                                        }
+                                        onClick={handleSendWhatsAppMessage}
                                     >
-                                        <Send />
-                                        Send
+                                        {state.waSending ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Send />
+                                        )}
+                                        {state.waSending ? 'Sending...' : 'Send'}
                                     </button>
                                 </div>
                             </div>
@@ -3431,84 +4372,290 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <h3 className="detail-section-title">Student Email History</h3>
-                                    <p className="detail-section-helper">{data.email || 'sabarish.n2026@gmail.com'}</p>
+                                    <p className="detail-section-helper">{data.email || '—'}</p>
                                 </div>
-                                <button type="button" className="btn-modal-solid" onClick={() => setState({ showComposeEmail: !state.showComposeEmail })}>
-                                    <Mail />
-                                    Compose Email
-                                </button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Link
+                                        href={`/email?contactId=${encodeURIComponent(String(data.id ?? ''))}`}
+                                        className="btn-soft-green inline-flex items-center gap-1.5"
+                                    >
+                                        <Mail className="h-3.5 w-3.5" />
+                                        Open Full Email View
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        className="btn-modal-solid"
+                                        onClick={() =>
+                                            setState({ showComposeEmail: !state.showComposeEmail })
+                                        }
+                                    >
+                                        <Mail />
+                                        {state.showComposeEmail ? 'Hide Compose' : 'Compose Email'}
+                                    </button>
+                                </div>
                             </div>
 
                             {state.showComposeEmail && (
-                                <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
-                                    <TextInput title="Subject" value={state.composeSubject} onChange={(v) => setState({ composeSubject: v })} placeholder="Email subject" />
-                                    <TextArea
-                                        title="Message"
-                                        value={state.composeBody}
-                                        onChange={(v) => setState({ composeBody: v })}
-                                        rows={4}
-                                        placeholder="Write your email..."
+                                <div className="space-y-3 rounded-md border border-[#cce5d5] bg-[#f8faf9] p-4 dark:border-gray-700 dark:bg-[#121e32]">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <TextInput
+                                            title="To (Recipient Email)"
+                                            value={data.email || ''}
+                                            onChange={() => {}}
+                                            placeholder="student@email.com"
+                                            readOnly
+                                        />
+                                        <CustomSelect
+                                            title="Email Template"
+                                            placeholder="Select template or write custom..."
+                                            options={state.emailTemplates}
+                                            value={state.emailTemplate}
+                                            menuPlacement="bottom"
+                                            onChange={handleSelectEmailTemplate}
+                                            isClearable
+                                            isSearchable
+                                        />
+                                    </div>
+
+                                    <TextInput
+                                        title="Subject"
+                                        value={state.composeSubject}
+                                        onChange={(v) => setState({ composeSubject: v })}
+                                        placeholder="e.g. Admission Enquiry Follow-up"
                                     />
-                                    <div className="flex justify-end gap-2">
-                                        <button type="button" className="btn-modal-outline" onClick={() => setState({ showComposeEmail: false })}>
+
+                                    <div>
+                                        <label className="field-label">
+                                            Message Body <span className="text-red-500">*</span>
+                                        </label>
+                                        <div className="email-compose-editor mt-1.5">
+                                            <ReactQuill
+                                                theme="snow"
+                                                value={state.composeBody || ''}
+                                                onChange={(content: string) =>
+                                                    setState({ composeBody: content })
+                                                }
+                                                modules={CONTACT_EMAIL_EDITOR_MODULES}
+                                                formats={CONTACT_EMAIL_EDITOR_FORMATS}
+                                                placeholder={`Write email to ${data.studentName || 'student'}...`}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <input
+                                            ref={emailAttachmentInputRef}
+                                            type="file"
+                                            className="hidden"
+                                            multiple
+                                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.ppt,.pptx"
+                                            onChange={(e) => handleAttachEmailFiles(e.target.files)}
+                                        />
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                                type="button"
+                                                className="btn-sm-outline"
+                                                onClick={() => emailAttachmentInputRef.current?.click()}
+                                            >
+                                                <Paperclip className="h-4 w-4" />
+                                                <span>Attach files</span>
+                                            </button>
+                                            <span className="text-[12px] text-gray-500">
+                                                Max {CONTACT_EMAIL_MAX_ATTACHMENTS} files · 10 MB each
+                                            </span>
+                                        </div>
+
+                                        {(state.composeAttachments || []).length > 0 && (
+                                            <div className="mt-2.5 flex flex-col gap-2">
+                                                {(state.composeAttachments || []).map((att) => (
+                                                    <div
+                                                        key={att.id}
+                                                        className="flex items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
+                                                    >
+                                                        <div className="flex min-w-0 items-center gap-2.5">
+                                                            <FileText className="h-4 w-4 shrink-0 text-[#39854a]" />
+                                                            <div className="min-w-0">
+                                                                <p className="truncate text-[13px] font-medium text-gray-900 dark:text-white">
+                                                                    {att.name}
+                                                                </p>
+                                                                <p className="text-[11px] text-gray-500">
+                                                                    {formatContactEmailFileSize(att.size)}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            className="btn-icon-ghost shrink-0"
+                                                            aria-label={`Remove ${att.name}`}
+                                                            onClick={() =>
+                                                                handleRemoveEmailAttachment(att.id)
+                                                            }
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
+                                        <button
+                                            type="button"
+                                            className="btn-modal-outline"
+                                            disabled={state.emailSending}
+                                            onClick={clearEmailCompose}
+                                        >
                                             Cancel
                                         </button>
                                         <button
                                             type="button"
-                                            className="btn-modal-solid"
-                                            onClick={() => {
-                                                setState({ showComposeEmail: false });
-                                                setState({ composeSubject: '' });
-                                                setState({ composeBody: '' });
-                                            }}
+                                            className="btn-modal-solid disabled:opacity-60"
+                                            disabled={
+                                                state.emailSending ||
+                                                !String(state.composeSubject || '').trim() ||
+                                                isEmptyContactEmailHtml(state.composeBody) ||
+                                                !String(data.email || '').trim()
+                                            }
+                                            onClick={handleSendContactEmail}
                                         >
-                                            Send Email
+                                            {state.emailSending ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <Send />
+                                            )}
+                                            {state.emailSending ? 'Sending...' : 'Send Email'}
                                         </button>
                                     </div>
                                 </div>
                             )}
 
                             <div className="space-y-3">
-                                {SAMPLE_EMAILS.map((email) => {
-                                    const expanded = state.expandedEmailId === email.id;
-                                    return (
-                                        <div
-                                            key={email.id}
-                                            className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]"
-                                        >
-                                            <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="badge-soft-green">{email.status}</span>
-                                                        <span className="detail-timeline-title">{email.subject}</span>
+                                {state.emailLoading ? (
+                                    <div className="flex items-center justify-center gap-2 rounded-md border border-dashed border-gray-200 bg-white px-4 py-12 text-[13px] text-gray-500 dark:border-gray-700 dark:bg-[#0e1726]">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Loading emails...
+                                    </div>
+                                ) : state.emailMessages.length === 0 ? (
+                                    <div className="rounded-md border border-dashed border-gray-200 bg-white px-4 py-12 text-center text-[13px] text-gray-500 dark:border-gray-700 dark:bg-[#0e1726]">
+                                        No emails yet for this contact.
+                                    </div>
+                                ) : (
+                                    state.emailMessages.map((email) => {
+                                        const expanded = state.expandedEmailId === email.id;
+                                        return (
+                                            <div
+                                                key={email.id}
+                                                className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]"
+                                            >
+                                                <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="badge-soft-green">
+                                                                {email.direction === 'Received'
+                                                                    ? email.status
+                                                                    : email.status || 'Sent'}
+                                                            </span>
+                                                            <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                                                                {email.direction}
+                                                            </span>
+                                                            <span className="detail-timeline-title">
+                                                                {email.subject}
+                                                            </span>
+                                                        </div>
+                                                        <p className="detail-field-label mt-1">
+                                                            {email.direction === 'Sent'
+                                                                ? `To: ${email.to || '—'}`
+                                                                : `From: ${email.from || email.by}`}
+                                                            <span className="detail-meta-sep">·</span>
+                                                            By {email.by}
+                                                            <span className="detail-meta-sep">·</span>
+                                                            {email.when}
+                                                            {email.attachments?.length ? (
+                                                                <>
+                                                                    <span className="detail-meta-sep">·</span>
+                                                                    <span className="inline-flex items-center gap-1 text-[#39854a]">
+                                                                        <Paperclip className="h-3 w-3" />
+                                                                        {email.attachments.length}
+                                                                    </span>
+                                                                </>
+                                                            ) : null}
+                                                        </p>
+                                                        {!expanded && email.body ? (
+                                                            <p className="mt-1.5 line-clamp-2 text-[13px] text-gray-600 dark:text-gray-300">
+                                                                {email.body}
+                                                            </p>
+                                                        ) : null}
                                                     </div>
-                                                    <p className="detail-field-label mt-1">
-                                                        To: {email.to}
-                                                        <span className="detail-meta-sep">·</span>
-                                                        By {email.by}
-                                                        <span className="detail-meta-sep">·</span>
-                                                        {email.when}
-                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        className="detail-action-link shrink-0"
+                                                        onClick={() =>
+                                                            setState({
+                                                                expandedEmailId: expanded
+                                                                    ? null
+                                                                    : email.id,
+                                                            })
+                                                        }
+                                                    >
+                                                        {expanded ? 'Hide' : 'Show'}
+                                                    </button>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    className="detail-action-link shrink-0"
-                                                    onClick={() => setState({ expandedEmailId: expanded ? null : email.id })}
-                                                >
-                                                    {expanded ? 'Hide' : 'Show'}
-                                                </button>
+                                                {expanded && (
+                                                    <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
+                                                        <div className="detail-strip rounded-md border border-gray-200 px-3 py-2.5 dark:border-gray-700">
+                                                            <ContactEmailHtmlBody
+                                                                html={email.bodyHtml || email.body}
+                                                            />
+                                                            <ContactEmailAttachmentsList
+                                                                attachments={email.attachments || []}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
-                                            {expanded && (
-                                                <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
-                                                    <div className="detail-strip rounded-md border border-gray-200 px-3 py-2.5 text-[13px] text-gray-800 dark:border-gray-700 dark:text-gray-200">
-                                                        {email.body}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })
+                                )}
                             </div>
+
+                            {!state.emailLoading && state.emailTotal > 0 && (
+                                <Pagination
+                                    totalPage={state.emailTotal}
+                                    pageSize={state.emailPageSize}
+                                    currentPages={state.emailPage}
+                                    activeNumber={(page: number) => setState({ emailPage: page })}
+                                    infoLabel="emails"
+                                    showInfo
+                                    leftExtra={
+                                        <div className="pagination__rows">
+                                            <span className="pagination__rows-label">Rows:</span>
+                                            <div className="pagination__rows-select">
+                                                <CustomSelect
+                                                    options={[5, 10, 20, 50].map((n) => ({
+                                                        value: n,
+                                                        label: String(n),
+                                                    }))}
+                                                    value={{
+                                                        value: state.emailPageSize,
+                                                        label: String(state.emailPageSize),
+                                                    }}
+                                                    onChange={(opt) => {
+                                                        const nextSize = Number(opt?.value) || 10;
+                                                        setState({
+                                                            emailPageSize: nextSize,
+                                                            emailPage: 1,
+                                                        });
+                                                    }}
+                                                    isClearable={false}
+                                                    isSearchable={false}
+                                                    menuPlacement="top"
+                                                />
+                                            </div>
+                                        </div>
+                                    }
+                                />
+                            )}
                         </div>
                     ) : state.activeTab !== 'overview' ? (
                         <div className="rounded-md border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-[13px] text-gray-400 dark:border-gray-700 dark:bg-[#0e1726]">

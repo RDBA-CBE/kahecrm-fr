@@ -146,9 +146,9 @@ export const PillBarChart: React.FC<PillBarChartProps> = ({
     const activeIdx = hoveredIdx !== null ? hoveredIdx : peakIdx;
 
     return (
-        <div className="overview-panel flex h-full flex-col justify-between !rounded-2xl !p-5">
-            <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="min-w-0">
+        <div className="overview-panel flex h-full min-w-0 flex-col justify-between overflow-hidden !rounded-2xl !p-5">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
                     <h3 className="section-title">{title}</h3>
                     {subtitle && <p className="page-subtitle !mt-0.5">{subtitle}</p>}
                 </div>
@@ -217,29 +217,35 @@ export const PillBarChart: React.FC<PillBarChartProps> = ({
                     </table>
                 </div>
             ) : (
-                <div className="flex flex-col" style={{ height }}>
-                    <div className="chart-axis-frame flex min-h-0 flex-1 items-end justify-center gap-4 pt-4 sm:gap-5">
+                <div className="flex min-w-0 flex-col" style={{ height }}>
+                    <div className="chart-axis-frame flex min-h-0 min-w-0 flex-1 items-end justify-center gap-2 px-2 pt-4 sm:gap-3 sm:px-3">
                         {items.map((item, idx) => {
                             const pct = Math.max(22, Math.round((item.value / maxVal) * 100));
                             const isActive = idx === activeIdx;
                             const useStriped = item.striped ?? (item.value < maxVal * 0.45 && !isActive);
+                            const badgeAlignClass =
+                                items.length > 1 && idx === 0
+                                    ? 'self-start'
+                                    : items.length > 1 && idx === items.length - 1
+                                      ? 'self-end'
+                                      : '';
 
                             return (
                                 <div
                                     key={`${item.label}-${idx}`}
-                                    className="group relative flex h-full w-[58px] flex-col items-center justify-end sm:w-[68px]"
+                                    className="group relative flex h-full min-w-0 flex-1 max-w-[68px] flex-col items-center justify-end"
                                     onMouseEnter={() => setHoveredIdx(idx)}
                                     onMouseLeave={() => setHoveredIdx(null)}
                                 >
                                     {/* Floating mint-green badge above active/peak bar */}
                                     <div
-                                        className={`mb-2 transition-all duration-200 ${
+                                        className={`mb-2 max-w-none transition-all duration-200 ${badgeAlignClass} ${
                                             isActive
                                                 ? 'translate-y-0 opacity-100'
                                                 : 'pointer-events-none translate-y-1 opacity-0'
                                         }`}
                                     >
-                                        <span className="inline-flex items-center whitespace-nowrap rounded-lg bg-[#dcfce7] px-2.5 py-0.5 text-[11px] font-bold text-[#14532d] shadow-sm dark:bg-[#14532d] dark:text-[#bbf7d0]">
+                                        <span className="inline-flex items-center whitespace-nowrap rounded-lg bg-[#dcfce7] px-2 py-0.5 text-[11px] font-bold text-[#14532d] shadow-sm dark:bg-[#14532d] dark:text-[#bbf7d0]">
                                             {item.value}
                                             {unit}
                                             {item.secondaryValue !== undefined && item.secondaryLabel
@@ -251,7 +257,7 @@ export const PillBarChart: React.FC<PillBarChartProps> = ({
                                     {/* Pill Bar */}
                                     <div className="relative flex w-full max-w-[54px] flex-1 items-end justify-center pb-1">
                                         <div
-                                            className="relative w-full origin-bottom rounded-[16px]"
+                                            className="relative w-full origin-bottom rounded-[14px] sm:rounded-[16px]"
                                             style={{
                                                 height: barsReady ? `${pct}%` : '0%',
                                                 transition: `height 0.75s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms, box-shadow 0.25s ease, background 0.25s ease`,
@@ -284,13 +290,13 @@ export const PillBarChart: React.FC<PillBarChartProps> = ({
                     </div>
 
                     {/* X-axis labels sit below the axis line */}
-                    <div className="mt-2 flex justify-center gap-4 sm:gap-5">
+                    <div className="mt-2 flex min-w-0 justify-center gap-2 px-2 sm:gap-3 sm:px-3">
                         {items.map((item, idx) => {
                             const isActive = idx === activeIdx;
                             return (
                                 <span
                                     key={`label-${item.label}-${idx}`}
-                                    className={`w-[58px] max-w-full truncate text-center text-[11.5px] font-medium transition-colors sm:w-[68px] ${
+                                    className={`min-w-0 flex-1 max-w-[68px] truncate text-center text-[11.5px] font-medium transition-colors ${
                                         isActive
                                             ? 'font-semibold text-gray-900 dark:text-white'
                                             : 'text-gray-400 dark:text-gray-500'
@@ -511,7 +517,7 @@ export const ComboActivityChart: React.FC<ComboActivityChartProps> = ({
     const chartHeight = usePillBars ? Math.max(height, 320) : height;
 
     return (
-        <div className="overview-panel !rounded-2xl !p-5">
+        <div className="overview-panel min-w-0 overflow-hidden !rounded-2xl !p-5">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="section-title">{title}</h3>
@@ -625,7 +631,7 @@ export const AdminDashboardCharts: React.FC<AdminChartsProps> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
-                <div className="overview-panel !rounded-2xl !p-5">
+                <div className="overview-panel min-w-0 overflow-hidden !rounded-2xl !p-5">
                     <div className="mb-3">
                         <h3 className="section-title">
                             Contacts Outreach Breakdown
@@ -759,8 +765,8 @@ export const TelecallerDashboardCharts: React.FC<TelecallerChartsProps> = ({
     );
 
     return (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="overview-panel !rounded-2xl !p-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            <div className="overview-panel min-w-0 overflow-hidden !rounded-2xl !p-5">
                 <div className="mb-3">
                     <h3 className="section-title">My Desk Pipeline</h3>
                     <p className="page-subtitle !mt-0.5">Distribution of assigned contacts</p>
@@ -891,8 +897,8 @@ export const CounsellorDashboardCharts: React.FC<CounsellorChartsProps> = ({
     );
 
     return (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="overview-panel !rounded-2xl !p-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            <div className="overview-panel min-w-0 overflow-hidden !rounded-2xl !p-5">
                 <div className="mb-3">
                     <h3 className="section-title">
                         Counselling Queue Status

@@ -449,47 +449,55 @@ export default function TelecallerDashboard() {
                 <title>Dashboard - Telecaller Desk</title>
             </Head>
 
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
-            <div className="flex items-center gap-2">
-            <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
-                <div>
-                    <h1 className="page-title">Telecaller Dashboard</h1>
-                    <p className="page-subtitle">
-                        {CURRENT_TELECALLER} · My Desk · AY 2026–27
-                    </p>
-                </div>
+            <div className="space-y-3">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-center gap-3">
+                        <img
+                            src="/assets/images/tele-dash.png"
+                            alt="Telecaller Dashboard"
+                            className="h-20 w-20 shrink-0 rounded-2xl object-contain"
+                        />
+                        <div>
+                            <h1 className="page-title">Telecaller Dashboard</h1>
+                            <p className="page-subtitle">
+                                {CURRENT_TELECALLER} · My Desk · AY 2026–27
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                            type="button"
+                            className="btn-action-solid shrink-0 whitespace-nowrap"
+                            onClick={() => setState({ isOpenAddContact: true })}
+                        >
+                            <Plus />
+                            <span>Add Contact</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-action-outline shrink-0 whitespace-nowrap"
+                            onClick={() => router.push('/telecaller/follow_ups')}
+                        >
+                            <span>Follow-ups</span>
+                        </button>
+                    </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-3">
                     <div className="contacts-category-tabs">
                         {PERIOD_OPTIONS.map((period) => (
                             <button
                                 key={period}
                                 type="button"
                                 onClick={() => handlePeriodChange(period)}
-                                className={`contacts-category-tab ${datePeriod === period ? 'is-active' : ''}`}
+                                className={`contacts-category-tab whitespace-nowrap ${datePeriod === period ? 'is-active' : ''}`}
                             >
                                 {period === 'Custom' && <Calendar />}
                                 <span>{period}</span>
                             </button>
                         ))}
                     </div>
-
-                    <button
-                        type="button"
-                        className="btn-action-solid"
-                        onClick={() => setState({ isOpenAddContact: true })}
-                    >
-                        <Plus />
-                        <span>Add Contact</span>
-                    </button>
-                    <button
-                        type="button"
-                        className="btn-action-outline"
-                        onClick={() => router.push('/telecaller/follow_ups')}
-                    >
-                        <span>Follow-ups</span>
-                    </button>
                 </div>
             </div>
 

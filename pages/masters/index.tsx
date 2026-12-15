@@ -576,6 +576,13 @@ const COURSE_LEVEL_OPTIONS = [
     { value: 'Diploma', label: 'Diploma' },
 ];
 
+const QUALIFICATION_LEVEL_OPTIONS = [
+    { value: '+2 HSC', label: '+2 HSC' },
+    { value: 'Diploma', label: 'Diploma' },
+    { value: 'UG', label: 'UG' },
+    { value: 'PG', label: 'PG' },
+];
+
 const LEAD_SOURCE_TYPE_OPTIONS = [
     { value: 'Enquiry Source', label: 'Lead / Enquiry Source' },
     { value: 'Reference Type', label: 'Reference Type' },
@@ -649,6 +656,7 @@ const MastersPage = () => {
         formBody: '',
         formIsApproved: true,
         formStatus: 'Active' as 'Active' | 'Inactive',
+        formErrors: {} as Record<string, string>,
     });
 
     const debouncedSearch = useDebounce(state.search, 300);
@@ -1122,6 +1130,7 @@ const MastersPage = () => {
             formBody: '',
             formIsApproved: true,
             formStatus: 'Active',
+            formErrors: {},
             openMenuId: null,
             menuPos: null,
         });
@@ -1185,6 +1194,7 @@ const MastersPage = () => {
             formBody: row.body || '',
             formIsApproved: row.isApproved !== false,
             formStatus: row.status,
+            formErrors: {},
             viewingRecord: null,
             openMenuId: null,
             menuPos: null,
@@ -1465,444 +1475,335 @@ const MastersPage = () => {
         active: state.formStatus === 'Active',
     });
 
+    const setFormField = (patch: Record<string, any>, ...errorKeys: string[]) => {
+        const nextErrors = { ...state.formErrors };
+        errorKeys.forEach((key) => {
+            delete nextErrors[key];
+        });
+        setState({ ...patch, formErrors: nextErrors });
+    };
+
+    const validateMasterForm = (category: MasterCategoryKey): Record<string, string> => {
+        const errors: Record<string, string> = {};
+        switch (category) {
+            case 'institutions':
+                if (!state.formCode.trim()) errors.formCode = 'Short Code is required';
+                if (!state.formName.trim()) errors.formName = 'Institution Name is required';
+                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Campus City is required';
+                break;
+            case 'courses':
+                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Linked Institution is required';
+                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Degree Level is required';
+                if (!state.formDegreePrefix.trim()) errors.formDegreePrefix = 'Degree Name is required';
+                if (!state.formName.trim()) errors.formName = 'Course Name is required';
+                break;
+            case 'specializations':
+                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Linked Institution is required';
+                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Linked Course is required';
+                if (!state.formName.trim()) errors.formName = 'Specialization Name is required';
+                break;
+            case 'qualifications':
+                if (!state.formName.trim()) errors.formName = 'Qualification Name is required';
+                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Level is required';
+                break;
+            case 'academic_years':
+                if (!state.formName.trim()) errors.formName = 'Academic Year Label is required';
+                if (!state.formStartDate) errors.formStartDate = 'Cycle Start Date is required';
+                if (!state.formEndDate) {
+                    errors.formEndDate = 'Cycle End Date is required';
+                } else if (state.formStartDate && state.formEndDate < state.formStartDate) {
+                    errors.formEndDate = 'Cycle End Date must be after Cycle Start Date';
+                }
+                break;
+            case 'cities':
+                if (!state.formName.trim()) errors.formName = 'City / District Name is required';
+                if (!state.formCol3.trim()) errors.formCol3 = 'State is required';
+                break;
+            case 'lead_sources':
+                if (!state.formName.trim()) errors.formName = 'Source / Reference Label is required';
+                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Master Type is required';
+                break;
+            case 'admission_stages': {
+                const seqNum = Number(state.formCode);
+                if (!state.formName.trim()) errors.formName = 'Stage Name is required';
+                if (!state.formCode.trim() || Number.isNaN(seqNum) || seqNum < 1) {
+                    errors.formCode = 'Valid Order (1 or greater) is required';
+                }
+                break;
+            }
+            case 'call_outcomes':
+                if (!state.formName.trim()) errors.formName = 'Call Result Label is required';
+                break;
+            case 'staff_settings':
+                if (!state.formName.trim()) errors.formName = 'Setting Name is required';
+                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Setting Type is required';
+                if (!state.formCol3.trim()) errors.formCol3 = 'Configured Value is required';
+                break;
+            case 'whatsapp_templates':
+                if (!state.formName.trim()) errors.formName = 'Template Name is required';
+                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Category is required';
+                if (!String(state.formLanguage || '').trim()) errors.formLanguage = 'Language is required';
+                if (!state.formBody.trim()) errors.formBody = 'Template Message Body is required';
+                break;
+            case 'email_templates':
+                if (!state.formName.trim()) errors.formName = 'Template Name is required';
+                if (!state.formCol3.trim()) errors.formCol3 = 'Category is required';
+                if (!state.formSubject.trim()) errors.formSubject = 'Email Subject is required';
+                if (isEmptyHtmlBody(state.formBody)) errors.formBody = 'Email Body is required';
+                break;
+        }
+        return errors;
+    };
+
+    const mapMasterApiErrors = (category: MasterCategoryKey, error: any): Record<string, string> => {
+        const fieldErrors: Record<string, string> = {};
+        const pickMessage = (val: any): string => {
+            if (typeof val === 'string') return val.trim();
+            if (Array.isArray(val) && val.length > 0) return pickMessage(val[0]);
+            if (val && typeof val === 'object' && typeof val.message === 'string') return val.message.trim();
+            return '';
+        };
+
+        const resolveFieldTarget = (rawKey: string): string | null => {
+            const key = String(rawKey || '').toLowerCase();
+            if (['code', 'shortcode', 'short_code', 'sequence', 'order'].includes(key)) return 'formCode';
+            if (['fullname', 'full_name', 'institutionname', 'institution_name', 'coursename', 'course_name', 'label', 'name'].includes(key)) return 'formName';
+            if (['degreename', 'degree_name', 'degreeprefix'].includes(key)) return 'formDegreePrefix';
+            if (['duration'].includes(key)) return 'formDuration';
+            if (['startdate', 'start_date'].includes(key)) return 'formStartDate';
+            if (['enddate', 'end_date'].includes(key)) return 'formEndDate';
+            if (['language'].includes(key)) return 'formLanguage';
+            if (['title', 'defaulttitle', 'default_title'].includes(key)) return 'formDefaultTitle';
+            if (['subject'].includes(key)) return 'formSubject';
+            if (['body', 'message', 'content'].includes(key)) return 'formBody';
+            if (['eventdatedefault', 'event_date_default'].includes(key)) return 'formEventDateDefault';
+            if (['venuedefault', 'venue_default'].includes(key)) return 'formVenueDefault';
+            if (['ctadefault', 'cta_default'].includes(key)) return 'formCtaDefault';
+            if (['institutionid', 'institution_id', 'institution'].includes(key)) {
+                return category === 'specializations' ? 'formCol4' : 'formCol3';
+            }
+            if (['courseid', 'course_id', 'course'].includes(key)) return 'formCol3';
+            if (['category'].includes(key)) {
+                return category === 'email_templates' ? 'formCol3' : 'formCol4';
+            }
+            if (['degreelevel', 'degree_level', 'level', 'settingtype', 'setting_type'].includes(key)) {
+                return 'formCol4';
+            }
+            if (['city', 'cityid', 'city_id', 'campuscity', 'campus_city', 'state', 'entrytype', 'entry_type', 'description', 'value', 'purpose'].includes(key)) {
+                return 'formCol3';
+            }
+            return null;
+        };
+
+        const assignFieldKey = (rawKey: string, msg: string) => {
+            if (!msg) return;
+            const target = resolveFieldTarget(rawKey);
+            if (target && !fieldErrors[target]) {
+                fieldErrors[target] = msg;
+            }
+        };
+
+        const sources = [error?.errors, error?.fieldErrors, error?.fields, error?.data, error];
+        sources.forEach((src) => {
+            if (!src || typeof src !== 'object') return;
+            if (Array.isArray(src)) {
+                src.forEach((entry: any) => {
+                    if (entry && typeof entry === 'object') {
+                        assignFieldKey(
+                            entry.field || entry.path || entry.param || entry.name || '',
+                            pickMessage(entry.message || entry.msg || entry.error || '')
+                        );
+                    }
+                });
+                return;
+            }
+            Object.entries(src).forEach(([k, v]) => {
+                assignFieldKey(k, pickMessage(v));
+            });
+        });
+
+        if (Object.keys(fieldErrors).length === 0) {
+            const rawMsg =
+                typeof error === 'string'
+                    ? error.trim()
+                    : typeof error?.message === 'string'
+                      ? error.message.trim()
+                      : '';
+            if (rawMsg) {
+                if (/\b(short\s*code|code|sequence|order)\b/i.test(rawMsg)) {
+                    fieldErrors.formCode = rawMsg;
+                } else if (/\b(degree\s*name|degree\s*prefix)\b/i.test(rawMsg)) {
+                    fieldErrors.formDegreePrefix = rawMsg;
+                } else if (/\b(start\s*date)\b/i.test(rawMsg)) {
+                    fieldErrors.formStartDate = rawMsg;
+                } else if (/\b(end\s*date)\b/i.test(rawMsg)) {
+                    fieldErrors.formEndDate = rawMsg;
+                } else if (/\b(subject)\b/i.test(rawMsg)) {
+                    fieldErrors.formSubject = rawMsg;
+                } else if (/\b(body|message)\b/i.test(rawMsg)) {
+                    fieldErrors.formBody = rawMsg;
+                } else if (/\b(language)\b/i.test(rawMsg)) {
+                    fieldErrors.formLanguage = rawMsg;
+                } else if (/\b(setting\s*type|degree\s*level|level)\b/i.test(rawMsg)) {
+                    fieldErrors.formCol4 = rawMsg;
+                } else if (/\b(category)\b/i.test(rawMsg)) {
+                    fieldErrors[category === 'email_templates' ? 'formCol3' : 'formCol4'] = rawMsg;
+                } else if (/\b(campus\s*city|city|state|configured\s*value|value|course)\b/i.test(rawMsg)) {
+                    fieldErrors.formCol3 = rawMsg;
+                } else if (/\b(institution\s*name|full\s*name|course\s*name|specialization\s*name|qualification\s*name|stage\s*name|setting\s*name|template\s*name|label|name)\b/i.test(rawMsg)) {
+                    fieldErrors.formName = rawMsg;
+                }
+            }
+        }
+        return fieldErrors;
+    };
+
     const handleSaveForm = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (state.activeCategory === 'institutions') {
-            if (!state.formCode.trim() || !state.formName.trim()) {
-                Failure('Short Code and Institution Name are required');
-                return;
-            }
-            if (!String(state.formCol3 || '').trim()) {
-                Failure('Campus City is required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildInstitutionPayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.institute_update(payload, state.editingRecord.id);
-                    Success('Institution updated');
-                } else {
-                    await Models.masters.institute_create(payload);
-                    Success('Institution added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('institutions');
-            } catch (error) {
-                console.error('institution save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save institution.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'courses') {
-            if (!state.formName.trim() || !state.formCol3.trim()) {
-                Failure('Linked Institution and Course Name are required');
-                return;
-            }
-            if (!state.formDegreePrefix.trim()) {
-                Failure('Degree Name is required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildCoursePayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.course_update(payload, state.editingRecord.id);
-                    Success('Course updated');
-                } else {
-                    await Models.masters.course_create(payload);
-                    Success('Course added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('courses');
-            } catch (error) {
-                console.error('course save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save course.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'specializations') {
-            if (!state.formName.trim() || !state.formCol3.trim() || !state.formCol4.trim()) {
-                Failure('Linked Institution, Linked Course, and Specialization Name are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildSpecializationPayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.specialization_update(payload, state.editingRecord.id);
-                    Success('Specialization updated');
-                } else {
-                    await Models.masters.specialization_create(payload);
-                    Success('Specialization added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('specializations');
-            } catch (error) {
-                console.error('specialization save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save specialization.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'qualifications') {
-            if (!state.formName.trim() || !String(state.formCol4 || '').trim()) {
-                Failure('Qualification Name and Level are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildQualificationPayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.qualification_update(payload, state.editingRecord.id);
-                    Success('Qualification updated');
-                } else {
-                    await Models.masters.qualification_create(payload);
-                    Success('Qualification added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('qualifications');
-            } catch (error) {
-                console.error('qualification save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save qualification.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'academic_years') {
-            if (!state.formName.trim() || !state.formStartDate || !state.formEndDate) {
-                Failure('Academic Year Label, Cycle Start Date, and Cycle End Date are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildAcademicYearPayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.academic_year_update(payload, state.editingRecord.id);
-                    Success('Academic Year updated');
-                } else {
-                    await Models.masters.academic_year_create(payload);
-                    Success('Academic Year added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('academic_years');
-            } catch (error) {
-                console.error('academic year save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save academic year.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'cities') {
-            if (!state.formName.trim() || !state.formCol3.trim()) {
-                Failure('City / District Name and State are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildCityPayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.city_update(payload, state.editingRecord.id);
-                    Success('City updated');
-                } else {
-                    await Models.masters.city_create(payload);
-                    Success('City added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('cities');
-            } catch (error) {
-                console.error('city save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save city.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'lead_sources') {
-            if (!state.formName.trim()) {
-                Failure('Source / Reference Label is required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildSourcePayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.source_update(payload, state.editingRecord.id);
-                    Success('Lead Source updated');
-                } else {
-                    await Models.masters.source_create(payload);
-                    Success('Lead Source added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('lead_sources');
-            } catch (error) {
-                console.error('source save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save lead source.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'admission_stages') {
-            const seqNum = Number(state.formCode);
-            if (!state.formName.trim()) {
-                Failure('Stage Name is required');
-                return;
-            }
-            if (!state.formCode.trim() || Number.isNaN(seqNum) || seqNum < 1) {
-                Failure('Valid Order (sequence) is required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildStagePayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.stage_update(payload, state.editingRecord.id);
-                    Success('Admission Stage updated');
-                } else {
-                    await Models.masters.stage_create(payload);
-                    Success('Admission Stage added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('admission_stages');
-            } catch (error) {
-                console.error('stage save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save admission stage.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'call_outcomes') {
-            if (!state.formName.trim()) {
-                Failure('Call Result Label is required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildCallOutcomePayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.call_outcome_update(payload, state.editingRecord.id);
-                    Success('Call Result updated');
-                } else {
-                    await Models.masters.call_outcome_create(payload);
-                    Success('Call Result added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('call_outcomes');
-            } catch (error) {
-                console.error('call outcome save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save call result.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'staff_settings') {
-            if (!state.formName.trim() || !String(state.formCol4 || '').trim() || !state.formCol3.trim()) {
-                Failure('Setting Name, Setting Type, and Configured Value are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildAssignmentSettingPayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.assignment_setting_update(payload, state.editingRecord.id);
-                    Success('Assignment Setting updated');
-                } else {
-                    await Models.masters.assignment_setting_create(payload);
-                    Success('Assignment Setting added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('staff_settings');
-            } catch (error) {
-                console.error('assignment setting save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save assignment setting.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'whatsapp_templates') {
-            if (
-                !state.formName.trim() ||
-                !String(state.formCol4 || '').trim() ||
-                !String(state.formLanguage || '').trim() ||
-                !state.formBody.trim()
-            ) {
-                Failure('Template Name, Category, Language, and Template Message Body are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildWhatsappTemplatePayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.whatsapp_template_update(payload, state.editingRecord.id);
-                    Success('WhatsApp Template updated');
-                } else {
-                    await Models.masters.whatsapp_template_create(payload);
-                    Success('WhatsApp Template added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('whatsapp_templates');
-            } catch (error) {
-                console.error('whatsapp template save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save WhatsApp template.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (state.activeCategory === 'email_templates') {
-            if (
-                !state.formName.trim() ||
-                !state.formCol3.trim() ||
-                !state.formSubject.trim() ||
-                isEmptyHtmlBody(state.formBody)
-            ) {
-                Failure('Template Name, Category, Email Subject, and Email Body are required');
-                return;
-            }
-            try {
-                setState({ isSavingMaster: true });
-                const payload = buildEmailTemplatePayload();
-                if (state.editingRecord?.id) {
-                    await Models.masters.email_template_update(payload, state.editingRecord.id);
-                    Success('Email Template updated');
-                } else {
-                    await Models.masters.email_template_create(payload);
-                    Success('Email Template added');
-                }
-                setState({
-                    isOpenFormModal: false,
-                    editingRecord: null,
-                    isSavingMaster: false,
-                });
-                await loadActiveCategoryData('email_templates');
-            } catch (error) {
-                console.error('email template save error:', error);
-                Failure(typeof error === 'string' ? error : 'Unable to save email template.');
-                setState({ isSavingMaster: false });
-            }
-            return;
-        }
-        if (!state.formCode.trim() || !state.formName.trim()) {
-            Failure(`${activeConfig.codeLabel} and ${activeConfig.nameLabel} are required`);
+        const category = state.activeCategory;
+        const validationErrors = validateMasterForm(category);
+        if (Object.keys(validationErrors).length > 0) {
+            setState({ formErrors: validationErrors });
             return;
         }
 
-        const autoCode =
-            state.formCode.trim() ||
-            state.formName
-                .trim()
-                .toUpperCase()
-                .replace(/[^A-Z0-9]+/g, '-')
-                .slice(0, 12);
-
-        let computedCol3 = state.formCol3.trim() || '—';
-
-        const newRec: MasterRecord = {
-            id: state.editingRecord?.id || `${state.activeCategory}-${Date.now()}`,
-            code: autoCode,
-            name: state.formName.trim(),
-            col3: computedCol3,
-            col4:
-                state.activeCategory === 'courses' ||
-                state.activeCategory === 'qualifications' ||
-                state.activeCategory === 'specializations' ||
-                state.activeCategory === 'staff_settings' ||
-                state.activeCategory === 'whatsapp_templates'
-                    ? state.formCol4.trim() || 'Admissions'
-                    : undefined,
-            degreePrefix:
-                state.activeCategory === 'courses'
-                    ? state.formDegreePrefix.trim() || state.formName.trim().split(' ')[0]
-                    : undefined,
-            duration: state.activeCategory === 'courses' ? state.formDuration.trim() || '—' : undefined,
-            startDate: state.activeCategory === 'academic_years' ? state.formStartDate : undefined,
-            endDate: state.activeCategory === 'academic_years' ? state.formEndDate : undefined,
-            isCurrentCycle:
-                state.activeCategory === 'academic_years' ? state.formIsCurrentCycle : undefined,
-            requiresReferrer:
-                state.activeCategory === 'lead_sources' ? state.formRequiresReferrer : undefined,
-            requiresAdminVerification:
-                state.activeCategory === 'admission_stages'
-                    ? state.formRequiresAdminVerification
-                    : undefined,
-            countsAsSuccessfulContact:
-                state.activeCategory === 'call_outcomes'
-                    ? state.formCountsAsSuccessfulContact
-                    : undefined,
-            requiresFollowUp:
-                state.activeCategory === 'call_outcomes' ? state.formRequiresFollowUp : undefined,
-            defaultTitle:
-                state.activeCategory === 'whatsapp_templates'
-                    ? state.formDefaultTitle.trim()
-                    : undefined,
-            subject:
-                state.activeCategory === 'email_templates' ? state.formSubject.trim() : undefined,
-            body:
-                state.activeCategory === 'whatsapp_templates' ||
-                state.activeCategory === 'email_templates'
-                    ? state.formBody.trim()
-                    : undefined,
-            isApproved:
-                state.activeCategory === 'whatsapp_templates' ? state.formIsApproved : undefined,
-            status: state.formStatus,
-        };
-        const updatedList = state.editingRecord
-            ? categoryRows.map((r) => (r.id === newRec.id ? newRec : r))
-            : [newRec, ...categoryRows];
-
-        setState({
-            recordsByCategory: {
-                ...state.recordsByCategory,
-                [state.activeCategory]: updatedList,
+        const MASTER_SAVE_CONFIG: Record<
+            MasterCategoryKey,
+            {
+                buildPayload: () => Record<string, any>;
+                create: (payload: any) => Promise<any>;
+                update: (payload: any, id: any) => Promise<any>;
+                createdMsg: string;
+                updatedMsg: string;
+                fallbackError: string;
+            }
+        > = {
+            institutions: {
+                buildPayload: buildInstitutionPayload,
+                create: Models.masters.institute_create,
+                update: Models.masters.institute_update,
+                createdMsg: 'Institution added',
+                updatedMsg: 'Institution updated',
+                fallbackError: 'Unable to save institution.',
             },
-            isOpenFormModal: false,
-            editingRecord: null,
-        });
-        Success(state.editingRecord ? 'Master record updated' : 'Master record added');
+            courses: {
+                buildPayload: buildCoursePayload,
+                create: Models.masters.course_create,
+                update: Models.masters.course_update,
+                createdMsg: 'Course added',
+                updatedMsg: 'Course updated',
+                fallbackError: 'Unable to save course.',
+            },
+            specializations: {
+                buildPayload: buildSpecializationPayload,
+                create: Models.masters.specialization_create,
+                update: Models.masters.specialization_update,
+                createdMsg: 'Specialization added',
+                updatedMsg: 'Specialization updated',
+                fallbackError: 'Unable to save specialization.',
+            },
+            qualifications: {
+                buildPayload: buildQualificationPayload,
+                create: Models.masters.qualification_create,
+                update: Models.masters.qualification_update,
+                createdMsg: 'Qualification added',
+                updatedMsg: 'Qualification updated',
+                fallbackError: 'Unable to save qualification.',
+            },
+            academic_years: {
+                buildPayload: buildAcademicYearPayload,
+                create: Models.masters.academic_year_create,
+                update: Models.masters.academic_year_update,
+                createdMsg: 'Academic Year added',
+                updatedMsg: 'Academic Year updated',
+                fallbackError: 'Unable to save academic year.',
+            },
+            cities: {
+                buildPayload: buildCityPayload,
+                create: Models.masters.city_create,
+                update: Models.masters.city_update,
+                createdMsg: 'City added',
+                updatedMsg: 'City updated',
+                fallbackError: 'Unable to save city.',
+            },
+            lead_sources: {
+                buildPayload: buildSourcePayload,
+                create: Models.masters.source_create,
+                update: Models.masters.source_update,
+                createdMsg: 'Lead Source added',
+                updatedMsg: 'Lead Source updated',
+                fallbackError: 'Unable to save lead source.',
+            },
+            admission_stages: {
+                buildPayload: buildStagePayload,
+                create: Models.masters.stage_create,
+                update: Models.masters.stage_update,
+                createdMsg: 'Admission Stage added',
+                updatedMsg: 'Admission Stage updated',
+                fallbackError: 'Unable to save admission stage.',
+            },
+            call_outcomes: {
+                buildPayload: buildCallOutcomePayload,
+                create: Models.masters.call_outcome_create,
+                update: Models.masters.call_outcome_update,
+                createdMsg: 'Call Result added',
+                updatedMsg: 'Call Result updated',
+                fallbackError: 'Unable to save call result.',
+            },
+            staff_settings: {
+                buildPayload: buildAssignmentSettingPayload,
+                create: Models.masters.assignment_setting_create,
+                update: Models.masters.assignment_setting_update,
+                createdMsg: 'Assignment Setting added',
+                updatedMsg: 'Assignment Setting updated',
+                fallbackError: 'Unable to save assignment setting.',
+            },
+            whatsapp_templates: {
+                buildPayload: buildWhatsappTemplatePayload,
+                create: Models.masters.whatsapp_template_create,
+                update: Models.masters.whatsapp_template_update,
+                createdMsg: 'WhatsApp Template added',
+                updatedMsg: 'WhatsApp Template updated',
+                fallbackError: 'Unable to save WhatsApp template.',
+            },
+            email_templates: {
+                buildPayload: buildEmailTemplatePayload,
+                create: Models.masters.email_template_create,
+                update: Models.masters.email_template_update,
+                createdMsg: 'Email Template added',
+                updatedMsg: 'Email Template updated',
+                fallbackError: 'Unable to save email template.',
+            },
+        };
+
+        const saveCfg = MASTER_SAVE_CONFIG[category];
+        try {
+            setState({ isSavingMaster: true, formErrors: {} });
+            const payload = saveCfg.buildPayload();
+            if (state.editingRecord?.id) {
+                await saveCfg.update(payload, state.editingRecord.id);
+                Success(saveCfg.updatedMsg);
+            } else {
+                await saveCfg.create(payload);
+                Success(saveCfg.createdMsg);
+            }
+            setState({
+                isOpenFormModal: false,
+                editingRecord: null,
+                formErrors: {},
+                isSavingMaster: false,
+            });
+            await loadActiveCategoryData(category);
+        } catch (error) {
+            console.error(`${category} save error:`, error);
+            const apiFieldErrors = mapMasterApiErrors(category, error);
+            if (Object.keys(apiFieldErrors).length > 0) {
+                setState({ formErrors: apiFieldErrors, isSavingMaster: false });
+            } else {
+                Failure(typeof error === 'string' ? error : saveCfg.fallbackError);
+                setState({ isSavingMaster: false });
+            }
+        }
     };
 
     const handleToggleStatus = (row: MasterRecord) => {
@@ -3213,7 +3114,7 @@ const MastersPage = () => {
             {/* Add / Edit Master Record Modal */}
             <Modal
                 open={state.isOpenFormModal}
-                close={() => setState({ isOpenFormModal: false, editingRecord: null })}
+                close={() => setState({ isOpenFormModal: false, editingRecord: null, formErrors: {} })}
                 maxWidth={state.activeCategory === 'email_templates' ? 'max-w-2xl' : 'max-w-md'}
                 addHeader={
                     <div className="py-1 pr-6 text-[16px] font-semibold text-[#111827] dark:text-white">
@@ -3240,12 +3141,16 @@ const MastersPage = () => {
                                             ) || null
                                         }
                                         onChange={(opt) =>
-                                            setState({ formCol3: opt ? String(opt.value) : '' })
+                                            setFormField(
+                                                { formCol3: opt ? String(opt.value) : '' },
+                                                'formCol3'
+                                            )
                                         }
                                         placeholder="Select institution..."
                                         isClearable={false}
                                         isSearchable
                                         bgColor="#ffffff"
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -3260,11 +3165,15 @@ const MastersPage = () => {
                                                 COURSE_LEVEL_OPTIONS[0]
                                             }
                                             onChange={(opt) =>
-                                                setState({ formCol4: opt ? String(opt.value) : 'UG' })
+                                                setFormField(
+                                                    { formCol4: opt ? String(opt.value) : 'UG' },
+                                                    'formCol4'
+                                                )
                                             }
                                             isClearable={false}
                                             isSearchable={false}
                                             bgColor="#ffffff"
+                                            error={state.formErrors?.formCol4}
                                         />
                                     </div>
                                     <div>
@@ -3272,10 +3181,14 @@ const MastersPage = () => {
                                             Degree Name *
                                         </label>
                                         <TextInput
+                                            name="courseDegreeName"
                                             required
                                             value={state.formDegreePrefix}
-                                            onChange={(v: string) => setState({ formDegreePrefix: v })}
+                                            onChange={(v: string) =>
+                                                setFormField({ formDegreePrefix: v }, 'formDegreePrefix')
+                                            }
                                             placeholder="e.g. B.E."
+                                            error={state.formErrors?.formDegreePrefix}
                                         />
                                     </div>
                                 </div>
@@ -3284,10 +3197,12 @@ const MastersPage = () => {
                                         Course Name *
                                     </label>
                                     <TextInput
+                                        name="courseName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. B.E. Computer Science and Engineering"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div>
@@ -3295,9 +3210,13 @@ const MastersPage = () => {
                                         Duration
                                     </label>
                                     <TextInput
+                                        name="courseDuration"
                                         value={state.formDuration}
-                                        onChange={(v: string) => setState({ formDuration: v })}
+                                        onChange={(v: string) =>
+                                            setFormField({ formDuration: v }, 'formDuration')
+                                        }
                                         placeholder="e.g. 4 Years"
+                                        error={state.formErrors?.formDuration}
                                     />
                                 </div>
                             </>
@@ -3316,10 +3235,14 @@ const MastersPage = () => {
                                         }
                                         onChange={async (opt) => {
                                             const nextInst = opt ? String(opt.value) : '';
-                                            setState({
-                                                formCol4: nextInst,
-                                                formCol3: '',
-                                            });
+                                            setFormField(
+                                                {
+                                                    formCol4: nextInst,
+                                                    formCol3: '',
+                                                },
+                                                'formCol4',
+                                                'formCol3'
+                                            );
                                             if (nextInst) {
                                                 await loadCourses(nextInst);
                                             }
@@ -3328,6 +3251,7 @@ const MastersPage = () => {
                                         isClearable={false}
                                         isSearchable
                                         bgColor="#ffffff"
+                                        error={state.formErrors?.formCol4}
                                     />
                                 </div>
                                 <div>
@@ -3342,7 +3266,10 @@ const MastersPage = () => {
                                             ) || null
                                         }
                                         onChange={(opt) =>
-                                            setState({ formCol3: opt ? String(opt.value) : '' })
+                                            setFormField(
+                                                { formCol3: opt ? String(opt.value) : '' },
+                                                'formCol3'
+                                            )
                                         }
                                         placeholder={
                                             courseSelectEnabled
@@ -3355,6 +3282,7 @@ const MastersPage = () => {
                                         isClearable={false}
                                         isSearchable
                                         bgColor="#ffffff"
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                                 <div>
@@ -3362,10 +3290,12 @@ const MastersPage = () => {
                                         Specialization Name *
                                     </label>
                                     <TextInput
+                                        name="specializationName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. Artificial Intelligence"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                             </>
@@ -3376,21 +3306,40 @@ const MastersPage = () => {
                                         Qualification Name *
                                     </label>
                                     <TextInput
+                                        name="qualificationName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. 12th / HSC or B.Sc."
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>
                                         Level *
                                     </label>
-                                    <TextInput
-                                        required
-                                        value={state.formCol4}
-                                        onChange={(v: string) => setState({ formCol4: v })}
-                                        placeholder="e.g. 12th, 10th, Diploma, UG, PG"
+                                    <CustomSelect
+                                        options={QUALIFICATION_LEVEL_OPTIONS}
+                                        value={
+                                            QUALIFICATION_LEVEL_OPTIONS.find(
+                                                (o) =>
+                                                    o.value.toLowerCase() ===
+                                                    String(state.formCol4 || '').trim().toLowerCase()
+                                            ) ||
+                                            (state.formCol4
+                                                ? { value: state.formCol4, label: state.formCol4 }
+                                                : null)
+                                        }
+                                        onChange={(opt) =>
+                                            setFormField(
+                                                { formCol4: opt ? String(opt.value) : '' },
+                                                'formCol4'
+                                            )
+                                        }
+                                        placeholder="Select level..."
+                                        isSearchable={false}
+                                        bgColor="#ffffff"
+                                        error={state.formErrors?.formCol4}
                                     />
                                 </div>
                             </>
@@ -3401,34 +3350,62 @@ const MastersPage = () => {
                                         Academic Year Label *
                                     </label>
                                     <TextInput
+                                        name="academicYearLabel"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. AY 2028–29"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Cycle Start Date
+                                            Cycle Start Date *
                                         </label>
                                         <input
                                             type="date"
                                             value={state.formStartDate}
-                                            onChange={(e) => setState({ formStartDate: e.target.value })}
-                                            className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            onChange={(e) =>
+                                                setFormField(
+                                                    { formStartDate: e.target.value },
+                                                    'formStartDate',
+                                                    'formEndDate'
+                                                )
+                                            }
+                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white ${
+                                                state.formErrors?.formStartDate
+                                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                    : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
+                                            }`}
                                         />
+                                        {state.formErrors?.formStartDate && (
+                                            <p className="mt-1.5 text-xs text-red-600">
+                                                {state.formErrors.formStartDate}
+                                            </p>
+                                        )}
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Cycle End Date
+                                            Cycle End Date *
                                         </label>
                                         <input
                                             type="date"
                                             value={state.formEndDate}
-                                            onChange={(e) => setState({ formEndDate: e.target.value })}
-                                            className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            onChange={(e) =>
+                                                setFormField({ formEndDate: e.target.value }, 'formEndDate')
+                                            }
+                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white ${
+                                                state.formErrors?.formEndDate
+                                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                    : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
+                                            }`}
                                         />
+                                        {state.formErrors?.formEndDate && (
+                                            <p className="mt-1.5 text-xs text-red-600">
+                                                {state.formErrors.formEndDate}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                                 <CheckboxInput
@@ -3444,19 +3421,23 @@ const MastersPage = () => {
                                         City / District Name *
                                     </label>
                                     <TextInput
+                                        name="cityName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. Hosur"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>State *</label>
                                     <TextInput
+                                        name="cityState"
                                         required
                                         value={state.formCol3}
-                                        onChange={(v: string) => setState({ formCol3: v })}
+                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
                                         placeholder="Tamil Nadu"
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                             </>
@@ -3467,10 +3448,12 @@ const MastersPage = () => {
                                         Source / Reference Label *
                                     </label>
                                     <TextInput
+                                        name="leadSourceName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. WhatsApp Inquiry or Alumni"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div>
@@ -3482,11 +3465,15 @@ const MastersPage = () => {
                                             LEAD_SOURCE_TYPE_OPTIONS[0]
                                         }
                                         onChange={(opt) =>
-                                            setState({ formCol3: opt ? String(opt.value) : 'Enquiry Source' })
+                                            setFormField(
+                                                { formCol3: opt ? String(opt.value) : 'Enquiry Source' },
+                                                'formCol3'
+                                            )
                                         }
                                         isClearable={false}
                                         isSearchable={false}
                                         bgColor="#ffffff"
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                                 <CheckboxInput
@@ -3501,27 +3488,34 @@ const MastersPage = () => {
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Stage Name *</label>
                                         <TextInput
+                                            name="stageName"
                                             required
                                             value={state.formName}
-                                            onChange={(v: string) => setState({ formName: v })}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                             placeholder="e.g. Counselling"
+                                            error={state.formErrors?.formName}
                                         />
                                     </div>
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Order</label>
+                                        <label className={MODAL_LABEL_CLASS}>Order *</label>
                                         <TextInput
+                                            name="stageOrder"
+                                            required
                                             value={state.formCode}
-                                            onChange={(v: string) => setState({ formCode: v })}
+                                            onChange={(v: string) => setFormField({ formCode: v }, 'formCode')}
                                             placeholder="1"
+                                            error={state.formErrors?.formCode}
                                         />
                                     </div>
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Stage Definition</label>
                                     <TextInput
+                                        name="stageDefinition"
                                         value={state.formCol3}
-                                        onChange={(v: string) => setState({ formCol3: v })}
+                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
                                         placeholder="Describe stage progression rule..."
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                                 <CheckboxInput
@@ -3539,10 +3533,12 @@ const MastersPage = () => {
                                         Call Result Label *
                                     </label>
                                     <TextInput
+                                        name="callOutcomeName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. Campus Visit Requested"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <CheckboxInput
@@ -3563,28 +3559,34 @@ const MastersPage = () => {
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Setting Name *</label>
                                     <TextInput
+                                        name="staffSettingName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. Round Robin Enabled"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Setting Type *</label>
                                     <TextInput
+                                        name="staffSettingType"
                                         required
                                         value={state.formCol4}
-                                        onChange={(v: string) => setState({ formCol4: v })}
+                                        onChange={(v: string) => setFormField({ formCol4: v }, 'formCol4')}
                                         placeholder="e.g. distribution, capacity, routing, sla"
+                                        error={state.formErrors?.formCol4}
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Configured Value *</label>
                                     <TextInput
+                                        name="staffSettingValue"
                                         required
                                         value={state.formCol3}
-                                        onChange={(v: string) => setState({ formCol3: v })}
+                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
                                         placeholder="e.g. true"
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                             </>
@@ -3593,46 +3595,60 @@ const MastersPage = () => {
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Template Name *</label>
                                     <TextInput
+                                        name="whatsappTemplateName"
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                         placeholder="e.g. admission_welcome_2026"
+                                        error={state.formErrors?.formName}
                                     />
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Category *</label>
                                         <TextInput
+                                            name="whatsappTemplateCategory"
                                             required
                                             value={state.formCol4}
-                                            onChange={(v: string) => setState({ formCol4: v })}
+                                            onChange={(v: string) => setFormField({ formCol4: v }, 'formCol4')}
                                             placeholder="e.g. MARKETING"
+                                            error={state.formErrors?.formCol4}
                                         />
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Language *</label>
                                         <TextInput
+                                            name="whatsappTemplateLanguage"
                                             required
                                             value={state.formLanguage}
-                                            onChange={(v: string) => setState({ formLanguage: v })}
+                                            onChange={(v: string) =>
+                                                setFormField({ formLanguage: v }, 'formLanguage')
+                                            }
                                             placeholder="e.g. en"
+                                            error={state.formErrors?.formLanguage}
                                         />
                                     </div>
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Purpose</label>
                                     <TextInput
+                                        name="whatsappTemplatePurpose"
                                         value={state.formCol3}
-                                        onChange={(v: string) => setState({ formCol3: v })}
+                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
                                         placeholder="e.g. Welcome enquiry message"
+                                        error={state.formErrors?.formCol3}
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Title</label>
                                     <TextInput
+                                        name="whatsappTemplateTitle"
                                         value={state.formDefaultTitle}
-                                        onChange={(v: string) => setState({ formDefaultTitle: v })}
+                                        onChange={(v: string) =>
+                                            setFormField({ formDefaultTitle: v }, 'formDefaultTitle')
+                                        }
                                         placeholder="e.g. Welcome to Karpagam"
+                                        error={state.formErrors?.formDefaultTitle}
                                     />
                                 </div>
                                 <div>
@@ -3640,34 +3656,58 @@ const MastersPage = () => {
                                     <textarea
                                         rows={4}
                                         value={state.formBody}
-                                        onChange={(e) => setState({ formBody: e.target.value })}
+                                        onChange={(e) => setFormField({ formBody: e.target.value }, 'formBody')}
                                         placeholder="e.g. Hi {{1}}, thanks for contacting Karpagam!"
-                                        className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 placeholder:font-normal placeholder:text-gray-400 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
+                                        className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 placeholder:font-normal placeholder:text-gray-400 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500 ${
+                                            state.formErrors?.formBody
+                                                ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
+                                        }`}
                                     />
+                                    {state.formErrors?.formBody && (
+                                        <p className="mt-1.5 text-xs text-red-600">
+                                            {state.formErrors.formBody}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Event Date Default</label>
                                         <TextInput
+                                            name="whatsappEventDateDefault"
                                             value={state.formEventDateDefault}
-                                            onChange={(v: string) => setState({ formEventDateDefault: v })}
+                                            onChange={(v: string) =>
+                                                setFormField(
+                                                    { formEventDateDefault: v },
+                                                    'formEventDateDefault'
+                                                )
+                                            }
                                             placeholder="Optional"
+                                            error={state.formErrors?.formEventDateDefault}
                                         />
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Venue Default</label>
                                         <TextInput
+                                            name="whatsappVenueDefault"
                                             value={state.formVenueDefault}
-                                            onChange={(v: string) => setState({ formVenueDefault: v })}
+                                            onChange={(v: string) =>
+                                                setFormField({ formVenueDefault: v }, 'formVenueDefault')
+                                            }
                                             placeholder="Optional"
+                                            error={state.formErrors?.formVenueDefault}
                                         />
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>CTA Default</label>
                                         <TextInput
+                                            name="whatsappCtaDefault"
                                             value={state.formCtaDefault}
-                                            onChange={(v: string) => setState({ formCtaDefault: v })}
+                                            onChange={(v: string) =>
+                                                setFormField({ formCtaDefault: v }, 'formCtaDefault')
+                                            }
                                             placeholder="Optional"
+                                            error={state.formErrors?.formCtaDefault}
                                         />
                                     </div>
                                 </div>
@@ -3678,43 +3718,64 @@ const MastersPage = () => {
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Template Name *</label>
                                         <TextInput
+                                            name="emailTemplateName"
                                             required
                                             value={state.formName}
-                                            onChange={(v: string) => setState({ formName: v })}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
                                             placeholder="e.g. Admission Enquiry Follow-up"
+                                            error={state.formErrors?.formName}
                                         />
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Category *</label>
                                         <TextInput
+                                            name="emailTemplateCategory"
                                             required
                                             value={state.formCol3}
-                                            onChange={(v: string) => setState({ formCol3: v })}
+                                            onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
                                             placeholder="e.g. Enquiry"
+                                            error={state.formErrors?.formCol3}
                                         />
                                     </div>
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Email Subject *</label>
                                     <TextInput
+                                        name="emailTemplateSubject"
                                         required
                                         value={state.formSubject}
-                                        onChange={(v: string) => setState({ formSubject: v })}
+                                        onChange={(v: string) =>
+                                            setFormField({ formSubject: v }, 'formSubject')
+                                        }
                                         placeholder="e.g. Welcome to Karpagam Institutions"
+                                        error={state.formErrors?.formSubject}
                                     />
                                 </div>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>Email Body *</label>
-                                    <div className="email-compose-editor mt-1">
+                                    <div
+                                        className={`email-compose-editor mt-1 ${
+                                            state.formErrors?.formBody
+                                                ? 'rounded-md ring-1 ring-red-500'
+                                                : ''
+                                        }`}
+                                    >
                                         <ReactQuill
                                             theme="snow"
                                             value={state.formBody || ''}
-                                            onChange={(content: string) => setState({ formBody: content })}
+                                            onChange={(content: string) =>
+                                                setFormField({ formBody: content }, 'formBody')
+                                            }
                                             modules={EMAIL_EDITOR_MODULES}
                                             formats={EMAIL_EDITOR_FORMATS}
                                             placeholder="Supports {{student_name}}, {{record_number}}, {{course}}, {{institution}}, {{academic_year}}"
                                         />
                                     </div>
+                                    {state.formErrors?.formBody && (
+                                        <p className="mt-1.5 text-xs text-red-600">
+                                            {state.formErrors.formBody}
+                                        </p>
+                                    )}
                                 </div>
                             </>
                         ) : (
@@ -3726,11 +3787,22 @@ const MastersPage = () => {
                                             : `${activeConfig.codeLabel} *`}
                                     </label>
                                     <TextInput
+                                        name={state.activeCategory === 'institutions' ? 'institutionCode' : undefined}
                                         required
                                         value={state.formCode}
-                                        onChange={(v: string) => setState({ formCode: v })}
+                                        onChange={(v: string) =>
+                                            setState({
+                                                formCode: v,
+                                                formErrors: { ...state.formErrors, formCode: '' },
+                                            })
+                                        }
                                         placeholder={
                                             state.activeCategory === 'institutions' ? 'e.g. KAHE' : 'Enter code...'
+                                        }
+                                        error={
+                                            state.activeCategory === 'institutions'
+                                                ? state.formErrors?.formCode
+                                                : undefined
                                         }
                                     />
                                 </div>
@@ -3741,13 +3813,24 @@ const MastersPage = () => {
                                             : `${activeConfig.nameLabel} *`}
                                     </label>
                                     <TextInput
+                                        name={state.activeCategory === 'institutions' ? 'institutionName' : undefined}
                                         required
                                         value={state.formName}
-                                        onChange={(v: string) => setState({ formName: v })}
+                                        onChange={(v: string) =>
+                                            setState({
+                                                formName: v,
+                                                formErrors: { ...state.formErrors, formName: '' },
+                                            })
+                                        }
                                         placeholder={
                                             state.activeCategory === 'institutions'
                                                 ? 'Full institution name'
                                                 : `Enter ${activeConfig.nameLabel.toLowerCase()}...`
+                                        }
+                                        error={
+                                            state.activeCategory === 'institutions'
+                                                ? state.formErrors?.formName
+                                                : undefined
                                         }
                                     />
                                 </div>
@@ -3767,10 +3850,12 @@ const MastersPage = () => {
                                             onChange={(opt: any) =>
                                                 setState({
                                                     formCol3: opt?.value != null ? String(opt.value) : '',
+                                                    formErrors: { ...state.formErrors, formCol3: '' },
                                                 })
                                             }
                                             placeholder="Select campus city..."
                                             isSearchable
+                                            error={state.formErrors?.formCol3}
                                         />
                                     ) : (
                                         <TextInput
@@ -3795,7 +3880,7 @@ const MastersPage = () => {
                             <button
                                 type="button"
                                 className="btn-modal-outline !h-9 !px-4 !text-[13px]"
-                                onClick={() => setState({ isOpenFormModal: false, editingRecord: null })}
+                                onClick={() => setState({ isOpenFormModal: false, editingRecord: null, formErrors: {} })}
                                 disabled={state.isSavingMaster}
                             >
                                 Cancel
