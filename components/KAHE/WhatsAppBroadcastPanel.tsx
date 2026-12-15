@@ -1787,6 +1787,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         value={state.messageHeading}
                                         onChange={(val: string) => setState({ messageHeading: val })}
                                         placeholder="Selected template title"
+                                        disabled={true}
+                                    
                                     />
 
                                     <div className="preview-callout space-y-1.5">
