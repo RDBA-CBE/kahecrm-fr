@@ -22,6 +22,10 @@ import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import TableRowActionsMenu, {
+    getTableRowMenuPosition,
+    type RowMenuPosition,
+} from '@/components/KAHE/TableRowActionsMenu';
 import Models from '@/imports/models.import';
 import {
     capitalizeFLetter,
@@ -188,6 +192,7 @@ const AssignContactPage = () => {
         selectedIds: [] as string[],
         bulkAssignStaff: null as { value: string | number; label: string } | null,
         openRowMenuId: null as string | null,
+        rowMenuPos: null as RowMenuPosition | null,
         reassignByRow: {} as Record<string, string | number>,
         isOpenAddContact: false,
         isOpenAssignContacts: false,
@@ -561,6 +566,7 @@ const AssignContactPage = () => {
             detailContact: contact,
             isOpenViewDetails: true,
             openRowMenuId: null,
+            rowMenuPos: null,
         });
 
         if (!contact?.id) return;
@@ -897,73 +903,91 @@ const AssignContactPage = () => {
                                 loadMore={loadMoreTelecallerList}
                             />
                         </div>
-                        <div className="relative">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setState({
-                                        openRowMenuId: menuOpen ? null : String(row.id),
-                                    })
+                        <button
+                            type="button"
+                            className="btn-icon"
+                            aria-label="More actions"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpen) {
+                                    setState({ openRowMenuId: null, rowMenuPos: null });
+                                    return;
                                 }
-                                className="btn-icon"
-                                aria-label="More actions"
-                            >
-                                <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                            {menuOpen && (
-                                <>
-                                    <button
-                                        type="button"
-                                        className="fixed inset-0 z-30 cursor-default"
-                                        aria-label="Close row menu"
-                                        onClick={() => setState({ openRowMenuId: null })}
-                                    />
-                                    <div className="row-actions-menu">
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => handleViewContact(row)}
-                                        >
-                                            <Eye />
-                                            <span>View Details</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => {
-                                                setState({ openRowMenuId: null });
-                                                handleWhatsAppClick(row.phone_number, row);
-                                            }}
-                                        >
-                                            <MessageCircle />
-                                            <span>WhatsApp Chat</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => {
-                                                setState({ openRowMenuId: null });
-                                                handleSendEmail(row);
-                                            }}
-                                        >
-                                            <Mail />
-                                            <span>Send Email</span>
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                                setState({
+                                    openRowMenuId: String(row.id),
+                                    rowMenuPos: getTableRowMenuPosition(
+                                        e.currentTarget as HTMLElement,
+                                        192,
+                                        140
+                                    ),
+                                });
+                            }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
                     </div>
                 );
             },
         },
     ];
 
+    const menuRow = state.openRowMenuId
+        ? pageRecords.find((r) => String(r.id) === state.openRowMenuId) ||
+          state.assignments.find((r) => String(r.id) === state.openRowMenuId) ||
+          null
+        : null;
+
+    const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
+
+    const rowActionsMenu = (
+        <TableRowActionsMenu
+            open={Boolean(menuRow && state.rowMenuPos)}
+            position={state.rowMenuPos}
+            onClose={closeRowMenu}
+            width={192}
+        >
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    if (menuRow) handleViewContact(menuRow);
+                }}
+            >
+                <Eye />
+                <span>View Details</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    if (menuRow) handleWhatsAppClick(menuRow.phone_number, menuRow);
+                }}
+            >
+                <MessageCircle />
+                <span>WhatsApp Chat</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    if (menuRow) handleSendEmail(menuRow);
+                }}
+            >
+                <Mail />
+                <span>Send Email</span>
+            </button>
+        </TableRowActionsMenu>
+    );
+
     return (
         <div className="main-page">
             <Head>
                 <title>Contact Assignments - KAHE CRM</title>
             </Head>
+            {rowActionsMenu}
 
             {/* Header */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
