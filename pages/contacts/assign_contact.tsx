@@ -38,6 +38,7 @@ import {
     Success,
     useSetState,
 } from '@/utils/functions.utils';
+import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -108,7 +109,7 @@ const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | n
     }
 };
 
-const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY');
+const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY');
 
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(
     ({ onClick, date }, ref) => (
@@ -164,7 +165,7 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
         course,
         courseId: contact.interestedCourseId ?? contact.allData?.interestedCourseId ?? null,
         assignedDate: contact.assignedDateTime
-            ? moment(contact.assignedDateTime).format('YYYY-MM-DD')
+            ? moment(contact.assignedDateTime).format('DD/MM/YYYY')
             : contact.assignment_date || '—',
         assignedDateTime: contact.assignedDateTime || '',
     };
@@ -344,6 +345,8 @@ const AssignContactPage = () => {
         const body: any = {
             page_size: state.recordsPerPage || 10,
             pagination: true,
+            sort_field: 'enquiry_id',
+            sort_dir: 'desc',
         };
 
         if (state.search?.trim()) {
@@ -429,7 +432,7 @@ const AssignContactPage = () => {
                     '—',
                 assignedDateTime: item?.assignedDateTime || '',
                 assignment_date: item?.assignedDateTime
-                    ? moment(item.assignedDateTime).format('YYYY-MM-DD')
+                    ? moment(item.assignedDateTime).format('DD/MM/YYYY')
                     : '—',
                 stage: mapStage(
                     item?.admissionStage ||
@@ -509,8 +512,8 @@ const AssignContactPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
               }`
             : `Period: ${state.datePeriod}`;
 
@@ -609,7 +612,7 @@ const AssignContactPage = () => {
                     assigned_by: d.assignedByName || contact.assigned_by,
                     assignedDateTime: d.assignedDateTime || contact.assignedDateTime || '',
                     assignment_date: d.assignedDateTime
-                        ? moment(d.assignedDateTime).format('YYYY-MM-DD')
+                        ? moment(d.assignedDateTime).format('DD/MM/YYYY')
                         : contact.assignment_date,
                     stage: mapStage(d.admissionStage || contact.stage),
                 },
@@ -723,13 +726,21 @@ const AssignContactPage = () => {
             parentMobile: payload.parentMobile?.trim() || '',
             city: payload.city?.value ?? null,
             educationLevel,
-            currentQualification: payload.qualifyingBoard?.value ?? null,
-            schoolOrCollege: payload.schoolName?.trim() || '',
-            boardOrUniversity: payload.board?.trim() || '',
-            streamOrDegree: payload.stream?.trim() || '',
-            resultPending: Boolean(payload.resultPending),
-            tenthPercentage: payload.tenthMarks?.trim() || '',
-            passingYear: payload.passingYear?.trim() || '',
+            ...buildAcademicContactFields({
+                academicTrack: track,
+                resultPending: payload.resultPending,
+                qualification: payload.qualifyingBoard,
+                schoolOrCollege: payload.schoolName,
+                boardOrUniversity: payload.board,
+                streamOrDegree: payload.stream,
+                tenthPercentage: payload.tenthMarks,
+                twelfthPercentage: payload.twelfthMarks,
+                passingYear: payload.passingYear,
+                cutoffScore: payload.cutoffScore,
+                degreeMarks: payload.degreeMarks,
+                entranceScore: payload.entranceScore,
+                admissionEntryType: payload.admissionEntryType,
+            }),
             interestedInstitution: payload.institution?.value ?? null,
             interestedCourse: payload.course?.value ?? null,
             interestedSpecialization: payload.specialization?.value ?? null,
@@ -873,13 +884,32 @@ const AssignContactPage = () => {
             width: 220,
             render: (row: AssignmentContact) => {
                 const menuOpen = state.openRowMenuId === String(row.id);
-                const currentStaffId =
-                    state.reassignByRow[row.id] ?? row.assigned_to_id ?? null;
-                const reassignValue =
-                    reassignOptions.find((o) => String(o.value) === String(currentStaffId)) ||
-                    reassignOptions.find((o) => o.label === row.assigned_to) ||
-                    reassignOptions[0] ||
-                    null;
+                const isUnassigned =
+                    row.assignment_status === 'Unassigned' ||
+                    !row.assigned_to ||
+                    row.assigned_to === '—' ||
+                    row.assigned_to === 'Unassigned';
+                const pendingStaffId = state.reassignByRow[row.id];
+                const assignedLabel =
+                    !isUnassigned && row.assigned_to && row.assigned_to !== '—'
+                        ? row.assigned_to
+                        : '';
+                const reassignValue = pendingStaffId != null
+                    ? reassignOptions.find((o) => String(o.value) === String(pendingStaffId)) || {
+                          value: pendingStaffId,
+                          label: assignedLabel || 'Selected',
+                      }
+                    : !isUnassigned
+                      ? reassignOptions.find(
+                            (o) =>
+                                row.assigned_to_id != null &&
+                                String(o.value) === String(row.assigned_to_id)
+                        ) ||
+                        reassignOptions.find((o) => assignedLabel && o.label === assignedLabel) ||
+                        (assignedLabel
+                            ? { value: row.assigned_to_id ?? assignedLabel, label: assignedLabel }
+                            : null)
+                      : null;
 
                 return (
                     <div
@@ -895,7 +925,7 @@ const AssignContactPage = () => {
                                         requestReassign(row, opt.value, String(opt.label || ''));
                                     }
                                 }}
-                                placeholder="Reassign"
+                                placeholder={isUnassigned ? 'Assign' : 'Reassign'}
                                 isClearable={false}
                                 isSearchable={false}
                                 bgColor="#f7f9f7"
@@ -1130,7 +1160,7 @@ const AssignContactPage = () => {
                                     selectsStart
                                     startDate={state.from_date}
                                     endDate={state.to_date}
-                                    dateFormat="dd / MM / yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     customInput={<RangeDateButton date={state.from_date} />}
                                     wrapperClassName="!w-auto"
                                     shouldCloseOnSelect
@@ -1147,7 +1177,7 @@ const AssignContactPage = () => {
                                     startDate={state.from_date}
                                     endDate={state.to_date}
                                     minDate={state.from_date || undefined}
-                                    dateFormat="dd / MM / yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     customInput={<RangeDateButton date={state.to_date} />}
                                     wrapperClassName="!w-auto"
                                     shouldCloseOnSelect
@@ -1326,9 +1356,6 @@ const AssignContactPage = () => {
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No assignments match your filters."
-                    onRowClick={(row: any) =>
-                        handleViewContact((row?.record || row) as AssignmentContact)
-                    }
                 />
 
                 <div className="contacts-data-table-footer">
@@ -1403,12 +1430,21 @@ const AssignContactPage = () => {
 const FilterRowSpacer = () => <div className="hidden lg:block" aria-hidden />;
 
 const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => void }) => (
-    <button type="button" onClick={onView} className="flex flex-col text-left">
-        <span className="body-text font-semibold text-primary hover:text-green">{row.student_name}</span>
+    <div className="flex flex-col text-left">
+        <button
+            type="button"
+            onClick={(e) => {
+                e.stopPropagation();
+                onView();
+            }}
+            className="body-text w-fit text-left font-semibold text-primary hover:text-green"
+        >
+            {row.student_name}
+        </button>
         <span className="body-sub-text mt-0.5 font-normal text-secondary">
             Record No. {row.record_number} · {row.phone_number}
         </span>
-    </button>
+    </div>
 );
 
 export default AssignContactPage;

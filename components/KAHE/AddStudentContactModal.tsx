@@ -16,6 +16,13 @@ import {
     useSetState,
 } from '@/utils/functions.utils';
 import { Validation } from '@/utils/imports.utils';
+import {
+    findTwelfthQualification,
+    fromAdmissionEntryType,
+    isTwelfthQualificationOption,
+    qualificationOptionsForTrack,
+    resolveQualificationSelection,
+} from '@/utils/academicContact.utils';
 
 type Option = { value: string | number; label: string };
 
@@ -88,6 +95,9 @@ const emptyForm = () => ({
     stream: '',
     tenthMarks: '',
     twelfthMarks: '',
+    cutoffScore: '',
+    degreeMarks: '',
+    entranceScore: '',
     passingYear: '',
     institution: null as Option | null,
     course: null as Option | null,
@@ -174,9 +184,7 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
             .slice(0, 10),
         academicTrack,
         resultPending: Boolean(contact.resultPending ?? contact.result_pending),
-        admissionEntryType: (contact.admissionEntryType === 'lateral' ? 'lateral' : 'regular') as
-            | 'regular'
-            | 'lateral',
+        admissionEntryType: fromAdmissionEntryType(contact.admissionEntryType),
         qualifyingBoard: qualificationId
             ? toOption(qualificationId, qualificationLabel)
             : qualificationLabel
@@ -187,6 +195,20 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         stream: contact.streamOrDegree || contact.stream || '',
         tenthMarks: contact.tenthPercentage || contact.marks10th || '',
         twelfthMarks: contact.twelfthPercentage || contact.twelfthMarks || '',
+        cutoffScore:
+            academicTrack === 'UG Completed / PG Admission'
+                ? ''
+                : contact.cutoffScore || contact.cutoff_score || '',
+        degreeMarks:
+            academicTrack === 'UG Completed / PG Admission' ||
+            academicTrack === 'Diploma / Lateral Entry'
+                ? contact.marksPercentage || contact.degreeMarks || contact.degree_marks || ''
+                : '',
+        entranceScore:
+            academicTrack === 'UG Completed / PG Admission' ||
+            academicTrack === 'Diploma / Lateral Entry'
+                ? contact.cutoffScore || contact.entranceScore || contact.entrance_score || ''
+                : '',
         passingYear: contact.passingYear || contact.passing_year || contact.batch || '',
         institution: toOption(institutionId, institutionLabel),
         course: courseId
@@ -638,7 +660,11 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         if (!open || !isEdit) return;
         const nextCity = rematchOption(state.form.city, state.cityOptions);
         const nextLead = rematchOption(state.form.leadSource, state.leadSourceOptions);
-        const nextQualification = rematchOption(state.form.qualifyingBoard, state.qualificationOptions);
+        const nextQualification = resolveQualificationSelection(
+            state.form.academicTrack || '',
+            rematchOption(state.form.qualifyingBoard, state.qualificationOptions),
+            state.qualificationOptions
+        );
         const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
         const nextCourse = rematchOption(state.form.course, state.courseOptions);
         const nextSpec = rematchOption(state.form.specialization, state.specializationOptions);
@@ -682,6 +708,29 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         state.referenceOptions,
         state.telecallerOptions,
     ]);
+
+    useEffect(() => {
+        if (!open || isEdit) return;
+        const nextQualification = resolveQualificationSelection(
+            state.form.academicTrack || '',
+            state.form.qualifyingBoard,
+            state.qualificationOptions
+        );
+        if (!optionChanged(state.form.qualifyingBoard, nextQualification)) return;
+        setField({ qualifyingBoard: nextQualification });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, isEdit, state.form.academicTrack, state.form.qualifyingBoard, state.qualificationOptions]);
+
+    const handleAcademicTrack = (track: (typeof ACADEMIC_TRACKS)[number]) => {
+        if (track === form.academicTrack) return;
+        let qualifyingBoard = form.qualifyingBoard;
+        if (track === '12th Completed / UG Admission') {
+            qualifyingBoard = findTwelfthQualification(state.qualificationOptions);
+        } else if (track === 'UG Completed / PG Admission' && isTwelfthQualificationOption(form.qualifyingBoard)) {
+            qualifyingBoard = null;
+        }
+        setField({ academicTrack: track, qualifyingBoard });
+    };
 
     const handleInstitutionChange = (opt: Option | null) => {
         setField({ institution: opt, course: null });
@@ -869,7 +918,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             value={form.leadSource}
                             onChange={(opt) => setField({ leadSource: opt })}
                             placeholder="Select lead source"
-                            isClearable={false}
+                            isClearable
                             loadMore={loadMoreLeadSourceList}
                             loading={state.leadSourceLoading}
                         />
@@ -944,7 +993,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     <button
                                         key={track}
                                         type="button"
-                                        onClick={() => setField({ academicTrack: track })}
+                                        onClick={() => handleAcademicTrack(track)}
                                         className={`rounded-md px-3 py-1.5 text-[12px] transition sm:text-[13px] ${
                                             active
                                                 ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
@@ -1020,7 +1069,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                         ? 'Diploma Course / Programme'
                                         : 'Qualifying Board / Exam'
                                 }
-                                options={state.qualificationOptions}
+                                options={qualificationOptionsForTrack(form.academicTrack, state.qualificationOptions)}
                                 value={form.qualifyingBoard}
                                 onChange={(opt) => setField({ qualifyingBoard: opt })}
                                 placeholder="Select qualification"
@@ -1100,6 +1149,56 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 value={form.passingYear}
                                 onChange={(v: string) => setField({ passingYear: v })}
                             />
+                            {form.academicTrack === '12th Completed / UG Admission' && !form.resultPending && (
+                                <>
+                                    <TextInput
+                                        title="12th Marks (%)"
+                                        value={form.twelfthMarks}
+                                        onChange={(v: string) => setField({ twelfthMarks: v })}
+                                        placeholder="e.g. 89.5%"
+                                    />
+                                    <TextInput
+                                        title="Cutoff / Entrance Score"
+                                        value={form.cutoffScore}
+                                        onChange={(v: string) => setField({ cutoffScore: v })}
+                                        placeholder="e.g. 178.5 / 200"
+                                    />
+                                </>
+                            )}
+                            {form.academicTrack === 'UG Completed / PG Admission' && !form.resultPending && (
+                                <>
+                                    <TextInput
+                                        title="Degree Marks / CGPA"
+                                        value={form.degreeMarks}
+                                        onChange={(v: string) => setField({ degreeMarks: v })}
+                                        placeholder="e.g. 8.2 CGPA or 82%"
+                                    />
+                                    <div className="sm:col-span-2">
+                                        <TextInput
+                                            title="Entrance Exam Score (TANCET / MAT / GATE)"
+                                            value={form.entranceScore}
+                                            onChange={(v: string) => setField({ entranceScore: v })}
+                                            placeholder="e.g. TANCET 58"
+                                        />
+                                    </div>
+                                </>
+                            )}
+                            {form.academicTrack === 'Diploma / Lateral Entry' && !form.resultPending && (
+                                <>
+                                    <TextInput
+                                        title="Diploma Marks / CGPA"
+                                        value={form.degreeMarks}
+                                        onChange={(v: string) => setField({ degreeMarks: v })}
+                                        placeholder="e.g. 8.2 CGPA or 82%"
+                                    />
+                                    <TextInput
+                                        title="Cutoff / Entrance Score"
+                                        value={form.entranceScore}
+                                        onChange={(v: string) => setField({ entranceScore: v })}
+                                        placeholder="e.g. 87.5%"
+                                    />
+                                </>
+                            )}
                         </div>
                         )}
                     </CollapsibleSection>

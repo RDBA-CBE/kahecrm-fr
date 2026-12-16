@@ -47,6 +47,18 @@ const contacts = {
             if (body?.assigned_to_id) {
                 url += `&assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`;
             }
+            if (body?.own) {
+                url += `&own=${encodeURIComponent(body.own)}`;
+            }
+            if (body?.team) {
+                url += `&team=${encodeURIComponent(body.team)}`;
+            }
+            if (body?.team_filter_mode) {
+                url += `&team_filter_mode=${encodeURIComponent(body.team_filter_mode)}`;
+            }
+            if (body?.staff_id) {
+                url += `&staff_id=${encodeURIComponent(body.staff_id)}`;
+            }
             if (body?.follow_up_status) {
                 url += `&follow_up_status=${encodeURIComponent(body.follow_up_status)}`;
             }
@@ -114,6 +126,10 @@ const contacts = {
             if (body?.qualification_level) params.push(`qualification_level=${encodeURIComponent(body.qualification_level)}`);
             if (body?.stage) params.push(`stage=${encodeURIComponent(body.stage)}`);
             if (body?.assigned_to_id) params.push(`assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`);
+            if (body?.own) params.push(`own=${encodeURIComponent(body.own)}`);
+            if (body?.team) params.push(`team=${encodeURIComponent(body.team)}`);
+            if (body?.team_filter_mode) params.push(`team_filter_mode=${encodeURIComponent(body.team_filter_mode)}`);
+            if (body?.staff_id) params.push(`staff_id=${encodeURIComponent(body.staff_id)}`);
             if (body?.follow_up_status) params.push(`follow_up_status=${encodeURIComponent(body.follow_up_status)}`);
             if (body?.counselling_status) params.push(`counselling_status=${encodeURIComponent(body.counselling_status)}`);
             if (body?.call_outcome) params.push(`call_outcome=${encodeURIComponent(body.call_outcome)}`);
@@ -411,13 +427,20 @@ const contacts = {
 
     counselling_appointments_list: (
         contactId: string | number,
-        body?: { pagination?: boolean | string }
+        body?: { pagination?: boolean | string  },
+        page?: any
     ) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `counselling-appointments?contact_id=${encodeURIComponent(String(contactId))}`;
+            let url = `counselling-appointments?page=${page}`;
+
+            if (contactId) {
+                url += `&contact_id=${encodeURIComponent(String(contactId))}`;
+            }
+
             if (body?.pagination !== undefined) {
                 url += `&pagination=${encodeURIComponent(String(body.pagination))}`;
-            } else {
+            } 
+            if (body?.pagination === undefined) {
                 url += `&pagination=false`;
             }
             instance()

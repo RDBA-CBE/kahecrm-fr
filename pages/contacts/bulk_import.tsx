@@ -39,6 +39,7 @@ import {
     capitalizeFLetter,
     Dropdown,
     Failure,
+    formatDisplayDate,
     getActiveAcademicYearLabel,
     Success,
     useModalScrollLock,
@@ -159,6 +160,72 @@ const WIZARD_STEPS = [
     { step: 3 as WizardStep, label: 'Validate & Assign' },
     { step: 4 as WizardStep, label: 'Import Summary' },
 ];
+
+const TEMPLATE_SHEET_URL = '/assets/KAHE_Enquiry_Import_Template.csv';
+const TEMPLATE_SHEET_NAME = 'KAHE_Enquiry_Import_Template.csv';
+
+/** Used only if the template file cannot be read. Matches the sheet on disk. */
+const FALLBACK_SHEET_HEADERS = [
+    'Student Name',
+    'Email',
+    'Mobile Number',
+    'City',
+    'Lead Source',
+    'Academic Year',
+    'Institution/College',
+    'Intersted Course',
+    'Parent Mobile',
+];
+
+const SHEET_FIELD_BY_HEADER: Record<string, string> = {
+    'student name': 'student_name',
+    email: 'student_email',
+    'mobile number': 'student_phone',
+    city: 'city',
+    'lead source': 'lead_source',
+    'academic year': 'academic_year',
+    'institution/college': 'college',
+    institution: 'college',
+    college: 'college',
+    'intersted course': 'course',
+    'interested course': 'course',
+    course: 'course',
+    'parent mobile': 'parent_phone',
+};
+
+const normalizeSheetHeader = (header: string) =>
+    header.replace(/^\uFEFF/, '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+const sheetHeaderAccessor = (header: string) => {
+    const key = normalizeSheetHeader(header);
+    return SHEET_FIELD_BY_HEADER[key] || key.replace(/[^a-z0-9]+/g, '_') || 'column';
+};
+
+const parseCsvHeader = (line: string): string[] => {
+    const cells: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    const source = line.replace(/^\uFEFF/, '');
+
+    for (let i = 0; i < source.length; i++) {
+        const ch = source[i];
+        if (ch === '"') {
+            if (inQuotes && source[i + 1] === '"') {
+                current += '"';
+                i += 1;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (ch === ',' && !inQuotes) {
+            cells.push(current.trim());
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    cells.push(current.trim());
+    return cells.filter(Boolean);
+};
 
 const ASSIGNMENT_MODES: { key: 'auto' | 'manual' | 'import_only'; title: string; desc: string }[] = [
     {
@@ -322,6 +389,7 @@ const BulkImportPage = () => {
         validationPage: 1,
         validationRecordsPerPage: 10,
         validationSortStatus: { columnAccessor: 'student_name', direction: 'asc' } as DataTableSortStatus,
+        sheetHeaders: FALLBACK_SHEET_HEADERS as string[],
 
         // Statistics
         newContactsCount: 0,
@@ -411,6 +479,25 @@ const BulkImportPage = () => {
         }
         loadLeadSourceList();
         loadImportTelecallerList();
+
+        let cancelled = false;
+        const loadSheetHeaders = async () => {
+            try {
+                const res = await fetch(TEMPLATE_SHEET_URL);
+                if (!res.ok) return;
+                const text = await res.text();
+                const firstLine = text.split(/\r?\n/).find((line) => line.trim());
+                if (!firstLine || cancelled) return;
+                const headers = parseCsvHeader(firstLine);
+                if (headers.length) setState({ sheetHeaders: headers });
+            } catch (error) {
+                console.error('Failed to read enquiry import template headers:', error);
+            }
+        };
+        loadSheetHeaders();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     useEffect(() => {
@@ -574,7 +661,12 @@ const BulkImportPage = () => {
                     capitalizeFLetter(item?.interestedCourse || item?.target_course || item?.course) || '—',
                 college:
                     capitalizeFLetter(
-                        item?.college || item?.institution || item?.preferred_institution?.name
+                        (typeof item?.interestedInstitution === 'string' ? item.interestedInstitution : '') ||
+                            (typeof item?.institution === 'string' ? item.institution : '') ||
+                            item?.college ||
+                            item?.institutionName ||
+                            item?.institution_name ||
+                            item?.preferred_institution?.name
                     ) || 'KAHE',
                 lead_source:
                     item?.enquirySource ||
@@ -743,8 +835,8 @@ const BulkImportPage = () => {
                 submitted_on:
                     item?.submitted_on ||
                     (item?.created_at
-                        ? moment(item?.created_at).format('YYYY-MM-DD HH:mm')
-                        : moment().format('YYYY-MM-DD HH:mm')),
+                        ? moment(item?.created_at).format('DD/MM/YYYY HH:mm')
+                        : moment().format('DD/MM/YYYY HH:mm')),
                 status:
                     item?.status === 'Approved'
                         ? 'Approved'
@@ -903,32 +995,12 @@ const BulkImportPage = () => {
     };
 
     const handleDownloadTemplate = () => {
-        const headers = [
-            'Student Name',
-            'Mobile Number',
-            'City / District',
-            'Lead Source',
-            'Academic Year',
-            'Course / Qualification',
-            'Parent Mobile',
-        ];
-        const sample = [
-            'A. Priya',
-            '9876543210',
-            'Coimbatore',
-            state.defaultLeadSource?.value || 'Digital Marketing',
-            activeYearLabel || getActiveAcademicYearLabel('Academic Year'),
-            'B.Tech CSE',
-            '9876501234',
-        ];
-        const csv = `${headers.join(',')}\n${sample.map((c) => `"${c}"`).join(',')}\n`;
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = 'KAHE_Enquiry_Import_Template.csv';
+        a.href = TEMPLATE_SHEET_URL;
+        a.download = TEMPLATE_SHEET_NAME;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        a.remove();
         Success('CSV template downloaded.');
     };
 
@@ -955,7 +1027,7 @@ const BulkImportPage = () => {
             existing_course: row.course,
             existing_college: row.college,
             submitted_by: 'Prof. R. Natarajan (Admin)',
-            submitted_on: moment().format('YYYY-MM-DD HH:mm'),
+            submitted_on: moment().format('DD/MM/YYYY HH:mm'),
             status: 'Pending Decision',
             internal_notes: `Sent for verification from import file: ${state.uploadedFileName || 'Batch File'}`,
             decision_reason: row.issue_desc || 'Pending identity check by senior reviewer.',
@@ -1030,8 +1102,8 @@ const BulkImportPage = () => {
                 academic_year: row.existing_match_ay || activeYearLabel,
                 stage: 'Enquiry / Application In Progress',
                 assigned_telecaller: 'Divya Bharathi (Senior Counsellor)',
-                created_at: moment().subtract(20, 'days').format('YYYY-MM-DD HH:mm'),
-                updated_at: moment().subtract(2, 'days').format('YYYY-MM-DD HH:mm'),
+                created_at: moment().subtract(20, 'days').format('DD/MM/YYYY HH:mm'),
+                updated_at: moment().subtract(2, 'days').format('DD/MM/YYYY HH:mm'),
                 match_reason: row.issue_desc || row.decision_reason || 'Matching record identified in CRM',
             };
 
@@ -1064,7 +1136,7 @@ const BulkImportPage = () => {
                 existing_course: studentData.course || row.existing_course || row.course,
                 existing_college: studentData.college || row.existing_college || row.college,
                 submitted_by: row.submitted_by || 'Bulk Import Validation Engine',
-                submitted_on: row.submitted_on || moment().format('YYYY-MM-DD HH:mm'),
+                submitted_on: row.submitted_on || moment().format('DD/MM/YYYY HH:mm'),
                 status: row.status === 'Approved' ? 'Approved' : row.status === 'Linked Sibling' ? 'Linked Sibling' : row.status === 'Rejected' ? 'Rejected' : 'Pending Decision',
                 internal_notes: row.internal_notes || '',
                 decision_reason: row.decision_reason || row.issue_desc || '',
@@ -1153,10 +1225,10 @@ const BulkImportPage = () => {
                 assignedOwner: assignedName || undefined,
                 followUpOwner: assignedName || undefined,
                 assignedDate: d.assignedDateTime
-                    ? moment(d.assignedDateTime).format('YYYY-MM-DD')
+                    ? moment(d.assignedDateTime).format('DD/MM/YYYY')
                     : undefined,
                 assignedDateTime: d.assignedDateTime || undefined,
-                createdDate: d.createdAt ? moment(d.createdAt).format('YYYY-MM-DD') : undefined,
+                createdDate: d.createdAt ? moment(d.createdAt).format('DD/MM/YYYY') : undefined,
                 mobile: d.mobile || row.student_phone,
                 email: d.email || row.student_email,
                 city: d.city || row.city || '—',
@@ -1300,7 +1372,7 @@ const BulkImportPage = () => {
             internal_notes: state.discussionNotes,
             decision_reason: state.decisionReason,
             reviewed_by: 'Prof. R. Natarajan (Admin)',
-            reviewed_on: moment().format('YYYY-MM-DD HH:mm'),
+            reviewed_on: moment().format('DD/MM/YYYY HH:mm'),
             status:
                 action === 'Approved'
                     ? 'Approved'
@@ -1364,7 +1436,7 @@ const BulkImportPage = () => {
                         ...r,
                         status: updatedStatus as any,
                         reviewed_by: 'Prof. R. Natarajan (ADMIN)',
-                        reviewed_on: moment().format('YYYY-MM-DD HH:mm'),
+                        reviewed_on: moment().format('DD/MM/YYYY HH:mm'),
                         internal_notes: state.discussionNotes,
                         decision_reason: state.decisionReason,
                         is_verified: state.reviewerVerified,
@@ -1791,9 +1863,47 @@ const BulkImportPage = () => {
     // MANTINE DATATABLE COLUMN DEFINITIONS
     // =========================================================================
 
-    // ── Preview table columns (Step 2 — matches design screenshot) ───────────
-    const previewColumns = useMemo(
-        () => [
+    // ── Preview table columns (Step 2 — headers from the import template) ────
+    const previewColumns = useMemo(() => {
+        const headers = state.sheetHeaders.length ? state.sheetHeaders : FALLBACK_SHEET_HEADERS;
+        const defaultLeadSource = state.defaultLeadSource?.label || 'Digital Marketing';
+
+        const renderSheetCell = (row: ValidationRecord, header: string) => {
+            const accessor = sheetHeaderAccessor(header);
+            const raw = row[accessor];
+            const text = raw == null ? '' : String(raw).trim();
+            const pending =
+                !text ||
+                text === '—' ||
+                text.toLowerCase().includes('pending') ||
+                text.toLowerCase().includes('collect');
+
+            if (accessor === 'student_name') {
+                return <span className="body-text text-primary font-semibold">{text && text !== '—' ? text : '—'}</span>;
+            }
+            if (accessor === 'lead_source') {
+                return (
+                    <span className="body-text text-primary font-medium">
+                        {text && text !== '—' ? text : defaultLeadSource}
+                    </span>
+                );
+            }
+            if (accessor === 'academic_year') {
+                return (
+                    <span className="body-text text-primary font-medium">{text && text !== '—' ? text : activeYearLabel || '—'}</span>
+                );
+            }
+            if (accessor === 'course' || accessor === 'parent_phone') {
+                return pending ? (
+                    <span className="preview-pending">To be collected on call</span>
+                ) : (
+                    <span className="body-text text-primary font-medium">{text}</span>
+                );
+            }
+            return <span className="body-text text-primary font-medium">{text && text !== '—' ? text : '—'}</span>;
+        };
+
+        return [
             {
                 accessor: 'row_number',
                 title: '#',
@@ -1804,72 +1914,23 @@ const BulkImportPage = () => {
                     </span>
                 ),
             },
-            {
-                accessor: 'student_name',
-                title: 'Student Name',
-                sortable: true,
-                render: (row: ValidationRecord) => (
-                    <span className="body-text text-primary font-semibold">{row.student_name}</span>
-                ),
-            },
-            {
-                accessor: 'student_phone',
-                title: 'Mobile Number',
-                render: (row: ValidationRecord) => (
-                    <span className="body-text text-primary font-medium">{row.student_phone || '—'}</span>
-                ),
-            },
-            {
-                accessor: 'city',
-                title: 'City / District',
-                render: (row: ValidationRecord) => (
-                    <span className="body-text text-primary font-medium">{row.city || '—'}</span>
-                ),
-            },
-            {
-                accessor: 'lead_source',
-                title: 'Lead Source',
-                render: (row: ValidationRecord) => (
-                    <span className="body-text text-primary font-medium">
-                        {row.lead_source || state.defaultLeadSource?.label || 'Digital Marketing'}
-                    </span>
-                ),
-            },
-            {
-                accessor: 'academic_year',
-                title: 'Academic Year',
-                render: (row: ValidationRecord) => (
-                    <span className="body-text text-primary font-medium">{row.academic_year || activeYearLabel}</span>
-                ),
-            },
-            {
-                accessor: 'course',
-                title: 'Course / Qualification',
-                render: (row: ValidationRecord) => {
-                    const pending =
-                        !row.course ||
-                        String(row.course).toLowerCase().includes('pending') ||
-                        String(row.course).toLowerCase().includes('collect');
-                    return pending ? (
-                        <span className="preview-pending">To be collected on call</span>
-                    ) : (
-                        <span className="body-text text-primary font-medium">{row.course}</span>
-                    );
-                },
-            },
-            {
-                accessor: 'parent_phone',
-                title: 'Parent Mobile',
-                render: (row: ValidationRecord) =>
-                    row.parent_phone ? (
-                        <span className="body-text text-primary font-medium">{row.parent_phone}</span>
-                    ) : (
-                        <span className="preview-pending">To be collected on call</span>
-                    ),
-            },
-        ],
-        [state.validationPage, state.validationRecordsPerPage, state.defaultLeadSource]
-    );
+            ...headers.map((header) => {
+                const accessor = sheetHeaderAccessor(header);
+                return {
+                    accessor,
+                    title: header,
+                    sortable: accessor === 'student_name',
+                    render: (row: ValidationRecord) => renderSheetCell(row, header),
+                };
+            }),
+        ];
+    }, [
+        state.sheetHeaders,
+        state.validationPage,
+        state.validationRecordsPerPage,
+        state.defaultLeadSource,
+        activeYearLabel,
+    ]);
 
     // ── 1. Validation Table Columns ──────────────────────────────────────────
     const validationColumns = useMemo(
@@ -2133,7 +2194,7 @@ const BulkImportPage = () => {
                         <span className="body-text font-medium text-primary">
                             {req.submitted_by}
                         </span>
-                        <span className="body-sub-text text-muted">{req.submitted_on}</span>
+                        <span className="body-sub-text text-muted">{formatDisplayDate(req.submitted_on)}</span>
                     </div>
                 ),
             },
@@ -2323,7 +2384,7 @@ const BulkImportPage = () => {
                 <div className="flex flex-wrap items-center gap-2.5">
                     <button type="button" className="btn-action-outline" onClick={handleDownloadTemplate}>
                         <Download />
-                        <span>Download CSV Template</span>
+                        <span>Download Sheet Template</span>
                     </button>
                     {/* <div className="contacts-view-toggle">
                         <button
@@ -2403,7 +2464,7 @@ const BulkImportPage = () => {
                                         value={state.defaultLeadSource}
                                         onChange={(opt) => setState({ defaultLeadSource: opt })}
                                         placeholder={state.leadSourceLoading ? 'Loading sources…' : 'Select lead source'}
-                                        isClearable={false}
+                                        isClearable
                                         isSearchable
                                         loading={state.leadSourceLoading}
                                         disabled={state.leadSourceLoading}
@@ -2489,7 +2550,7 @@ const BulkImportPage = () => {
                                             value={state.defaultLeadSource}
                                             onChange={(opt) => setState({ defaultLeadSource: opt })}
                                             placeholder={state.leadSourceLoading ? 'Loading…' : 'Select source'}
-                                            isClearable={false}
+                                            isClearable
                                             isSearchable
                                             loading={state.leadSourceLoading}
                                             disabled={state.leadSourceLoading}
@@ -2656,7 +2717,7 @@ const BulkImportPage = () => {
                                                 type="button"
                                                 className="btn-action-outline"
                                                 disabled={state.isValidating}
-                                                onClick={handleRemoveSelectedFile}
+                                                onClick={handleReset}
                                             >
                                                 <X className="h-4 w-4" />
                                                 <span>Change File</span>
@@ -3703,7 +3764,7 @@ const renderReviewDrawer = ({
                                     {activeReview.submitted_by}
                                 </strong>
                             </span>
-                            <span>Submitted on: {activeReview.submitted_on}</span>
+                            <span>Submitted on: {formatDisplayDate(activeReview.submitted_on)}</span>
                         </div>
 
                         <div className="body-sub-text flex items-center justify-between rounded-xl bg-emerald-50 px-3.5 py-2 font-medium text-green dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800">
@@ -3718,7 +3779,7 @@ const renderReviewDrawer = ({
                                         ? 'KEEP_PENDING'
                                         : activeReview.status}
                                 </strong>{' '}
-                                ({activeReview.reviewed_on || '2026-11-13 06:36'})
+                                ({formatDisplayDate(activeReview.reviewed_on || '13/11/2026 06:36')})
                             </span>
                         </div>
                     </div>

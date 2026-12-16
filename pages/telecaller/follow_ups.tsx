@@ -23,7 +23,7 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 import {
     CONTACT_FOLLOWUP_OUTCOME_OPTIONS,
@@ -494,7 +494,7 @@ const mapApiItem = (item: any, idx: number, fallbackTab: FollowUpTab): FollowUpR
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(
     ({ onClick, date }, ref) => (
         <button type="button" ref={ref} onClick={onClick} className="btn-date">
-            <span>{date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY'}</span>
+            <span>{date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY'}</span>
             <Calendar />
         </button>
     )
@@ -658,8 +658,8 @@ const FollowUpsPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
               }`
             : `Period: ${state.datePeriod}`;
 
@@ -794,7 +794,7 @@ const FollowUpsPage = () => {
         },
         {
             accessor: 'outcome',
-            title: 'Last Call Result',
+            title: 'Last Call Status',
             render: (row: FollowUpRecord) => (
                 <div className="flex flex-col">
                     <span className={`body-text font-semibold ${OUTCOME_COLOR[row.outcome] || 'text-secondary'}`}>
@@ -821,7 +821,7 @@ const FollowUpsPage = () => {
             render: (row: FollowUpRecord) => (
                 <div className="flex flex-col">
                     <span className="body-sub-text font-semibold text-primary">
-                        {row.scheduled_date}
+                        {formatDisplayDate(row.scheduled_date)}
                         {row.scheduled_time ? ` · ${row.scheduled_time}` : ''}
                     </span>
                     <span className="body-sub-text mt-0.5 text-secondary">{row.assigned_telecaller}</span>
@@ -1081,7 +1081,7 @@ const FollowUpsPage = () => {
                                 selectsStart
                                 startDate={state.from_date}
                                 endDate={state.to_date}
-                                dateFormat="dd / MM / yyyy"
+                                dateFormat="dd/MM/yyyy"
                                 customInput={<RangeDateButton date={state.from_date} />}
                                 wrapperClassName="!w-auto"
                                 shouldCloseOnSelect
@@ -1098,7 +1098,7 @@ const FollowUpsPage = () => {
                                 startDate={state.from_date}
                                 endDate={state.to_date}
                                 minDate={state.from_date || undefined}
-                                dateFormat="dd / MM / yyyy"
+                                dateFormat="dd/MM/yyyy"
                                 customInput={<RangeDateButton date={state.to_date} />}
                                 wrapperClassName="!w-auto"
                                 shouldCloseOnSelect

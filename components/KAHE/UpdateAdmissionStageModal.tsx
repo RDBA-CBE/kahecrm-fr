@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import * as Yup from 'yup';
 import Modal from '@/common_component/modal';
@@ -193,6 +193,27 @@ const stageLabelKey = (opt?: Option | null) =>
         .replace(/\s*\(.*?\)\s*/g, '')
         .trim();
 
+const blankStageInputs = () => ({
+    reason: '',
+    callOutcome: null as Option | null,
+    conversationSummary: '',
+    institution: null as Option | null,
+    interestedCourse: null as Option | null,
+    scheduleFollowUp: false,
+    followUpDate: null as Date | null,
+    followUpTime: '',
+    remarks: '',
+    counsellor: null as Option | null,
+    sessionMode: null as Option | null,
+    appointmentDate: null as Date | null,
+    appointmentTime: '',
+    counsellingReason: '',
+    applicationNo: '',
+    applicationDate: null as Date | null,
+    applicationNotes: '',
+    verificationRef: '',
+});
+
 const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     open,
     onClose,
@@ -265,6 +286,20 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         isSubmitting: false,
     });
 
+    const stageSnapshotRef = useRef<{ currentKey: string; fields: ReturnType<typeof blankStageInputs> }>({
+        currentKey: '',
+        fields: blankStageInputs(),
+    });
+    const prefillInstitutionRef = useRef(false);
+    const prefillCounsellorRef = useRef(false);
+    const courseApplyRef = useRef(0);
+
+    const inputsForStage = (selectedKey: string) => {
+        const snap = stageSnapshotRef.current;
+        if (!snap.currentKey || selectedKey !== snap.currentKey) return blankStageInputs();
+        return { ...snap.fields };
+    };
+
     const stageKey = stageLabelKey(state.moveTo);
 
     const loadStageList = async () => {
@@ -285,12 +320,18 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 resolveStageOption(currentStage, decorated) ||
                 decorated[0] ||
                 null;
+            const matchedKey = stageLabelKey(matched);
+            const showSaved = Boolean(matchedKey) && matchedKey === stageSnapshotRef.current.currentKey;
+            prefillInstitutionRef.current =
+                showSaved && (matchedKey === 'interested' || matchedKey === 'counselling');
+            prefillCounsellorRef.current = showSaved && matchedKey === 'counselling';
             setState({
                 stageOptions: decorated,
                 stagePage: 1,
                 stageHasNext: hasNext,
                 stageLoading: false,
                 moveTo: matched,
+                ...inputsForStage(matchedKey),
             });
         } catch (error) {
             setState({ stageLoading: false, stageOptions: [] });
@@ -345,10 +386,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 institutionPage: 1,
                 institutionHasNext: hasNext,
                 institutionLoading: false,
-                institution: matched,
+                ...(prefillInstitutionRef.current ? { institution: matched } : {}),
             });
-            if (matched?.value) {
-                loadCourseList(matched.value, initialCourse);
+            if (prefillInstitutionRef.current && matched?.value) {
+                loadCourseList(matched.value, initialCourse, courseApplyRef.current);
             }
         } catch (error) {
             setState({ institutionLoading: false, institutionOptions: [] });
@@ -379,7 +420,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
 
     const loadCourseList = async (
         institutionId?: string | number | null,
-        preferCourse?: Option | null
+        preferCourse?: Option | null,
+        applyToken?: number
     ) => {
         if (!institutionId) {
             setState({ courseOptions: [], coursePage: 1, courseHasNext: null, interestedCourse: null });
@@ -400,13 +442,14 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         String(o.value) === String(preferred.value) ||
                         String(o.label).toLowerCase() === String(preferred.label || '').toLowerCase()
                 );
+            const applySavedCourse = applyToken == null || applyToken === courseApplyRef.current;
             setState({
                 courseOptions: opts,
                 coursePage: 1,
                 courseHasNext: hasNext,
                 courseLoading: false,
                 // Keep preferred label if not in list yet; otherwise clear (do not keep previous contact's course)
-                interestedCourse: matched || preferred || null,
+                ...(applySavedCourse ? { interestedCourse: matched || preferred || null } : {}),
             });
         } catch (error) {
             setState({ courseOptions: [], courseLoading: false, interestedCourse: null });
@@ -472,8 +515,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 null;
             setState({
                 counsellorOptions: options,
-                counsellor: matched,
                 counsellorLoading: false,
+                ...(prefillCounsellorRef.current ? { counsellor: matched } : {}),
             });
         } catch (error) {
             console.error('loadCounsellorList error:', error);
@@ -487,7 +530,6 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
 
         const followUpDate = parseDateValue(initialFollowUpDate);
         const appointmentDate = parseDateValue(initialAppointmentDate);
-        const applicationDate = parseDateValue(initialApplicationDate) || new Date();
         const callOutcome =
             resolveOptionByValueOrLabel(initialCallOutcome, CALL_OUTCOME_OPTIONS) ||
             CALL_OUTCOME_OPTIONS[0];
@@ -495,9 +537,6 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             resolveOptionByValueOrLabel(initialSessionMode, SESSION_MODE_OPTIONS) ||
             SESSION_MODE_OPTIONS[0];
         const remarksText = String(initialRemarks || '').trim();
-        const counsellingReasonText = String(
-            initialCounsellingReason || remarksText || ''
-        ).trim();
         const counsellorSeed =
             initialCounsellorId != null || initialCounsellorName
                 ? {
@@ -505,38 +544,69 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                       label: initialCounsellorName || String(initialCounsellorId ?? ''),
                   }
                 : null;
-
-        setState({
-            reason: String(initialReason || remarksText || ''),
-            callOutcome,
-            conversationSummary: String(initialConversationSummary || remarksText || ''),
-            scheduleFollowUp:
+        const currentKey = stageLabelKey({
+            label: String(currentStage || ''),
+            value: String(currentStage || ''),
+        });
+        const fields = blankStageInputs();
+        if (currentKey === 'new') {
+            fields.reason = String(initialReason || remarksText || '');
+        }
+        if (currentKey === 'contacted') {
+            fields.callOutcome = callOutcome;
+            fields.conversationSummary = String(initialConversationSummary || remarksText || '');
+        }
+        if (currentKey === 'interested' || currentKey === 'counselling') {
+            fields.institution = initialInstitution;
+            fields.interestedCourse = initialCourse;
+        }
+        if (currentKey === 'interested') {
+            fields.scheduleFollowUp =
                 typeof initialScheduleFollowUp === 'boolean'
                     ? initialScheduleFollowUp
-                    : Boolean(followUpDate),
-            followUpDate,
-            followUpTime: to24HourTime(String(initialFollowUpTime || '')),
-            remarks: remarksText,
-            counsellor: counsellorSeed,
-            sessionMode,
-            appointmentDate,
-            appointmentTime: to24HourTime(String(initialAppointmentTime || '')),
-            counsellingReason: counsellingReasonText,
-            applicationNo:
-                String(initialApplicationNo || '').trim() ||
-                deriveApplicationNumber(recordNumber),
-            applicationDate,
-            applicationNotes: String(initialApplicationNotes || ''),
-            verificationRef: String(initialVerificationRef || ''),
+                    : Boolean(followUpDate);
+            fields.followUpDate = followUpDate;
+            fields.followUpTime = to24HourTime(String(initialFollowUpTime || ''));
+            fields.remarks = remarksText;
+        }
+        if (currentKey === 'counselling') {
+            fields.counsellor = counsellorSeed;
+            fields.sessionMode = sessionMode;
+            fields.appointmentDate = appointmentDate;
+            fields.appointmentTime = to24HourTime(String(initialAppointmentTime || ''));
+            fields.counsellingReason = String(initialCounsellingReason || remarksText || '');
+        }
+        if (currentKey === 'applied') {
+            fields.applicationNo =
+                String(initialApplicationNo || '').trim() || deriveApplicationNumber(recordNumber);
+            fields.applicationDate = parseDateValue(initialApplicationDate) || new Date();
+            fields.applicationNotes = String(initialApplicationNotes || '');
+        }
+        if (currentKey === 'admitted') {
+            fields.verificationRef = String(initialVerificationRef || '');
+        }
+        stageSnapshotRef.current = { currentKey, fields };
+        const openingKey = initialTargetStage
+            ? stageLabelKey({
+                  label: String(initialTargetStage),
+                  value: String(initialTargetStage),
+              })
+            : currentKey;
+        const showSavedOnOpen = !initialTargetStage || openingKey === currentKey;
+        prefillInstitutionRef.current =
+            showSavedOnOpen && (currentKey === 'interested' || currentKey === 'counselling');
+        prefillCounsellorRef.current = showSavedOnOpen && currentKey === 'counselling';
+        courseApplyRef.current += 1;
+
+        setState({
+            ...inputsForStage(showSavedOnOpen ? currentKey : openingKey),
             error: '',
             isSubmitting: false,
             courseOptions: [],
-            interestedCourse: initialCourse,
-            institution: initialInstitution,
         });
         loadStageList();
         loadInstitutionList();
-        loadCounsellorList(counsellorSeed);
+        loadCounsellorList(showSavedOnOpen && currentKey === 'counselling' ? counsellorSeed : null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         open,
@@ -560,7 +630,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         const validationSchema = Yup.object().shape({
             moveTo: Yup.object().nullable().required('Please select a stage to move to'),
             ...(stageKey === 'contacted'
-                ? { callOutcome: Yup.mixed().required('Call result is required') }
+                ? { callOutcome: Yup.mixed().required('Call Status is required') }
                 : {}),
             ...(stageKey === 'interested' && state.scheduleFollowUp
                 ? {
@@ -757,9 +827,16 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                     options={state.stageOptions}
                                     value={state.moveTo}
                                     onChange={(o) => {
-                                        setState({ error: '', moveTo: o });
+                                        prefillInstitutionRef.current = false;
+                                        prefillCounsellorRef.current = false;
+                                        courseApplyRef.current += 1;
+                                        setState({
+                                            error: '',
+                                            moveTo: o,
+                                            ...inputsForStage(stageLabelKey(o)),
+                                        });
                                     }}
-                                    isClearable={false}
+                                    isClearable
                                     isSearchable={false}
                                     loading={state.stageLoading}
                                     loadMore={loadMoreStageList}
@@ -780,12 +857,12 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     {stageKey === 'contacted' && (
                         <>
                             <CustomSelect
-                                title="Call Result"
+                                title="Call Status"
                                 required
                                 options={CALL_OUTCOME_OPTIONS}
                                 value={state.callOutcome}
-                                onChange={(o) => setState({ callOutcome: o || CALL_OUTCOME_OPTIONS[0] })}
-                                isClearable={false}
+                                onChange={(o) => setState({ callOutcome: o })}
+                                isClearable
                             />
                             <TextArea
                                 title="Conversation Summary"
@@ -838,9 +915,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                         required
                                         value={state.followUpDate}
                                         onChange={(v) => setState({ followUpDate: v })}
-                                        placeholder="dd-mm-yyyy"
+                                        placeholder="DD/MM/YYYY"
                                         showTimeSelect={false}
-                                        dateFormat="dd-MM-yyyy"
+                                        dateFormat="dd/MM/yyyy"
                                         showCalendarIcon
                                     />
                                     <TextInput
@@ -871,23 +948,23 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                     options={state.counsellorOptions}
                                     value={state.counsellor}
                                     onChange={(o) => setState({ counsellor: o })}
-                                    isClearable={false}
+                                    isClearable
                                     loading={state.counsellorLoading}
                                 />
                                 <CustomSelect
                                     title="Session Mode"
                                     options={SESSION_MODE_OPTIONS}
                                     value={state.sessionMode}
-                                    onChange={(o) => setState({ sessionMode: o || SESSION_MODE_OPTIONS[0] })}
-                                    isClearable={false}
+                                    onChange={(o) => setState({ sessionMode: o })}
+                                    isClearable
                                 />
                                 <CustomeDatePicker
                                     title="Appointment Date"
                                     value={state.appointmentDate}
                                     onChange={(v) => setState({ appointmentDate: v })}
-                                    placeholder="dd-mm-yyyy"
+                                    placeholder="DD/MM/YYYY"
                                     showTimeSelect={false}
-                                    dateFormat="dd-MM-yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     showCalendarIcon
                                 />
                                 <TextInput
@@ -922,9 +999,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                     title="Application Date"
                                     value={state.applicationDate}
                                     onChange={(v) => setState({ applicationDate: v })}
-                                    placeholder="dd-mm-yyyy"
+                                    placeholder="DD/MM/YYYY"
                                     showTimeSelect={false}
-                                    dateFormat="dd-MM-yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     showCalendarIcon
                                 />
                             </div>

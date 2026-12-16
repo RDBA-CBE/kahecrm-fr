@@ -184,7 +184,7 @@ const Calendar = () => {
                 leadId: item.contact?.lead?.id,
                 task: item?.task_type,
                 contact: capitalizeFLetter(item?.contact?.student_name),
-                created_at: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY a') : '',
+                created_at: item?.created_at ? moment(item?.created_at).format('DD/MM/YYYY a') : '',
                 created_by: `${item?.created_by?.first_name} ${item?.created_by?.last_name}`,
                 date: item?.task_date_time ? getDate(item?.task_date_time) : '',
 

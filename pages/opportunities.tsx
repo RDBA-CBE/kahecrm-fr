@@ -524,7 +524,7 @@ const Opportunity = () => {
                                 // { accessor: 'recurring_value_per_year',  title: 'Recurring Value ', render: (row: any) => <div>{roundOff(row?.recurring_value_per_year)}</div> },
                                 { accessor: 'stages',  title: 'Stage' },
                                 // { accessor: 'currency',  title: 'Currency Type' },
-                                { accessor: 'closing_date',  title: 'Closing Date', render: (row: any) => <div>{moment(row?.closing_date).format('DD-MM-YYYY')}</div> },
+                                { accessor: 'closing_date',  title: 'Closing Date', render: (row: any) => <div>{moment(row?.closing_date).format('DD/MM/YYYY')}</div> },
                                 {
                                     accessor: 'actions',
                                     title: 'Actions',

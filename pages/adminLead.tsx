@@ -544,7 +544,7 @@ const Index = () => {
             lastStatus: getRandomValue(lastStatus), // Assign random "lastStatus" value
             opportunity: getRandomValue(opportunity),
             assigned: getRandomValue(assigned),
-            created_on: moment(item.created_on).format('DD-MM-YYYY '),
+            created_on: moment(item.created_on).format('DD/MM/YYYY'),
             domain: getRandomValue(domain),
         }));
 

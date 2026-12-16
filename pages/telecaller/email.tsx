@@ -30,7 +30,7 @@ import TextArea from '@/components/TextArea';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { confirmAction, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { confirmAction, Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -373,7 +373,7 @@ const applyTemplateVars = (text: string, student: StudentRecipient) =>
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(
     ({ onClick, date }, ref) => (
         <button type="button" ref={ref} onClick={onClick} className="btn-date">
-            <span>{date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY'}</span>
+            <span>{date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY'}</span>
             <Calendar />
         </button>
     )
@@ -674,7 +674,7 @@ const EmailPage = () => {
             composeTo: email.from_email,
             composeTemplate: '',
             composeSubject: subj,
-            composeBody: `Dear ${email.student_name},\n\nThank you for your email.\n\n---\nOn ${email.received_at}, ${email.student_name} wrote:\n${email.body}`,
+            composeBody: `Dear ${email.student_name},\n\nThank you for your email.\n\n---\nOn ${formatDisplayDate(email.received_at)}, ${email.student_name} wrote:\n${email.body}`,
             editingDraftId: null,
             viewingInbox: null,
             openMenuId: null,
@@ -738,7 +738,7 @@ const EmailPage = () => {
             Failure('Enter subject or message before saving draft');
             return;
         }
-        const now = moment().format('YYYY-MM-DD · hh:mm A');
+        const now = moment().format('DD/MM/YYYY · hh:mm A');
         const draftObj: DraftEmail = {
             id: state.editingDraftId || `drf-${Date.now()}`,
             student_id: selectedStudent.id,
@@ -799,7 +799,7 @@ const EmailPage = () => {
             template_name: state.composeTemplate || 'Custom Email',
             body: state.composeBody.trim(),
             sent_by: 'Dr. Kavitha Rajan',
-            sent_at: moment().format('YYYY-MM-DD · hh:mm A'),
+            sent_at: moment().format('DD/MM/YYYY · hh:mm A'),
             sent_date: moment().format('YYYY-MM-DD'),
             status: 'Sent (Demo)',
         };
@@ -902,7 +902,7 @@ const EmailPage = () => {
             title: 'Received At',
             render: (row: InboxEmail) => (
                 <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
-                    {row.received_at}
+                    {formatDisplayDate(row.received_at)}
                 </span>
             ),
         },
@@ -1004,7 +1004,7 @@ const EmailPage = () => {
             width: 185,
             render: (row: SentEmail) => (
                 <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
-                    {row.sent_at}
+                    {formatDisplayDate(row.sent_at)}
                 </span>
             ),
         },
@@ -1195,7 +1195,7 @@ const EmailPage = () => {
             width: 185,
             render: (row: (typeof historyItems)[number]) => (
                 <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
-                    {row.timestamp}
+                    {formatDisplayDate(row.timestamp)}
                 </span>
             ),
         },
@@ -1345,7 +1345,7 @@ const EmailPage = () => {
                         selectsStart
                         startDate={state.from_date}
                         endDate={state.to_date}
-                        dateFormat="dd / MM / yyyy"
+                        dateFormat="dd/MM/yyyy"
                         customInput={<RangeDateButton date={state.from_date} />}
                         wrapperClassName="!w-auto"
                         shouldCloseOnSelect
@@ -1360,7 +1360,7 @@ const EmailPage = () => {
                         startDate={state.from_date}
                         endDate={state.to_date}
                         minDate={state.from_date || undefined}
-                        dateFormat="dd / MM / yyyy"
+                        dateFormat="dd/MM/yyyy"
                         customInput={<RangeDateButton date={state.to_date} />}
                         wrapperClassName="!w-auto"
                         shouldCloseOnSelect
@@ -1980,7 +1980,7 @@ const EmailPage = () => {
                             Incoming Student Email — {state.viewingInbox?.student_name}
                         </div>
                         <p className="page-subtitle !mt-1">
-                            From {state.viewingInbox?.student_name} · {state.viewingInbox?.received_at}
+                            From {state.viewingInbox?.student_name} · {formatDisplayDate(state.viewingInbox?.received_at)}
                         </p>
                     </div>
                 }
@@ -2059,7 +2059,7 @@ const EmailPage = () => {
                             Sent Email Record — {state.viewingSent?.student_name}
                         </div>
                         <p className="page-subtitle !mt-1">
-                            Sent by {state.viewingSent?.sent_by} · {state.viewingSent?.sent_at}
+                            Sent by {state.viewingSent?.sent_by} · {formatDisplayDate(state.viewingSent?.sent_at)}
                         </p>
                     </div>
                 }

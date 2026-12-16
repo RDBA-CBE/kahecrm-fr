@@ -127,7 +127,7 @@ const TeamContactsPage = () => {
                         value={state.formData.qualification}
                         onChange={setField('qualification')}
                         placeholder="Select qualification"
-                        isClearable={false}
+                        isClearable
                     />
 
                     <TextInput
@@ -147,7 +147,7 @@ const TeamContactsPage = () => {
                             onChange={setField('institution')}
                             placeholder="Select institution"
                             isSearchable={false}
-                            isClearable={false}
+                            isClearable
                         />
                         <CustomSelect
                             title="Assigned Telecaller"
@@ -156,7 +156,7 @@ const TeamContactsPage = () => {
                             onChange={setField('assigned_to')}
                             placeholder="Select telecaller"
                             isSearchable={false}
-                            isClearable={false}
+                            isClearable
                         />
                     </div>
 

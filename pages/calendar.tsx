@@ -220,7 +220,7 @@ const Calendar = () => {
                 leadId: item.contact?.lead?.id,
                 task: item?.task_type,
                 contact: item?.contact?.name,
-                date: item?.task_date_time ? moment(item?.task_date_time).format('DD-MM-YYYY') : '',
+                date: item?.task_date_time ? moment(item?.task_date_time).format('DD/MM/YYYY') : '',
                 description: item?.task_detail ? item?.task_detail : '',
                 // assigned_to: item?.assignment_details?.length > 0 ? item.assignment_details.map((detail) => detail.assigned_to.username).join(', ') : item.created_by?.username,
                 assigned_to:

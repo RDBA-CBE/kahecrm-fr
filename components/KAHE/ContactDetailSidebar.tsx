@@ -142,6 +142,15 @@ import {
     useModalScrollLock,
     useSetState,
 } from '@/utils/functions.utils';
+import {
+    academicTrackFromEducation,
+    buildAcademicContactFields,
+    findTwelfthQualification,
+    fromAdmissionEntryType,
+    isTwelfthQualificationOption,
+    qualificationOptionsForTrack,
+    resolveQualificationSelection,
+} from '@/utils/academicContact.utils';
 import * as Yup from 'yup';
 import {
     CONTACT_DOCUMENT_OPTIONS,
@@ -216,6 +225,11 @@ export interface ContactDetailData {
     address?: string;
     qualification?: string;
     qualificationId?: string | number | null;
+    educationLevel?: string;
+    twelfthPercentage?: string;
+    marksPercentage?: string;
+    cutoffScore?: string;
+    admissionEntryType?: string;
     resultMarks?: string;
     batch?: string;
     school?: string;
@@ -338,7 +352,7 @@ const formatContactEmailTime = (iso?: string | null) => {
     if (!iso) return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return String(iso);
-    const datePart = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const datePart = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
     const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     return `${datePart} · ${timePart}`;
 };
@@ -614,7 +628,7 @@ const formatWaChatTime = (iso?: string | number | null) => {
     if (iso == null || iso === '') return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return String(iso).trim();
-    const datePart = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const datePart = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
     const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     return `${datePart} · ${timePart}`;
 };
@@ -1037,7 +1051,7 @@ const formatDisplayDate = (raw: any) => {
         const y = parsed.getFullYear();
         const m = String(parsed.getMonth() + 1).padStart(2, '0');
         const d = String(parsed.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
+        return `${d}/${m}/${y}`;
     }
     return String(raw);
 };
@@ -1158,21 +1172,35 @@ const buildPersonalFormFromContact = (c: ContactDetailData) => ({
     address: !c.address || c.address === '-' || c.address === 'Not recorded' ? '' : c.address,
 });
 
-const buildAcademicFormFromContact = (c: ContactDetailData) => ({
-    qualification:
-        toOption(
-            c.qualificationId,
-            c.qualification && c.qualification !== '-' ? c.qualification : undefined
-        ) ||
-        (c.qualification && c.qualification !== '-'
-            ? toOption(c.qualification, c.qualification)
-            : null),
-    school: c.school && c.school !== '-' ? c.school : '',
-    board: c.board && c.board !== '-' ? c.board : '',
-    stream: c.stream && c.stream !== '-' ? c.stream : '',
-    marks10th: c.marks10th && c.marks10th !== '-' && c.marks10th !== '—' ? c.marks10th : '',
-    batch: c.batch && c.batch !== '-' && c.batch !== '—' ? c.batch : '',
-});
+const cleanAcademicText = (value: unknown) => {
+    const text = value === null || value === undefined ? '' : String(value).trim();
+    if (!text || text === '-' || text === '—' || text === 'Not recorded') return '';
+    return text;
+};
+
+const buildAcademicFormFromContact = (c: ContactDetailData) => {
+    const track = academicTrackFromEducation(c.educationLevel);
+    const hasDegreeResult = track === 'UG Completed / PG Admission' || track === 'Diploma / Lateral Entry';
+    return {
+        qualification:
+            toOption(
+                c.qualificationId,
+                c.qualification && c.qualification !== '-' ? c.qualification : undefined
+            ) ||
+            (c.qualification && c.qualification !== '-'
+                ? toOption(c.qualification, c.qualification)
+                : null),
+        school: c.school && c.school !== '-' ? c.school : '',
+        board: c.board && c.board !== '-' ? c.board : '',
+        stream: c.stream && c.stream !== '-' ? c.stream : '',
+        marks10th: cleanAcademicText(c.marks10th),
+        marks12th: cleanAcademicText(c.twelfthPercentage),
+        cutoffScore: track === 'UG Completed / PG Admission' ? '' : cleanAcademicText(c.cutoffScore),
+        degreeMarks: hasDegreeResult ? cleanAcademicText(c.marksPercentage) : '',
+        entranceScore: hasDegreeResult ? cleanAcademicText(c.cutoffScore) : '',
+        batch: cleanAcademicText(c.batch),
+    };
+};
 
 const buildAdmissionFormFromContact = (c: ContactDetailData) => ({
     institution:
@@ -1282,9 +1310,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         editAcademic: false,
         editAdmission: false,
         editReference: false,
-        academicTrack: '12th Completed / UG Admission',
+        academicTrack: academicTrackFromEducation(data.educationLevel),
         resultPending: Boolean(data.resultPending),
-        entryType: 'lateral',
+        entryType: fromAdmissionEntryType(data.admissionEntryType),
         docType: DOCUMENT_OPTIONS[0],
         docNote: '',
         documents: data.documents || [],
@@ -1426,12 +1454,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useEffect(() => {
         const nextAdmission = buildAdmissionFormFromContact(data);
+        const nextTrack = academicTrackFromEducation(data.educationLevel);
+        const nextAcademic = buildAcademicFormFromContact(data);
+        nextAcademic.qualification = resolveQualificationSelection(
+            nextTrack,
+            nextAcademic.qualification,
+            state.qualificationOptions
+        );
         setState({
             currentStage: resolvedStage,
             documents: data.documents || [],
             verifyReceiptId: '',
             personalForm: buildPersonalFormFromContact(data),
-            academicForm: buildAcademicFormFromContact(data),
+            academicTrack: nextTrack,
+            entryType: fromAdmissionEntryType(data.admissionEntryType),
+            academicForm: nextAcademic,
             admissionForm: nextAdmission,
             resultPending: Boolean(data.resultPending),
             counsellingStatus: matchOption(
@@ -1511,6 +1548,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         data.referralReason,
         data.upcomingCounsellingAppointment?.id,
         data.admissionStageId,
+        data.educationLevel,
+        data.admissionEntryType,
     ]);
 
     useEffect(() => {
@@ -1518,8 +1557,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         const nextCity = rematchOption(state.personalForm.city, state.cityOptions);
         const admissionForm = state.admissionForm;
         const nextStage = rematchOption(state.admissionStage, state.stageOptions);
-        const nextQualification = rematchOption(
-            state.academicForm.qualification,
+        const nextQualification = resolveQualificationSelection(
+            state.academicTrack,
+            rematchOption(state.academicForm.qualification, state.qualificationOptions),
             state.qualificationOptions
         );
         setState({
@@ -2638,13 +2678,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             dateOfBirth,
             address: state.personalForm.address?.trim() || '',
             educationLevel,
-            currentQualification: state.academicForm.qualification?.value ?? null,
-            schoolOrCollege: state.academicForm.school?.trim() || '',
-            boardOrUniversity: state.academicForm.board?.trim() || '',
-            streamOrDegree: state.academicForm.stream?.trim() || '',
-            resultPending: Boolean(state.resultPending),
-            tenthPercentage: state.academicForm.marks10th?.trim() || '',
-            passingYear: state.academicForm.batch?.trim() || '',
+            ...buildAcademicContactFields({
+                academicTrack: track,
+                resultPending: state.resultPending,
+                qualification: state.academicForm.qualification,
+                schoolOrCollege: state.academicForm.school,
+                boardOrUniversity: state.academicForm.board,
+                streamOrDegree: state.academicForm.stream,
+                tenthPercentage: state.academicForm.marks10th,
+                twelfthPercentage: state.academicForm.marks12th,
+                passingYear: state.academicForm.batch,
+                cutoffScore: state.academicForm.cutoffScore,
+                degreeMarks: state.academicForm.degreeMarks,
+                entranceScore: state.academicForm.entranceScore,
+                admissionEntryType: state.entryType,
+            }),
             interestedInstitution: state.admissionForm.institution?.value ?? null,
             interestedCourse: state.admissionForm.course?.value ?? null,
             interestedSpecialization: state.admissionForm.specialization?.value ?? null,
@@ -2816,7 +2864,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         summary: `Verified (${verificationReferenceId})`,
                         displayTime: new Date().toLocaleString('en-GB', {
                             day: '2-digit',
-                            month: 'short',
+                            month: '2-digit',
                             year: 'numeric',
                             hour: '2-digit',
                             minute: '2-digit',
@@ -3111,6 +3159,39 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     if (!open) return null;
 
+    const patchAcademic = (patch: Record<string, any>) =>
+        setState({ academicForm: { ...state.academicForm, ...patch } });
+
+    const selectAcademicTrack = (track: (typeof ACADEMIC_TRACKS)[number]) => {
+        if (track === state.academicTrack) return;
+        let qualification = state.academicForm.qualification;
+        if (track === '12th Completed / UG Admission') {
+            qualification = findTwelfthQualification(state.qualificationOptions);
+        } else if (
+            track === 'UG Completed / PG Admission' &&
+            isTwelfthQualificationOption(qualification)
+        ) {
+            qualification = null;
+        }
+        setState({
+            academicTrack: track,
+            academicForm: { ...state.academicForm, qualification },
+        });
+    };
+
+    const academicQualificationOptions = qualificationOptionsForTrack<Option>(
+        state.academicTrack,
+        state.qualificationOptions
+    );
+
+    const showSavedText = (value?: string) => {
+        const text = String(value || '').trim();
+        return Boolean(text && text !== '-' && text !== '—');
+    };
+    const savedEducation = String(data.educationLevel || '').toLowerCase();
+    const savedIsUg = savedEducation.includes('pg') || savedEducation.includes('post');
+    const savedIsDiploma = savedEducation.includes('diploma');
+
     const pendingLabel =
         state.academicTrack === '12th Completed / UG Admission'
             ? '12th Result Pending'
@@ -3321,7 +3402,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
-                                    <div className="detail-field-label">Last Call Result</div>
+                                    <div className="detail-field-label">Last Call Status</div>
                                     <div className="mt-1.5 text-[15px] font-bold leading-tight text-dgreen">
                                         {displayValue(data.lastOutcome, '')}
                                     </div>
@@ -3845,7 +3926,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             </span>
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Counselling Follow-up:</span>{' '}
+                                            <span className="detail-field-label inline">Counselling Follow-up Call:</span>{' '}
                                             <span className="font-semibold text-gray-900 dark:text-white">
                                                 {[
                                                     data.counsellingFollowUpDate
@@ -3991,10 +4072,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                             value={state.sessionMode}
                                                             onChange={(o) =>
                                                                 setState({
-                                                                    sessionMode: o || SESSION_MODE_OPTIONS[0],
+                                                                    sessionMode: o,
                                                                 })
                                                             }
-                                                            isClearable={false}
+                                                            isClearable
                                                         />
                                                         <CustomSelect
                                                             options={state.counsellorOptions}
@@ -4002,7 +4083,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                             onChange={(o) => setState({ counsellor: o })}
                                                             loading={state.counsellorLoading}
                                                             loadMore={loadMoreCounsellorList}
-                                                            isClearable={false}
+                                                            isClearable
                                                             placeholder="Select counsellor"
                                                         />
                                                     </div>
@@ -4013,10 +4094,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     value={state.apptStatus}
                                                     onChange={(o) =>
                                                         setState({
-                                                            apptStatus: o || APPOINTMENT_STATUS_OPTIONS[0],
+                                                            apptStatus: o,
                                                         })
                                                     }
-                                                    isClearable={false}
+                                                    isClearable
                                                 />
                                             </div>
                                             <div className="flex justify-end">
@@ -4608,11 +4689,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <FieldView label="Follow-up Owner" value={data.followUpOwner || '-'} />
                                 <FieldView
                                     label="Assigned Date"
-                                    value={data.assignedDate || data.assignedDateTime || '-'}
+                                    value={formatDisplayDate(data.assignedDate || data.assignedDateTime) || '-'}
                                 />
                                 <FieldView
                                     label="Created / Source"
-                                    value={`${data.createdDate || '-'} · ${data.leadSource || '-'}`}
+                                    value={`${formatDisplayDate(data.createdDate) || '-'} · ${data.leadSource || '-'}`}
                                 />
                             </div>
 
@@ -4629,7 +4710,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 <FieldView label="Student Mobile" value={data.mobile || '-'} />
                                                 <FieldView
                                                     label="Date of Birth / Age"
-                                                    value={`${data.dob ? data.dob : '-'} · ${data.age || '-'}`}
+                                                    value={`${(data.dob ? formatDisplayDate(data.dob) : '') || '-'} · ${data.age || '-'}`}
                                                 />
                                             </div>
                                             <div className="space-y-5">
@@ -4668,11 +4749,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 title="Date of Birth"
                                                 value={state.personalForm.dob}
                                                 onChange={(d: Date | null) => setState({ personalForm: ({ ...state.personalForm, dob: d }) })}
-                                                placeholder="dd/mm/yyyy"
+                                                placeholder="DD/MM/YYYY"
                                                 showTimeSelect={false}
                                                 dateFormat="dd/MM/yyyy"
                                             />
-                                            <CustomSelect title="Gender" options={GENDER_OPTIONS} value={state.personalForm.gender} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, gender: o || GENDER_OPTIONS[0] }) })} isClearable={false} />
+                                            <CustomSelect title="Gender" options={GENDER_OPTIONS} value={state.personalForm.gender} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, gender: o }) })} isClearable />
                                             <TextInput title="Email Address" value={state.personalForm.email} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, email: v }) })} />
                                             <CustomSelect
                                                 title="City / District"
@@ -4689,7 +4770,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 <label className="field-label">Parent Relation &amp; Mobile</label>
                                                 <div className="flex gap-2">
                                                     <div className="w-28 shrink-0">
-                                                        <CustomSelect options={RELATION_OPTIONS} value={state.personalForm.relation} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, relation: o || RELATION_OPTIONS[0] }) })} isClearable={false} />
+                                                        <CustomSelect options={RELATION_OPTIONS} value={state.personalForm.relation} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, relation: o }) })} isClearable />
                                                     </div>
                                                     <TextInput value={state.personalForm.parentMobile} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, parentMobile: v }) })} placeholder="Mobile" />
                                                 </div>
@@ -4746,6 +4827,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             <FieldView label="School" value={data.school} />
                                             <FieldView label="Board" value={data.board} />
                                             <FieldView label="Stream / Branch" value={data.stream} />
+                                            {showSavedText(data.twelfthPercentage) && (
+                                                <FieldView label="12th Marks / Percentage" value={data.twelfthPercentage} />
+                                            )}
+                                            {!data.resultPending && savedIsUg && showSavedText(data.marksPercentage) && (
+                                                <FieldView label="Degree Marks / CGPA" value={data.marksPercentage} />
+                                            )}
+                                            {!data.resultPending && savedIsDiploma && showSavedText(data.marksPercentage) && (
+                                                <FieldView label="Diploma Marks / CGPA" value={data.marksPercentage} />
+                                            )}
+                                            {!data.resultPending && showSavedText(data.cutoffScore) && (
+                                                <FieldView
+                                                    label={savedIsUg ? 'Entrance Exam Score' : 'Cutoff / Entrance Score'}
+                                                    value={data.cutoffScore}
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                 ) : (
@@ -4756,7 +4852,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <button
                                                         key={track}
                                                         type="button"
-                                                        onClick={() => setState({ academicTrack: track })}
+                                                        onClick={() => selectAcademicTrack(track)}
                                                         className={`rounded-md px-3 py-1.5 text-[12px] transition ${
                                                             state.academicTrack === track
                                                                 ? 'bg-white font-bold text-gray-900 shadow-sm'
@@ -4800,33 +4896,42 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             {state.academicTrack === '12th Completed / UG Admission' && (
                                                 <>
                                                     <CustomSelect
-                                                        title="Qualifying Exam / Stream"
-                                                        options={state.qualificationOptions}
+                                                        title="Qualifying Board / Exam"
+                                                        options={academicQualificationOptions}
                                                         value={state.academicForm.qualification}
-                                                        onChange={(opt) =>
-                                                            setState({
-                                                                academicForm: {
-                                                                    ...state.academicForm,
-                                                                    qualification: opt,
-                                                                },
-                                                            })
-                                                        }
+                                                        onChange={(opt) => patchAcademic({ qualification: opt })}
                                                         placeholder="Select qualification"
                                                         loadMore={loadMoreQualificationList}
                                                         loading={state.qualificationLoading}
                                                     />
-                                                    <TextInput title="School Name" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
-                                                    <TextInput title="Board" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
-                                                    <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
-                                                    <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
-                                                    <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
+                                                    <TextInput title="School Name" value={state.academicForm.school} onChange={(v: string) => patchAcademic({ school: v })} />
+                                                    <TextInput title="Board" value={state.academicForm.board} onChange={(v: string) => patchAcademic({ board: v })} />
+                                                    <TextInput title="Stream / Subjects" value={state.academicForm.stream} onChange={(v: string) => patchAcademic({ stream: v })} />
+                                                    <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => patchAcademic({ marks10th: v })} />
+                                                    <TextInput title="Passing / Appearing Year" value={state.academicForm.batch} onChange={(v: string) => patchAcademic({ batch: v })} />
+                                                    {!state.resultPending && (
+                                                        <>
+                                                            <TextInput
+                                                                title="12th Marks (%)"
+                                                                value={state.academicForm.marks12th}
+                                                                onChange={(v: string) => patchAcademic({ marks12th: v })}
+                                                                placeholder="e.g. 89.5%"
+                                                            />
+                                                            <TextInput
+                                                                title="Cutoff / Entrance Score"
+                                                                value={state.academicForm.cutoffScore}
+                                                                onChange={(v: string) => patchAcademic({ cutoffScore: v })}
+                                                                placeholder="e.g. 178.5 / 200"
+                                                            />
+                                                        </>
+                                                    )}
                                                 </>
                                             )}
                                             {state.academicTrack === 'UG Completed / PG Admission' && (
                                                 <>
                                                     <CustomSelect
                                                         title="UG Qualification / Degree"
-                                                        options={state.qualificationOptions}
+                                                        options={academicQualificationOptions}
                                                         value={state.academicForm.qualification}
                                                         onChange={(opt) =>
                                                             setState({
@@ -4844,8 +4949,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <TextInput title="University" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
                                                     <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
                                                     <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
-                                                    <TextInput title="12th Marks / Percentage (Optional)" value={data.resultMarks || ''} onChange={() => {}} />
+                                                    <TextInput title="12th Marks / Percentage (Optional)" value={state.academicForm.marks12th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks12th: v }) })} />
                                                     <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
+                                                    {!state.resultPending && (
+                                                        <>
+                                                            <TextInput
+                                                                title="Degree Marks / CGPA"
+                                                                value={state.academicForm.degreeMarks}
+                                                                onChange={(v: string) => patchAcademic({ degreeMarks: v })}
+                                                                placeholder="e.g. 8.2 CGPA or 82%"
+                                                            />
+                                                            <TextInput
+                                                                title="Entrance Exam Score (TANCET / MAT / GATE)"
+                                                                value={state.academicForm.entranceScore}
+                                                                onChange={(v: string) => patchAcademic({ entranceScore: v })}
+                                                                placeholder="e.g. TANCET 58"
+                                                            />
+                                                        </>
+                                                    )}
                                                 </>
                                             )}
                                             {state.academicTrack === 'Diploma / Lateral Entry' && (
@@ -4869,17 +4990,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <TextInput title="Diploma Institution / Polytechnic" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
                                                     <TextInput title="Board (e.g. DOTE)" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
                                                     <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
-                                                    {state.entryType === 'lateral' ? (
+                                                    <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
+                                                    <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
+                                                    {!state.resultPending && (
                                                         <>
-                                                            <TextInput title="Diploma Marks / CGPA" value="8.4 CGPA" onChange={() => {}} />
-                                                            <TextInput title="Cutoff / Entrance Score" value="178.5" onChange={() => {}} />
-                                                            <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
-                                                            <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
-                                                            <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
+                                                            <TextInput
+                                                                title="Diploma Marks / CGPA"
+                                                                value={state.academicForm.degreeMarks}
+                                                                onChange={(v: string) => patchAcademic({ degreeMarks: v })}
+                                                                placeholder="e.g. 8.2 CGPA or 82%"
+                                                            />
+                                                            <TextInput
+                                                                title="Cutoff / Entrance Score"
+                                                                value={state.academicForm.entranceScore}
+                                                                onChange={(v: string) => patchAcademic({ entranceScore: v })}
+                                                                placeholder="e.g. 87.5%"
+                                                            />
                                                         </>
                                                     )}
                                                 </>
@@ -5087,7 +5213,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        <CustomSelect title="Reference Source" options={REFERENCE_OPTIONS} value={state.referenceForm.source} onChange={(o) => setState({ referenceForm: ({ ...state.referenceForm, source: o || REFERENCE_OPTIONS[0] }) })} isClearable={false} />
+                                        <CustomSelect title="Reference Source" options={REFERENCE_OPTIONS} value={state.referenceForm.source} onChange={(o) => setState({ referenceForm: ({ ...state.referenceForm, source: o }) })} isClearable />
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <TextInput title="School Name" value={state.referenceForm.schoolName} onChange={(v: string) => setState({ referenceForm: ({ ...state.referenceForm, schoolName: v }) })} />
                                             <TextInput title="Referrer Contact" value={state.referenceForm.referrerContact} onChange={(v: string) => setState({ referenceForm: ({ ...state.referenceForm, referrerContact: v }) })} />
@@ -5134,8 +5260,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 title="Document Type"
                                                 options={DOCUMENT_OPTIONS}
                                                 value={state.docType}
-                                                onChange={(o) => setState({ docType: o || DOCUMENT_OPTIONS[0] })}
-                                                isClearable={false}
+                                                onChange={(o) => setState({ docType: o })}
+                                                isClearable
                                                 required
                                             />
                                             <TextInput
@@ -5321,7 +5447,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 summary: reason?.trim() || '',
                                 displayTime: new Date().toLocaleString('en-GB', {
                                     day: '2-digit',
-                                    month: 'short',
+                                    month: '2-digit',
                                     year: 'numeric',
                                     hour: '2-digit',
                                     minute: '2-digit',

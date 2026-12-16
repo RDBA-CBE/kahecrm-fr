@@ -37,7 +37,7 @@ import ContactDetailSidebar, {
 } from '@/components/KAHE/ContactDetailSidebar';
 import { CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -130,7 +130,7 @@ const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | n
 };
 
 const formatRangeDate = (date: Date | null) =>
-    date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY';
+    date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY';
 
 const RangeDateButton = React.forwardRef<
     HTMLButtonElement,
@@ -934,7 +934,7 @@ export default function CounsellorDashboard() {
                             selectsStart
                             startDate={state.from_date}
                             endDate={state.to_date}
-                            dateFormat="dd / MM / yyyy"
+                            dateFormat="dd/MM/yyyy"
                             customInput={<RangeDateButton date={state.from_date} />}
                             wrapperClassName="!w-auto"
                             shouldCloseOnSelect
@@ -949,7 +949,7 @@ export default function CounsellorDashboard() {
                             startDate={state.from_date}
                             endDate={state.to_date}
                             minDate={state.from_date || undefined}
-                            dateFormat="dd / MM / yyyy"
+                            dateFormat="dd/MM/yyyy"
                             customInput={<RangeDateButton date={state.to_date} />}
                             wrapperClassName="!w-auto"
                             shouldCloseOnSelect
@@ -975,11 +975,11 @@ export default function CounsellorDashboard() {
                                 {state.datePeriod === 'Custom'
                                     ? `Custom: ${
                                           state.from_date
-                                              ? moment(state.from_date).format('DD / MM / YYYY')
+                                              ? moment(state.from_date).format('DD/MM/YYYY')
                                               : '…'
                                       } – ${
                                           state.to_date
-                                              ? moment(state.to_date).format('DD / MM / YYYY')
+                                              ? moment(state.to_date).format('DD/MM/YYYY')
                                               : '…'
                                       }`
                                     : `Period: ${state.datePeriod}`}
@@ -1323,7 +1323,7 @@ export default function CounsellorDashboard() {
                                 city: appt.city,
                                 institution: appt.institution,
                                 course: appt.course,
-                                next_action: `${appt.mode} counselling session (${appt.date_label} ${appt.time})`,
+                                next_action: `${appt.mode} counselling session (${formatDisplayDate(appt.date_label)} ${appt.time})`,
                             });
                             return (
                                 <div
@@ -1355,7 +1355,7 @@ export default function CounsellorDashboard() {
                                         )}
                                         <div className="mt-1 text-[12.5px] leading-snug text-secondary">
                                             <span className={appt.date_label === 'Today' ? '' : 'font-mono'}>
-                                                {appt.date_label}
+                                                {formatDisplayDate(appt.date_label)}
                                             </span>
                                             <span> · </span>
                                             <span className="font-mono">{appt.time}</span>
@@ -1489,7 +1489,7 @@ export default function CounsellorDashboard() {
                                     <DatePicker
                                         selected={state.scheduleDate}
                                         onChange={(date: Date | null) => setState({ scheduleDate: date })}
-                                        dateFormat="dd / MM / yyyy"
+                                        dateFormat="dd/MM/yyyy"
                                         customInput={<RangeDateButton date={state.scheduleDate} />}
                                         wrapperClassName="!w-auto"
                                         shouldCloseOnSelect
@@ -1515,17 +1515,14 @@ export default function CounsellorDashboard() {
                             <CustomSelect
                                 options={FOLLOWUP_STAFF_OPTIONS}
                                 value={
-                                    FOLLOWUP_STAFF_OPTIONS.find((o) => o.value === state.scheduleStaff) ||
-                                    FOLLOWUP_STAFF_OPTIONS[0]
+                                    FOLLOWUP_STAFF_OPTIONS.find((o) => o.value === state.scheduleStaff) || null
                                 }
                                 onChange={(opt) =>
                                     setState({
-                                        scheduleStaff: opt
-                                            ? String(opt.value)
-                                            : FOLLOWUP_STAFF_OPTIONS[0].value,
+                                        scheduleStaff: opt ? String(opt.value) : '',
                                     })
                                 }
-                                isClearable={false}
+                                isClearable
                                 isSearchable={false}
                                 bgColor="#ffffff"
                             />

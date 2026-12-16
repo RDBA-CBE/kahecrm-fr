@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, Check, PhoneCall } from 'lucide-react';
+import { formatDisplayDate } from '@/utils/functions.utils';
 
 export interface PipelineKanbanCardItem {
     id: string;
@@ -122,7 +123,7 @@ const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
                         </span>
                     )}
                     {item.followup_date && (
-                        <div className="font-mono text-[11.5px] text-secondary">{item.followup_date}</div>
+                        <div className="font-mono text-[11.5px] text-secondary">{formatDisplayDate(item.followup_date)}</div>
                     )}
                 </div>
             )}

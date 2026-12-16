@@ -595,8 +595,8 @@ const AllContactsPage = () => {
                           ? 'Telecaller'
                           : item?.assigned_role || 'Telecaller',
                 status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
-                date: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY') : '',
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
+                date: item?.created_at ? moment(item?.created_at).format('DD/MM/YYYY') : '',
+                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
                 created_by: item?.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : (item?.created_by || ''),
                 updated_by: item?.updated_by ? capitalizeFLetter(item?.updated_by?.first_name) + ' ' + capitalizeFLetter(item?.updated_by?.last_name) : '',
                 remark: capitalizeFLetter(item?.remark) || '',
@@ -1758,10 +1758,10 @@ const renderLogCallModal = ({
 
                 {/* Body */}
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Result */}
+                    {/* Call Status */}
                     <div>
                         <label className="mb-2 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Call Result <span className="text-red-500">*</span>
+                            Call Status <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {CALL_OUTCOMES.map((item) => {

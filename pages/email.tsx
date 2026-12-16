@@ -739,7 +739,7 @@ const formatEmailTimestamp = (iso?: string | null) => {
     if (!iso) return '';
     const m = moment(iso);
     if (!m.isValid()) return String(iso);
-    return m.format('YYYY-MM-DD · hh:mm A');
+    return m.format('DD/MM/YYYY · hh:mm A');
 };
 
 const formatEmailDate = (iso?: string | null) => {
@@ -893,7 +893,7 @@ const mapApiEmailToHistory = (item: any): HistoryEmail => {
 
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(({ onClick, date }, ref) => (
     <button type="button" ref={ref} onClick={onClick} className="btn-date">
-        <span>{date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY'}</span>
+        <span>{date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY'}</span>
         <Calendar />
     </button>
 ));
@@ -2295,7 +2295,7 @@ const EmailPage = () => {
                         selectsStart
                         startDate={state.from_date}
                         endDate={state.to_date}
-                        dateFormat="dd / MM / yyyy"
+                        dateFormat="dd/MM/yyyy"
                         customInput={<RangeDateButton date={state.from_date} />}
                         wrapperClassName="!w-auto"
                         shouldCloseOnSelect
@@ -2310,7 +2310,7 @@ const EmailPage = () => {
                         startDate={state.from_date}
                         endDate={state.to_date}
                         minDate={state.from_date || undefined}
-                        dateFormat="dd / MM / yyyy"
+                        dateFormat="dd/MM/yyyy"
                         customInput={<RangeDateButton date={state.to_date} />}
                         wrapperClassName="!w-auto"
                         shouldCloseOnSelect

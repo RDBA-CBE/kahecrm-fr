@@ -40,7 +40,7 @@ import {
     CONTACT_STAGE_OPTIONS,
     CONTACT_STAFF_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
-import { Failure, Success, useSetState } from '@/utils/functions.utils';
+import { Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -115,7 +115,7 @@ const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | n
 };
 
 const formatRangeDate = (date: Date | null) =>
-    date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY';
+    date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY';
 
 const RangeDateButton = React.forwardRef<
     HTMLButtonElement,
@@ -154,7 +154,7 @@ const followUpBadge = (kind: FollowUpKind, date: string, today: string | null) =
         return (
             <div className="flex flex-col">
                 <span className="badge-soft-danger body-sub-text w-fit font-semibold">Overdue</span>
-                <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{date}</span>
+                <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{formatDisplayDate(date)}</span>
             </div>
         );
     }
@@ -162,7 +162,7 @@ const followUpBadge = (kind: FollowUpKind, date: string, today: string | null) =
         return (
             <div className="flex flex-col">
                 <span className="badge-stage-warning badge-stage-warning--compact w-fit">Due Today</span>
-                <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{date}</span>
+                <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{formatDisplayDate(date)}</span>
             </div>
         );
     }
@@ -171,7 +171,7 @@ const followUpBadge = (kind: FollowUpKind, date: string, today: string | null) =
             <span className="inline-flex w-fit items-center rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-0.5 body-sub-text font-semibold text-secondary">
                 Scheduled
             </span>
-            <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{date}</span>
+            <span className="body-sub-text mt-0.5 font-mono font-medium text-muted">{formatDisplayDate(date)}</span>
         </div>
     );
 };
@@ -380,8 +380,8 @@ export default function CounsellorContactPage() {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
               }`
             : `Period: ${state.datePeriod}`;
 
@@ -1139,7 +1139,7 @@ export default function CounsellorContactPage() {
                                     selectsStart
                                     startDate={state.from_date}
                                     endDate={state.to_date}
-                                    dateFormat="dd / MM / yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     customInput={<RangeDateButton date={state.from_date} />}
                                     wrapperClassName="!w-auto"
                                     shouldCloseOnSelect
@@ -1156,7 +1156,7 @@ export default function CounsellorContactPage() {
                                     startDate={state.from_date}
                                     endDate={state.to_date}
                                     minDate={state.from_date || undefined}
-                                    dateFormat="dd / MM / yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     customInput={<RangeDateButton date={state.to_date} />}
                                     wrapperClassName="!w-auto"
                                     shouldCloseOnSelect

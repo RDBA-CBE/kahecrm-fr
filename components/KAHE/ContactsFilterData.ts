@@ -117,8 +117,8 @@ export const CONTACT_FORM_LEAD_SOURCE_OPTIONS: ContactSelectOption[] = withoutAl
     'All Lead Sources'
 );
 
-// ── Call Result Statuses ────────────────────────────────────────────────────
-export const CONTACT_CALL_RESULT_ALL = 'All Call Result Statuses';
+// ── Call Status ────────────────────────────────────────────────────
+export const CONTACT_CALL_RESULT_ALL = 'All Call Status';
 
 export const CONTACT_CALL_RESULT_VALUES = [
     'Interested',
@@ -495,7 +495,7 @@ export const CONTACT_SESSION_MODE_OPTIONS: ContactSelectOption[] = [
 
 // ── Call / follow-up outcome filters ────────────────────────────────────────
 export const CONTACT_CALL_OUTCOME_OPTIONS: ContactSelectOption[] = [
-    opt('All Call Results'),
+    opt('All Call Status'),
     ...CONTACT_CALL_RESULT_VALUES.map((v) => opt(v)),
 ];
 
