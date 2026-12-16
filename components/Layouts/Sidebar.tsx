@@ -139,23 +139,35 @@ const Sidebar = () => {
         </button>
     );
 
+    const closeSidebar = () => {
+        if (typeof window === 'undefined') return;
+        const isDesktop = window.innerWidth >= 1024;
+        if (isDesktop && !themeConfig.sidebar) {
+            dispatch(toggleSidebar());
+        } else if (!isDesktop && themeConfig.sidebar) {
+            dispatch(toggleSidebar());
+        }
+    };
+
     const NavItem = ({
         href,
         label,
         icon,
         badge,
         match,
+        onClick,
     }: {
         href: string;
         label: string;
         icon: ReactNode;
         badge?: number | string;
         match?: string;
+        onClick?: () => void;
     }) => {
         const active = match ? isActive(match) : isActive(href);
         return (
             <li className="nav-item">
-                <Link href={href} className={navItemClass(active)}>
+                <Link href={href} className={navItemClass(active)} onClick={onClick}>
                     <div className="flex items-center gap-3">
                         <span className={navIconClass(active)}>{icon}</span>
                         <span className={`font-medium ${active ? '!text-white' : ''}`}>{label}</span>
@@ -458,7 +470,7 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/counsellor/chat" label={t('WhatsApp')} icon={<IconMessage />} />
+                                                <NavItem href="/counsellor/chat" label={t('WhatsApp')} icon={<IconMessage />} onClick={closeSidebar} />
                                                 <NavItem href="/counsellor/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
@@ -496,7 +508,7 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/telecaller/chat" label={t('WhatsApp')} icon={<IconMessage />} />
+                                                <NavItem href="/telecaller/chat" label={t('WhatsApp')} icon={<IconMessage />} onClick={closeSidebar} />
                                                 <NavItem href="/telecaller/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
@@ -537,7 +549,7 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} />
+                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} onClick={closeSidebar} />
                                                 <NavItem href="/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
