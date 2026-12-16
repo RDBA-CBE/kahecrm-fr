@@ -755,7 +755,7 @@ const FollowUpsPage = () => {
             render: (row: FollowUpRecord) => (
                 <button
                     type="button"
-                    className="record-number"
+                    className="record-number !text-start"
                     onClick={() => openViewDetails(row)}
                 >
                     {row.record_number}

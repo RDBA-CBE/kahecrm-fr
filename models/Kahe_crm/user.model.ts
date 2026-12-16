@@ -12,10 +12,6 @@ const user = {
                 url += `&search=${encodeURIComponent(body.search)}`;
             }
 
-            if (body?.role) {
-                url += `&role=${encodeURIComponent(body.role)}`;
-            }
-
             instance()
                 .get(url)
                 .then((res) => {

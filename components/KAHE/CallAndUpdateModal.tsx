@@ -869,9 +869,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         setAcademicTrack('12th Completed / UG Admission');
         setResultPending(resultPendingProp != null ? Boolean(resultPendingProp) : true);
         setEntryType('regular');
-        setFollowUpDate(parsed.date);
+        setFollowUpDate(null);
         setFollowUpTime(parsed.time);
-        setApptDate(parsed.date);
+        setApptDate(null);
         setApptTime('');
         setReferralReason('');
         setSessionMode(SESSION_OPTIONS[0]);

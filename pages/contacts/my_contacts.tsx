@@ -190,7 +190,7 @@ const AllContactsPage = () => {
         callOutcome: 'Interested',
         callNotes: 'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
         callScheduleFollowUp: true,
-        callCallbackDate: '2026-05-08',
+        callCallbackDate: '',
         callCallbackTime: '11:00 AM',
         callReferCounsellor: true,
         callPriority: 'High' as 'Medium' | 'High' | 'Urgent',
@@ -703,7 +703,7 @@ const AllContactsPage = () => {
             callNotes:
                 'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
             callScheduleFollowUp: true,
-            callCallbackDate: '2026-05-08',
+            callCallbackDate: '',
             callCallbackTime: '11:00 AM',
             callReferCounsellor: true,
             callPriority: 'High',
