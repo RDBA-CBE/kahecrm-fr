@@ -22,7 +22,7 @@ import {
     AlertCircle,
     PhoneCall,
 } from 'lucide-react';
-import { useSetState } from '@/utils/functions.utils';
+import { formatDisplayDate, useSetState } from '@/utils/functions.utils';
 
 // ============================================================================
 // DATA INTERFACES
@@ -208,7 +208,7 @@ const initialReviewRequests: ReviewRequest[] = [
         submitted_by: 'Prof. R. Natarajan (Admin)',
         submitted_on: '2026-05-05 11:20',
         reviewed_by: 'Prof. R. Natarajan (ADMIN)',
-        reviewed_on: '2026-11-13 06:36',
+        reviewed_on: '13/11/2026 06:36',
         status: 'Pending Decision',
         internal_notes: 'Sheet row from Coimbatore Education Fair leads list. Needs verification if this is re-enquiry or duplicate entry.',
         decision_reason: 'Kept pending further document / identity verification.',
@@ -1124,7 +1124,7 @@ const BulkImportPage = () => {
                                                         {req.submitted_by}
                                                     </div>
                                                     <div className="text-xs text-gray-400">
-                                                        {req.submitted_on}
+                                                        {formatDisplayDate(req.submitted_on)}
                                                     </div>
                                                 </td>
 
@@ -1376,12 +1376,12 @@ const BulkImportPage = () => {
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between text-[11px] text-gray-400 px-1">
                                     <span>Submitted by: <strong className="text-gray-700 dark:text-gray-300">{state.activeReview.submitted_by}</strong></span>
-                                    <span>Submitted on: {state.activeReview.submitted_on}</span>
+                                    <span>Submitted on: {formatDisplayDate(state.activeReview.submitted_on)}</span>
                                 </div>
 
                                 <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800">
                                     <span>Reviewed by: <strong>{state.activeReview.reviewed_by || 'Prof. R. Natarajan (ADMIN)'}</strong></span>
-                                    <span>Decision: <strong className="uppercase">{state.activeReview.status === 'Pending Decision' ? 'KEEP_PENDING' : state.activeReview.status}</strong> ({state.activeReview.reviewed_on || '2026-11-13 06:36'})</span>
+                                    <span>Decision: <strong className="uppercase">{state.activeReview.status === 'Pending Decision' ? 'KEEP_PENDING' : state.activeReview.status}</strong> ({formatDisplayDate(state.activeReview.reviewed_on || '13/11/2026 06:36')})</span>
                                 </div>
                             </div>
                         </div>

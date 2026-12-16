@@ -503,7 +503,7 @@ export const qualificationValidation = Yup.object().shape({
 });
 export const qualifications = qualificationValidation;
 
-// 7. Call Result Validation
+// 7. Call Status Validation
 export const callOutcomeValidation = Yup.object().shape({
     outcome_name: Yup.string().trim().required('Please enter outcome label (e.g. Interested in Campus Visit)'),
     sentiment: Yup.string().required('Please select response sentiment'),
@@ -560,7 +560,7 @@ export const createStudentContactValidation = Yup.object().shape({
 
 export const callLogValidation = (nextAction: 'schedule' | 'refer_counsellor' | 'complete') => {
     const schema = Yup.object().shape({
-        outcomeId: Yup.mixed().required('Please select a call result'),
+        outcomeId: Yup.mixed().required('Please select a Call Status'),
         remarks: Yup.string().trim().required('Please enter call remarks'),
     });
 

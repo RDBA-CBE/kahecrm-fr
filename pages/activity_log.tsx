@@ -50,7 +50,11 @@ const capitalizeRole = (role?: string) => {
 const mapApiActivityToEntry = (item: any): AuditEntry => {
     const timestamp = String(item?.timestamp || '');
     const displayTime = String(item?.displayTime || '');
-    const parsed = timestamp ? moment(timestamp) : displayTime ? moment(displayTime, 'DD MMM YYYY, hh:mm A') : null;
+    const parsed = timestamp
+        ? moment(timestamp)
+        : displayTime
+          ? moment(displayTime, ['DD/MM/YYYY, hh:mm A', 'DD/MM/YYYY HH:mm', 'DD MMM YYYY, hh:mm A', 'YYYY-MM-DD HH:mm', 'YYYY-MM-DD'], true)
+          : null;
     const date = parsed?.isValid() ? parsed.format('YYYY-MM-DD') : '';
     const time = parsed?.isValid() ? parsed.format('hh:mm A') : displayTime;
 
@@ -59,7 +63,7 @@ const mapApiActivityToEntry = (item: any): AuditEntry => {
         contactId: item?.contactId ?? null,
         date,
         time,
-        displayTime: displayTime || (parsed?.isValid() ? parsed.format('DD MMM YYYY, hh:mm A') : '—'),
+        displayTime: parsed?.isValid() ? parsed.format('DD/MM/YYYY, hh:mm A') : displayTime || '—',
         timestamp,
         staff_name: item?.staffName || '—',
         staff_role: capitalizeRole(item?.staffRole),
@@ -403,7 +407,7 @@ const ActivityLogPage = () => {
                                     setState({ from_date: date, currentPage: 1 })
                                 }
                                 placeholderText="From date"
-                                dateFormat="dd MMM yyyy"
+                                dateFormat="dd/MM/yyyy"
                                 selectsStart
                                 startDate={state.from_date}
                                 endDate={state.to_date}
@@ -421,7 +425,7 @@ const ActivityLogPage = () => {
                                     setState({ to_date: date, currentPage: 1 })
                                 }
                                 placeholderText="To date"
-                                dateFormat="dd MMM yyyy"
+                                dateFormat="dd/MM/yyyy"
                                 selectsEnd
                                 startDate={state.from_date}
                                 endDate={state.to_date}

@@ -341,19 +341,19 @@ const UserTargetYear = () => {
                 opportunity: item?.name,
                 // opportunity: item?.opportunities?.length > 0 ? item.opportunities.map((detail) => detail.name).join(', ') : '-',
                 source: item.primary_contact?.lead_source?.source || '',
-                date: item.created_on ? moment(item.created_on).format('DD-MM-YYYY') : '',
+                date: item.created_on ? moment(item.created_on).format('DD/MM/YYYY') : '',
                 contact_person: item.primary_contact?.name || '',
                 lead_status: item.lead_status?.name,
-                status_date: item.status_date ? moment(item.status_date).format('DD-MM-YYYY') : null,
+                status_date: item.status_date ? moment(item.status_date).format('DD/MM/YYYY') : null,
                 remark: item.remark,
                 // assigned_to: item.assigned_to?.username,
-                follow_up: moment(item.status_date).format('DD-MM-YYYY'),
+                follow_up: moment(item.status_date).format('DD/MM/YYYY'),
                 contact_number: item.primary_contact?.phone_number,
                 created_by: `${item?.created_by?.first_name} ${item?.created_by?.last_name}`,
 
                 assigned_to: item?.lead?.assigned_to?.first_name ? `${item?.lead?.assigned_to?.first_name} ${item?.lead?.assigned_to?.last_name}` : '',
-                updated_on: item?.updated_on ? moment(item?.updated_on).format('DD-MM-YYYY') : '',
-                closing_date: item.closing_date ? moment(item.closing_date).format('DD-MM-YYYY') : '',
+                updated_on: item?.updated_on ? moment(item?.updated_on).format('DD/MM/YYYY') : '',
+                closing_date: item.closing_date ? moment(item.closing_date).format('DD/MM/YYYY') : '',
             };
         });
 
@@ -663,7 +663,7 @@ const UserTargetYear = () => {
                         <Text size="sm" className="text-blue-100">
                             Last Updated
                         </Text>
-                        <Text fw={500}>{new Date().toLocaleDateString()}</Text>
+                        <Text fw={500}>{moment().format('DD/MM/YYYY')}</Text>
                     </div>
                 </div>
             </div>

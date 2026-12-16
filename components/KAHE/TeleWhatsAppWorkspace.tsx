@@ -17,7 +17,7 @@ import {
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
-import { Success, useSetState } from '@/utils/functions.utils';
+import { formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 
 export type WhatsAppPeriodFilter = 'all' | 'today' | 'week' | 'month' | 'year';
 
@@ -107,7 +107,7 @@ export const DEFAULT_WHATSAPP_TEMPLATES: WhatsAppTemplateOption[] = [
         tag: 'Campus Visit',
         description: 'Invite prospective students & parents for a guided lab, hostel, and department tour.',
         defaultHeading: 'Guided Campus & Lab Visit Invitation',
-        defaultEventDate: 'Saturday, 12 Dec 2026 · 10:00 AM',
+        defaultEventDate: 'Saturday, 12/12/2026 · 10:00 AM',
         defaultVenue: 'Block A Admissions Lounge, Eachanari, Coimbatore',
         defaultCta: 'Confirm your visit slot via WhatsApp',
         body: 'Dear {{student_name}}, we invite you and your parents for a personalized Campus Visit at {{venue}} on {{event_date}}. {{message_title}} Experience our engineering labs, innovation centres, and hostel blocks firsthand. {{cta_info}}',
@@ -119,7 +119,7 @@ export const DEFAULT_WHATSAPP_TEMPLATES: WhatsAppTemplateOption[] = [
         tag: 'Open Day Event',
         description: 'Regional & campus open day announcement for spot profile guidance and fee clarity.',
         defaultHeading: 'Karpagam Admission Open Day & Career Expo',
-        defaultEventDate: 'Saturday, 19 Dec 2026 · 9:30 AM – 4:00 PM',
+        defaultEventDate: 'Saturday, 19/12/2026 · 9:30 AM – 4:00 PM',
         defaultVenue: 'Karpagam Auditorium, Coimbatore',
         defaultCta: 'Register at desk for priority guidance',
         body: 'Greetings from Karpagam Institutions! Join {{message_title}} on {{event_date}} at {{venue}}. Meet Deans, explore UG/PG specializations for {{academic_year}}, and check merit scholarship eligibility. {{cta_info}}',
@@ -479,8 +479,8 @@ const toContactDetailData = (conv: WhatsAppConversation): ContactDetailData => (
     nextAction: 'Follow-up via WhatsApp / Counselling Lounge',
     assignedOwner: conv.owner,
     followUpOwner: conv.owner,
-    assignedDate: conv.followUpDate || '2026-12-05',
-    createdDate: '2026-12-04',
+    assignedDate: formatDisplayDate(conv.followUpDate || '2026-12-05'),
+    createdDate: formatDisplayDate('2026-12-04'),
     mobile: conv.mobile,
     email: conv.email || '',
     city: conv.city,
@@ -1179,7 +1179,7 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                             )}
                                             {activeConversation.followUpDate && (
                                                 <span className="chat-meta">
-                                                    {activeConversation.followUpDate}
+                                                    {formatDisplayDate(activeConversation.followUpDate)}
                                                 </span>
                                             )}
                                         </div>
@@ -1239,7 +1239,7 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         city={activeConversation.city}
                         callsAttempted={activeConversation.callsAttempted ?? 1}
                         callsConnected={activeConversation.callsConnected ?? 1}
-                        scheduledAt={`${activeConversation.followUpDate || '2026-12-07'} 11:00 AM`}
+                        scheduledAt={`${formatDisplayDate(activeConversation.followUpDate || '2026-12-07')} 11:00 AM`}
                         onSave={(payload) => {
                             const updated = conversations.map((c) => {
                                 if (c.id !== activeConversation.id) return c;

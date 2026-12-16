@@ -507,7 +507,7 @@ const Cards = () => {
                                 <div className="-mx-6 -mt-7 mb-7 h-[260px] overflow-hidden rounded-tl rounded-tr">
                                     <img src="/assets/images/profile-28.jpeg" alt="profile" className="h-full w-full object-cover" />
                                 </div>
-                                <p className="mb-1.5 text-xs font-bold text-primary">25 Sep 2020</p>
+                                <p className="mb-1.5 text-xs font-bold text-primary">25/09/2020</p>
                                 <h5 className="mb-4 text-[15px] font-bold text-[#3b3f5c] dark:text-white-light">How to Start a Blog in 5 Easy Steps.</h5>
                                 <p className="text-white-dark ">Vestibulum vestibulum tortor ut eros tincidunt, ut rutrum elit volutpat.</p>
                                 <div className="relative mt-6 flex justify-between pt-4 before:absolute before:inset-x-0 before:top-0 before:mx-auto before:h-[1px] before:w-[250px] before:bg-white-light dark:before:bg-[#1b2e4b]">
@@ -541,7 +541,7 @@ const Cards = () => {
             <div className="-mt-7 mb-7 -mx-6 rounded-tl rounded-tr h-[260px] overflow-hidden">
                 <img src="/assets/images/profile-28.jpeg" alt="profile" className="w-full h-full object-cover" />
             </div>
-            <p className="text-primary text-xs mb-1.5 font-bold">25 Sep 2020</p>
+            <p className="text-primary text-xs mb-1.5 font-bold">25/09/2020</p>
             <h5 className="text-[#3b3f5c] text-[15px] font-bold mb-4 dark:text-white-light">How to Start a Blog in 5 Easy Steps.</h5>
             <p className="text-white-dark ">Vestibulum vestibulum tortor ut eros tincidunt, ut rutrum elit volutpat.</p>
             <div className="relative flex justify-between mt-6 pt-4 before:w-[250px] before:h-[1px] before:bg-white-light before:inset-x-0 before:top-0 before:absolute before:mx-auto dark:before:bg-[#1b2e4b]">

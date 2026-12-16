@@ -3479,16 +3479,15 @@ const MastersPage = () => {
                                     <CustomSelect
                                         options={LEAD_SOURCE_TYPE_OPTIONS}
                                         value={
-                                            LEAD_SOURCE_TYPE_OPTIONS.find((o) => o.value === state.formCol3) ||
-                                            LEAD_SOURCE_TYPE_OPTIONS[0]
+                                            LEAD_SOURCE_TYPE_OPTIONS.find((o) => o.value === state.formCol3) || null
                                         }
                                         onChange={(opt) =>
                                             setFormField(
-                                                { formCol3: opt ? String(opt.value) : 'Enquiry Source' },
+                                                { formCol3: opt ? String(opt.value) : '' },
                                                 'formCol3'
                                             )
                                         }
-                                        isClearable={false}
+                                        isClearable
                                         isSearchable={false}
                                         bgColor="#ffffff"
                                         error={state.formErrors?.formCol3}

@@ -39,14 +39,13 @@ const CustomeDatePicker = (props: any) => {
         </div>
     );
 
-    // Parse DD-MM-YYYY HH:mm:ss format
+    // Parse DD/MM/YYYY or DD-MM-YYYY, with an optional time
     const parseCustomDate = (dateString: string) => {
         if (!dateString) return null;
-        
-        // For DD-MM-YYYY HH:mm:ss format
-        const match = dateString.match(/^(\d{2})-(\d{2})-(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
+
+        const match = dateString.match(/^(\d{2})[/-](\d{2})[/-](\d{4})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
         if (match) {
-            const [, day, month, year, hours, minutes, seconds] = match;
+            const [, day, month, year, hours = '0', minutes = '0', seconds = '0'] = match;
             return new Date(
                 parseInt(year),
                 parseInt(month) - 1, // Months are 0-indexed in JavaScript
@@ -92,7 +91,7 @@ const CustomeDatePicker = (props: any) => {
                     selected={getValidDate(value)}
                     onChange={handleChange}
                     showTimeSelect={showTimeSelect}
-                    dateFormat={dateFormat || (showTimeSelect ? 'Pp' : 'dd/MM/yyyy')}
+                    dateFormat={dateFormat || (showTimeSelect ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy')}
                     timeFormat="HH:mm"
                     timeIntervals={15}
                     timeCaption="Time"

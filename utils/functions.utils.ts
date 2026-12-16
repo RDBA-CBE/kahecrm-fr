@@ -270,7 +270,43 @@ export const formatDate = (dateString) => {
     const day = String(date.getDate()).padStart(2, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
     const year = date.getFullYear();
-    return `${day}-${month}-${year}`;
+    return `${day}/${month}/${year}`;
+};
+
+/** User-facing date text. Leaves relative labels (Today, Yesterday) unchanged. */
+export const formatDisplayDate = (value: any): string => {
+    if (value == null || value === '') return '';
+    if (value instanceof Date) {
+        return moment(value).isValid() ? moment(value).format('DD/MM/YYYY') : '';
+    }
+    const text = String(value).trim();
+    if (!text) return '';
+    if (/^(today|yesterday|tomorrow|just now|\d+\s+days?\s+ago)$/i.test(text)) return text;
+    if (/^\d{2}\/\d{2}\/\d{4}/.test(text)) return text;
+
+    const dmy = text.match(/^(\d{2})-(\d{2})-(\d{4})([\s\S]*)$/);
+    if (dmy) return `${dmy[1]}/${dmy[2]}/${dmy[3]}${dmy[4] || ''}`;
+
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})([\s\S]*)$/);
+    if (iso) {
+        const suffix = (iso[4] || '').replace(
+            /^T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?/,
+            ' $1'
+        );
+        return `${iso[3]}/${iso[2]}/${iso[1]}${suffix}`;
+    }
+
+    const months: Record<string, string> = {
+        jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+        jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+    };
+    const named = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})([\s\S]*)$/);
+    if (named) {
+        const month = months[named[2].slice(0, 3).toLowerCase()];
+        if (month) return `${named[1].padStart(2, '0')}/${month}/${named[3]}${named[4] || ''}`;
+    }
+
+    return text;
 };
 
 export const chartData = (rawData) => {
@@ -579,7 +615,7 @@ export const pageCounts = (currentPage, totalRecords) => {
 export const getDate = (taskDateTime) => {
     const dateObj = new Date(taskDateTime);
     // const formattedDate = dateObj.toISOString().split('T')[0];
-    const formattedDate = moment(taskDateTime).utc().format('DD-MM-YYYY HH:mm a');
+    const formattedDate = moment(taskDateTime).utc().format('DD/MM/YYYY HH:mm a');
     return formattedDate;
 };
 

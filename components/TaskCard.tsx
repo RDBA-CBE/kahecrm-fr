@@ -22,7 +22,7 @@ const TaskCard = (props: any) => {
                 )}
 
                 <div>
-                    <span className="font-medium">Date :</span> {moment(task?.created_on).format('DD-MM-YYYY')}
+                    <span className="font-medium">Date :</span> {moment(task?.created_on).format('DD/MM/YYYY')}
                 </div>
             </div>
             {task?.assigned_to?.length > 0 && (

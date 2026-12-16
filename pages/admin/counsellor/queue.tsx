@@ -31,7 +31,7 @@ import {
     CONTACT_STAFF_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -643,7 +643,7 @@ const formatPhone = (phone: string) => {
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { date?: Date | null; onClick?: () => void }>(
     ({ onClick, date }, ref) => (
         <button type="button" ref={ref} onClick={onClick} className="btn-date">
-            <span>{date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY'}</span>
+            <span>{date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY'}</span>
             <Calendar />
         </button>
     )
@@ -664,7 +664,7 @@ const CounsellorQueuePage = () => {
         to_date: null as Date | null,
         search: '',
         institutionFilter: 'All Institutions',
-        outcomeFilter: 'All Call Results',
+        outcomeFilter: 'All Call Status',
         currentPage: 1,
         recordsPerPage: 10,
         loading: false,
@@ -812,7 +812,7 @@ const CounsellorQueuePage = () => {
             rows = rows.filter((r) => r.institution === state.institutionFilter);
         }
 
-        if (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Results') {
+        if (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Status') {
             rows = rows.filter((r) => r.last_outcome === state.outcomeFilter);
         }
 
@@ -867,8 +867,8 @@ const CounsellorQueuePage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
               }`
             : `Period: ${state.datePeriod}`;
 
@@ -889,7 +889,7 @@ const CounsellorQueuePage = () => {
             referred_by: 'Telecaller',
             last_outcome: 'Interested',
             call_count: 1,
-            last_call_when: `${appt.date_label} · ${appt.time}`,
+            last_call_when: `${formatDisplayDate(appt.date_label)} · ${appt.time}`,
             last_call_by: 'Dr. Kavitha Rajan',
             called_today: appt.date_label === 'Today',
             counselling_status: appt.status,
@@ -1119,7 +1119,7 @@ const CounsellorQueuePage = () => {
                     >
                         {row.followup_status}
                     </span>
-                    <span className="mt-1 text-[12px] font-medium text-secondary">{row.followup_date}</span>
+                    <span className="mt-1 text-[12px] font-medium text-secondary">{formatDisplayDate(row.followup_date)}</span>
                     <span className="mt-0.5 line-clamp-1 max-w-[205px] text-[12px] text-secondary">
                         {row.next_action}
                     </span>
@@ -1337,7 +1337,7 @@ const CounsellorQueuePage = () => {
                                 selectsStart
                                 startDate={state.from_date}
                                 endDate={state.to_date}
-                                dateFormat="dd / MM / yyyy"
+                                dateFormat="dd/MM/yyyy"
                                 customInput={<RangeDateButton date={state.from_date} />}
                                 wrapperClassName="!w-auto"
                                 shouldCloseOnSelect
@@ -1352,7 +1352,7 @@ const CounsellorQueuePage = () => {
                                 startDate={state.from_date}
                                 endDate={state.to_date}
                                 minDate={state.from_date || undefined}
-                                dateFormat="dd / MM / yyyy"
+                                dateFormat="dd/MM/yyyy"
                                 customInput={<RangeDateButton date={state.to_date} />}
                                 wrapperClassName="!w-auto"
                                 shouldCloseOnSelect
@@ -1403,7 +1403,7 @@ const CounsellorQueuePage = () => {
                                         </div>
                                         <div className="mt-1 truncate text-[12px] leading-snug text-secondary">
                                             <span className={appt.date_label === 'Today' ? '' : 'font-mono'}>
-                                                {appt.date_label}
+                                                {formatDisplayDate(appt.date_label)}
                                             </span>
                                             <span> · </span>
                                             <span className="font-mono">{appt.time}</span>
@@ -1564,11 +1564,11 @@ const CounsellorQueuePage = () => {
                                 }
                                 onChange={(opt) =>
                                     setState({
-                                        outcomeFilter: opt ? String(opt.value) : 'All Call Results',
+                                        outcomeFilter: opt ? String(opt.value) : 'All Call Status',
                                         currentPage: 1,
                                     })
                                 }
-                                placeholder="All Call Results"
+                                placeholder="All Call Status"
                                 isClearable={false}
                                 isSearchable={false}
                                 bgColor="#ffffff"
@@ -1580,7 +1580,7 @@ const CounsellorQueuePage = () => {
 
             {(state.search.trim() ||
                 state.institutionFilter !== 'All Institutions' ||
-                (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Results') ||
+                (state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Status') ||
                 state.datePeriod !== 'All') && (
                 <div className="contacts-filters contacts-filters--chips-only" style={{ backgroundColor: '#ffffff' }}>
                     <div className="contacts-filters__active">
@@ -1606,13 +1606,13 @@ const CounsellorQueuePage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Results' && (
+                        {state.viewMode === 'calls' && state.outcomeFilter !== 'All Call Status' && (
                             <span className="filter-chip">
                                 Outcome: {state.outcomeFilter}
                                 <button
                                     type="button"
                                     onClick={() =>
-                                        setState({ outcomeFilter: 'All Call Results', currentPage: 1 })
+                                        setState({ outcomeFilter: 'All Call Status', currentPage: 1 })
                                     }
                                 >
                                     <X className="h-3 w-3" />
@@ -1634,7 +1634,7 @@ const CounsellorQueuePage = () => {
                                 setState({
                                     search: '',
                                     institutionFilter: 'All Institutions',
-                                    outcomeFilter: 'All Call Results',
+                                    outcomeFilter: 'All Call Status',
                                     datePeriod: 'All',
                                     from_date: null,
                                     to_date: null,
@@ -1796,7 +1796,7 @@ const CounsellorQueuePage = () => {
                                     <DatePicker
                                         selected={state.scheduleDate}
                                         onChange={(date: Date | null) => setState({ scheduleDate: date })}
-                                        dateFormat="dd / MM / yyyy"
+                                        dateFormat="dd/MM/yyyy"
                                         customInput={<RangeDateButton date={state.scheduleDate} />}
                                         wrapperClassName="!w-auto"
                                         shouldCloseOnSelect
@@ -1822,17 +1822,14 @@ const CounsellorQueuePage = () => {
                             <CustomSelect
                                 options={FOLLOWUP_STAFF_OPTIONS}
                                 value={
-                                    FOLLOWUP_STAFF_OPTIONS.find((o) => o.value === state.scheduleStaff) ||
-                                    FOLLOWUP_STAFF_OPTIONS[0]
+                                    FOLLOWUP_STAFF_OPTIONS.find((o) => o.value === state.scheduleStaff) || null
                                 }
                                 onChange={(opt) =>
                                     setState({
-                                        scheduleStaff: opt
-                                            ? String(opt.value)
-                                            : FOLLOWUP_STAFF_OPTIONS[0].value,
+                                        scheduleStaff: opt ? String(opt.value) : '',
                                     })
                                 }
-                                isClearable={false}
+                                isClearable
                                 isSearchable={false}
                                 bgColor="#ffffff"
                             />

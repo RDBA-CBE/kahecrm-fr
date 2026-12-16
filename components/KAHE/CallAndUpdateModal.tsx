@@ -98,9 +98,14 @@ const formatDobForApi = (dob: Date | null) => {
 
 const parseScheduledDateAndTime = (scheduledAtStr: string): { date: Date | null; time: string } => {
     const trimmed = String(scheduledAtStr || '').trim();
-    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(.+))?$/);
-    if (match) {
-        const [, y, m, d, t] = match;
+    const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(.+))?$/);
+    if (iso) {
+        const [, y, m, d, t] = iso;
+        return { date: new Date(Number(y), Number(m) - 1, Number(d)), time: t || '' };
+    }
+    const dmy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(.+))?$/);
+    if (dmy) {
+        const [, d, m, y, t] = dmy;
         return { date: new Date(Number(y), Number(m) - 1, Number(d)), time: t || '' };
     }
     return { date: null, time: '' };
@@ -286,17 +291,17 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     const [apptTime, setApptTime] = useState('');
     const [referralReason, setReferralReason] = useState('');
     const [counsellor, setCounsellor] = useState<Option | null>(null);
-    const [sessionMode, setSessionMode] = useState(SESSION_OPTIONS[0]);
+    const [sessionMode, setSessionMode] = useState<Option | null>(SESSION_OPTIONS[0]);
 
     const [form, setForm] = useState({
         studentName,
         mobile,
         email,
         dob: parseDob(dob) as Date | null,
-        gender: matchGender(gender),
+        gender: matchGender(gender) as Option | null,
         city,
         parentName,
-        relation: matchRelation(parentRelation),
+        relation: matchRelation(parentRelation) as Option | null,
         parentMobile,
         qualification: toInitialOption(qualificationId, qualification) as Option | null,
         school,
@@ -1036,15 +1041,15 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                     <TextInput title="Student Name" value={form.studentName} onChange={(v: string) => setForm((p) => ({ ...p, studentName: v }))} />
                                     <TextInput title="Mobile Number" value={form.mobile} onChange={(v: string) => setForm((p) => ({ ...p, mobile: v }))} />
                                     <TextInput title="Email Address" value={form.email} onChange={(v: string) => setForm((p) => ({ ...p, email: v }))} />
-                                    <CustomeDatePicker title="Date of Birth" value={form.dob} onChange={(d: Date | null) => setForm((p) => ({ ...p, dob: d }))} placeholder="dd-mm-yyyy" showTimeSelect={false} dateFormat="dd-MM-yyyy" showCalendarIcon />
-                                    <CustomSelect title="Gender" options={GENDER_OPTIONS} value={form.gender} onChange={(o) => setForm((p) => ({ ...p, gender: o || GENDER_OPTIONS[0] }))} isClearable={false} />
+                                    <CustomeDatePicker title="Date of Birth" value={form.dob} onChange={(d: Date | null) => setForm((p) => ({ ...p, dob: d }))} placeholder="DD/MM/YYYY" showTimeSelect={false} dateFormat="dd/MM/yyyy" showCalendarIcon />
+                                    <CustomSelect title="Gender" options={GENDER_OPTIONS} value={form.gender} onChange={(o) => setForm((p) => ({ ...p, gender: o }))} isClearable />
                                     <TextInput title="City / District" value={form.city} onChange={(v: string) => setForm((p) => ({ ...p, city: v }))} />
                                 </div>
 
                                 <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                         <TextInput title="Parent / Guardian Name" value={form.parentName} onChange={(v: string) => setForm((p) => ({ ...p, parentName: v }))} />
-                                        <CustomSelect title="Relation" options={RELATION_OPTIONS} value={form.relation} onChange={(o) => setForm((p) => ({ ...p, relation: o || RELATION_OPTIONS[0] }))} isClearable={false} />
+                                        <CustomSelect title="Relation" options={RELATION_OPTIONS} value={form.relation} onChange={(o) => setForm((p) => ({ ...p, relation: o }))} isClearable />
                                         <TextInput title="Parent Mobile" value={form.parentMobile} onChange={(v: string) => setForm((p) => ({ ...p, parentMobile: v }))} />
                                     </div>
                                 </div>
@@ -1191,7 +1196,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                     loadCourseList(o?.value ?? null);
                                                 }}
                                                 loadMore={loadMoreInstitutionList}
-                                                isClearable={false}
+                                                isClearable
                                             />
                                             <CustomSelect
                                                 title="Interested Course"
@@ -1199,7 +1204,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 value={form.course}
                                                 onChange={(o) => setForm((p) => ({ ...p, course: o }))}
                                                 loadMore={loadMoreCourseList}
-                                                isClearable={false}
+                                                isClearable
                                             />
                                         </div>
                                         <CustomSelect
@@ -1208,7 +1213,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             value={form.specialization}
                                             onChange={(o) => setForm((p) => ({ ...p, specialization: o }))}
                                             loadMore={loadMoreSpecializationList}
-                                            isClearable={false}
+                                            isClearable
                                         />
                                         <CustomSelect
                                             title="Reference Source"
@@ -1217,11 +1222,11 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             onChange={(o) =>
                                                 setForm((p) => ({
                                                     ...p,
-                                                    reference: o || referenceOpts[0] || null,
+                                                    reference: o,
                                                 }))
                                             }
                                             loadMore={loadMoreReferenceList}
-                                            isClearable={false}
+                                            isClearable
                                         />
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <TextInput title="School / Guidance Desk Name" value={form.schoolDesk} onChange={(v: string) => setForm((p) => ({ ...p, schoolDesk: v }))} />
@@ -1252,7 +1257,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                     <div>
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <label className="field-label !mb-0">
-                                Call Result <span className="text-red-500">*</span>
+                                Call Status <span className="text-red-500">*</span>
                             </label>
                             <span className="detail-field-label">{outcomeHint(selectedOutcomeRow)}</span>
                         </div>
@@ -1403,9 +1408,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             if (errors.counsellor) setErrors((prev) => ({ ...prev, counsellor: undefined }));
                                         }}
                                         loadMore={loadMoreCounsellorList}
-                                        isClearable={false}
+                                        isClearable
                                     />
-                                    <CustomSelect title="Session Mode" options={SESSION_OPTIONS} value={sessionMode} onChange={(o) => setSessionMode(o || SESSION_OPTIONS[0])} isClearable={false} />
+                                    <CustomSelect title="Session Mode" options={SESSION_OPTIONS} value={sessionMode} onChange={(o) => setSessionMode(o)} isClearable />
                                     <div>
                                         <label className="field-label">
                                             Appointment Date <span className="text-red-500">*</span>

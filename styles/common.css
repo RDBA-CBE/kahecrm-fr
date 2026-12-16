@@ -812,7 +812,7 @@ body {
     @apply text-[#86efac];
 }
 
-/* Selectable choice chip (call result / priority) */
+/* Selectable choice chip (Call Status / priority) */
 .btn-choice {
     @apply inline-flex items-center justify-center rounded-xl border border-[#e5e7eb] bg-white px-3 py-2 body-sub-text font-semibold text-primary text-center transition-colors duration-150 ease-in-out cursor-pointer;
 }

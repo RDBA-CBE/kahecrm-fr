@@ -596,7 +596,7 @@ export default function DashboardCustomTabs() {
                         <Text size="sm" className="text-blue-100">
                             Last Updated
                         </Text>
-                        <Text fw={500}>{moment(new Date()).format('DD-MM-YYYY')}</Text>
+                        <Text fw={500}>{moment(new Date()).format('DD/MM/YYYY')}</Text>
                     </div>
                 </div>
             </div>
@@ -781,8 +781,8 @@ function ActivityItem({ item, taskDetails }) {
     const contactData = item?.contact;
 
     // Format date and time
-    const taskDateTime = taskData?.task_date_time ? moment(taskData.task_date_time).format('DD-MM-YYYY HH:mm') : '';
-    const createdDate = taskData?.created_at ? moment(taskData.created_at).format('DD-MM-YYYY HH:mm') : '';
+    const taskDateTime = taskData?.task_date_time ? moment(taskData.task_date_time).format('DD/MM/YYYY HH:mm') : '';
+    const createdDate = taskData?.created_at ? moment(taskData.created_at).format('DD/MM/YYYY HH:mm') : '';
 
     // Get assigned users
     const assignedUsers =

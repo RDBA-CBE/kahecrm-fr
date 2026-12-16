@@ -12,7 +12,7 @@ import {
     ReportHorizontalBars,
 } from '@/components/KAHE/ReportCharts';
 import { REPORT_ACADEMIC_YEARS, ReportPeriodKey } from '@/components/KAHE/ReportsAnalyticsData';
-import { Success, useSetState } from '@/utils/functions.utils';
+import { formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 
 type MyReportTab = 'calling' | 'followup' | 'enquiry';
 
@@ -25,10 +25,10 @@ const MY_REPORT_TABS: { id: MyReportTab; label: string }[] = [
 ];
 
 const PERIOD_META: Record<ReportPeriodKey, { label: string; range: string; multiplier: number }> = {
-    today: { label: 'Today (07 Dec 2026)', range: '07 Dec 2026 – 07 Dec 2026', multiplier: 0.25 },
-    week: { label: 'This Week', range: '01 Dec 2026 – 07 Dec 2026', multiplier: 0.55 },
-    month: { label: 'This Month (Dec 2026)', range: '01 Dec 2026 – 31 Dec 2026', multiplier: 0.8 },
-    year: { label: 'This Year (2026)', range: '01 Jan 2026 – 31 Dec 2026', multiplier: 1 },
+    today: { label: 'Today (07/12/2026)', range: '07/12/2026 – 07/12/2026', multiplier: 0.25 },
+    week: { label: 'This Week', range: '01/12/2026 – 07/12/2026', multiplier: 0.55 },
+    month: { label: 'This Month (Dec 2026)', range: '01/12/2026 – 31/12/2026', multiplier: 0.8 },
+    year: { label: 'This Year (2026)', range: '01/01/2026 – 31/12/2026', multiplier: 1 },
     custom: { label: 'Custom Range', range: 'Custom selection', multiplier: 1 },
 };
 
@@ -190,7 +190,9 @@ const outcomeBadgeClass = (outcome: string) => {
 
 const formatDateShort = (date: Date | null, fallback: string) => {
     if (!date) return fallback;
-    return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    return `${day}/${month}/${date.getFullYear()}`;
 };
 
 const ReportsPage = () => {
@@ -207,9 +209,9 @@ const ReportsPage = () => {
     const periodInfo = PERIOD_META[state.period] || PERIOD_META.year;
     const rangeLabel =
         state.period === 'custom'
-            ? `${formatDateShort(state.customFrom, '01 Jan 2026')} – ${formatDateShort(
+            ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
                   state.customTo,
-                  '31 Dec 2026'
+                  '31/12/2026'
               )}`
             : periodInfo.range;
 
@@ -259,7 +261,7 @@ const ReportsPage = () => {
             accessor: 'date',
             title: 'Date',
             width: 120,
-            render: (row) => <span className="body-text text-primary">{row.date}</span>,
+            render: (row) => <span className="body-text text-primary">{formatDisplayDate(row.date)}</span>,
         },
         {
             accessor: 'outcome',
@@ -355,7 +357,7 @@ const ReportsPage = () => {
                                 value={state.customFrom}
                                 onChange={(d: Date | null) => setState({ customFrom: d })}
                                 showTimeSelect={false}
-                                dateFormat="yyyy-MM-dd"
+                                dateFormat="dd/MM/yyyy"
                                 placeholder="From date"
                                 className="btn-date"
                             />
@@ -364,7 +366,7 @@ const ReportsPage = () => {
                                 value={state.customTo}
                                 onChange={(d: Date | null) => setState({ customTo: d })}
                                 showTimeSelect={false}
-                                dateFormat="yyyy-MM-dd"
+                                dateFormat="dd/MM/yyyy"
                                 placeholder="To date"
                                 className="btn-date"
                             />
@@ -485,7 +487,7 @@ const ReportsPage = () => {
                             ]}
                         />
                         <ReportHorizontalBars
-                            title="My Call Result Breakdown"
+                            title="My Call Status Breakdown"
                             subtitle="Share of logged outcomes in selected period"
                             items={MY_CALL_OUTCOMES.map((item) => ({
                                 ...item,

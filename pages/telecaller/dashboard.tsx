@@ -14,7 +14,7 @@ import {
     ComboActivityChart,
     TelecallerDashboardCharts,
 } from '@/components/KAHE/DashboardCharts';
-import { useSetState } from '@/utils/functions.utils';
+import { formatDisplayDate, useSetState } from '@/utils/functions.utils';
 
 const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
 type PeriodOption = (typeof PERIOD_OPTIONS)[number];
@@ -264,7 +264,7 @@ const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | n
 };
 
 const formatRangeDate = (date: Date | null) =>
-    date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY';
+    date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY';
 
 const RangeDateButton = React.forwardRef<
     HTMLButtonElement,
@@ -517,7 +517,7 @@ export default function TelecallerDashboard() {
                         selectsStart
                         startDate={state.from_date}
                         endDate={state.to_date}
-                        dateFormat="dd / MM / yyyy"
+                        dateFormat="dd/MM/yyyy"
                         customInput={<RangeDateButton date={state.from_date} />}
                         wrapperClassName="!w-auto"
                         shouldCloseOnSelect
@@ -532,7 +532,7 @@ export default function TelecallerDashboard() {
                         startDate={state.from_date}
                         endDate={state.to_date}
                         minDate={state.from_date || undefined}
-                        dateFormat="dd / MM / yyyy"
+                        dateFormat="dd/MM/yyyy"
                         customInput={<RangeDateButton date={state.to_date} />}
                         wrapperClassName="!w-auto"
                         shouldCloseOnSelect
@@ -557,8 +557,8 @@ export default function TelecallerDashboard() {
                         <span className="filter-chip">
                             {datePeriod === 'Custom'
                                 ? `Custom: ${
-                                      state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'
-                                  } – ${state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'}`
+                                      state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'
+                                  } – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'}`
                                 : `Period: ${datePeriod}`}
                             <button type="button" onClick={clearCustomDates}>
                                 <X className="h-3 w-3" />
@@ -899,7 +899,7 @@ export default function TelecallerDashboard() {
                                         </span>
                                     </div>
                                     <p className="body-sub-text m-0 mt-1 text-secondary">
-                                        {row.callbackAt}
+                                        {formatDisplayDate(row.callbackAt)}
                                         <span className="detail-meta-sep">·</span>
                                         {row.note}
                                     </p>
@@ -943,7 +943,7 @@ export default function TelecallerDashboard() {
                                             {row.studentName}
                                         </span>
                                         <span className="body-sub-text text-secondary">
-                                            Assigned {row.assignedDate}
+                                            Assigned {formatDisplayDate(row.assignedDate)}
                                         </span>
                                     </div>
                                     <p className="body-sub-text m-0 mt-1 truncate text-secondary">

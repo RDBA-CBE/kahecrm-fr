@@ -314,7 +314,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
                                         label="Date of Birth"
                                         value={
                                             fullContact.dob
-                                                ? `${moment(fullContact.dob).format('DD MMM YYYY')} (${moment().diff(
+                                                ? `${moment(fullContact.dob).format('DD/MM/YYYY')} (${moment().diff(
                                                       moment(fullContact.dob),
                                                       'years'
                                                   )} yrs)`

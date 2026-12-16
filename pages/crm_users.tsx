@@ -1056,7 +1056,11 @@ const CRMUsersPage = () => {
                                 onChange={(opt) => {
                                     const updated = { ...state.errors };
                                     delete updated.assignedRole;
-                                    const nextRole = opt?.value ? String(opt.value) : 'TELECALLER';
+                                    if (!opt?.value) {
+                                        setState({ assignedRole: '', errors: updated });
+                                        return;
+                                    }
+                                    const nextRole = String(opt.value);
                                     setState({
                                         assignedRole: nextRole,
                                         designation: designationForRole(nextRole),
@@ -1065,7 +1069,7 @@ const CRMUsersPage = () => {
                                 }}
                                 placeholder="Select Role"
                                 isSearchable={false}
-                                isClearable={false}
+                                isClearable
                                 error={state.errors?.assignedRole}
                             />
                         </div>
@@ -1104,13 +1108,13 @@ const CRMUsersPage = () => {
                                     const updated = { ...state.errors };
                                     delete updated.assignedRole;
                                     setState({
-                                        assignedRole: opt?.value ? String(opt.value) : 'TELECALLER',
+                                        assignedRole: opt?.value ? String(opt.value) : '',
                                         errors: updated,
                                     });
                                 }}
                                 placeholder="Select Role"
                                 isSearchable={false}
-                                isClearable={false}
+                                isClearable
                                 error={state.errors?.assignedRole}
                             />
                         </div>
