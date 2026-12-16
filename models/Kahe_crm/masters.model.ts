@@ -1267,6 +1267,7 @@ const masters = {
             if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
             if (body?.category) params.append('category', String(body.category));
             if (body?.language) params.append('language', String(body.language));
+            if (body?.wati_status) params.append('wati_status', String(body.wati_status));
             if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
                 params.append('active', String(body.active));
             }
