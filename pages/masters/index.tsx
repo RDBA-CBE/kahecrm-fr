@@ -120,6 +120,7 @@ interface MasterRecord {
     subject?: string;
     body?: string;
     isApproved?: boolean;
+    watiStatus?: string;
     status: 'Active' | 'Inactive';
 }
 
@@ -233,10 +234,10 @@ const mapApiAcademicYear = (item: any): MasterRecord => {
     const active = isActiveFlag(item);
     const cycleNote = String(
         item?.note ||
-            item?.cycleNote ||
-            (isCurrent
-                ? 'Default Active Intake'
-                : active
+        item?.cycleNote ||
+        (isCurrent
+            ? 'Default Active Intake'
+            : active
                 ? 'Active Cycle'
                 : 'Historical Records Preserved')
     ).trim();
@@ -291,8 +292,8 @@ const mapApiStage = (item: any): MasterRecord => {
     const description = String(item?.description || item?.rule || '').trim();
     const adminVerificationRequired = Boolean(
         item?.adminVerificationRequired ??
-            item?.admin_verification_required ??
-            item?.requiresAdminVerification
+        item?.admin_verification_required ??
+        item?.requiresAdminVerification
     );
 
     return {
@@ -358,10 +359,10 @@ const mapApiWhatsappTemplate = (item: any): MasterRecord => {
         item?.approved !== undefined
             ? Boolean(item.approved)
             : item?.isApproved !== undefined
-              ? Boolean(item.isApproved)
-              : watiStatus
-                ? watiStatus === 'APPROVED'
-                : isActiveFlag(item);
+                ? Boolean(item.isApproved)
+                : watiStatus
+                    ? watiStatus === 'APPROVED'
+                    : isActiveFlag(item);
 
     return {
         id: String(item?.id ?? ''),
@@ -376,6 +377,7 @@ const mapApiWhatsappTemplate = (item: any): MasterRecord => {
         venueDefault,
         ctaDefault,
         isApproved,
+        watiStatus: watiStatus || (isApproved ? 'APPROVED' : 'PENDING'),
         status: isActiveFlag(item) ? 'Active' : 'Inactive',
     };
 };
@@ -414,7 +416,7 @@ const CATEGORIES: CategoryConfig[] = [
     {
         key: 'institutions',
         label: 'Institutions / Colleges',
-        title: 'Institutions / Colleges',
+        title: 'Institution / College',
         description: 'Karpagam constituent colleges and campuses available across enquiries.',
         searchPlaceholder: 'Search institutions / colleges...',
         codeLabel: 'Code',
@@ -430,22 +432,22 @@ const CATEGORIES: CategoryConfig[] = [
         searchPlaceholder: 'Search degrees and courses...',
         codeLabel: 'Code',
         nameLabel: 'Course Name',
-        col3Label: 'Linked Institution',
+        col3Label: 'College',
         col4Label: 'Degree',
         icon: GraduationCap,
     },
-    {
-        key: 'specializations',
-        label: 'Specializations',
-        title: 'Specializations',
-        description: 'Elective tracks linked to a specific Institution and Degree/Course.',
-        searchPlaceholder: 'Search specializations...',
-        codeLabel: 'Code',
-        nameLabel: 'Specialization',
-        col3Label: 'Linked Course',
-        col4Label: 'Institution',
-        icon: GitBranch,
-    },
+    // {
+    //     key: 'specializations',
+    //     label: 'Specializations',
+    //     title: 'Specializations',
+    //     description: 'Elective tracks linked to a specific Institution and Degree/Course.',
+    //     searchPlaceholder: 'Search specializations...',
+    //     codeLabel: 'Code',
+    //     nameLabel: 'Specialization',
+    //     col3Label: 'Linked Course',
+    //     col4Label: 'Institution',
+    //     icon: GitBranch,
+    // },
     {
         key: 'qualifications',
         label: 'Qualifications',
@@ -465,7 +467,7 @@ const CATEGORIES: CategoryConfig[] = [
         searchPlaceholder: 'Search academic years...',
         codeLabel: 'Code',
         nameLabel: 'Academic Year',
-        col3Label: 'Cycle Note',
+        col3Label: 'Academic Note',
         icon: Calendar,
     },
     {
@@ -504,26 +506,14 @@ const CATEGORIES: CategoryConfig[] = [
     },
     {
         key: 'call_outcomes',
-        label: 'Call Results',
-        title: 'Call Results',
+        label: 'Call Status',
+        title: 'Call Status',
         description: 'Telecaller call dispositions distinguishing dial attempts from successful contacts.',
-        searchPlaceholder: 'Search call results...',
+        searchPlaceholder: 'Search call status...',
         codeLabel: 'Code',
-        nameLabel: 'Call Result',
+        nameLabel: 'Call Status',
         col3Label: 'Counts as Successful Contact',
         icon: PhoneCall,
-    },
-    {
-        key: 'staff_settings',
-        label: 'Staff / Assignment Settings',
-        title: 'Staff / Assignment Settings',
-        description: 'Operational rules for telecaller assignment, deduplication, and routing.',
-        searchPlaceholder: 'Search staff / assignment settings...',
-        codeLabel: 'Key',
-        nameLabel: 'Setting Name',
-        col3Label: 'Configured Rule',
-        col4Label: 'Category',
-        icon: SlidersHorizontal,
     },
     {
         key: 'whatsapp_templates',
@@ -568,6 +558,12 @@ const STATUS_FILTER_OPTIONS = [
     { value: 'All Statuses', label: 'All Statuses' },
     { value: 'Active', label: 'Active' },
     { value: 'Inactive', label: 'Inactive' },
+];
+
+const WHATSAPP_STATUS_FILTER_OPTIONS = [
+    { value: 'All Statuses', label: 'All Statuses' },
+    { value: 'APPROVED', label: 'Approved' },
+    { value: 'PENDING', label: 'Pending' },
 ];
 
 const COURSE_LEVEL_OPTIONS = [
@@ -667,14 +663,19 @@ const MastersPage = () => {
 
     const getListQueryBody = (
         searchValue = effectiveSearch,
-        statusValue = state.statusFilter
+        statusValue = state.statusFilter,
+        category: MasterCategoryKey = state.activeCategory
     ) => {
         const body: Record<string, any> = { pagination: false };
         const trimmedSearch = String(searchValue || '').trim();
         if (trimmedSearch) {
             body.search = trimmedSearch;
         }
-        if (statusValue === 'Active') {
+        if (category === 'whatsapp_templates') {
+            if (statusValue === 'APPROVED' || statusValue === 'PENDING') {
+                body.wati_status = statusValue;
+            }
+        } else if (statusValue === 'Active') {
             body.active = true;
         } else if (statusValue === 'Inactive') {
             body.active = false;
@@ -955,7 +956,7 @@ const MastersPage = () => {
         searchValue: string = effectiveSearch,
         statusValue: string = state.statusFilter
     ) => {
-        const body = getListQueryBody(searchValue, statusValue);
+        const body = getListQueryBody(searchValue, statusValue, category);
         if (category === 'institutions') return loadInstitutions(body);
         if (category === 'courses') return loadCourses(null, body);
         if (category === 'specializations') {
@@ -984,7 +985,6 @@ const MastersPage = () => {
         loadLeadSources();
         loadAdmissionStages();
         loadCallOutcomes();
-        loadStaffSettings();
         loadWhatsappTemplates();
         loadEmailTemplates();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1046,7 +1046,16 @@ const MastersPage = () => {
 
     const filteredRows = useMemo(() => {
         return categoryRows.filter((row) => {
-            if (state.statusFilter !== 'All Statuses' && row.status !== state.statusFilter) return false;
+            if (state.statusFilter !== 'All Statuses') {
+                if (state.activeCategory === 'whatsapp_templates') {
+                    const rowWatiStatus = String(
+                        row.watiStatus || (row.isApproved ? 'APPROVED' : 'PENDING')
+                    ).toUpperCase();
+                    if (rowWatiStatus !== state.statusFilter) return false;
+                } else if (row.status !== state.statusFilter) {
+                    return false;
+                }
+            }
             if (state.institutionFilter !== 'All Institutions') {
                 const filterId = String(state.institutionFilter);
                 if (state.activeCategory === 'courses' && String(row.institutionId || '') !== filterId) {
@@ -1090,30 +1099,31 @@ const MastersPage = () => {
                 state.activeCategory === 'institutions'
                     ? defaultCityId
                     : state.activeCategory === 'courses'
-                    ? defaultInstId
-                    : state.activeCategory === 'specializations'
-                    ? '' // course — enabled only after institution
-                    : state.activeCategory === 'cities'
-                    ? 'Tamil Nadu'
-                    : state.activeCategory === 'lead_sources'
-                    ? 'Enquiry Source'
-                    : '',
+                        ? defaultInstId
+                        : state.activeCategory === 'specializations'
+                            ? '' // course — enabled only after institution
+                            : state.activeCategory === 'cities'
+                                ? 'Tamil Nadu'
+                                : state.activeCategory === 'lead_sources'
+                                    ? 'Enquiry Source'
+                                    : '',
             formCol4:
                 state.activeCategory === 'courses'
                     ? 'UG'
                     : state.activeCategory === 'qualifications'
-                    ? ''
-                    : state.activeCategory === 'specializations'
-                    ? '' // institution — required first
-                    : state.activeCategory === 'staff_settings'
-                    ? ''
-                    : state.activeCategory === 'whatsapp_templates'
-                    ? 'MARKETING'
-                    : state.activeCategory === 'email_templates'
-                    ? 'Follow-up'
-                    : '',
+                        ? ''
+                        : state.activeCategory === 'specializations'
+                            ? '' // institution — required first
+                            : state.activeCategory === 'staff_settings'
+                                ? ''
+                                : state.activeCategory === 'whatsapp_templates'
+                                    ? 'MARKETING'
+                                    : state.activeCategory === 'email_templates'
+                                        ? 'Follow-up'
+                                        : '',
             formDegreePrefix: '',
-            formDuration: state.activeCategory === 'courses' ? '4 Years' : '',
+            // formDuration: state.activeCategory === 'courses' ? '4 Years' : '',
+            formDuration: '',
             formStartDate: state.activeCategory === 'academic_years' ? '2028-04-01' : '',
             formEndDate: state.activeCategory === 'academic_years' ? '2029-03-31' : '',
             formIsCurrentCycle: false,
@@ -1157,25 +1167,25 @@ const MastersPage = () => {
             formCol3: isInstitution
                 ? row.cityId || ''
                 : isCourse
-                  ? row.institutionId || ''
-                  : isSpecialization
-                    ? row.courseId || ''
-                    : isCity || isAdmissionStage || isStaffSetting || isWhatsappTemplate || isEmailTemplate
-                      ? row.col3 === '—'
-                          ? ''
-                          : row.col3
-                      : row.col3,
+                    ? row.institutionId || ''
+                    : isSpecialization
+                        ? row.courseId || ''
+                        : isCity || isAdmissionStage || isStaffSetting || isWhatsappTemplate || isEmailTemplate
+                            ? row.col3 === '—'
+                                ? ''
+                                : row.col3
+                            : row.col3,
             formCol4: isSpecialization
                 ? row.institutionId || ''
                 : isQualification
-                  ? row.col4 || ''
-                  : isStaffSetting
-                    ? row.col4 === '—'
-                        ? ''
-                        : row.col4 || ''
-                    : isWhatsappTemplate
-                      ? row.col4 || 'MARKETING'
-                      : row.col4 || 'UG',
+                    ? row.col4 || ''
+                    : isStaffSetting
+                        ? row.col4 === '—'
+                            ? ''
+                            : row.col4 || ''
+                        : isWhatsappTemplate
+                            ? row.col4 || 'MARKETING'
+                            : row.col4 || 'UG',
             formDegreePrefix: row.degreePrefix || '',
             formDuration: row.duration || '',
             formStartDate: row.startDate || '',
@@ -1394,7 +1404,7 @@ const MastersPage = () => {
         degreeLevel: String(state.formCol4 || 'UG').trim(),
         degreeName: String(state.formDegreePrefix || '').trim(),
         courseName: state.formName.trim(),
-        duration: String(state.formDuration || '').trim(),
+        // duration: String(state.formDuration || '').trim(),
         active: state.formStatus === 'Active',
     });
 
@@ -1492,9 +1502,9 @@ const MastersPage = () => {
                 if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Campus City is required';
                 break;
             case 'courses':
-                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Linked Institution is required';
-                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Degree Level is required';
-                if (!state.formDegreePrefix.trim()) errors.formDegreePrefix = 'Degree Name is required';
+                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'College is required';
+                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Degree is required';
+                if (!state.formDegreePrefix.trim()) errors.formDegreePrefix = 'Short Code is required';
                 if (!state.formName.trim()) errors.formName = 'Course Name is required';
                 break;
             case 'specializations':
@@ -1507,12 +1517,12 @@ const MastersPage = () => {
                 if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Level is required';
                 break;
             case 'academic_years':
-                if (!state.formName.trim()) errors.formName = 'Academic Year Label is required';
-                if (!state.formStartDate) errors.formStartDate = 'Cycle Start Date is required';
+                if (!state.formName.trim()) errors.formName = 'Academic Year is required';
+                if (!state.formStartDate) errors.formStartDate = 'Academic Start Date is required';
                 if (!state.formEndDate) {
-                    errors.formEndDate = 'Cycle End Date is required';
+                    errors.formEndDate = 'Academic End Date is required';
                 } else if (state.formStartDate && state.formEndDate < state.formStartDate) {
-                    errors.formEndDate = 'Cycle End Date must be after Cycle Start Date';
+                    errors.formEndDate = 'Academic End Date must be after Academic Start Date';
                 }
                 break;
             case 'cities':
@@ -1520,19 +1530,14 @@ const MastersPage = () => {
                 if (!state.formCol3.trim()) errors.formCol3 = 'State is required';
                 break;
             case 'lead_sources':
-                if (!state.formName.trim()) errors.formName = 'Source / Reference Label is required';
+                if (!state.formName.trim()) errors.formName = 'Source From is required';
                 if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Master Type is required';
                 break;
-            case 'admission_stages': {
-                const seqNum = Number(state.formCode);
+            case 'admission_stages':
                 if (!state.formName.trim()) errors.formName = 'Stage Name is required';
-                if (!state.formCode.trim() || Number.isNaN(seqNum) || seqNum < 1) {
-                    errors.formCode = 'Valid Order (1 or greater) is required';
-                }
                 break;
-            }
             case 'call_outcomes':
-                if (!state.formName.trim()) errors.formName = 'Call Result Label is required';
+                if (!state.formName.trim()) errors.formName = 'Call Status is required';
                 break;
             case 'staff_settings':
                 if (!state.formName.trim()) errors.formName = 'Setting Name is required';
@@ -1569,7 +1574,7 @@ const MastersPage = () => {
             if (['code', 'shortcode', 'short_code', 'sequence', 'order'].includes(key)) return 'formCode';
             if (['fullname', 'full_name', 'institutionname', 'institution_name', 'coursename', 'course_name', 'label', 'name'].includes(key)) return 'formName';
             if (['degreename', 'degree_name', 'degreeprefix'].includes(key)) return 'formDegreePrefix';
-            if (['duration'].includes(key)) return 'formDuration';
+            // if (['duration'].includes(key)) return 'formDuration';
             if (['startdate', 'start_date'].includes(key)) return 'formStartDate';
             if (['enddate', 'end_date'].includes(key)) return 'formEndDate';
             if (['language'].includes(key)) return 'formLanguage';
@@ -1595,11 +1600,35 @@ const MastersPage = () => {
             return null;
         };
 
+        const normalizeInstitutionErrorMsg = (rawKey: string, msg: string): string => {
+            if (category === 'institutions') {
+                if (
+                    /idx_master_institutions_code/i.test(msg) ||
+                    (/23505|duplicate key|unique constraint|already exists/i.test(msg) &&
+                        (['code', 'shortcode', 'short_code'].includes(rawKey.toLowerCase()) ||
+                            /(?:^|[\W_])code(?:$|[\W_])/i.test(msg)))
+                ) {
+                    return 'Short Code must be unique. This Short Code already exists.';
+                }
+                if (
+                    /idx_master_institutions_name/i.test(msg) ||
+                    (/23505|duplicate key|unique constraint|already exists/i.test(msg) &&
+                        (['name', 'fullname', 'full_name', 'institutionname', 'institution_name'].includes(
+                            rawKey.toLowerCase()
+                        ) ||
+                            /(?:^|[\W_])(full_?name|institution_?name|name)(?:$|[\W_])/i.test(msg)))
+                ) {
+                    return 'Institution Name must be unique. This Institution Name already exists.';
+                }
+            }
+            return msg;
+        };
+
         const assignFieldKey = (rawKey: string, msg: string) => {
             if (!msg) return;
             const target = resolveFieldTarget(rawKey);
             if (target && !fieldErrors[target]) {
-                fieldErrors[target] = msg;
+                fieldErrors[target] = normalizeInstitutionErrorMsg(rawKey, msg);
             }
         };
 
@@ -1626,11 +1655,31 @@ const MastersPage = () => {
             const rawMsg =
                 typeof error === 'string'
                     ? error.trim()
-                    : typeof error?.message === 'string'
-                      ? error.message.trim()
-                      : '';
+                    : String(
+                        error?.error ||
+                        error?.message ||
+                        error?.detail ||
+                        error?.data?.error ||
+                        error?.data?.message ||
+                        ''
+                    ).trim();
             if (rawMsg) {
-                if (/\b(short\s*code|code|sequence|order)\b/i.test(rawMsg)) {
+                if (
+                    category === 'institutions' &&
+                    (/idx_master_institutions_code/i.test(rawMsg) ||
+                        (/23505|duplicate key|unique constraint|already exists/i.test(rawMsg) &&
+                            /(?:^|[\W_])code(?:$|[\W_])/i.test(rawMsg)))
+                ) {
+                    fieldErrors.formCode = 'Short Code must be unique. This Short Code already exists.';
+                } else if (
+                    category === 'institutions' &&
+                    (/idx_master_institutions_name/i.test(rawMsg) ||
+                        (/23505|duplicate key|unique constraint|already exists/i.test(rawMsg) &&
+                            /(?:^|[\W_])(full_?name|institution_?name|name)(?:$|[\W_])/i.test(rawMsg)))
+                ) {
+                    fieldErrors.formName =
+                        'Institution Name must be unique. This Institution Name already exists.';
+                } else if (/\b(short\s*code|code|sequence|order)\b/i.test(rawMsg)) {
                     fieldErrors.formCode = rawMsg;
                 } else if (/\b(degree\s*name|degree\s*prefix)\b/i.test(rawMsg)) {
                     fieldErrors.formDegreePrefix = rawMsg;
@@ -1650,7 +1699,7 @@ const MastersPage = () => {
                     fieldErrors[category === 'email_templates' ? 'formCol3' : 'formCol4'] = rawMsg;
                 } else if (/\b(campus\s*city|city|state|configured\s*value|value|course)\b/i.test(rawMsg)) {
                     fieldErrors.formCol3 = rawMsg;
-                } else if (/\b(institution\s*name|full\s*name|course\s*name|specialization\s*name|qualification\s*name|stage\s*name|setting\s*name|template\s*name|label|name)\b/i.test(rawMsg)) {
+                } else if (/\b(institution\s*name|full\s*name|course\s*name|specialization\s*name|qualification\s*name|stage\s*name|setting\s*name|template\s*name|source\s*from|call\s*status|label|name)\b/i.test(rawMsg)) {
                     fieldErrors.formName = rawMsg;
                 }
             }
@@ -1746,9 +1795,9 @@ const MastersPage = () => {
                 buildPayload: buildCallOutcomePayload,
                 create: Models.masters.call_outcome_create,
                 update: Models.masters.call_outcome_update,
-                createdMsg: 'Call Result added',
-                updatedMsg: 'Call Result updated',
-                fallbackError: 'Unable to save call result.',
+                createdMsg: 'Call Status added',
+                updatedMsg: 'Call Status updated',
+                fallbackError: 'Unable to save call status.',
             },
             staff_settings: {
                 buildPayload: buildAssignmentSettingPayload,
@@ -1799,6 +1848,10 @@ const MastersPage = () => {
             const apiFieldErrors = mapMasterApiErrors(category, error);
             if (Object.keys(apiFieldErrors).length > 0) {
                 setState({ formErrors: apiFieldErrors, isSavingMaster: false });
+                const firstFieldError = Object.values(apiFieldErrors)[0];
+                if (firstFieldError) {
+                    Failure(firstFieldError);
+                }
             } else {
                 Failure(typeof error === 'string' ? error : saveCfg.fallbackError);
                 setState({ isSavingMaster: false });
@@ -2077,11 +2130,10 @@ const MastersPage = () => {
 
     const statusBadge = (status: 'Active' | 'Inactive') => (
         <span
-            className={`inline-flex items-center rounded border px-2 py-0.5 text-[12px] font-medium ${
-                status === 'Active'
-                    ? 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen'
-                    : 'border-[#e2e8f0] bg-[#f8fafc] text-secondary dark:border-gray-700 dark:bg-gray-800'
-            }`}
+            className={`inline-flex items-center rounded border px-2 py-0.5 text-[12px] font-medium ${status === 'Active'
+                ? 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen'
+                : 'border-[#e2e8f0] bg-[#f8fafc] text-secondary dark:border-gray-700 dark:bg-gray-800'
+                }`}
         >
             {status}
         </span>
@@ -2154,479 +2206,454 @@ const MastersPage = () => {
     const columns =
         state.activeCategory === 'courses'
             ? [
-                  {
-                      accessor: 'name',
-                      title: 'Course Name',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'degreePrefix',
-                      title: 'Degree',
-                      width: 120,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">
-                              {row.degreePrefix ? `${row.degreePrefix} · ${row.col4 || 'UG'}` : row.col4 || '—'}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Linked Institution',
-                      width: 145,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">
-                              {getInstitutionDisplay(row.institutionId || row.col3)}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'duration',
-                      title: 'Duration',
-                      width: 100,
-                      render: (row: MasterRecord) => (
-                          <span className="font-mono text-[13px] text-secondary">{row.duration || '—'}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 96,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
+                {
+                    accessor: 'name',
+                    title: 'Course Name',
+                    render: (row: MasterRecord) => (
+                        <button
+                            type="button"
+                            onClick={() => openViewMaster(row)}
+                            className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                        >
+                            {row.name}
+                        </button>
+                    ),
+                },
+                {
+                    accessor: 'degreePrefix',
+                    title: 'Degree',
+                    width: 120,
+                    render: (row: MasterRecord) => (
+                        <span className="text-[13px] text-secondary">
+                            {row.degreePrefix ? `${row.degreePrefix} · ${row.col4 || 'UG'}` : row.col4 || '—'}
+                        </span>
+                    ),
+                },
+                {
+                    accessor: 'col3',
+                    title: 'College',
+                    width: 145,
+                    render: (row: MasterRecord) => (
+                        <span className="text-[13px] text-secondary">
+                            {getInstitutionDisplay(row.institutionId || row.col3)}
+                        </span>
+                    ),
+                },
+                // {
+                //     accessor: 'duration',
+                //     title: 'Duration',
+                //     width: 100,
+                //     render: (row: MasterRecord) => (
+                //         <span className="font-mono text-[13px] text-secondary">{row.duration || '—'}</span>
+                //     ),
+                // },
+                {
+                    accessor: 'status',
+                    title: 'Status',
+                    width: 96,
+                    render: (row: MasterRecord) => statusBadge(row.status),
+                },
+                actionsColumn,
+            ]
             : state.activeCategory === 'specializations'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Specialization',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Linked Course',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'col4',
-                      title: 'Institution',
-                      width: 110,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">
-                              {getInstitutionDisplay(row.institutionId || row.col4 || '')}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 96,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'qualifications'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Qualification',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Level',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'academic_years'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Academic Year',
-                      width: 120,
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'startDate',
-                      title: 'Cycle Dates',
-                      render: (row: MasterRecord) => (
-                          <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
-                              {row.startDate && row.endDate ? `${row.startDate} to ${row.endDate}` : '—'}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Cycle Note',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 92,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'cities'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'City / District',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'State',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'lead_sources'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Source / Reference Name',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Category Type',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'requiresReferrer',
-                      title: 'Captures Referrer Details',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">
-                              {row.requiresReferrer ? 'Yes (Referrer info)' : 'No'}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'admission_stages'
-            ? [
-                  {
-                      accessor: 'code',
-                      title: 'Order',
-                      width: 68,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.code}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'name',
-                      title: 'Admission Stage',
-                      width: 150,
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Rule / Description',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'call_outcomes'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Call Result',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Counts as Successful Contact',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'requiresFollowUp',
-                      title: 'Requires Follow-up',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] leading-snug text-secondary">
-                              {row.requiresFollowUp ? 'Follow-up suggested' : 'No follow-up needed'}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'staff_settings'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Setting Name',
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col4',
-                      title: 'Category',
-                      width: 130,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col4 || '—'}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Configured Rule',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'whatsapp_templates'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Template Name',
-                      render: (row: MasterRecord) => (
-                          <div className="max-w-[260px]">
-                              <button
-                                  type="button"
-                                  onClick={() => openViewMaster(row)}
-                                  className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
-                              >
-                                  {row.name}
-                              </button>
-                              {row.body && (
-                                  <div className="mt-0.5 truncate text-[12px] text-secondary">
-                                      {row.body}
-                                  </div>
-                              )}
-                          </div>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Purpose',
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'isApproved',
-                      title: 'Approval',
-                      width: 90,
-                      render: (row: MasterRecord) => (
-                          <span
-                              className={`text-[13px] font-medium ${
-                                  row.isApproved !== false ? 'text-dgreen' : 'text-amber-600'
-                              }`}
-                          >
-                              {row.isApproved !== false ? 'Approved' : 'Pending'}
-                          </span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 90,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : state.activeCategory === 'email_templates'
-            ? [
-                  {
-                      accessor: 'name',
-                      title: 'Template Name',
-                      width: 185,
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: 'Category',
-                      width: 120,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'subject',
-                      title: 'Subject Line',
-                      render: (row: MasterRecord) => (
-                          <div className="max-w-[260px] truncate text-[13px] text-primary dark:text-gray-200">
-                              {row.subject || '—'}
-                          </div>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 90,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ]
-            : [
-                  {
-                      accessor: 'code',
-                      title: activeConfig.codeLabel,
-                      width: 92,
-                      render: (row: MasterRecord) => (
-                          <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'name',
-                      title: activeConfig.nameLabel,
-                      render: (row: MasterRecord) => (
-                          <button
-                              type="button"
-                              onClick={() => openViewMaster(row)}
-                              className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                          >
-                              {row.fullName || row.name}
-                          </button>
-                      ),
-                  },
-                  {
-                      accessor: 'col3',
-                      title: activeConfig.col3Label,
-                      render: (row: MasterRecord) => (
-                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                      ),
-                  },
-                  {
-                      accessor: 'status',
-                      title: 'Status',
-                      width: 100,
-                      render: (row: MasterRecord) => statusBadge(row.status),
-                  },
-                  actionsColumn,
-              ];
+                ? [
+                    {
+                        accessor: 'name',
+                        title: 'Specialization',
+                        render: (row: MasterRecord) => (
+                            <button
+                                type="button"
+                                onClick={() => openViewMaster(row)}
+                                className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                            >
+                                {row.name}
+                            </button>
+                        ),
+                    },
+                    {
+                        accessor: 'col3',
+                        title: 'Linked Course',
+                        render: (row: MasterRecord) => (
+                            <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                        ),
+                    },
+                    {
+                        accessor: 'col4',
+                        title: 'Institution',
+                        width: 110,
+                        render: (row: MasterRecord) => (
+                            <span className="text-[13px] text-secondary">
+                                {getInstitutionDisplay(row.institutionId || row.col4 || '')}
+                            </span>
+                        ),
+                    },
+                    {
+                        accessor: 'status',
+                        title: 'Status',
+                        width: 96,
+                        render: (row: MasterRecord) => statusBadge(row.status),
+                    },
+                    actionsColumn,
+                ]
+                : state.activeCategory === 'qualifications'
+                    ? [
+                        {
+                            accessor: 'name',
+                            title: 'Qualification',
+                            render: (row: MasterRecord) => (
+                                <button
+                                    type="button"
+                                    onClick={() => openViewMaster(row)}
+                                    className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                >
+                                    {row.name}
+                                </button>
+                            ),
+                        },
+                        {
+                            accessor: 'col3',
+                            title: 'Level',
+                            render: (row: MasterRecord) => (
+                                <span className="text-[13px] text-secondary">{row.col3}</span>
+                            ),
+                        },
+                        {
+                            accessor: 'status',
+                            title: 'Status',
+                            width: 100,
+                            render: (row: MasterRecord) => statusBadge(row.status),
+                        },
+                        actionsColumn,
+                    ]
+                    : state.activeCategory === 'academic_years'
+                        ? [
+                            {
+                                accessor: 'name',
+                                title: 'Academic Year',
+                                width: 120,
+                                render: (row: MasterRecord) => (
+                                    <button
+                                        type="button"
+                                        onClick={() => openViewMaster(row)}
+                                        className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
+                                    >
+                                        {row.name}
+                                    </button>
+                                ),
+                            },
+                            {
+                                accessor: 'startDate',
+                                title: 'Academic Dates',
+                                render: (row: MasterRecord) => (
+                                    <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
+                                        {row.startDate && row.endDate ? `${row.startDate} to ${row.endDate}` : '—'}
+                                    </span>
+                                ),
+                            },
+                            {
+                                accessor: 'col3',
+                                title: 'Academic Note',
+                                render: (row: MasterRecord) => (
+                                    <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                ),
+                            },
+                            {
+                                accessor: 'status',
+                                title: 'Status',
+                                width: 92,
+                                render: (row: MasterRecord) => statusBadge(row.status),
+                            },
+                            actionsColumn,
+                        ]
+                        : state.activeCategory === 'cities'
+                            ? [
+                                {
+                                    accessor: 'name',
+                                    title: 'City / District',
+                                    render: (row: MasterRecord) => (
+                                        <button
+                                            type="button"
+                                            onClick={() => openViewMaster(row)}
+                                            className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                        >
+                                            {row.name}
+                                        </button>
+                                    ),
+                                },
+                                {
+                                    accessor: 'col3',
+                                    title: 'State',
+                                    render: (row: MasterRecord) => (
+                                        <span className="text-[13px] text-secondary">{row.col3}</span>
+                                    ),
+                                },
+                                {
+                                    accessor: 'status',
+                                    title: 'Status',
+                                    width: 100,
+                                    render: (row: MasterRecord) => statusBadge(row.status),
+                                },
+                                actionsColumn,
+                            ]
+                            : state.activeCategory === 'lead_sources'
+                                ? [
+                                    {
+                                        accessor: 'name',
+                                        title: 'Source / Reference Name',
+                                        render: (row: MasterRecord) => (
+                                            <button
+                                                type="button"
+                                                onClick={() => openViewMaster(row)}
+                                                className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                            >
+                                                {row.name}
+                                            </button>
+                                        ),
+                                    },
+                                    {
+                                        accessor: 'col3',
+                                        title: 'Category Type',
+                                        render: (row: MasterRecord) => (
+                                            <span className="text-[13px] text-secondary">{row.col3}</span>
+                                        ),
+                                    },
+                                    {
+                                        accessor: 'requiresReferrer',
+                                        title: 'Captures Referrer Details',
+                                        render: (row: MasterRecord) => (
+                                            <span className="text-[13px] text-secondary">
+                                                {row.requiresReferrer ? 'Yes (Referrer info)' : 'No'}
+                                            </span>
+                                        ),
+                                    },
+                                    {
+                                        accessor: 'status',
+                                        title: 'Status',
+                                        width: 100,
+                                        render: (row: MasterRecord) => statusBadge(row.status),
+                                    },
+                                    actionsColumn,
+                                ]
+                                : state.activeCategory === 'admission_stages'
+                                    ? [
+                                        {
+                                            accessor: 'name',
+                                            title: 'Admission Stage',
+                                            width: 180,
+                                            render: (row: MasterRecord) => (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openViewMaster(row)}
+                                                    className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
+                                                >
+                                                    {row.name}
+                                                </button>
+                                            ),
+                                        },
+                                        {
+                                            accessor: 'col3',
+                                            title: 'Rule / Description',
+                                            render: (row: MasterRecord) => (
+                                                <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                            ),
+                                        },
+                                        {
+                                            accessor: 'status',
+                                            title: 'Status',
+                                            width: 100,
+                                            render: (row: MasterRecord) => statusBadge(row.status),
+                                        },
+                                        actionsColumn,
+                                    ]
+                                    : state.activeCategory === 'call_outcomes'
+                                        ? [
+                                            {
+                                                accessor: 'name',
+                                                title: 'Call Status',
+                                                render: (row: MasterRecord) => (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openViewMaster(row)}
+                                                        className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                    >
+                                                        {row.name}
+                                                    </button>
+                                                ),
+                                            },
+                                            {
+                                                accessor: 'status',
+                                                title: 'Status',
+                                                width: 100,
+                                                render: (row: MasterRecord) => statusBadge(row.status),
+                                            },
+                                            actionsColumn,
+                                        ]
+                                        : state.activeCategory === 'staff_settings'
+                                            ? [
+                                                {
+                                                    accessor: 'name',
+                                                    title: 'Setting Name',
+                                                    render: (row: MasterRecord) => (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openViewMaster(row)}
+                                                            className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                                        >
+                                                            {row.name}
+                                                        </button>
+                                                    ),
+                                                },
+                                                {
+                                                    accessor: 'col4',
+                                                    title: 'Category',
+                                                    width: 130,
+                                                    render: (row: MasterRecord) => (
+                                                        <span className="text-[13px] text-secondary">{row.col4 || '—'}</span>
+                                                    ),
+                                                },
+                                                {
+                                                    accessor: 'col3',
+                                                    title: 'Configured Rule',
+                                                    render: (row: MasterRecord) => (
+                                                        <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                                    ),
+                                                },
+                                                {
+                                                    accessor: 'status',
+                                                    title: 'Status',
+                                                    width: 100,
+                                                    render: (row: MasterRecord) => statusBadge(row.status),
+                                                },
+                                                actionsColumn,
+                                            ]
+                                            : state.activeCategory === 'whatsapp_templates'
+                                                ? [
+                                                    {
+                                                        accessor: 'name',
+                                                        title: 'Template Name',
+                                                        render: (row: MasterRecord) => (
+                                                            <div className="max-w-[260px]">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openViewMaster(row)}
+                                                                    className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
+                                                                >
+                                                                    {row.name}
+                                                                </button>
+                                                                {row.body && (
+                                                                    <div className="mt-0.5 truncate text-[12px] text-secondary">
+                                                                        {row.body}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ),
+                                                    },
+                                                    {
+                                                        accessor: 'col3',
+                                                        title: 'Purpose',
+                                                        render: (row: MasterRecord) => (
+                                                            <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                                        ),
+                                                    },
+                                                    {
+                                                        accessor: 'isApproved',
+                                                        title: 'Approval',
+                                                        width: 90,
+                                                        render: (row: MasterRecord) => (
+                                                            <span
+                                                                className={`text-[13px] font-medium ${row.isApproved !== false ? 'text-dgreen' : 'text-amber-600'
+                                                                    }`}
+                                                            >
+                                                                {row.isApproved !== false ? 'Approved' : 'Pending'}
+                                                            </span>
+                                                        ),
+                                                    },
+                                                    {
+                                                        accessor: 'status',
+                                                        title: 'Status',
+                                                        width: 90,
+                                                        render: (row: MasterRecord) => statusBadge(row.status),
+                                                    },
+                                                    actionsColumn,
+                                                ]
+                                                : state.activeCategory === 'email_templates'
+                                                    ? [
+                                                        {
+                                                            accessor: 'name',
+                                                            title: 'Template Name',
+                                                            width: 185,
+                                                            render: (row: MasterRecord) => (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openViewMaster(row)}
+                                                                    className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                                                >
+                                                                    {row.name}
+                                                                </button>
+                                                            ),
+                                                        },
+                                                        {
+                                                            accessor: 'col3',
+                                                            title: 'Category',
+                                                            width: 120,
+                                                            render: (row: MasterRecord) => (
+                                                                <span className="text-[13px] text-secondary">{row.col3}</span>
+                                                            ),
+                                                        },
+                                                        {
+                                                            accessor: 'subject',
+                                                            title: 'Subject Line',
+                                                            render: (row: MasterRecord) => (
+                                                                <div className="max-w-[260px] truncate text-[13px] text-primary dark:text-gray-200">
+                                                                    {row.subject || '—'}
+                                                                </div>
+                                                            ),
+                                                        },
+                                                        {
+                                                            accessor: 'status',
+                                                            title: 'Status',
+                                                            width: 90,
+                                                            render: (row: MasterRecord) => statusBadge(row.status),
+                                                        },
+                                                        actionsColumn,
+                                                    ]
+                                                    : [
+                                                        {
+                                                            accessor: 'code',
+                                                            title: activeConfig.codeLabel,
+                                                            width: 92,
+                                                            render: (row: MasterRecord) => (
+                                                                <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
+                                                            ),
+                                                        },
+                                                        {
+                                                            accessor: 'name',
+                                                            title: activeConfig.nameLabel,
+                                                            render: (row: MasterRecord) => (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openViewMaster(row)}
+                                                                    className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                                >
+                                                                    {row.fullName || row.name}
+                                                                </button>
+                                                            ),
+                                                        },
+                                                        {
+                                                            accessor: 'col3',
+                                                            title: activeConfig.col3Label,
+                                                            render: (row: MasterRecord) => (
+                                                                <span className="text-[13px] text-secondary">{row.col3}</span>
+                                                            ),
+                                                        },
+                                                        {
+                                                            accessor: 'status',
+                                                            title: 'Status',
+                                                            width: 100,
+                                                            render: (row: MasterRecord) => statusBadge(row.status),
+                                                        },
+                                                        actionsColumn,
+                                                    ];
 
     const menuRow = state.openMenuId
         ? categoryRows.find((r) => r.id === state.openMenuId) || null
@@ -2635,43 +2662,43 @@ const MastersPage = () => {
     const rowMenuPortal =
         typeof window !== 'undefined' && menuRow && state.menuPos
             ? ReactDOM.createPortal(
-                  <>
-                      <button
-                          type="button"
-                          className="fixed inset-0 z-[90] cursor-default"
-                          aria-label="Close menu"
-                          onClick={() => setState({ openMenuId: null, menuPos: null })}
-                      />
-                      <div
-                          className="fixed z-[100] w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-[#0e1726]"
-                          style={{
-                              top: state.menuPos.openUp ? undefined : state.menuPos.top,
-                              bottom: state.menuPos.openUp
-                                  ? window.innerHeight - state.menuPos.top
-                                  : undefined,
-                              left: state.menuPos.left,
-                          }}
-                      >
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => handleToggleStatus(menuRow)}
-                          >
-                              <Power />
-                              <span>{menuRow.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item !text-red-600"
-                              onClick={() => handleDeleteRecord(menuRow)}
-                          >
-                              <Trash2 />
-                              <span>Delete</span>
-                          </button>
-                      </div>
-                  </>,
-                  document.body
-              )
+                <>
+                    <button
+                        type="button"
+                        className="fixed inset-0 z-[90] cursor-default"
+                        aria-label="Close menu"
+                        onClick={() => setState({ openMenuId: null, menuPos: null })}
+                    />
+                    <div
+                        className="fixed z-[100] w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-[#0e1726]"
+                        style={{
+                            top: state.menuPos.openUp ? undefined : state.menuPos.top,
+                            bottom: state.menuPos.openUp
+                                ? window.innerHeight - state.menuPos.top
+                                : undefined,
+                            left: state.menuPos.left,
+                        }}
+                    >
+                        <button
+                            type="button"
+                            className="btn-menu-item"
+                            onClick={() => handleToggleStatus(menuRow)}
+                        >
+                            <Power />
+                            <span>{menuRow.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-menu-item !text-red-600"
+                            onClick={() => handleDeleteRecord(menuRow)}
+                        >
+                            <Trash2 />
+                            <span>Delete</span>
+                        </button>
+                    </div>
+                </>,
+                document.body
+            )
             : null;
 
     return (
@@ -2706,24 +2733,21 @@ const MastersPage = () => {
                                     key={cat.key}
                                     type="button"
                                     onClick={() => handleSelectCategory(cat.key)}
-                                    className={`flex w-full items-center justify-between gap-2.5 rounded-md px-3 py-2.5 text-left text-[14.5px] transition ${
-                                        isActive
-                                            ? 'bg-[#eaf5ed] font-semibold text-dgreen dark:bg-[#14281c] dark:text-emerald-300'
-                                            : 'font-medium text-primary hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800/40'
-                                    }`}
+                                    className={`flex w-full items-center justify-between gap-2.5 rounded-md px-3 py-2.5 text-left text-[14.5px] transition ${isActive
+                                        ? 'bg-[#eaf5ed] font-semibold text-dgreen dark:bg-[#14281c] dark:text-emerald-300'
+                                        : 'font-medium text-primary hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800/40'
+                                        }`}
                                 >
                                     <span className="flex min-w-0 items-center gap-3">
                                         <Icon
-                                            className={`h-5 w-5 shrink-0 ${
-                                                isActive ? 'text-dgreen' : 'text-secondary'
-                                            }`}
+                                            className={`h-5 w-5 shrink-0 ${isActive ? 'text-dgreen' : 'text-secondary'
+                                                }`}
                                         />
                                         <span className="truncate">{cat.label}</span>
                                     </span>
                                     <span
-                                        className={`shrink-0 text-[13.5px] ${
-                                            isActive ? 'font-semibold text-dgreen' : 'font-medium text-secondary'
-                                        }`}
+                                        className={`shrink-0 text-[13.5px] ${isActive ? 'font-semibold text-dgreen' : 'font-medium text-secondary'
+                                            }`}
                                     >
                                         {count}
                                     </span>
@@ -2735,9 +2759,8 @@ const MastersPage = () => {
 
                 {/* Right Content Panel */}
                 <div
-                    className={`overview-panel contacts-data-table-wrap !p-0 ${
-                        state.openMenuId ? 'is-menu-open' : ''
-                    }`}
+                    className={`overview-panel contacts-data-table-wrap !p-0 ${state.openMenuId ? 'is-menu-open' : ''
+                        }`}
                 >
                     {/* Active Category Header */}
                     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3.5">
@@ -2745,14 +2768,16 @@ const MastersPage = () => {
                             <h2 className="section-title !text-[16px]">{activeConfig.title}</h2>
                             <p className="page-subtitle !mt-0.5 !text-[12.5px]">{activeConfig.description}</p>
                         </div>
-                        <button
-                            type="button"
-                            className="btn-action-solid masters-add-btn shrink-0"
-                            onClick={openAddModal}
-                        >
-                            <Plus />
-                            <span>Add New</span>
-                        </button>
+                        {state.activeCategory !== 'whatsapp_templates' && (
+                            <button
+                                type="button"
+                                className="btn-action-solid masters-add-btn shrink-0"
+                                onClick={openAddModal}
+                            >
+                                <Plus />
+                                <span>Add New</span>
+                            </button>
+                        )}
                     </div>
 
                     {/* Search, Filters & Showing Count */}
@@ -2769,32 +2794,41 @@ const MastersPage = () => {
                             </div>
                             {(state.activeCategory === 'courses' ||
                                 state.activeCategory === 'specializations') && (
-                                <div className="masters-filter-control w-full sm:w-64">
-                                    <CustomSelect
-                                        options={institutionFilterOptions}
-                                        value={
-                                            institutionFilterOptions.find(
-                                                (o) => o.value === state.institutionFilter
-                                            ) || institutionFilterOptions[0]
-                                        }
-                                        onChange={(opt) =>
-                                            setState({
-                                                institutionFilter: opt ? String(opt.value) : 'All Institutions',
-                                                currentPage: 1,
-                                            })
-                                        }
-                                        isClearable={false}
-                                        isSearchable={false}
-                                        bgColor="#f7f9f7"
-                                    />
-                                </div>
-                            )}
+                                    <div className="masters-filter-control w-full sm:w-64">
+                                        <CustomSelect
+                                            options={institutionFilterOptions}
+                                            value={
+                                                institutionFilterOptions.find(
+                                                    (o) => o.value === state.institutionFilter
+                                                ) || institutionFilterOptions[0]
+                                            }
+                                            onChange={(opt) =>
+                                                setState({
+                                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                                    currentPage: 1,
+                                                })
+                                            }
+                                            isClearable={false}
+                                            isSearchable={false}
+                                            bgColor="#f7f9f7"
+                                        />
+                                    </div>
+                                )}
                             <div className="masters-filter-control w-full sm:w-36">
                                 <CustomSelect
-                                    options={STATUS_FILTER_OPTIONS}
+                                    options={
+                                        state.activeCategory === 'whatsapp_templates'
+                                            ? WHATSAPP_STATUS_FILTER_OPTIONS
+                                            : STATUS_FILTER_OPTIONS
+                                    }
                                     value={
-                                        STATUS_FILTER_OPTIONS.find((o) => o.value === state.statusFilter) ||
-                                        STATUS_FILTER_OPTIONS[0]
+                                        (state.activeCategory === 'whatsapp_templates'
+                                            ? WHATSAPP_STATUS_FILTER_OPTIONS
+                                            : STATUS_FILTER_OPTIONS
+                                        ).find((o) => o.value === state.statusFilter) ||
+                                        (state.activeCategory === 'whatsapp_templates'
+                                            ? WHATSAPP_STATUS_FILTER_OPTIONS[0]
+                                            : STATUS_FILTER_OPTIONS[0])
                                     }
                                     onChange={(opt) =>
                                         setState({
@@ -2837,17 +2871,17 @@ const MastersPage = () => {
                         }
                         noRecordsText={
                             (state.activeCategory === 'institutions' && state.isLoadingInstitutions) ||
-                            (state.activeCategory === 'courses' && state.isLoadingCourses) ||
-                            (state.activeCategory === 'specializations' && state.isLoadingSpecializations) ||
-                            (state.activeCategory === 'qualifications' && state.isLoadingQualifications) ||
-                            (state.activeCategory === 'academic_years' && state.isLoadingAcademicYears) ||
-                            (state.activeCategory === 'cities' && state.isLoadingCities) ||
-                            (state.activeCategory === 'lead_sources' && state.isLoadingLeadSources) ||
-                            (state.activeCategory === 'admission_stages' && state.isLoadingAdmissionStages) ||
-                            (state.activeCategory === 'call_outcomes' && state.isLoadingCallOutcomes) ||
-                            (state.activeCategory === 'staff_settings' && state.isLoadingStaffSettings) ||
-                            (state.activeCategory === 'whatsapp_templates' && state.isLoadingWhatsappTemplates) ||
-                            (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates)
+                                (state.activeCategory === 'courses' && state.isLoadingCourses) ||
+                                (state.activeCategory === 'specializations' && state.isLoadingSpecializations) ||
+                                (state.activeCategory === 'qualifications' && state.isLoadingQualifications) ||
+                                (state.activeCategory === 'academic_years' && state.isLoadingAcademicYears) ||
+                                (state.activeCategory === 'cities' && state.isLoadingCities) ||
+                                (state.activeCategory === 'lead_sources' && state.isLoadingLeadSources) ||
+                                (state.activeCategory === 'admission_stages' && state.isLoadingAdmissionStages) ||
+                                (state.activeCategory === 'call_outcomes' && state.isLoadingCallOutcomes) ||
+                                (state.activeCategory === 'staff_settings' && state.isLoadingStaffSettings) ||
+                                (state.activeCategory === 'whatsapp_templates' && state.isLoadingWhatsappTemplates) ||
+                                (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates)
                                 ? `Loading ${activeConfig.title.toLowerCase()}...`
                                 : `No ${activeConfig.title.toLowerCase()} match your filters.`
                         }
@@ -2936,127 +2970,114 @@ const MastersPage = () => {
                     const viewFields =
                         state.activeCategory === 'institutions'
                             ? [
-                                  { label: 'Short Code', value: rec.code },
-                                  { label: 'Name', value: rec.code },
-                                  { label: 'Full Name', value: rec.fullName || rec.name },
-                                  { label: 'Campus City', value: rec.col3 },
-                                  { label: 'Status', value: rec.status },
-                              ]
+                                { label: 'Short Code', value: rec.code },
+                                { label: 'Name', value: rec.code },
+                                { label: 'Full Name', value: rec.fullName || rec.name },
+                                { label: 'Campus City', value: rec.col3 },
+                                { label: 'Status', value: rec.status },
+                            ]
                             : state.activeCategory === 'courses'
-                            ? [
-                                  { label: 'Course Name', value: rec.name },
-                                  {
-                                      label: 'Degree',
-                                      value: rec.degreePrefix
-                                          ? `${rec.degreePrefix} (${rec.col4 || 'UG'})`
-                                          : rec.col4 || '—',
-                                  },
-                                  {
-                                      label: 'Institution',
-                                      value: getInstitutionDisplay(rec.institutionId || rec.col3),
-                                  },
-                                  { label: 'Duration', value: rec.duration || '—' },
-                                  { label: 'Status', value: rec.status },
-                              ]
-                            : state.activeCategory === 'specializations'
-                            ? [
-                                  { label: 'Specialization', value: rec.name },
-                                  { label: 'Course', value: rec.col3 },
-                                  {
-                                      label: 'Institution',
-                                      value: getInstitutionDisplay(rec.institutionId || rec.col4 || ''),
-                                  },
-                                  { label: 'Status', value: rec.status },
-                              ]
-                            : state.activeCategory === 'qualifications'
-                            ? [
-                                  { label: 'Qualification', value: rec.name },
-                                  { label: 'Level', value: rec.col4 || rec.col3 || '—' },
-                              ]
-                            : state.activeCategory === 'academic_years'
-                            ? [
-                                  { label: 'Academic Year', value: rec.name },
-                                  {
-                                      label: 'Cycle Dates',
-                                      value:
-                                          rec.startDate && rec.endDate
-                                              ? `${rec.startDate} to ${rec.endDate}`
-                                              : '—',
-                                  },
-                                  { label: 'Current Cycle', value: rec.isCurrentCycle ? 'Yes' : 'No' },
-                              ]
-                            : state.activeCategory === 'cities'
-                            ? [
-                                  { label: 'City / District', value: rec.name },
-                                  { label: 'State', value: rec.col3 },
-                              ]
-                            : state.activeCategory === 'lead_sources'
-                            ? [
-                                  { label: 'Source / Reference', value: rec.name },
-                                  { label: 'Category Type', value: rec.col3 },
-                                  {
-                                      label: 'Referrer Details Required',
-                                      value: rec.requiresReferrer ? 'Yes' : 'No',
-                                  },
-                              ]
-                            : state.activeCategory === 'admission_stages'
-                            ? [
-                                  { label: 'Order', value: rec.code },
-                                  { label: 'Stage Name', value: rec.name },
-                                  { label: 'Description', value: rec.col3 },
-                                  {
-                                      label: 'Admin Verification',
-                                      value: rec.requiresAdminVerification ? 'Required' : 'Not Required',
-                                  },
-                              ]
-                            : state.activeCategory === 'call_outcomes'
-                            ? [
-                                  { label: 'Call Result', value: rec.name },
-                                  {
-                                      label: 'Counts as Successful Contact',
-                                      value: rec.countsAsSuccessfulContact ? 'Yes' : 'No',
-                                  },
-                                  {
-                                      label: 'Requires Follow-up',
-                                      value: rec.requiresFollowUp ? 'Yes' : 'No',
-                                  },
-                              ]
-                            : state.activeCategory === 'staff_settings'
-                            ? [
-                                  { label: 'Setting Name', value: rec.name },
-                                  { label: 'Category', value: rec.col4 || 'Capacity' },
-                                  { label: 'Configured Value', value: rec.col3 },
-                              ]
-                            : state.activeCategory === 'whatsapp_templates'
-                            ? [
-                                  { label: 'Template Name', value: rec.name },
-                                  { label: 'Category', value: rec.col4 || 'MARKETING' },
-                                  { label: 'Language', value: rec.language || 'en' },
-                                  { label: 'Purpose', value: rec.col3 || '—' },
-                                  { label: 'Title', value: rec.defaultTitle || '—' },
-                                  { label: 'Message Body', value: rec.body || '—', preLine: true },
-                                  ...(rec.eventDateDefault
-                                      ? [{ label: 'Event Date Default', value: rec.eventDateDefault }]
-                                      : []),
-                                  ...(rec.venueDefault
-                                      ? [{ label: 'Venue Default', value: rec.venueDefault }]
-                                      : []),
-                                  ...(rec.ctaDefault
-                                      ? [{ label: 'CTA Default', value: rec.ctaDefault }]
-                                      : []),
-                              ]
-                            : state.activeCategory === 'email_templates'
-                            ? [
-                                  { label: 'Template Name', value: rec.name },
-                                  { label: 'Category', value: rec.col3 },
-                                  { label: 'Subject', value: rec.subject || '—' },
-                                  { label: 'Body', value: rec.body || '—', isHtml: true },
-                              ]
-                            : [
-                                  { label: activeConfig.codeLabel, value: rec.code },
-                                  { label: activeConfig.nameLabel, value: rec.name },
-                                  { label: activeConfig.col3Label, value: rec.col3 },
-                              ];
+                                ? [
+                                    { label: 'Course Name', value: rec.name },
+                                    {
+                                        label: 'Degree',
+                                        value: rec.degreePrefix
+                                            ? `${rec.degreePrefix} (${rec.col4 || 'UG'})`
+                                            : rec.col4 || '—',
+                                    },
+                                    {
+                                        label: 'Institution',
+                                        value: getInstitutionDisplay(rec.institutionId || rec.col3),
+                                    },
+                                    // { label: 'Duration', value: rec.duration || '—' },
+                                    { label: 'Status', value: rec.status },
+                                ]
+                                : state.activeCategory === 'specializations'
+                                    ? [
+                                        { label: 'Specialization', value: rec.name },
+                                        { label: 'Course', value: rec.col3 },
+                                        {
+                                            label: 'Institution',
+                                            value: getInstitutionDisplay(rec.institutionId || rec.col4 || ''),
+                                        },
+                                        { label: 'Status', value: rec.status },
+                                    ]
+                                    : state.activeCategory === 'qualifications'
+                                        ? [
+                                            { label: 'Qualification', value: rec.name },
+                                            { label: 'Level', value: rec.col4 || rec.col3 || '—' },
+                                        ]
+                                        : state.activeCategory === 'academic_years'
+                                            ? [
+                                                { label: 'Academic Year', value: rec.name },
+                                                {
+                                                    label: 'Academic Dates',
+                                                    value:
+                                                        rec.startDate && rec.endDate
+                                                            ? `${rec.startDate} to ${rec.endDate}`
+                                                            : '—',
+                                                },
+                                                { label: 'Current Academic', value: rec.isCurrentCycle ? 'Yes' : 'No' },
+                                            ]
+                                            : state.activeCategory === 'cities'
+                                                ? [
+                                                    { label: 'City / District', value: rec.name },
+                                                    { label: 'State', value: rec.col3 },
+                                                ]
+                                                : state.activeCategory === 'lead_sources'
+                                                    ? [
+                                                        { label: 'Source / Reference', value: rec.name },
+                                                        { label: 'Category Type', value: rec.col3 },
+                                                        {
+                                                            label: 'Referrer Details Required',
+                                                            value: rec.requiresReferrer ? 'Yes' : 'No',
+                                                        },
+                                                    ]
+                                                    : state.activeCategory === 'admission_stages'
+                                                        ? [
+                                                            { label: 'Stage Name', value: rec.name },
+                                                            { label: 'Description', value: rec.col3 },
+                                                        ]
+                                                        : state.activeCategory === 'call_outcomes'
+                                                            ? [
+                                                                { label: 'Call Status', value: rec.name },
+                                                            ]
+                                                            : state.activeCategory === 'staff_settings'
+                                                                ? [
+                                                                    { label: 'Setting Name', value: rec.name },
+                                                                    { label: 'Category', value: rec.col4 || 'Capacity' },
+                                                                    { label: 'Configured Value', value: rec.col3 },
+                                                                ]
+                                                                : state.activeCategory === 'whatsapp_templates'
+                                                                    ? [
+                                                                        { label: 'Template Name', value: rec.name },
+                                                                        { label: 'Category', value: rec.col4 || 'MARKETING' },
+                                                                        { label: 'Language', value: rec.language || 'en' },
+                                                                        { label: 'Purpose', value: rec.col3 || '—' },
+                                                                        { label: 'Title', value: rec.defaultTitle || '—' },
+                                                                        { label: 'Message Body', value: rec.body || '—', preLine: true },
+                                                                        ...(rec.eventDateDefault
+                                                                            ? [{ label: 'Event Date Default', value: rec.eventDateDefault }]
+                                                                            : []),
+                                                                        ...(rec.venueDefault
+                                                                            ? [{ label: 'Venue Default', value: rec.venueDefault }]
+                                                                            : []),
+                                                                        ...(rec.ctaDefault
+                                                                            ? [{ label: 'CTA Default', value: rec.ctaDefault }]
+                                                                            : []),
+                                                                    ]
+                                                                    : state.activeCategory === 'email_templates'
+                                                                        ? [
+                                                                            { label: 'Template Name', value: rec.name },
+                                                                            { label: 'Category', value: rec.col3 },
+                                                                            { label: 'Subject', value: rec.subject || '—' },
+                                                                            { label: 'Body', value: rec.body || '—', isHtml: true },
+                                                                        ]
+                                                                        : [
+                                                                            { label: activeConfig.codeLabel, value: rec.code },
+                                                                            { label: activeConfig.nameLabel, value: rec.name },
+                                                                            { label: activeConfig.col3Label, value: rec.col3 },
+                                                                        ];
 
                     return (
                         <div className="space-y-4">
@@ -3073,9 +3094,8 @@ const MastersPage = () => {
                                             />
                                         ) : (
                                             <div
-                                                className={`mt-0.5 text-[13.5px] font-normal text-primary dark:text-white ${
-                                                    item.preLine ? 'whitespace-pre-line leading-relaxed' : ''
-                                                }`}
+                                                className={`mt-0.5 text-[13.5px] font-normal text-primary dark:text-white ${item.preLine ? 'whitespace-pre-line leading-relaxed' : ''
+                                                    }`}
                                             >
                                                 {item.value}
                                             </div>
@@ -3126,86 +3146,86 @@ const MastersPage = () => {
                     const specializationCourses = getSpecializationCourseOptions(selectedInstitutionId);
                     const courseSelectEnabled = Boolean(selectedInstitutionId);
                     return (
-                    <form onSubmit={handleSaveForm} className="space-y-4" noValidate>
-                        {state.activeCategory === 'courses' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Linked Institution *
-                                    </label>
-                                    <CustomSelect
-                                        options={institutionSelectOptions}
-                                        value={
-                                            institutionSelectOptions.find(
-                                                (o) => String(o.value) === String(state.formCol3)
-                                            ) || null
-                                        }
-                                        onChange={(opt) =>
-                                            setFormField(
-                                                { formCol3: opt ? String(opt.value) : '' },
-                                                'formCol3'
-                                            )
-                                        }
-                                        placeholder="Select institution..."
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#ffffff"
-                                        error={state.formErrors?.formCol3}
-                                    />
-                                </div>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form onSubmit={handleSaveForm} className="space-y-4" noValidate>
+                            {state.activeCategory === 'courses' ? (
+                                <>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Degree Level *
+                                            College *
                                         </label>
                                         <CustomSelect
-                                            options={COURSE_LEVEL_OPTIONS}
+                                            options={institutionSelectOptions}
                                             value={
-                                                COURSE_LEVEL_OPTIONS.find((o) => o.value === state.formCol4) ||
-                                                COURSE_LEVEL_OPTIONS[0]
+                                                institutionSelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formCol3)
+                                                ) || null
                                             }
                                             onChange={(opt) =>
                                                 setFormField(
-                                                    { formCol4: opt ? String(opt.value) : 'UG' },
-                                                    'formCol4'
+                                                    { formCol3: opt ? String(opt.value) : '' },
+                                                    'formCol3'
                                                 )
                                             }
+                                            placeholder="Select institution..."
                                             isClearable={false}
-                                            isSearchable={false}
+                                            isSearchable
                                             bgColor="#ffffff"
-                                            error={state.formErrors?.formCol4}
+                                            error={state.formErrors?.formCol3}
                                         />
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                Degree *
+                                            </label>
+                                            <CustomSelect
+                                                options={COURSE_LEVEL_OPTIONS}
+                                                value={
+                                                    COURSE_LEVEL_OPTIONS.find((o) => o.value === state.formCol4) ||
+                                                    COURSE_LEVEL_OPTIONS[0]
+                                                }
+                                                onChange={(opt) =>
+                                                    setFormField(
+                                                        { formCol4: opt ? String(opt.value) : 'UG' },
+                                                        'formCol4'
+                                                    )
+                                                }
+                                                isClearable={false}
+                                                isSearchable={false}
+                                                bgColor="#ffffff"
+                                                error={state.formErrors?.formCol4}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                Short Code *
+                                            </label>
+                                            <TextInput
+                                                name="courseDegreeName"
+                                                required
+                                                value={state.formDegreePrefix}
+                                                onChange={(v: string) =>
+                                                    setFormField({ formDegreePrefix: v }, 'formDegreePrefix')
+                                                }
+                                                placeholder="e.g. B.E."
+                                                error={state.formErrors?.formDegreePrefix}
+                                            />
+                                        </div>
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Degree Name *
+                                            Course Name *
                                         </label>
                                         <TextInput
-                                            name="courseDegreeName"
+                                            name="courseName"
                                             required
-                                            value={state.formDegreePrefix}
-                                            onChange={(v: string) =>
-                                                setFormField({ formDegreePrefix: v }, 'formDegreePrefix')
-                                            }
-                                            placeholder="e.g. B.E."
-                                            error={state.formErrors?.formDegreePrefix}
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. B.E. Computer Science and Engineering"
+                                            error={state.formErrors?.formName}
                                         />
                                     </div>
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Course Name *
-                                    </label>
-                                    <TextInput
-                                        name="courseName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. B.E. Computer Science and Engineering"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div>
+                                    {/* <div>
                                     <label className={MODAL_LABEL_CLASS}>
                                         Duration
                                     </label>
@@ -3218,245 +3238,243 @@ const MastersPage = () => {
                                         placeholder="e.g. 4 Years"
                                         error={state.formErrors?.formDuration}
                                     />
-                                </div>
-                            </>
-                        ) : state.activeCategory === 'specializations' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Linked Institution *
-                                    </label>
-                                    <CustomSelect
-                                        options={institutionSelectOptions}
-                                        value={
-                                            institutionSelectOptions.find(
-                                                (o) => String(o.value) === String(state.formCol4)
-                                            ) || null
-                                        }
-                                        onChange={async (opt) => {
-                                            const nextInst = opt ? String(opt.value) : '';
-                                            setFormField(
-                                                {
-                                                    formCol4: nextInst,
-                                                    formCol3: '',
-                                                },
-                                                'formCol4',
-                                                'formCol3'
-                                            );
-                                            if (nextInst) {
-                                                await loadCourses(nextInst);
-                                            }
-                                        }}
-                                        placeholder="Select institution first..."
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#ffffff"
-                                        error={state.formErrors?.formCol4}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Linked Course *
-                                    </label>
-                                    <CustomSelect
-                                        options={specializationCourses}
-                                        value={
-                                            specializationCourses.find(
-                                                (o) => String(o.value) === String(state.formCol3)
-                                            ) || null
-                                        }
-                                        onChange={(opt) =>
-                                            setFormField(
-                                                { formCol3: opt ? String(opt.value) : '' },
-                                                'formCol3'
-                                            )
-                                        }
-                                        placeholder={
-                                            courseSelectEnabled
-                                                ? specializationCourses.length
-                                                    ? 'Select course...'
-                                                    : 'No courses for this institution'
-                                                : 'Select institution first'
-                                        }
-                                        disabled={!courseSelectEnabled}
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#ffffff"
-                                        error={state.formErrors?.formCol3}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Specialization Name *
-                                    </label>
-                                    <TextInput
-                                        name="specializationName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. Artificial Intelligence"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                            </>
-                        ) : state.activeCategory === 'qualifications' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Qualification Name *
-                                    </label>
-                                    <TextInput
-                                        name="qualificationName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. 12th / HSC or B.Sc."
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Level *
-                                    </label>
-                                    <CustomSelect
-                                        options={QUALIFICATION_LEVEL_OPTIONS}
-                                        value={
-                                            QUALIFICATION_LEVEL_OPTIONS.find(
-                                                (o) =>
-                                                    o.value.toLowerCase() ===
-                                                    String(state.formCol4 || '').trim().toLowerCase()
-                                            ) ||
-                                            (state.formCol4
-                                                ? { value: state.formCol4, label: state.formCol4 }
-                                                : null)
-                                        }
-                                        onChange={(opt) =>
-                                            setFormField(
-                                                { formCol4: opt ? String(opt.value) : '' },
-                                                'formCol4'
-                                            )
-                                        }
-                                        placeholder="Select level..."
-                                        isSearchable={false}
-                                        bgColor="#ffffff"
-                                        error={state.formErrors?.formCol4}
-                                    />
-                                </div>
-                            </>
-                        ) : state.activeCategory === 'academic_years' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Academic Year Label *
-                                    </label>
-                                    <TextInput
-                                        name="academicYearLabel"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. AY 2028–29"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                </div> */}
+                                </>
+                            ) : state.activeCategory === 'specializations' ? (
+                                <>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Cycle Start Date *
+                                            College *
                                         </label>
-                                        <input
-                                            type="date"
-                                            value={state.formStartDate}
-                                            onChange={(e) =>
+                                        <CustomSelect
+                                            options={institutionSelectOptions}
+                                            value={
+                                                institutionSelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formCol4)
+                                                ) || null
+                                            }
+                                            onChange={async (opt) => {
+                                                const nextInst = opt ? String(opt.value) : '';
                                                 setFormField(
-                                                    { formStartDate: e.target.value },
-                                                    'formStartDate',
-                                                    'formEndDate'
+                                                    {
+                                                        formCol4: nextInst,
+                                                        formCol3: '',
+                                                    },
+                                                    'formCol4',
+                                                    'formCol3'
+                                                );
+                                                if (nextInst) {
+                                                    await loadCourses(nextInst);
+                                                }
+                                            }}
+                                            placeholder="Select institution first..."
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formCol4}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Linked Course *
+                                        </label>
+                                        <CustomSelect
+                                            options={specializationCourses}
+                                            value={
+                                                specializationCourses.find(
+                                                    (o) => String(o.value) === String(state.formCol3)
+                                                ) || null
+                                            }
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formCol3: opt ? String(opt.value) : '' },
+                                                    'formCol3'
                                                 )
                                             }
-                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white ${
-                                                state.formErrors?.formStartDate
-                                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
-                                                    : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
-                                            }`}
+                                            placeholder={
+                                                courseSelectEnabled
+                                                    ? specializationCourses.length
+                                                        ? 'Select course...'
+                                                        : 'No courses for this institution'
+                                                    : 'Select institution first'
+                                            }
+                                            disabled={!courseSelectEnabled}
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formCol3}
                                         />
-                                        {state.formErrors?.formStartDate && (
-                                            <p className="mt-1.5 text-xs text-red-600">
-                                                {state.formErrors.formStartDate}
-                                            </p>
-                                        )}
                                     </div>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            Cycle End Date *
+                                            Specialization Name *
                                         </label>
-                                        <input
-                                            type="date"
-                                            value={state.formEndDate}
-                                            onChange={(e) =>
-                                                setFormField({ formEndDate: e.target.value }, 'formEndDate')
+                                        <TextInput
+                                            name="specializationName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Artificial Intelligence"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'qualifications' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Qualification Name *
+                                        </label>
+                                        <TextInput
+                                            name="qualificationName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. 12th / HSC or B.Sc."
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Level *
+                                        </label>
+                                        <CustomSelect
+                                            options={QUALIFICATION_LEVEL_OPTIONS}
+                                            value={
+                                                QUALIFICATION_LEVEL_OPTIONS.find(
+                                                    (o) =>
+                                                        o.value.toLowerCase() ===
+                                                        String(state.formCol4 || '').trim().toLowerCase()
+                                                ) ||
+                                                (state.formCol4
+                                                    ? { value: state.formCol4, label: state.formCol4 }
+                                                    : null)
                                             }
-                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white ${
-                                                state.formErrors?.formEndDate
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formCol4: opt ? String(opt.value) : '' },
+                                                    'formCol4'
+                                                )
+                                            }
+                                            placeholder="Select level..."
+                                            isSearchable={false}
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formCol4}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'academic_years' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Academic Year *
+                                        </label>
+                                        <TextInput
+                                            name="academicYearLabel"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. AY 2028–29"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                Academic Start Date *
+                                            </label>
+                                            <input
+                                                type="date"
+                                                value={state.formStartDate}
+                                                onChange={(e) =>
+                                                    setFormField(
+                                                        { formStartDate: e.target.value },
+                                                        'formStartDate',
+                                                        'formEndDate'
+                                                    )
+                                                }
+                                                className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white ${state.formErrors?.formStartDate
                                                     ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
                                                     : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
-                                            }`}
-                                        />
-                                        {state.formErrors?.formEndDate && (
-                                            <p className="mt-1.5 text-xs text-red-600">
-                                                {state.formErrors.formEndDate}
-                                            </p>
-                                        )}
+                                                    }`}
+                                            />
+                                            {state.formErrors?.formStartDate && (
+                                                <p className="mt-1.5 text-xs text-red-600">
+                                                    {state.formErrors.formStartDate}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                Academic End Date *
+                                            </label>
+                                            <input
+                                                type="date"
+                                                value={state.formEndDate}
+                                                onChange={(e) =>
+                                                    setFormField({ formEndDate: e.target.value }, 'formEndDate')
+                                                }
+                                                className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white ${state.formErrors?.formEndDate
+                                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                    : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
+                                                    }`}
+                                            />
+                                            {state.formErrors?.formEndDate && (
+                                                <p className="mt-1.5 text-xs text-red-600">
+                                                    {state.formErrors.formEndDate}
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                                <CheckboxInput
+                                    {/* <CheckboxInput
                                     checked={state.formIsCurrentCycle}
                                     onChange={(checked) => setState({ formIsCurrentCycle: checked })}
                                     label="Mark as Current Admission Cycle"
-                                />
-                            </>
-                        ) : state.activeCategory === 'cities' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        City / District Name *
-                                    </label>
-                                    <TextInput
-                                        name="cityName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. Hosur"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>State *</label>
-                                    <TextInput
-                                        name="cityState"
-                                        required
-                                        value={state.formCol3}
-                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
-                                        placeholder="Tamil Nadu"
-                                        error={state.formErrors?.formCol3}
-                                    />
-                                </div>
-                            </>
-                        ) : state.activeCategory === 'lead_sources' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Source / Reference Label *
-                                    </label>
-                                    <TextInput
-                                        name="leadSourceName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. WhatsApp Inquiry or Alumni"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div>
+                                /> */}
+                                </>
+                            ) : state.activeCategory === 'cities' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            City / District Name *
+                                        </label>
+                                        <TextInput
+                                            name="cityName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Hosur"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>State *</label>
+                                        <TextInput
+                                            name="cityState"
+                                            required
+                                            value={state.formCol3}
+                                            onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
+                                            placeholder="Tamil Nadu"
+                                            error={state.formErrors?.formCol3}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'lead_sources' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Source From *
+                                        </label>
+                                        <TextInput
+                                            name="leadSourceName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. WhatsApp Inquiry or Alumni"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    {/* <div>
                                     <label className={MODAL_LABEL_CLASS}>Master Type</label>
                                     <CustomSelect
                                         options={LEAD_SOURCE_TYPE_OPTIONS}
@@ -3475,16 +3493,15 @@ const MastersPage = () => {
                                         bgColor="#ffffff"
                                         error={state.formErrors?.formCol3}
                                     />
-                                </div>
-                                <CheckboxInput
-                                    checked={state.formRequiresReferrer}
-                                    onChange={(checked) => setState({ formRequiresReferrer: checked })}
-                                    label="Capture referrer name / institution / register number"
-                                />
-                            </>
-                        ) : state.activeCategory === 'admission_stages' ? (
-                            <>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_110px]">
+                                </div> */}
+                                    {/* <CheckboxInput
+                                        checked={state.formRequiresReferrer}
+                                        onChange={(checked) => setState({ formRequiresReferrer: checked })}
+                                        label="Capture referrer name / institution / register number"
+                                    /> */}
+                                </>
+                            ) : state.activeCategory === 'admission_stages' ? (
+                                <>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>Stage Name *</label>
                                         <TextInput
@@ -3497,410 +3514,377 @@ const MastersPage = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Order *</label>
+                                        <label className={MODAL_LABEL_CLASS}>Stage Definition</label>
                                         <TextInput
-                                            name="stageOrder"
-                                            required
-                                            value={state.formCode}
-                                            onChange={(v: string) => setFormField({ formCode: v }, 'formCode')}
-                                            placeholder="1"
-                                            error={state.formErrors?.formCode}
+                                            name="stageDefinition"
+                                            value={state.formCol3}
+                                            onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
+                                            placeholder="Describe stage progression rule..."
+                                            error={state.formErrors?.formCol3}
                                         />
                                     </div>
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Stage Definition</label>
-                                    <TextInput
-                                        name="stageDefinition"
-                                        value={state.formCol3}
-                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
-                                        placeholder="Describe stage progression rule..."
-                                        error={state.formErrors?.formCol3}
-                                    />
-                                </div>
-                                <CheckboxInput
-                                    checked={state.formRequiresAdminVerification}
-                                    onChange={(checked) =>
-                                        setState({ formRequiresAdminVerification: checked })
-                                    }
-                                    label="Requires authorized Admin verification"
-                                />
-                            </>
-                        ) : state.activeCategory === 'call_outcomes' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Call Result Label *
-                                    </label>
-                                    <TextInput
-                                        name="callOutcomeName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. Campus Visit Requested"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <CheckboxInput
-                                    checked={state.formCountsAsSuccessfulContact}
-                                    onChange={(checked) =>
-                                        setState({ formCountsAsSuccessfulContact: checked })
-                                    }
-                                    label="Counts as Successful Contact (connected conversation)"
-                                />
-                                <CheckboxInput
-                                    checked={state.formRequiresFollowUp}
-                                    onChange={(checked) => setState({ formRequiresFollowUp: checked })}
-                                    label="Suggests scheduling a follow-up call"
-                                />
-                            </>
-                        ) : state.activeCategory === 'staff_settings' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Setting Name *</label>
-                                    <TextInput
-                                        name="staffSettingName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. Round Robin Enabled"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Setting Type *</label>
-                                    <TextInput
-                                        name="staffSettingType"
-                                        required
-                                        value={state.formCol4}
-                                        onChange={(v: string) => setFormField({ formCol4: v }, 'formCol4')}
-                                        placeholder="e.g. distribution, capacity, routing, sla"
-                                        error={state.formErrors?.formCol4}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Configured Value *</label>
-                                    <TextInput
-                                        name="staffSettingValue"
-                                        required
-                                        value={state.formCol3}
-                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
-                                        placeholder="e.g. true"
-                                        error={state.formErrors?.formCol3}
-                                    />
-                                </div>
-                            </>
-                        ) : state.activeCategory === 'whatsapp_templates' ? (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Template Name *</label>
-                                    <TextInput
-                                        name="whatsappTemplateName"
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                        placeholder="e.g. admission_welcome_2026"
-                                        error={state.formErrors?.formName}
-                                    />
-                                </div>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                </>
+                            ) : state.activeCategory === 'call_outcomes' ? (
+                                <>
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Category *</label>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Call Status *
+                                        </label>
                                         <TextInput
-                                            name="whatsappTemplateCategory"
-                                            required
-                                            value={state.formCol4}
-                                            onChange={(v: string) => setFormField({ formCol4: v }, 'formCol4')}
-                                            placeholder="e.g. MARKETING"
-                                            error={state.formErrors?.formCol4}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>Language *</label>
-                                        <TextInput
-                                            name="whatsappTemplateLanguage"
-                                            required
-                                            value={state.formLanguage}
-                                            onChange={(v: string) =>
-                                                setFormField({ formLanguage: v }, 'formLanguage')
-                                            }
-                                            placeholder="e.g. en"
-                                            error={state.formErrors?.formLanguage}
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Purpose</label>
-                                    <TextInput
-                                        name="whatsappTemplatePurpose"
-                                        value={state.formCol3}
-                                        onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
-                                        placeholder="e.g. Welcome enquiry message"
-                                        error={state.formErrors?.formCol3}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Title</label>
-                                    <TextInput
-                                        name="whatsappTemplateTitle"
-                                        value={state.formDefaultTitle}
-                                        onChange={(v: string) =>
-                                            setFormField({ formDefaultTitle: v }, 'formDefaultTitle')
-                                        }
-                                        placeholder="e.g. Welcome to Karpagam"
-                                        error={state.formErrors?.formDefaultTitle}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Template Message Body *</label>
-                                    <textarea
-                                        rows={4}
-                                        value={state.formBody}
-                                        onChange={(e) => setFormField({ formBody: e.target.value }, 'formBody')}
-                                        placeholder="e.g. Hi {{1}}, thanks for contacting Karpagam!"
-                                        className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 placeholder:font-normal placeholder:text-gray-400 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500 ${
-                                            state.formErrors?.formBody
-                                                ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
-                                                : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
-                                        }`}
-                                    />
-                                    {state.formErrors?.formBody && (
-                                        <p className="mt-1.5 text-xs text-red-600">
-                                            {state.formErrors.formBody}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>Event Date Default</label>
-                                        <TextInput
-                                            name="whatsappEventDateDefault"
-                                            value={state.formEventDateDefault}
-                                            onChange={(v: string) =>
-                                                setFormField(
-                                                    { formEventDateDefault: v },
-                                                    'formEventDateDefault'
-                                                )
-                                            }
-                                            placeholder="Optional"
-                                            error={state.formErrors?.formEventDateDefault}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>Venue Default</label>
-                                        <TextInput
-                                            name="whatsappVenueDefault"
-                                            value={state.formVenueDefault}
-                                            onChange={(v: string) =>
-                                                setFormField({ formVenueDefault: v }, 'formVenueDefault')
-                                            }
-                                            placeholder="Optional"
-                                            error={state.formErrors?.formVenueDefault}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>CTA Default</label>
-                                        <TextInput
-                                            name="whatsappCtaDefault"
-                                            value={state.formCtaDefault}
-                                            onChange={(v: string) =>
-                                                setFormField({ formCtaDefault: v }, 'formCtaDefault')
-                                            }
-                                            placeholder="Optional"
-                                            error={state.formErrors?.formCtaDefault}
-                                        />
-                                    </div>
-                                </div>
-                            </>
-                        ) : state.activeCategory === 'email_templates' ? (
-                            <>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>Template Name *</label>
-                                        <TextInput
-                                            name="emailTemplateName"
+                                            name="callOutcomeName"
                                             required
                                             value={state.formName}
                                             onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                            placeholder="e.g. Admission Enquiry Follow-up"
+                                            placeholder="e.g. Campus Visit Requested"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'staff_settings' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Setting Name *</label>
+                                        <TextInput
+                                            name="staffSettingName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Round Robin Enabled"
                                             error={state.formErrors?.formName}
                                         />
                                     </div>
                                     <div>
-                                        <label className={MODAL_LABEL_CLASS}>Category *</label>
+                                        <label className={MODAL_LABEL_CLASS}>Setting Type *</label>
                                         <TextInput
-                                            name="emailTemplateCategory"
+                                            name="staffSettingType"
+                                            required
+                                            value={state.formCol4}
+                                            onChange={(v: string) => setFormField({ formCol4: v }, 'formCol4')}
+                                            placeholder="e.g. distribution, capacity, routing, sla"
+                                            error={state.formErrors?.formCol4}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Configured Value *</label>
+                                        <TextInput
+                                            name="staffSettingValue"
                                             required
                                             value={state.formCol3}
                                             onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
-                                            placeholder="e.g. Enquiry"
+                                            placeholder="e.g. true"
                                             error={state.formErrors?.formCol3}
                                         />
                                     </div>
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Email Subject *</label>
-                                    <TextInput
-                                        name="emailTemplateSubject"
-                                        required
-                                        value={state.formSubject}
-                                        onChange={(v: string) =>
-                                            setFormField({ formSubject: v }, 'formSubject')
-                                        }
-                                        placeholder="e.g. Welcome to Karpagam Institutions"
-                                        error={state.formErrors?.formSubject}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>Email Body *</label>
-                                    <div
-                                        className={`email-compose-editor mt-1 ${
-                                            state.formErrors?.formBody
+                                </>
+                            ) : state.activeCategory === 'whatsapp_templates' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Template Name *</label>
+                                        <TextInput
+                                            name="whatsappTemplateName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. admission_welcome_2026"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>Category *</label>
+                                            <TextInput
+                                                name="whatsappTemplateCategory"
+                                                required
+                                                value={state.formCol4}
+                                                onChange={(v: string) => setFormField({ formCol4: v }, 'formCol4')}
+                                                placeholder="e.g. MARKETING"
+                                                error={state.formErrors?.formCol4}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>Language *</label>
+                                            <TextInput
+                                                name="whatsappTemplateLanguage"
+                                                required
+                                                value={state.formLanguage}
+                                                onChange={(v: string) =>
+                                                    setFormField({ formLanguage: v }, 'formLanguage')
+                                                }
+                                                placeholder="e.g. en"
+                                                error={state.formErrors?.formLanguage}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Purpose</label>
+                                        <TextInput
+                                            name="whatsappTemplatePurpose"
+                                            value={state.formCol3}
+                                            onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
+                                            placeholder="e.g. Welcome enquiry message"
+                                            error={state.formErrors?.formCol3}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Title</label>
+                                        <TextInput
+                                            name="whatsappTemplateTitle"
+                                            value={state.formDefaultTitle}
+                                            onChange={(v: string) =>
+                                                setFormField({ formDefaultTitle: v }, 'formDefaultTitle')
+                                            }
+                                            placeholder="e.g. Welcome to Karpagam"
+                                            error={state.formErrors?.formDefaultTitle}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Template Message Body *</label>
+                                        <textarea
+                                            rows={4}
+                                            value={state.formBody}
+                                            onChange={(e) => setFormField({ formBody: e.target.value }, 'formBody')}
+                                            placeholder="e.g. Hi {{1}}, thanks for contacting Karpagam!"
+                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 placeholder:font-normal placeholder:text-gray-400 focus:outline-none focus:ring-1 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500 ${state.formErrors?.formBody
+                                                ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                : 'border-gray-200 focus:border-[#246B45] focus:ring-[#246B45] dark:border-gray-700'
+                                                }`}
+                                        />
+                                        {state.formErrors?.formBody && (
+                                            <p className="mt-1.5 text-xs text-red-600">
+                                                {state.formErrors.formBody}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>Event Date Default</label>
+                                            <TextInput
+                                                name="whatsappEventDateDefault"
+                                                value={state.formEventDateDefault}
+                                                onChange={(v: string) =>
+                                                    setFormField(
+                                                        { formEventDateDefault: v },
+                                                        'formEventDateDefault'
+                                                    )
+                                                }
+                                                placeholder="Optional"
+                                                error={state.formErrors?.formEventDateDefault}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>Venue Default</label>
+                                            <TextInput
+                                                name="whatsappVenueDefault"
+                                                value={state.formVenueDefault}
+                                                onChange={(v: string) =>
+                                                    setFormField({ formVenueDefault: v }, 'formVenueDefault')
+                                                }
+                                                placeholder="Optional"
+                                                error={state.formErrors?.formVenueDefault}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>CTA Default</label>
+                                            <TextInput
+                                                name="whatsappCtaDefault"
+                                                value={state.formCtaDefault}
+                                                onChange={(v: string) =>
+                                                    setFormField({ formCtaDefault: v }, 'formCtaDefault')
+                                                }
+                                                placeholder="Optional"
+                                                error={state.formErrors?.formCtaDefault}
+                                            />
+                                        </div>
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'email_templates' ? (
+                                <>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>Template Name *</label>
+                                            <TextInput
+                                                name="emailTemplateName"
+                                                required
+                                                value={state.formName}
+                                                onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                                placeholder="e.g. Admission Enquiry Follow-up"
+                                                error={state.formErrors?.formName}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>Category *</label>
+                                            <TextInput
+                                                name="emailTemplateCategory"
+                                                required
+                                                value={state.formCol3}
+                                                onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
+                                                placeholder="e.g. Enquiry"
+                                                error={state.formErrors?.formCol3}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Email Subject *</label>
+                                        <TextInput
+                                            name="emailTemplateSubject"
+                                            required
+                                            value={state.formSubject}
+                                            onChange={(v: string) =>
+                                                setFormField({ formSubject: v }, 'formSubject')
+                                            }
+                                            placeholder="e.g. Welcome to Karpagam Institutions"
+                                            error={state.formErrors?.formSubject}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Email Body *</label>
+                                        <div
+                                            className={`email-compose-editor mt-1 ${state.formErrors?.formBody
                                                 ? 'rounded-md ring-1 ring-red-500'
                                                 : ''
-                                        }`}
-                                    >
-                                        <ReactQuill
-                                            theme="snow"
-                                            value={state.formBody || ''}
-                                            onChange={(content: string) =>
-                                                setFormField({ formBody: content }, 'formBody')
-                                            }
-                                            modules={EMAIL_EDITOR_MODULES}
-                                            formats={EMAIL_EDITOR_FORMATS}
-                                            placeholder="Supports {{student_name}}, {{record_number}}, {{course}}, {{institution}}, {{academic_year}}"
-                                        />
+                                                }`}
+                                        >
+                                            <ReactQuill
+                                                theme="snow"
+                                                value={state.formBody || ''}
+                                                onChange={(content: string) =>
+                                                    setFormField({ formBody: content }, 'formBody')
+                                                }
+                                                modules={EMAIL_EDITOR_MODULES}
+                                                formats={EMAIL_EDITOR_FORMATS}
+                                                placeholder="Supports {{student_name}}, {{record_number}}, {{course}}, {{institution}}, {{academic_year}}"
+                                            />
+                                        </div>
+                                        {state.formErrors?.formBody && (
+                                            <p className="mt-1.5 text-xs text-red-600">
+                                                {state.formErrors.formBody}
+                                            </p>
+                                        )}
                                     </div>
-                                    {state.formErrors?.formBody && (
-                                        <p className="mt-1.5 text-xs text-red-600">
-                                            {state.formErrors.formBody}
-                                        </p>
-                                    )}
-                                </div>
-                            </>
-                        ) : (
-                            <>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        {state.activeCategory === 'institutions'
-                                            ? 'Short Code *'
-                                            : `${activeConfig.codeLabel} *`}
-                                    </label>
-                                    <TextInput
-                                        name={state.activeCategory === 'institutions' ? 'institutionCode' : undefined}
-                                        required
-                                        value={state.formCode}
-                                        onChange={(v: string) =>
-                                            setState({
-                                                formCode: v,
-                                                formErrors: { ...state.formErrors, formCode: '' },
-                                            })
-                                        }
-                                        placeholder={
-                                            state.activeCategory === 'institutions' ? 'e.g. KAHE' : 'Enter code...'
-                                        }
-                                        error={
-                                            state.activeCategory === 'institutions'
-                                                ? state.formErrors?.formCode
-                                                : undefined
-                                        }
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        {state.activeCategory === 'institutions'
-                                            ? 'Institution Name *'
-                                            : `${activeConfig.nameLabel} *`}
-                                    </label>
-                                    <TextInput
-                                        name={state.activeCategory === 'institutions' ? 'institutionName' : undefined}
-                                        required
-                                        value={state.formName}
-                                        onChange={(v: string) =>
-                                            setState({
-                                                formName: v,
-                                                formErrors: { ...state.formErrors, formName: '' },
-                                            })
-                                        }
-                                        placeholder={
-                                            state.activeCategory === 'institutions'
-                                                ? 'Full institution name'
-                                                : `Enter ${activeConfig.nameLabel.toLowerCase()}...`
-                                        }
-                                        error={
-                                            state.activeCategory === 'institutions'
-                                                ? state.formErrors?.formName
-                                                : undefined
-                                        }
-                                    />
-                                </div>
-                                <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        {activeConfig.col3Label}
-                                        {state.activeCategory === 'institutions' ? ' *' : ''}
-                                    </label>
-                                    {state.activeCategory === 'institutions' ? (
-                                        <CustomSelect
-                                            options={state.cityOptions}
-                                            value={
-                                                state.cityOptions.find(
-                                                    (o) => String(o.value) === String(state.formCol3)
-                                                ) || null
-                                            }
-                                            onChange={(opt: any) =>
+                                </>
+                            ) : (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            {state.activeCategory === 'institutions'
+                                                ? 'Short Code *'
+                                                : `${activeConfig.codeLabel} *`}
+                                        </label>
+                                        <TextInput
+                                            name={state.activeCategory === 'institutions' ? 'institutionCode' : undefined}
+                                            required
+                                            value={state.formCode}
+                                            onChange={(v: string) =>
                                                 setState({
-                                                    formCol3: opt?.value != null ? String(opt.value) : '',
-                                                    formErrors: { ...state.formErrors, formCol3: '' },
+                                                    formCode: v,
+                                                    formErrors: { ...state.formErrors, formCode: '' },
                                                 })
                                             }
-                                            placeholder="Select campus city..."
-                                            isSearchable
-                                            error={state.formErrors?.formCol3}
+                                            placeholder={
+                                                state.activeCategory === 'institutions' ? 'e.g. KAHE' : 'Enter code...'
+                                            }
+                                            error={
+                                                state.activeCategory === 'institutions'
+                                                    ? state.formErrors?.formCode
+                                                    : undefined
+                                            }
                                         />
-                                    ) : (
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            {state.activeCategory === 'institutions'
+                                                ? 'Institution Name *'
+                                                : `${activeConfig.nameLabel} *`}
+                                        </label>
                                         <TextInput
-                                            value={state.formCol3}
-                                            onChange={(v: string) => setState({ formCol3: v })}
-                                            placeholder={`Enter ${activeConfig.col3Label.toLowerCase()}...`}
+                                            name={state.activeCategory === 'institutions' ? 'institutionName' : undefined}
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) =>
+                                                setState({
+                                                    formName: v,
+                                                    formErrors: { ...state.formErrors, formName: '' },
+                                                })
+                                            }
+                                            placeholder={
+                                                state.activeCategory === 'institutions'
+                                                    ? 'Full institution name'
+                                                    : `Enter ${activeConfig.nameLabel.toLowerCase()}...`
+                                            }
+                                            error={
+                                                state.activeCategory === 'institutions'
+                                                    ? state.formErrors?.formName
+                                                    : undefined
+                                            }
                                         />
-                                    )}
-                                </div>
-                            </>
-                        )}
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            {activeConfig.col3Label}
+                                            {state.activeCategory === 'institutions' ? ' *' : ''}
+                                        </label>
+                                        {state.activeCategory === 'institutions' ? (
+                                            <CustomSelect
+                                                options={state.cityOptions}
+                                                value={
+                                                    state.cityOptions.find(
+                                                        (o) => String(o.value) === String(state.formCol3)
+                                                    ) || null
+                                                }
+                                                onChange={(opt: any) =>
+                                                    setState({
+                                                        formCol3: opt?.value != null ? String(opt.value) : '',
+                                                        formErrors: { ...state.formErrors, formCol3: '' },
+                                                    })
+                                                }
+                                                placeholder="Select campus city..."
+                                                isSearchable
+                                                error={state.formErrors?.formCol3}
+                                            />
+                                        ) : (
+                                            <TextInput
+                                                value={state.formCol3}
+                                                onChange={(v: string) => setState({ formCol3: v })}
+                                                placeholder={`Enter ${activeConfig.col3Label.toLowerCase()}...`}
+                                            />
+                                        )}
+                                    </div>
+                                </>
+                            )}
 
-                        <CheckboxInput
-                            checked={state.formStatus === 'Active'}
-                            onChange={(checked) =>
-                                setState({ formStatus: checked ? 'Active' : 'Inactive' })
-                            }
-                            label="Active in CRM dropdowns"
-                        />
+                            <CheckboxInput
+                                checked={state.formStatus === 'Active'}
+                                onChange={(checked) =>
+                                    setState({ formStatus: checked ? 'Active' : 'Inactive' })
+                                }
+                                label="Active in CRM dropdowns"
+                            />
 
-                        <div className="flex justify-end gap-2.5 border-t border-gray-100 pt-4 dark:border-gray-800">
-                            <button
-                                type="button"
-                                className="btn-modal-outline !h-9 !px-4 !text-[13px]"
-                                onClick={() => setState({ isOpenFormModal: false, editingRecord: null, formErrors: {} })}
-                                disabled={state.isSavingMaster}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                className="btn-modal-solid !h-9 !px-4 !text-[13px]"
-                                disabled={state.isSavingMaster}
-                            >
-                                <CheckCircle2 className="h-4 w-4" />
-                                <span>
-                                    {state.isSavingMaster
-                                        ? 'Saving...'
-                                        : state.editingRecord
-                                          ? 'Save Changes'
-                                          : 'Add Record'}
-                                </span>
-                            </button>
-                        </div>
-                    </form>
+                            <div className="flex justify-end gap-2.5 border-t border-gray-100 pt-4 dark:border-gray-800">
+                                <button
+                                    type="button"
+                                    className="btn-modal-outline !h-9 !px-4 !text-[13px]"
+                                    onClick={() => setState({ isOpenFormModal: false, editingRecord: null, formErrors: {} })}
+                                    disabled={state.isSavingMaster}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn-modal-solid !h-9 !px-4 !text-[13px]"
+                                    disabled={state.isSavingMaster}
+                                >
+                                    <CheckCircle2 className="h-4 w-4" />
+                                    <span>
+                                        {state.isSavingMaster
+                                            ? 'Saving...'
+                                            : state.editingRecord
+                                                ? 'Save Changes'
+                                                : 'Add Record'}
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
                     );
                 }}
             />
