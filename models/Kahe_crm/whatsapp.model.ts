@@ -59,9 +59,17 @@ const whatsapp = {
         return promise;
     },
 
-    template_list: (page?: any) => {
+    template_list: (page?: any, search?: string, attachmentType?: string) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `whatsapp-templates?pagination=false&sync=true`;
+            const params = new URLSearchParams();
+            params.append('pagination', 'false');
+            params.append('sync', 'true');
+            if (page) params.append('page', String(page));
+            if (search && String(search).trim()) params.append('search', String(search).trim());
+            if (attachmentType && String(attachmentType).trim()) {
+                params.append('attachment_type', String(attachmentType).trim());
+            }
+            let url = `whatsapp-templates?${params.toString()}`;
             instance()
                 .get(url)
                 .then((res) => {

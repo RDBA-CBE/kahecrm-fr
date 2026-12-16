@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -8,6 +8,7 @@ import {
     FileText,
     Film,
     Image as ImageIcon,
+    Info,
     Loader2,
     LogIn,
     Mail,
@@ -18,16 +19,25 @@ import {
     Phone,
     PhoneOutgoing,
     Plus,
+    Search,
     Send,
     ShieldCheck,
     Trash2,
     Upload,
+    Video,
     X,
 } from 'lucide-react';
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
+import useDebounce from '@/common_component/useDebounce';
+import {
+    BroadcastTemplateItem,
+    renderTemplateMediaPreview,
+    resolveBroadcastTemplateMediaKind,
+    TEMPLATE_ATTACHMENT_FILTER_OPTIONS,
+} from '@/components/KAHE/WhatsAppBroadcastPanel';
 import 'react-quill/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
@@ -347,6 +357,10 @@ type ContactEmailItem = {
 };
 
 type ContactEmailTemplate = Option & { subject: string; body: string; bodyHtml: string };
+type ContactWaTemplate = BroadcastTemplateItem & Option;
+
+const WA_CLEAR_CLOSE_BTN_CLASS =
+    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d1d5db] bg-white text-[#1f2937] shadow-sm transition-colors hover:border-[#9ca3af] hover:bg-[#f3f4f6] hover:text-[#111827] dark:border-[#374151] dark:bg-[#0e1726] dark:text-gray-200 dark:hover:bg-[#1f2937]';
 
 const formatContactEmailTime = (iso?: string | null) => {
     if (!iso) return '';
@@ -616,12 +630,151 @@ const mapApiContactEmail = (item: any): ContactEmailItem => {
     };
 };
 
+type WaAttachmentKind = 'image' | 'video' | 'audio' | 'pdf' | 'document';
+
 type WaChatMessage = {
     id: string;
     text: string;
     by: string;
     when: string;
+    timestamp?: string | number;
+    messageType?: string;
+    attachmentName?: string;
+    attachmentUrl?: string;
+    attachmentKind?: WaAttachmentKind;
     direction: 'incoming' | 'outgoing';
+};
+
+const WA_MEDIA_TYPES = new Set(['image', 'video', 'audio', 'document', 'file', 'sticker']);
+
+const resolveWaAttachmentKind = (
+    messageType?: string,
+    mimeType?: string,
+    fileName?: string
+): WaAttachmentKind | undefined => {
+    const type = String(messageType || '').toLowerCase();
+    const mime = String(mimeType || '').toLowerCase();
+    const name = String(fileName || '').toLowerCase();
+    if (
+        type.includes('image') ||
+        type.includes('sticker') ||
+        mime.startsWith('image/') ||
+        /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(name)
+    ) {
+        return 'image';
+    }
+    if (type.includes('video') || mime.startsWith('video/') || /\.(mp4|mov|avi|webm|mkv)$/i.test(name)) {
+        return 'video';
+    }
+    if (type.includes('audio') || mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(name)) {
+        return 'audio';
+    }
+    if (type.includes('pdf') || mime.includes('pdf') || name.endsWith('.pdf')) {
+        return 'pdf';
+    }
+    if (
+        type.includes('document') ||
+        type === 'file' ||
+        mime.includes('officedocument') ||
+        mime.includes('msword') ||
+        mime.includes('spreadsheet') ||
+        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(name)
+    ) {
+        return 'document';
+    }
+    return undefined;
+};
+
+const resolveWaAttachmentUrl = (item: any) =>
+    String(
+        item?.attachmentUrl ||
+            item?.fileUrl ||
+            item?.mediaUrl ||
+            item?.documentUrl ||
+            item?.file_url ||
+            item?.media_url ||
+            item?.downloadUrl ||
+            item?.localPath ||
+            ''
+    ).trim();
+
+const resolveWaAttachmentName = (item: any) =>
+    String(
+        item?.attachmentName ||
+            item?.fileName ||
+            item?.filename ||
+            item?.documentName ||
+            item?.mediaFileName ||
+            (typeof item?.file === 'object' ? item?.file?.name : '') ||
+            ''
+    ).trim();
+
+const downloadWaAttachmentFile = async (url: string, fileName: string) => {
+    if (!url) return;
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Download failed');
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = fileName || 'download';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+        console.error('WA attachment download error:', error);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName || 'download';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
+};
+
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+const parseWaRawDate = (value?: string | number | null) => {
+    if (value == null || value === '') return null;
+    if (typeof value === 'number' || /^\d+$/.test(String(value).trim())) {
+        const n = Number(value);
+        if (!Number.isFinite(n) || n <= 0) return null;
+        const date = new Date(n < 1e12 ? n * 1000 : n);
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const parseWaMessageDate = (
+    timestamp?: string | number | null,
+    timeLabel?: string | null
+): Date | null => {
+    const fromTimestamp = parseWaRawDate(timestamp);
+    if (fromTimestamp) return fromTimestamp;
+
+    const raw = String(timeLabel || '').trim();
+    if (!raw) return null;
+    const dmyMatch = raw.match(
+        /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*·\s*(\d{1,2}):(\d{2})\s*(AM|PM)?$/i
+    );
+    if (dmyMatch) {
+        const day = Number(dmyMatch[1]);
+        const month = Number(dmyMatch[2]) - 1;
+        const year = Number(dmyMatch[3]);
+        let hours = Number(dmyMatch[4]);
+        const minutes = Number(dmyMatch[5]);
+        const meridiem = (dmyMatch[6] || '').toUpperCase();
+        if (meridiem === 'PM' && hours < 12) hours += 12;
+        if (meridiem === 'AM' && hours === 12) hours = 0;
+        const parsed = new Date(year, month, day, hours, minutes, 0, 0);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+    return parseWaRawDate(raw);
 };
 
 const formatWaChatTime = (iso?: string | number | null) => {
@@ -666,11 +819,30 @@ const formatWaMarkdown = (text: string): React.ReactNode[] => {
 const mapWaApiMessage = (item: any): WaChatMessage => {
     const senderType = String(item?.senderType || '').toLowerCase();
     const isOutgoing = senderType === 'staff' || senderType === 'system' || senderType === 'bot';
+    const messageType = item?.messageType ? String(item.messageType) : undefined;
+    const mimeType = String(item?.mimeType || item?.contentType || item?.mediaMimeType || '');
+    const attachmentUrl = resolveWaAttachmentUrl(item);
+    const attachmentName = resolveWaAttachmentName(item);
+    const normalizedType = String(messageType || '').toLowerCase();
+    const hasMediaPayload =
+        Boolean(attachmentName) ||
+        Boolean(attachmentUrl) ||
+        WA_MEDIA_TYPES.has(normalizedType);
+    const attachmentKind = hasMediaPayload
+        ? resolveWaAttachmentKind(messageType, mimeType, attachmentName) ||
+          (normalizedType === 'document' ? 'document' : undefined)
+        : undefined;
+
     return {
         id: String(item?.id ?? item?.watiMessageId ?? `msg-${Date.now()}`),
         text: String(item?.text || ''),
         by: String(item?.senderName || (isOutgoing ? 'Staff' : 'Contact')),
         when: formatWaChatTime(item?.timestamp) || String(item?.displayTime || ''),
+        timestamp: item?.timestamp ?? undefined,
+        messageType,
+        attachmentName: hasMediaPayload && attachmentName ? attachmentName : undefined,
+        attachmentUrl: hasMediaPayload && attachmentUrl ? attachmentUrl : undefined,
+        attachmentKind,
         direction: isOutgoing ? 'outgoing' : 'incoming',
     };
 };
@@ -1366,12 +1538,19 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         sessionMode: SESSION_MODE_OPTIONS[0] as Option | null,
         counsellor: null as Option | null,
         apptStatus: APPOINTMENT_STATUS_OPTIONS[0] as Option | null,
-        waTemplate: null as (Option & { body?: string }) | null,
+        waTemplate: null as ContactWaTemplate | null,
+        waTemplateSearch: '',
+        waTemplateAttachmentType: TEMPLATE_ATTACHMENT_FILTER_OPTIONS[0],
+        waTemplatesLoading: false,
+        showWaTemplatesPopover: false,
+        waPendingAttachment: '',
+        waPendingAttachmentFile: null as File | null,
         waMessage: '',
         waMessages: [] as WaChatMessage[],
         waLoading: false,
+        waMessagesLoaded: false,
         waSending: false,
-        whatsappTemplates: [] as Array<Option & { body: string }>,
+        whatsappTemplates: [] as ContactWaTemplate[],
         emailMessages: [] as ContactEmailItem[],
         emailLoading: false,
         emailSending: false,
@@ -1434,6 +1613,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     });
 
     const docFileInputRef = useRef<HTMLInputElement | null>(null);
+    const waFileInputRef = useRef<HTMLInputElement | null>(null);
     const waMessagesEndRef = useRef<HTMLDivElement | null>(null);
     const waMessagesScrollRef = useRef<HTMLDivElement | null>(null);
     const emailAttachmentInputRef = useRef<HTMLInputElement | null>(null);
@@ -1604,9 +1784,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             counsellingFollowUpTime: '',
             isSavingCounsellingEval: false,
             waTemplate: null,
+            waTemplateSearch: '',
+            waTemplateAttachmentType: TEMPLATE_ATTACHMENT_FILTER_OPTIONS[0],
+            waTemplatesLoading: false,
+            showWaTemplatesPopover: false,
+            waPendingAttachment: '',
+            waPendingAttachmentFile: null,
             waMessage: '',
             waMessages: [],
             waLoading: false,
+            waMessagesLoaded: false,
             waSending: false,
             whatsappTemplates: [],
             emailMessages: [],
@@ -1637,11 +1824,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useEffect(() => {
         if (open) {
-            loadWhatsAppTemplates();
             loadEmailTemplates();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
+
+    const debouncedWaTemplateSearch = useDebounce(state.waTemplateSearch, 300);
+    const effectiveWaTemplateSearch = state.waTemplateSearch.trim()
+        ? String(debouncedWaTemplateSearch || '').trim()
+        : '';
+
+    useEffect(() => {
+        if (!open || state.activeTab !== 'whatsapp') return;
+        const attachmentType = String(state.waTemplateAttachmentType?.value || '').trim();
+        loadWhatsAppTemplates(effectiveWaTemplateSearch, attachmentType);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, effectiveWaTemplateSearch, state.waTemplateAttachmentType?.value]);
 
     useEffect(() => {
         if (!open || state.activeTab !== 'whatsapp') return;
@@ -1651,9 +1849,75 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useEffect(() => {
         if (!open) return;
-        setState({ emailPage: 1, emailTotal: 0, emailMessages: [] });
+        setState({ emailPage: 1, emailTotal: 0, emailMessages: [], waMessages: [], waMessagesLoaded: false });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data.id]);
+
+    const [waNowMs, setWaNowMs] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = window.setInterval(() => setWaNowMs(Date.now()), 60_000);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    const waTemplateWindowNotice = useMemo(() => {
+        if (!state.waMessagesLoaded || state.waLoading) return null;
+        const msgs = state.waMessages || [];
+        if (msgs.length === 0) {
+            return {
+                reason: 'empty' as const,
+                text: 'You can only send a template right now. Text messaging will be enabled once a student reply message is received.',
+            };
+        }
+
+        let lastIncomingIndex = -1;
+        let lastOutgoingTemplateIndex = -1;
+        for (let i = 0; i < msgs.length; i += 1) {
+            const msg = msgs[i];
+            if (msg?.direction === 'incoming') {
+                lastIncomingIndex = i;
+            } else if (
+                msg?.direction === 'outgoing' &&
+                String(msg?.messageType || '').toLowerCase() === 'template'
+            ) {
+                lastOutgoingTemplateIndex = i;
+            }
+        }
+
+        const lastIncomingMsg = lastIncomingIndex >= 0 ? msgs[lastIncomingIndex] : null;
+        if (!lastIncomingMsg) {
+            return {
+                reason: 'awaiting_reply' as const,
+                text: 'You can only send a template right now until a student reply message is received.',
+            };
+        }
+
+        if (lastOutgoingTemplateIndex > lastIncomingIndex) {
+            return {
+                reason: 'template_sent' as const,
+                text: 'Template sent. You can only send a template right now until a student reply message is received.',
+            };
+        }
+
+        const lastIncomingDate = parseWaMessageDate(lastIncomingMsg.timestamp, lastIncomingMsg.when);
+        const lastMsg = msgs[msgs.length - 1];
+        const lastDate = parseWaMessageDate(lastMsg?.timestamp, lastMsg?.when);
+        const referenceDate = lastIncomingDate || lastDate;
+        if (!referenceDate) return null;
+
+        if (waNowMs - referenceDate.getTime() >= TWENTY_FOUR_HOURS_MS) {
+            const lastLabel =
+                lastIncomingMsg.when ||
+                lastMsg?.when ||
+                formatWaChatTime(referenceDate.toISOString());
+            return {
+                reason: 'expired' as const,
+                text: `24 hours have passed since the last message (${lastLabel}). You can only send a template right now until a student reply message is received.`,
+            };
+        }
+        return null;
+    }, [state.waMessages, state.waMessagesLoaded, state.waLoading, waNowMs]);
+
+    const isWaTemplateOnlyMode = Boolean(waTemplateWindowNotice);
 
     useEffect(() => {
         if (!open || state.activeTab !== 'emails') return;
@@ -1946,30 +2210,51 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
-    const loadWhatsAppTemplates = async () => {
+    const loadWhatsAppTemplates = async (search = '', attachmentType = '') => {
         try {
-            const res: any = await Models.whatsapp.template_list(1);
+            setState({ waTemplatesLoading: true });
+            const res: any = await Models.whatsapp.template_list(1, search, attachmentType);
             const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-            const templates = (Array.isArray(list) ? list : [])
-                .map((item: any) => {
+            const mapped = (Array.isArray(list) ? list : [])
+                .filter((item: any) => String(item?.watiStatus || '').trim().toUpperCase() !== 'DELETED')
+                .map((item: any): ContactWaTemplate | null => {
                     const value = item?.id ?? item?.code ?? item?.name ?? item?.templateName;
-                    const label =
+                    const name = String(
                         item?.name ||
-                        item?.watiTemplateName ||
-                        item?.title ||
-                        item?.templateName ||
-                        item?.label ||
-                        item?.code;
+                            item?.watiTemplateName ||
+                            item?.templateName ||
+                            item?.label ||
+                            item?.code ||
+                            ''
+                    ).trim();
+                    const title = String(item?.title || item?.defaultHeading || item?.heading || '').trim();
+                    const label = name || title || '';
                     if (value == null || !label) return null;
                     const watiStatus = String(item?.watiStatus || item?.status || '').toUpperCase();
                     const approved =
                         item?.approved === true ||
                         watiStatus === 'APPROVED' ||
                         item?.active === true;
-                    if (item?.approved === false && !approved) return null;
+                    const attachmentUrl = String(item?.attachmentUrl || item?.attachment_url || '').trim();
+                    const attachmentName = String(item?.attachmentName || item?.attachment || '').trim();
+                    const headerType = String(item?.headerType || item?.header_type || '').trim().toLowerCase();
+                    const tplAttachmentType = String(
+                        item?.attachmentType || item?.attachment_type || headerType || ''
+                    )
+                        .trim()
+                        .toLowerCase();
+
                     return {
+                        id: String(value),
                         value,
-                        label: String(label),
+                        label,
+                        category: String(item?.category || item?.watiStatus || item?.status || 'Approved'),
+                        tag: item?.purpose || item?.tag || item?.trigger_stage || item?.triggerStage || undefined,
+                        description:
+                            item?.purpose || item?.description
+                                ? String(item.purpose || item.description)
+                                : undefined,
+                        defaultHeading: title || undefined,
                         body: String(
                             item?.body ||
                                 item?.content ||
@@ -1977,21 +2262,61 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 item?.text ||
                                 item?.description ||
                                 ''
-                        ),
+                        ).trim(),
+                        headerType: headerType || undefined,
+                        hasAttachment: Boolean(item?.hasAttachment ?? (attachmentUrl || attachmentName)),
+                        attachmentType: tplAttachmentType || undefined,
+                        attachmentName: attachmentName || undefined,
+                        attachmentUrl: attachmentUrl || undefined,
+                        language: item?.language ? String(item.language) : undefined,
+                        approved,
                     };
                 })
-                .filter((item): item is Option & { body: string } => item !== null);
-            setState({ whatsappTemplates: templates });
+                .filter((item): item is ContactWaTemplate => item !== null);
+            const approvedOnly = mapped.filter((t) => t.approved !== false);
+            setState({
+                whatsappTemplates: approvedOnly.length > 0 ? approvedOnly : mapped,
+                waTemplatesLoading: false,
+            });
         } catch (error) {
             console.error('whatsapp.template_list error:', error);
             Failure('Unable to load WhatsApp templates.');
-            setState({ whatsappTemplates: [] });
+            setState({ whatsappTemplates: [], waTemplatesLoading: false });
         }
+    };
+
+    const handleApplyWaTemplate = (tpl: ContactWaTemplate) => {
+        setState({
+            waTemplate: tpl,
+            waPendingAttachment: '',
+            waPendingAttachmentFile: null,
+            showWaTemplatesPopover: false,
+        });
+    };
+
+    const handleClearWaTemplate = () => {
+        setState({
+            waTemplate: null,
+            waTemplateSearch: '',
+            waTemplateAttachmentType: TEMPLATE_ATTACHMENT_FILTER_OPTIONS[0],
+            showWaTemplatesPopover: true,
+        });
+    };
+
+    const handleWaAttachmentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setState({
+            waPendingAttachment: file.name,
+            waPendingAttachmentFile: file,
+            waTemplate: null,
+        });
+        e.target.value = '';
     };
 
     const loadWhatsAppMessages = async (contactId?: string | number | null) => {
         if (contactId == null || contactId === '') {
-            setState({ waMessages: [], waLoading: false });
+            setState({ waMessages: [], waLoading: false, waMessagesLoaded: true });
             return;
         }
         try {
@@ -2001,6 +2326,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             setState({
                 waMessages: sorted.map(mapWaApiMessage),
                 waLoading: false,
+                waMessagesLoaded: true,
             });
             // Mark thread read (same as apps/chat)
             Models.whatsapp.read_msg(contactId).catch(() => null);
@@ -2008,7 +2334,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         } catch (error) {
             console.error('whatsapp.message_list error:', error);
             Failure('Unable to load WhatsApp messages.');
-            setState({ waMessages: [], waLoading: false });
+            setState({ waMessages: [], waLoading: false, waMessagesLoaded: true });
         }
     };
 
@@ -2018,13 +2344,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             Failure('Invalid contact selected.');
             return;
         }
-        const trimmed = String(state.waMessage || '').trim();
+        const canSendFreeText = !isWaTemplateOnlyMode;
+        const trimmed = canSendFreeText ? String(state.waMessage || '').trim() : '';
+        const attachmentFile = canSendFreeText ? (state.waPendingAttachmentFile as File | null) : null;
+        const attachmentName = canSendFreeText
+            ? String(state.waPendingAttachment || attachmentFile?.name || '').trim()
+            : '';
         const templateRaw = String(state.waTemplate?.body || '').trim();
         const templateId = Number(state.waTemplate?.value);
-        const hasTemplate = state.waTemplate != null && Number.isFinite(templateId);
-        const hasText = Boolean(trimmed);
-        // One send at a time: template takes priority; otherwise text
-        if (!hasTemplate && !hasText) return;
+        const hasTemplate =
+            state.waTemplate != null && Number.isFinite(templateId) && !attachmentFile;
+        const hasText = canSendFreeText && Boolean(trimmed);
+        if (!hasTemplate && !hasText && !attachmentFile) return;
 
         const staffName = data.owner && data.owner !== '-' ? data.owner : 'Staff';
         const templateBody = fillWaPlaceholders(
@@ -2032,45 +2363,76 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             data.studentName
         );
         const textBody = fillWaPlaceholders(trimmed, data.studentName);
+        const fileLabel = attachmentName || attachmentFile?.name || '';
 
         try {
             setState({ waSending: true });
-            const nowLabel = formatWaChatTime(new Date().toISOString()) || 'Just now';
-            let outgoing: WaChatMessage;
+            const nowIso = new Date().toISOString();
+            const nowLabel = formatWaChatTime(nowIso) || 'Just now';
+            const sentMessages: WaChatMessage[] = [];
 
-            if (hasTemplate) {
-                await Models.whatsapp.send_msg({
-                    contactId,
-                    messageType: 'template',
-                    text: templateBody,
-                    templateId,
-                });
-                outgoing = {
-                    id: `wa-out-tpl-${Date.now()}`,
-                    text: templateBody || String(state.waTemplate?.label || 'Template'),
+            if (attachmentFile) {
+                const messageText = textBody || `Shared file: ${fileLabel}`;
+                const formData = new FormData();
+                formData.append('contactId', String(contactId));
+                formData.append('messageType', 'document');
+                formData.append('text', messageText);
+                formData.append('attachmentName', fileLabel);
+                formData.append('file', attachmentFile);
+                await Models.whatsapp.send_msg(formData);
+                sentMessages.push({
+                    id: `wa-out-doc-${Date.now()}`,
+                    text: messageText,
                     by: staffName,
                     when: nowLabel,
+                    timestamp: nowIso,
+                    messageType: 'document',
+                    attachmentName: fileLabel || undefined,
                     direction: 'outgoing',
-                };
+                });
             } else {
-                await Models.whatsapp.send_msg({
-                    contactId,
-                    messageType: 'text',
-                    text: textBody,
-                });
-                outgoing = {
-                    id: `wa-out-txt-${Date.now()}`,
-                    text: textBody,
-                    by: staffName,
-                    when: nowLabel,
-                    direction: 'outgoing',
-                };
+                if (hasTemplate) {
+                    await Models.whatsapp.send_msg({
+                        contactId,
+                        messageType: 'template',
+                        text: templateBody,
+                        templateId,
+                    });
+                    sentMessages.push({
+                        id: `wa-out-tpl-${Date.now()}`,
+                        text: templateBody || String(state.waTemplate?.label || 'Template'),
+                        by: staffName,
+                        when: nowLabel,
+                        timestamp: nowIso,
+                        messageType: 'template',
+                        direction: 'outgoing',
+                    });
+                }
+                if (hasText) {
+                    await Models.whatsapp.send_msg({
+                        contactId,
+                        messageType: 'text',
+                        text: textBody,
+                    });
+                    sentMessages.push({
+                        id: `wa-out-txt-${Date.now()}`,
+                        text: textBody,
+                        by: staffName,
+                        when: nowLabel,
+                        timestamp: nowIso,
+                        messageType: 'text',
+                        direction: 'outgoing',
+                    });
+                }
             }
 
             setState({
-                waMessages: [...state.waMessages, outgoing],
+                waMessages: [...state.waMessages, ...sentMessages],
                 waMessage: '',
                 waTemplate: null,
+                waPendingAttachment: '',
+                waPendingAttachmentFile: null,
+                showWaTemplatesPopover: false,
                 waSending: false,
             });
             Success('Message sent.');
@@ -3385,7 +3747,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto px-5 py-4">
+                <div
+                    className={`flex-1 px-5 py-4 ${
+                        state.activeTab === 'whatsapp'
+                            ? 'flex min-h-0 flex-col overflow-hidden'
+                            : 'overflow-y-auto'
+                    }`}
+                >
                     {state.activeTab === 'calls' ? (
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -4209,8 +4577,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             )}
                         </div>
                     ) : state.activeTab === 'whatsapp' ? (
-                        <div className="space-y-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-h-0 flex-1 flex-col gap-3">
+                            <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <h3 className="detail-section-title">WhatsApp Conversation</h3>
                                     <p className="detail-section-helper">
@@ -4228,152 +4596,478 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </Link>
                             </div>
 
-                            <div
-                                ref={waMessagesScrollRef}
-                                className="detail-strip custom-scroll flex max-h-[360px] min-h-[280px] flex-col gap-3 overflow-y-auto rounded-md border border-gray-200 p-4 dark:border-gray-700"
-                            >
-                                {state.waLoading ? (
-                                    <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-gray-500">
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        Loading messages...
-                                    </div>
-                                ) : state.waMessages.length === 0 ? (
-                                    <div className="flex flex-1 items-center justify-center text-[13px] text-gray-500">
-                                        No WhatsApp messages yet for this contact.
-                                    </div>
-                                ) : (
-                                    <>
-                                        {state.waMessages.map((msg) => {
-                                            const isOutgoing = msg.direction === 'outgoing';
-                                            return (
-                                                <div
-                                                    key={msg.id}
-                                                    className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
-                                                >
+                            <div className="relative flex min-h-0 flex-1 flex-col">
+                                <div
+                                    ref={waMessagesScrollRef}
+                                    className="detail-strip custom-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-md border border-gray-200 p-4 dark:border-gray-700"
+                                >
+                                    {state.waLoading ? (
+                                        <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-gray-500">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Loading messages...
+                                        </div>
+                                    ) : state.waMessages.length === 0 ? (
+                                        <div className="flex flex-1 items-center justify-center text-[13px] text-gray-500">
+                                            No WhatsApp messages yet for this contact.
+                                        </div>
+                                    ) : (
+                                        <>
+                                            {state.waMessages.map((msg) => {
+                                                const isOutgoing = msg.direction === 'outgoing';
+                                                const hasAttachment = Boolean(
+                                                    msg.attachmentKind &&
+                                                        (msg.attachmentUrl || msg.attachmentName)
+                                                );
+                                                const AttachmentIcon =
+                                                    msg.attachmentKind === 'image'
+                                                        ? ImageIcon
+                                                        : msg.attachmentKind === 'video'
+                                                          ? Video
+                                                          : msg.attachmentKind === 'audio'
+                                                            ? Music
+                                                            : FileText;
+                                                return (
                                                     <div
-                                                        className={`max-w-[85%] rounded-md border px-3 py-2.5 sm:max-w-[75%] ${
-                                                            isOutgoing
-                                                                ? 'border-[#c2d6cd] bg-[#e8f3ee]'
-                                                                : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-[#0e1726]'
-                                                        }`}
+                                                        key={msg.id}
+                                                        className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
                                                     >
-                                                        <p
-                                                            className={`whitespace-pre-line text-[13px] font-medium ${
+                                                        <div
+                                                            className={`max-w-[85%] rounded-md border px-3 py-2.5 sm:max-w-[75%] ${
                                                                 isOutgoing
-                                                                    ? 'text-gray-900 dark:text-gray-900'
-                                                                    : 'text-gray-900 dark:text-gray-100'
+                                                                    ? 'border-[#c2d6cd] bg-[#e8f3ee]'
+                                                                    : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-[#0e1726]'
                                                             }`}
                                                         >
-                                                            {formatWaMarkdown(msg.text)}
-                                                        </p>
-                                                        <p className="mt-1.5 text-right text-[11px] text-gray-500">
-                                                            {msg.by}
-                                                            {msg.when ? ` · ${msg.when}` : ''}
-                                                        </p>
+                                                            {hasAttachment && (
+                                                                <div className="mb-2 space-y-2">
+                                                                    {msg.attachmentKind === 'image' &&
+                                                                    msg.attachmentUrl ? (
+                                                                        <a
+                                                                            href={msg.attachmentUrl}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="block overflow-hidden rounded-md"
+                                                                        >
+                                                                            <img
+                                                                                src={msg.attachmentUrl}
+                                                                                alt={
+                                                                                    msg.attachmentName ||
+                                                                                    'Image'
+                                                                                }
+                                                                                className="max-h-52 w-full object-cover"
+                                                                            />
+                                                                        </a>
+                                                                    ) : null}
+
+                                                                    {msg.attachmentKind === 'video' &&
+                                                                    msg.attachmentUrl ? (
+                                                                        <video
+                                                                            src={msg.attachmentUrl}
+                                                                            controls
+                                                                            className="max-h-52 w-full rounded-md"
+                                                                        />
+                                                                    ) : null}
+
+                                                                    {msg.attachmentKind === 'audio' &&
+                                                                    msg.attachmentUrl ? (
+                                                                        <audio
+                                                                            src={msg.attachmentUrl}
+                                                                            controls
+                                                                            className="w-full"
+                                                                        />
+                                                                    ) : null}
+
+                                                                    <div className="split-chat-attachment">
+                                                                        <AttachmentIcon className="h-4 w-4 shrink-0 text-green" />
+                                                                        <span className="flex-1 truncate">
+                                                                            {msg.attachmentName ||
+                                                                                'Attachment'}
+                                                                        </span>
+                                                                        {msg.attachmentUrl ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                className="btn-icon-ghost shrink-0"
+                                                                                title="Download"
+                                                                                aria-label={`Download ${
+                                                                                    msg.attachmentName ||
+                                                                                    'attachment'
+                                                                                }`}
+                                                                                onClick={() =>
+                                                                                    downloadWaAttachmentFile(
+                                                                                        msg.attachmentUrl ||
+                                                                                            '',
+                                                                                        msg.attachmentName ||
+                                                                                            'download'
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <Download className="h-3.5 w-3.5" />
+                                                                            </button>
+                                                                        ) : null}
+                                                                    </div>
+                                                                </div>
+                                                            )}
+
+                                                            {msg.text ? (
+                                                                <p
+                                                                    className={`whitespace-pre-line text-[13px] font-medium ${
+                                                                        isOutgoing
+                                                                            ? 'text-gray-900 dark:text-gray-900'
+                                                                            : 'text-gray-900 dark:text-gray-100'
+                                                                    }`}
+                                                                >
+                                                                    {formatWaMarkdown(msg.text)}
+                                                                </p>
+                                                            ) : null}
+                                                            <p className="mt-1.5 text-right text-[11px] text-gray-500">
+                                                                {msg.by}
+                                                                {msg.when ? ` · ${msg.when}` : ''}
+                                                            </p>
+                                                        </div>
                                                     </div>
+                                                );
+                                            })}
+                                            <div ref={waMessagesEndRef} />
+                                        </>
+                                    )}
+                                </div>
+
+                                {state.showWaTemplatesPopover && (
+                                    <div className="absolute bottom-2 left-2 right-2 z-30 flex max-h-[92%] flex-col overflow-hidden rounded-xl border border-[#e5e7eb] bg-white shadow-[0_14px_34px_rgba(15,23,42,0.14)] dark:border-[#26332c] dark:bg-[#0e1726]">
+                                        <div className="flex shrink-0 flex-col gap-2.5 border-b border-[#e5e7eb] bg-[#f8faf9] px-4 py-3 dark:border-[#1f2937] dark:bg-[#111b2b]">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="chat-heading">
+                                                        Approved WhatsApp Templates
+                                                    </span>
+                                                    <span className="rounded-full bg-[#e5f3eb] px-2 py-0.5 text-[11px] font-semibold text-[#1b5e3a] dark:bg-[#14281c] dark:text-[#86efac]">
+                                                        {state.whatsappTemplates.length}
+                                                    </span>
                                                 </div>
-                                            );
-                                        })}
-                                        <div ref={waMessagesEndRef} />
-                                    </>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setState({ showWaTemplatesPopover: false })}
+                                                    className={WA_CLEAR_CLOSE_BTN_CLASS}
+                                                    aria-label="Close templates"
+                                                    title="Close templates"
+                                                >
+                                                    <X className="h-4 w-4 stroke-[2.25]" />
+                                                </button>
+                                            </div>
+
+                                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                                <div className="relative flex flex-1 items-center">
+                                                    <Search className="pointer-events-none absolute left-3 h-4 w-4 text-gray-400" />
+                                                    <input
+                                                        type="text"
+                                                        value={state.waTemplateSearch}
+                                                        onChange={(e) =>
+                                                            setState({ waTemplateSearch: e.target.value })
+                                                        }
+                                                        placeholder="Search templates by name, title, or content..."
+                                                        className="w-full rounded-lg border border-[#d1d5db] bg-white py-2 pl-9 pr-8 text-[13px] text-primary placeholder:text-[#9ca3af] focus:border-[#246b45] focus:outline-none focus:ring-1 focus:ring-[#246b45] dark:border-[#374151] dark:bg-[#0e1726] dark:text-white"
+                                                    />
+                                                    {state.waTemplateSearch && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setState({ waTemplateSearch: '' })}
+                                                            className="absolute right-2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
+                                                            aria-label="Clear template search"
+                                                        >
+                                                            <X className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <div className="w-full sm:w-44 shrink-0">
+                                                    <CustomSelect
+                                                        options={TEMPLATE_ATTACHMENT_FILTER_OPTIONS}
+                                                        value={state.waTemplateAttachmentType}
+                                                        onChange={(opt) =>
+                                                            setState({
+                                                                waTemplateAttachmentType:
+                                                                    opt || TEMPLATE_ATTACHMENT_FILTER_OPTIONS[0],
+                                                            })
+                                                        }
+                                                        placeholder="All"
+                                                        isClearable={false}
+                                                        isSearchable={false}
+                                                        bgColor="#ffffff"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="custom-scroll min-h-0 flex-1 divide-y divide-[#f3f4f6] overflow-y-auto overscroll-contain dark:divide-[#1f2937]">
+                                            {state.waTemplatesLoading ? (
+                                                <div className="px-4 py-6 text-center chat-meta">
+                                                    Loading templates...
+                                                </div>
+                                            ) : state.whatsappTemplates.length === 0 ? (
+                                                <div className="px-4 py-6 text-center chat-meta">
+                                                    {state.waTemplateSearch.trim()
+                                                        ? `No templates found matching "${state.waTemplateSearch.trim()}".`
+                                                        : 'No templates found.'}
+                                                </div>
+                                            ) : (
+                                                state.whatsappTemplates.map((tpl) => {
+                                                    const mediaKind = resolveBroadcastTemplateMediaKind(
+                                                        tpl.attachmentType,
+                                                        tpl.headerType,
+                                                        tpl.attachmentUrl,
+                                                        tpl.attachmentName
+                                                    );
+                                                    const hasImage =
+                                                        mediaKind === 'image' &&
+                                                        Boolean(tpl.attachmentUrl || tpl.attachmentName);
+                                                    const hasVideo =
+                                                        mediaKind === 'video' &&
+                                                        Boolean(tpl.attachmentUrl || tpl.attachmentName);
+                                                    const hasDoc =
+                                                        mediaKind === 'document' &&
+                                                        Boolean(tpl.attachmentUrl || tpl.attachmentName);
+
+                                                    return (
+                                                        <div
+                                                            key={tpl.id}
+                                                            role="button"
+                                                            tabIndex={0}
+                                                            onClick={() => handleApplyWaTemplate(tpl)}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                                    e.preventDefault();
+                                                                    handleApplyWaTemplate(tpl);
+                                                                }
+                                                            }}
+                                                            className="flex w-full cursor-pointer flex-col gap-2.5 px-4 py-3.5 text-left transition-colors hover:bg-[#f4faf6] dark:hover:bg-[#14281c]/70"
+                                                        >
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                                                                    <span className="truncate text-[15px] font-bold text-[#1b5e3a] dark:text-[#86efac]">
+                                                                        {tpl.label}
+                                                                    </span>
+                                                                    {tpl.defaultHeading && (
+                                                                        <span className="truncate rounded bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                                                                            {tpl.defaultHeading}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+
+                                                                <div className="flex shrink-0 items-center gap-1.5">
+                                                                    {hasImage && (
+                                                                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                                                                            <ImageIcon className="h-3 w-3" />
+                                                                            <span>Image</span>
+                                                                        </span>
+                                                                    )}
+                                                                    {hasVideo && (
+                                                                        <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                                                                            <Video className="h-3 w-3" />
+                                                                            <span>Video</span>
+                                                                        </span>
+                                                                    )}
+                                                                    {hasDoc && (
+                                                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                                                                            <FileText className="h-3 w-3" />
+                                                                            <span>Document</span>
+                                                                        </span>
+                                                                    )}
+                                                                    {tpl.language && (
+                                                                        <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                                                            {tpl.language}
+                                                                        </span>
+                                                                    )}
+                                                                    {tpl.category && (
+                                                                        <span className="rounded-md bg-[#eaf5ed] px-2 py-0.5 text-[11px] font-semibold text-[#1b5e3a] dark:bg-[#14281c] dark:text-[#86efac]">
+                                                                            {tpl.category}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="space-y-2.5">
+                                                                <p className="m-0 line-clamp-3 whitespace-pre-line text-[12.5px] leading-relaxed text-secondary dark:text-gray-300">
+                                                                    {formatWaMarkdown(tpl.body)}
+                                                                </p>
+                                                                {renderTemplateMediaPreview(tpl, true)}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    </div>
                                 )}
                             </div>
 
-                            <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
-                                {/* Selected template preview — above dropdown (same as apps/chat) */}
-                                {state.waTemplate ? (
-                                    <div className="rounded-md border border-[#e5e7eb] bg-[#f3f6f5] px-3 py-2.5 dark:border-[#1f2937] dark:bg-[#14281c]">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="min-w-0 flex-1">
-                                                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6b7280]">
-                                                    Selected template
+                            <div className="shrink-0 overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
+                                {/* Selected template preview — above composer (same as apps/chat) */}
+                                {state.waTemplate && (() => {
+                                    const selectedTpl = state.waTemplate;
+                                    const selectedMediaKind = resolveBroadcastTemplateMediaKind(
+                                        selectedTpl.attachmentType,
+                                        selectedTpl.headerType,
+                                        selectedTpl.attachmentUrl,
+                                        selectedTpl.attachmentName
+                                    );
+                                    const hasSelectedMedia = Boolean(
+                                        selectedMediaKind &&
+                                            (selectedTpl.attachmentUrl || selectedTpl.attachmentName)
+                                    );
+
+                                    return (
+                                        <div className="border-b border-[#e5e7eb] bg-[#f3f6f5] px-4 py-3 dark:border-[#1f2937] dark:bg-[#14281c]">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                                    <span className="chat-label !mb-0 inline-flex items-center leading-5">
+                                                        Selected template
+                                                    </span>
+                                                    <span className="inline-flex items-center truncate text-[15px] font-bold leading-5 text-[#1b5e3a] dark:text-[#86efac]">
+                                                        {selectedTpl.label}
+                                                    </span>
+                                                    {selectedTpl.defaultHeading && (
+                                                        <span className="inline-flex items-center rounded bg-white px-2 py-0.5 text-[11px] font-semibold leading-4 text-primary shadow-sm dark:bg-[#0e1726] dark:text-gray-200">
+                                                            {selectedTpl.defaultHeading}
+                                                        </span>
+                                                    )}
                                                 </div>
-                                                <div className="mt-0.5 truncate text-[13px] font-semibold text-[#39854a]">
-                                                    {state.waTemplate.label}
-                                                </div>
-                                                {state.waTemplate.body ? (
-                                                    <div className="custom-scroll mt-1.5 max-h-[160px] overflow-y-auto pr-1">
-                                                        <p className="m-0 whitespace-pre-line text-[13px] leading-5 text-gray-700 dark:text-gray-200">
+                                                <button
+                                                    type="button"
+                                                    onClick={handleClearWaTemplate}
+                                                    className={WA_CLEAR_CLOSE_BTN_CLASS}
+                                                    aria-label="Remove template"
+                                                    title="Close selected template"
+                                                >
+                                                    <X className="h-4 w-4 stroke-[2.25]" />
+                                                </button>
+                                            </div>
+
+                                            {(selectedTpl.body || hasSelectedMedia) && (
+                                                <div className="custom-scroll mt-2 max-h-[180px] space-y-2.5 overflow-y-auto overscroll-contain pr-1">
+                                                    {selectedTpl.body ? (
+                                                        <p className="m-0 chat-sub-text whitespace-pre-line">
                                                             {formatWaMarkdown(
                                                                 fillWaPlaceholders(
-                                                                    state.waTemplate.body,
+                                                                    selectedTpl.body,
                                                                     data.studentName
                                                                 )
                                                             )}
                                                         </p>
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                className="btn-icon-ghost shrink-0"
-                                                aria-label="Remove template"
-                                                onClick={() =>
-                                                    setState({ waTemplate: null, waMessage: '' })
-                                                }
-                                            >
-                                                <X className="h-3.5 w-3.5" />
-                                            </button>
+                                                    ) : null}
+
+                                                    {renderTemplateMediaPreview(selectedTpl, true)}
+                                                </div>
+                                            )}
                                         </div>
-                                    </div>
-                                ) : null}
+                                    );
+                                })()}
 
-                                <CustomSelect
-                                    title="WhatsApp Template"
-                                    placeholder="Select approved template..."
-                                    options={state.whatsappTemplates}
-                                    value={state.waTemplate}
-                                    menuPlacement="top"
-                                    onChange={(o) => {
-                                        if (!o) {
-                                            setState({ waTemplate: null });
-                                            return;
-                                        }
-                                        const next = state.whatsappTemplates.find(
-                                            (template) => String(template.value) === String(o?.value)
-                                        );
-                                        // Keep input for optional extra text — don't dump body into textbox
-                                        setState({
-                                            waTemplate: next || null,
-                                            waMessage: '',
-                                        });
-                                    }}
-                                    isClearable
-                                    isSearchable
-                                />
-
-                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                    <div className="flex min-h-[42px] min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 dark:border-gray-700 dark:bg-[#0e1726]">
-                                        {state.waTemplate ? (
-                                            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[12px] font-semibold text-[#39854a]">
-                                                <span className="truncate">{state.waTemplate.label}</span>
-                                                <button
-                                                    type="button"
-                                                    className="shrink-0 rounded-full p-0.5 hover:bg-[#d5e8de]"
-                                                    aria-label="Remove selected template"
-                                                    onClick={() =>
-                                                        setState({ waTemplate: null, waMessage: '' })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
+                                {/* Pending Attachment Preview */}
+                                {state.waPendingAttachment && (
+                                    <div className="flex items-center justify-between gap-2 border-b border-[#e5e7eb] bg-[#f3f6f5] px-4 py-2 dark:border-[#1f2937] dark:bg-[#14281c]">
+                                        <div className="flex items-center gap-2 truncate chat-accent">
+                                            <FileText className="h-4 w-4 shrink-0" />
+                                            <span className="truncate">
+                                                Attached: {state.waPendingAttachment}
                                             </span>
-                                        ) : (
-                                            <input
-                                                type="text"
-                                                value={state.waMessage}
-                                                onChange={(e) => setState({ waMessage: e.target.value })}
-                                                placeholder={`Send WhatsApp message to ${data.studentName}...`}
-                                                className="min-w-[120px] flex-1 border-0 bg-transparent py-1 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 dark:text-white"
-                                            />
-                                        )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setState({
+                                                    waPendingAttachment: '',
+                                                    waPendingAttachmentFile: null,
+                                                })
+                                            }
+                                            className={WA_CLEAR_CLOSE_BTN_CLASS}
+                                            aria-label="Remove attachment"
+                                            title="Remove attachment"
+                                        >
+                                            <X className="h-4 w-4 stroke-[2.25]" />
+                                        </button>
+                                    </div>
+                                )}
+
+                                {/* 24-Hour / First Message Template Info Banner */}
+                                {waTemplateWindowNotice && (
+                                    <div className="flex items-center gap-2 border-b border-[#fde68a] bg-[#fffbeb] px-4 py-2 text-[12.5px] text-[#92400e] dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+                                        <Info className="h-4 w-4 shrink-0 text-[#d97706] dark:text-amber-300" />
+                                        <span className="leading-snug">{waTemplateWindowNotice.text}</span>
+                                    </div>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap">
+                                    <input
+                                        ref={waFileInputRef}
+                                        type="file"
+                                        className="hidden"
+                                        onChange={handleWaAttachmentChange}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => waFileInputRef.current?.click()}
+                                        disabled={isWaTemplateOnlyMode}
+                                        className="btn-icon shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                        title={
+                                            isWaTemplateOnlyMode
+                                                ? 'Only template messages are allowed until a student reply is received'
+                                                : 'Attach brochure or document'
+                                        }
+                                        aria-label="Attach file"
+                                    >
+                                        <Paperclip className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                showWaTemplatesPopover: !state.showWaTemplatesPopover,
+                                            })
+                                        }
+                                        className="btn-sm-outline shrink-0"
+                                    >
+                                        <span>Templates</span>
+                                    </button>
+                                    <div
+                                        className={`flex min-h-[40px] min-w-0 flex-1 items-center rounded-md border border-gray-200 px-3 dark:border-gray-700 ${
+                                            isWaTemplateOnlyMode
+                                                ? 'bg-gray-100 dark:bg-gray-800/60'
+                                                : 'bg-white dark:bg-[#0e1726]'
+                                        }`}
+                                    >
+                                        <input
+                                            type="text"
+                                            value={isWaTemplateOnlyMode ? '' : state.waMessage}
+                                            disabled={isWaTemplateOnlyMode}
+                                            onChange={(e) => {
+                                                if (isWaTemplateOnlyMode) return;
+                                                setState({ waMessage: e.target.value });
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                    e.preventDefault();
+                                                    handleSendWhatsAppMessage();
+                                                }
+                                            }}
+                                            placeholder={
+                                                isWaTemplateOnlyMode
+                                                    ? 'You can only send a template until a student reply message is received...'
+                                                    : state.waTemplate
+                                                      ? 'Add another message (optional)...'
+                                                      : `Send WhatsApp message to ${data.studentName}...`
+                                            }
+                                            className="min-w-[120px] flex-1 border-0 bg-transparent py-1 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-white dark:disabled:text-gray-500"
+                                        />
                                     </div>
                                     <button
                                         type="button"
                                         className="btn-modal-solid shrink-0 disabled:opacity-60"
                                         disabled={
                                             state.waSending ||
-                                            (!state.waTemplate && !String(state.waMessage || '').trim())
+                                            (isWaTemplateOnlyMode
+                                                ? !state.waTemplate
+                                                : !state.waTemplate &&
+                                                  !String(state.waMessage || '').trim() &&
+                                                  !state.waPendingAttachmentFile)
                                         }
                                         onClick={handleSendWhatsAppMessage}
                                     >

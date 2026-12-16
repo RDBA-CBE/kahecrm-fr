@@ -62,10 +62,29 @@ const outcomeHint = (item: CallOutcomeRow | undefined) =>
 const nextActionForOutcome = (outcomeId: string | number | undefined, rows: CallOutcomeRow[]): NextActionId => {
     if (outcomeId == null || !rows?.length) return 'complete';
     const item = rows.find((r) => String(r.id) === String(outcomeId));
-    if (item?.requires_callback) return 'schedule';
+    const outcomeName = String(item?.name || item?.outcome_name || '').toLowerCase();
     const action = String(item?.suggested_next_action || '').toLowerCase();
-    if (action.includes('refer') || action.includes('counsellor')) return 'refer';
-    if (action.includes('schedule') || action.includes('callback') || action.includes('follow')) return 'schedule';
+    if (
+        outcomeName.includes('counselling') ||
+        outcomeName.includes('counseling') ||
+        outcomeName.includes('refer') ||
+        action.includes('refer') ||
+        action.includes('counsellor') ||
+        action.includes('counselor')
+    ) {
+        return 'refer';
+    }
+    if (item?.requires_callback) return 'schedule';
+    if (
+        outcomeName.includes('call back') ||
+        outcomeName.includes('callback') ||
+        action.includes('schedule') ||
+        action.includes('callback') ||
+        action.includes('call back') ||
+        action.includes('follow')
+    ) {
+        return 'schedule';
+    }
     return 'complete';
 };
 
