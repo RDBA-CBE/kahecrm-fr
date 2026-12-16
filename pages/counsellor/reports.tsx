@@ -34,10 +34,10 @@ const COUNSELLOR_REPORT_TABS: { id: CounsellorReportTab; label: string }[] = [
 const COUNSELLOR_SCOPE = 'Prof. Rajesh Kumar';
 
 const PERIOD_META: Record<ReportPeriodKey, { label: string; range: string; multiplier: number }> = {
-    today: { label: 'Today (07 Dec 2026)', range: '07 Dec 2026 – 07 Dec 2026', multiplier: 0.25 },
-    week: { label: 'This Week', range: '01 Dec 2026 – 07 Dec 2026', multiplier: 0.55 },
-    month: { label: 'This Month (Dec 2026)', range: '01 Dec 2026 – 31 Dec 2026', multiplier: 0.8 },
-    year: { label: 'This Year (2026)', range: '01 Jan 2026 – 31 Dec 2026', multiplier: 1 },
+    today: { label: 'Today (07/12/2026)', range: '07/12/2026 – 07/12/2026', multiplier: 0.25 },
+    week: { label: 'This Week', range: '01/12/2026 – 07/12/2026', multiplier: 0.55 },
+    month: { label: 'This Month (Dec 2026)', range: '01/12/2026 – 31/12/2026', multiplier: 0.8 },
+    year: { label: 'This Year (2026)', range: '01/01/2026 – 31/12/2026', multiplier: 1 },
     custom: { label: 'Custom Range', range: 'Custom selection', multiplier: 1 },
 };
 
@@ -247,7 +247,9 @@ const outcomeTextClass = (outcome: string) => {
 
 const formatDateShort = (date: Date | null, fallback: string) => {
     if (!date) return fallback;
-    return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    return `${day}/${month}/${date.getFullYear()}`;
 };
 
 // =============================================================================
@@ -268,9 +270,9 @@ const CounsellorAnalyticsReportPage = () => {
     const periodInfo = PERIOD_META[state.period as ReportPeriodKey] || PERIOD_META.year;
     const rangeLabel =
         state.period === 'custom'
-            ? `${formatDateShort(state.customFrom, '01 Jan 2026')} – ${formatDateShort(
+            ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
                   state.customTo,
-                  '31 Dec 2026'
+                  '31/12/2026'
               )}`
             : periodInfo.range;
 
@@ -366,7 +368,7 @@ const CounsellorAnalyticsReportPage = () => {
         },
         {
             accessor: 'outcome',
-            title: 'Call Result',
+            title: 'Call Status',
             width: 130,
             render: (row) => <span className={`body-sub-text ${outcomeTextClass(row.outcome)}`}>{row.outcome}</span>,
         },
@@ -457,7 +459,7 @@ const CounsellorAnalyticsReportPage = () => {
                                 value={state.customFrom}
                                 onChange={(d: Date | null) => setState({ customFrom: d })}
                                 showTimeSelect={false}
-                                dateFormat="yyyy-MM-dd"
+                                dateFormat="dd/MM/yyyy"
                                 placeholder="From date"
                                 className="btn-date"
                             />
@@ -466,7 +468,7 @@ const CounsellorAnalyticsReportPage = () => {
                                 value={state.customTo}
                                 onChange={(d: Date | null) => setState({ customTo: d })}
                                 showTimeSelect={false}
-                                dateFormat="yyyy-MM-dd"
+                                dateFormat="dd/MM/yyyy"
                                 placeholder="To date"
                                 className="btn-date"
                             />
@@ -659,7 +661,7 @@ const CounsellorAnalyticsReportPage = () => {
                             yMaxOverride={6}
                         />
                         <ReportHorizontalBars
-                            title="My Call Result Distribution"
+                            title="My Call Status Distribution"
                             items={CALL_OUTCOME_ITEMS.map((item) => ({
                                 ...item,
                                 value: scaleValue(item.value),

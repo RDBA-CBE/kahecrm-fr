@@ -195,7 +195,7 @@ const Notifications = () => {
             contact,
             assigned_to: `${row.assigned_by?.first_name} ${row.assigned_by?.last_name}`,
             status,
-            date: row.created_at ? moment(row.created_at).format('DD-MM-YYYY HH:mm') : '',
+            date: row.created_at ? moment(row.created_at).format('DD/MM/YYYY HH:mm') : '',
             remark: remark || row.message,
             action,
             rawData: row, // Keep original data for reference

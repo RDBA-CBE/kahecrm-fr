@@ -343,7 +343,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                             value={state.assignee}
                             onChange={(opt) => setState({ assignee: opt, error: '' })}
                             placeholder="Select telecaller"
-                            isClearable={false}
+                            isClearable
                             isSearchable
                             bgColor="#ffffff"
                             loading={state.telecallerLoading}

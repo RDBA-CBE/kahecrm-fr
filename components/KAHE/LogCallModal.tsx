@@ -365,7 +365,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                 <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scroll">
                     <div>
                         <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 mb-2">
-                            Call Result <span className="text-red-500">*</span>
+                            Call Status <span className="text-red-500">*</span>
                         </label>
                         {state.outcomeLoading && !state.outcomeOptions.length ? (
                             <p className="text-xs text-gray-500">Loading outcomes…</p>
@@ -525,7 +525,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                                         })
                                     }
                                     loadMore={loadMoreCounsellorList}
-                                    isClearable={false}
+                                    isClearable
                                 />
                                 {state.errors.counsellor && (
                                     <p className="text-xs text-red-600">{state.errors.counsellor}</p>
@@ -535,9 +535,9 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                                         title="Appointment Date"
                                         value={state.appointmentDate}
                                         onChange={(d: Date | null) => setState({ appointmentDate: d })}
-                                        placeholder="dd-mm-yyyy"
+                                        placeholder="DD/MM/YYYY"
                                         showTimeSelect={false}
-                                        dateFormat="dd-MM-yyyy"
+                                        dateFormat="dd/MM/yyyy"
                                         showCalendarIcon
                                     />
                                     <div>
@@ -557,9 +557,9 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                                     options={APPOINTMENT_MODE_OPTIONS}
                                     value={state.appointmentMode}
                                     onChange={(o) =>
-                                        setState({ appointmentMode: o || APPOINTMENT_MODE_OPTIONS[0] })
+                                        setState({ appointmentMode: o })
                                     }
-                                    isClearable={false}
+                                    isClearable
                                 />
                                 <div>
                                     <label className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">

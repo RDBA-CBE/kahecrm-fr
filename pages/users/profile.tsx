@@ -529,7 +529,7 @@ const UserProfilePage = () => {
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800">
                                     <span className="text-gray-500 dark:text-gray-400 font-medium">Joined On</span>
-                                    <span className="font-bold text-gray-800 dark:text-white">{user.joined_on || '01 Jun 2023'}</span>
+                                    <span className="font-bold text-gray-800 dark:text-white">{user.joined_on || '01/06/2023'}</span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800">

@@ -422,7 +422,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                                     <th className="px-3 py-3">Student</th>
                                     <th className="px-3 py-3">Counsellor</th>
                                     <th className="px-3 py-3">Date &amp; Time</th>
-                                    <th className="px-3 py-3">Call Result</th>
+                                    <th className="px-3 py-3">Call Status</th>
                                     <th className="px-3 py-3">Counselling Status</th>
                                     <th className="px-4 py-3 sm:px-5">Remarks</th>
                                 </tr>

@@ -504,12 +504,12 @@ const CATEGORIES: CategoryConfig[] = [
     },
     {
         key: 'call_outcomes',
-        label: 'Call Results',
-        title: 'Call Results',
+        label: 'Call Status',
+        title: 'Call Status',
         description: 'Telecaller call dispositions distinguishing dial attempts from successful contacts.',
-        searchPlaceholder: 'Search call results...',
+        searchPlaceholder: 'Search Call Status...',
         codeLabel: 'Code',
-        nameLabel: 'Call Result',
+        nameLabel: 'Call Status',
         col3Label: 'Counts as Successful Contact',
         icon: PhoneCall,
     },
@@ -1532,7 +1532,7 @@ const MastersPage = () => {
                 break;
             }
             case 'call_outcomes':
-                if (!state.formName.trim()) errors.formName = 'Call Result Label is required';
+                if (!state.formName.trim()) errors.formName = 'Call Status Label is required';
                 break;
             case 'staff_settings':
                 if (!state.formName.trim()) errors.formName = 'Setting Name is required';
@@ -1746,9 +1746,9 @@ const MastersPage = () => {
                 buildPayload: buildCallOutcomePayload,
                 create: Models.masters.call_outcome_create,
                 update: Models.masters.call_outcome_update,
-                createdMsg: 'Call Result added',
-                updatedMsg: 'Call Result updated',
-                fallbackError: 'Unable to save call result.',
+                createdMsg: 'Call Status added',
+                updatedMsg: 'Call Status updated',
+                fallbackError: 'Unable to save Call Status.',
             },
             staff_settings: {
                 buildPayload: buildAssignmentSettingPayload,
@@ -2425,7 +2425,7 @@ const MastersPage = () => {
             ? [
                   {
                       accessor: 'name',
-                      title: 'Call Result',
+                      title: 'Call Status',
                       render: (row: MasterRecord) => (
                           <button
                               type="button"
@@ -3011,7 +3011,7 @@ const MastersPage = () => {
                               ]
                             : state.activeCategory === 'call_outcomes'
                             ? [
-                                  { label: 'Call Result', value: rec.name },
+                                  { label: 'Call Status', value: rec.name },
                                   {
                                       label: 'Counts as Successful Contact',
                                       value: rec.countsAsSuccessfulContact ? 'Yes' : 'No',
@@ -3147,7 +3147,7 @@ const MastersPage = () => {
                                             )
                                         }
                                         placeholder="Select institution..."
-                                        isClearable={false}
+                                        isClearable
                                         isSearchable
                                         bgColor="#ffffff"
                                         error={state.formErrors?.formCol3}
@@ -3161,16 +3161,15 @@ const MastersPage = () => {
                                         <CustomSelect
                                             options={COURSE_LEVEL_OPTIONS}
                                             value={
-                                                COURSE_LEVEL_OPTIONS.find((o) => o.value === state.formCol4) ||
-                                                COURSE_LEVEL_OPTIONS[0]
+                                                COURSE_LEVEL_OPTIONS.find((o) => o.value === state.formCol4) || null
                                             }
                                             onChange={(opt) =>
                                                 setFormField(
-                                                    { formCol4: opt ? String(opt.value) : 'UG' },
+                                                    { formCol4: opt ? String(opt.value) : '' },
                                                     'formCol4'
                                                 )
                                             }
-                                            isClearable={false}
+                                            isClearable
                                             isSearchable={false}
                                             bgColor="#ffffff"
                                             error={state.formErrors?.formCol4}
@@ -3248,7 +3247,7 @@ const MastersPage = () => {
                                             }
                                         }}
                                         placeholder="Select institution first..."
-                                        isClearable={false}
+                                        isClearable
                                         isSearchable
                                         bgColor="#ffffff"
                                         error={state.formErrors?.formCol4}
@@ -3279,7 +3278,7 @@ const MastersPage = () => {
                                                 : 'Select institution first'
                                         }
                                         disabled={!courseSelectEnabled}
-                                        isClearable={false}
+                                        isClearable
                                         isSearchable
                                         bgColor="#ffffff"
                                         error={state.formErrors?.formCol3}
@@ -3461,16 +3460,15 @@ const MastersPage = () => {
                                     <CustomSelect
                                         options={LEAD_SOURCE_TYPE_OPTIONS}
                                         value={
-                                            LEAD_SOURCE_TYPE_OPTIONS.find((o) => o.value === state.formCol3) ||
-                                            LEAD_SOURCE_TYPE_OPTIONS[0]
+                                            LEAD_SOURCE_TYPE_OPTIONS.find((o) => o.value === state.formCol3) || null
                                         }
                                         onChange={(opt) =>
                                             setFormField(
-                                                { formCol3: opt ? String(opt.value) : 'Enquiry Source' },
+                                                { formCol3: opt ? String(opt.value) : '' },
                                                 'formCol3'
                                             )
                                         }
-                                        isClearable={false}
+                                        isClearable
                                         isSearchable={false}
                                         bgColor="#ffffff"
                                         error={state.formErrors?.formCol3}
@@ -3530,7 +3528,7 @@ const MastersPage = () => {
                             <>
                                 <div>
                                     <label className={MODAL_LABEL_CLASS}>
-                                        Call Result Label *
+                                        Call Status Label *
                                     </label>
                                     <TextInput
                                         name="callOutcomeName"

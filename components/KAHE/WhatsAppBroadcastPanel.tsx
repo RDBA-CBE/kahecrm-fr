@@ -33,7 +33,7 @@ import {
     CONTACT_STAGE_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
-import { confirmAction, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { confirmAction, Dropdown, Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
 
 export interface BroadcastTemplateItem {
     id: string;
@@ -1544,7 +1544,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             accessor: 'sentAt',
             title: 'Created Date',
             width: 175,
-            render: (row) => <span className="chat-sub-text">{row.sentAt}</span>,
+            render: (row) => <span className="chat-sub-text">{formatDisplayDate(row.sentAt)}</span>,
         },
         {
             accessor: 'status',
@@ -2436,7 +2436,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                             setState({ historyDateFrom: date, historyPage: 1 })
                                         }
                                         showTimeSelect={false}
-                                        dateFormat="yyyy-MM-dd"
+                                        dateFormat="dd/MM/yyyy"
                                         placeholder="From date"
                                         className="btn-date"
                                     />
@@ -2447,7 +2447,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                             setState({ historyDateTo: date, historyPage: 1 })
                                         }
                                         showTimeSelect={false}
-                                        dateFormat="yyyy-MM-dd"
+                                        dateFormat="dd/MM/yyyy"
                                         placeholder="To date"
                                         className="btn-date"
                                     />
@@ -2635,7 +2635,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     )}
                                 </p>
                                 <div className="mt-2 text-right chat-sub-text">
-                                    {state.viewingBroadcast.createdBy} · {state.viewingBroadcast.sentAt}
+                                    {state.viewingBroadcast.createdBy} · {formatDisplayDate(state.viewingBroadcast.sentAt)}
                                 </div>
                             </div>
                         </div>

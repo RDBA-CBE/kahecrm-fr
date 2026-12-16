@@ -110,7 +110,7 @@ const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | n
     }
 };
 
-const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD / MM / YYYY') : 'DD / MM / YYYY');
+const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY');
 
 const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; onClick?: () => void; date?: Date | null }>(
     ({ onClick, date }, ref) => (
@@ -236,7 +236,7 @@ const AllContactsPage = () => {
         to_date: null as Date | null,
         sortBy: toOpt('Newest Enquiry'),
         leadSourceFilter: 'All Lead Sources',
-        outreachFilter: 'All Call Result Statuses',
+        outreachFilter: 'All Call Status',
         academicYearFilter: 'AY 2026-27',
         selectedIds: [] as string[],
         targetStageForModal: undefined as string | undefined,
@@ -693,7 +693,7 @@ const AllContactsPage = () => {
             });
         }
 
-        if (state.outreachFilter && state.outreachFilter !== 'All Call Result Statuses') {
+        if (state.outreachFilter && state.outreachFilter !== 'All Call Status') {
             const oFilter = state.outreachFilter.toLowerCase();
             result = result.filter((item: any) => {
                 const o = String(item?.outreach_status || item?.status?.status || item?.status || '').toLowerCase();
@@ -781,8 +781,8 @@ const AllContactsPage = () => {
                           ? 'Telecaller'
                           : item?.assigned_role || 'Telecaller',
                 status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
-                date: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY') : '',
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
+                date: item?.created_at ? moment(item?.created_at).format('DD/MM/YYYY') : '',
+                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
                 created_by: item?.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : (item?.created_by || ''),
                 updated_by: item?.updated_by ? capitalizeFLetter(item?.updated_by?.first_name) + ' ' + capitalizeFLetter(item?.updated_by?.last_name) : '',
                 remark: capitalizeFLetter(item?.remark) || '',
@@ -801,7 +801,7 @@ const AllContactsPage = () => {
                 state.qualificationFilter !== 'All Qualifications' ||
                 state.stageFilter !== 'All Stages' ||
                 state.leadSourceFilter !== 'All Lead Sources' ||
-                state.outreachFilter !== 'All Call Result Statuses' ||
+                state.outreachFilter !== 'All Call Status' ||
                 state.datePeriod !== 'All'
             )
                 ? data.length
@@ -813,7 +813,7 @@ const AllContactsPage = () => {
                 state.qualificationFilter !== 'All Qualifications' ||
                 state.stageFilter !== 'All Stages' ||
                 state.leadSourceFilter !== 'All Lead Sources' ||
-                state.outreachFilter !== 'All Call Result Statuses' ||
+                state.outreachFilter !== 'All Call Status' ||
                 state.datePeriod !== 'All'
             )
                 ? data.length
@@ -987,7 +987,7 @@ const AllContactsPage = () => {
             telecallerFilter: 'All Telecallers',
             stageFilter: 'All Stages',
             leadSourceFilter: 'All Lead Sources',
-            outreachFilter: 'All Call Result Statuses',
+            outreachFilter: 'All Call Status',
             academicYearFilter: 'AY 2026-27',
             datePeriod: 'All',
             from_date: null,
@@ -1016,8 +1016,8 @@ const AllContactsPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
+                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
               }`
             : `Period: ${state.datePeriod}`;
 
@@ -1056,7 +1056,7 @@ const AllContactsPage = () => {
         state.qualificationFilter !== 'All Qualifications' ||
         state.stageFilter !== 'All Stages' ||
         state.leadSourceFilter !== 'All Lead Sources' ||
-        state.outreachFilter !== 'All Call Result Statuses' ||
+        state.outreachFilter !== 'All Call Status' ||
         state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
@@ -1355,7 +1355,7 @@ const AllContactsPage = () => {
                     <div className="flex flex-col">
                         <span className={badgeCls}>{label}</span>
                         <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
-                            {moment(followDate).format('YYYY-MM-DD')}
+                            {moment(followDate).format('DD/MM/YYYY')}
                         </span>
                     </div>
                 );
@@ -1660,13 +1660,13 @@ const AllContactsPage = () => {
                             value={
                                 OUTREACH_OPTIONS.find((o) => o.value === state.outreachFilter) ?? OUTREACH_OPTIONS[0]
                             }
-                            placeholder="All Call Result Statuses"
+                            placeholder="All Call Status"
                             isClearable={false}
                             isSearchable={false}
                             bgColor="#f7f9f7"
                             onChange={(opt) =>
                                 setState({
-                                    outreachFilter: opt ? String(opt.value) : 'All Call Result Statuses',
+                                    outreachFilter: opt ? String(opt.value) : 'All Call Status',
                                     currentPage: 1,
                                 })
                             }
@@ -1710,7 +1710,7 @@ const AllContactsPage = () => {
                                     selectsStart
                                     startDate={state.from_date}
                                     endDate={state.to_date}
-                                    dateFormat="dd / MM / yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     customInput={<RangeDateButton date={state.from_date} />}
                                     wrapperClassName="!w-auto"
                                     shouldCloseOnSelect
@@ -1725,7 +1725,7 @@ const AllContactsPage = () => {
                                     startDate={state.from_date}
                                     endDate={state.to_date}
                                     minDate={state.from_date || undefined}
-                                    dateFormat="dd / MM / yyyy"
+                                    dateFormat="dd/MM/yyyy"
                                     customInput={<RangeDateButton date={state.to_date} />}
                                     wrapperClassName="!w-auto"
                                     shouldCloseOnSelect
@@ -1818,12 +1818,12 @@ const AllContactsPage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.outreachFilter !== 'All Call Result Statuses' && (
+                        {state.outreachFilter !== 'All Call Status' && (
                             <span className="filter-chip">
-                                Call Result: {state.outreachFilter}
+                                Call Status: {state.outreachFilter}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ outreachFilter: 'All Call Result Statuses', currentPage: 1 })}
+                                    onClick={() => setState({ outreachFilter: 'All Call Status', currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
@@ -2372,10 +2372,10 @@ const renderLogCallModal = ({
 
                 {/* Body */}
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Result */}
+                    {/* Call Status */}
                     <div>
                         <label className="body-sub-text mb-2 block font-bold text-primary">
-                            Call Result <span className="text-red-500">*</span>
+                            Call Status <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {CALL_OUTCOMES.map((item) => {

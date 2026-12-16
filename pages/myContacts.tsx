@@ -191,7 +191,7 @@ const Contacts = () => {
                 remark: item?.remark ? item?.remark : '',
                 status: item?.status?.status,
                 allData: item,
-                date: moment(item?.created_on).format('DD-MM-YYYY'),
+                date: moment(item?.created_on).format('DD/MM/YYYY'),
                 assigned_to: item?.assigned_to ? `${capitalizeFLetter(item?.assigned_to?.first_name)} ${capitalizeFLetter(item?.assigned_to?.last_name)}` : '',
             };
         });
@@ -603,7 +603,7 @@ const Contacts = () => {
                 remark: item?.remark,
                 status: item?.status?.status,
                 allData: item,
-                date: moment(item?.created_on).format('DD-MM-YYYY'),
+                date: moment(item?.created_on).format('DD/MM/YYYY'),
             };
         });
 
