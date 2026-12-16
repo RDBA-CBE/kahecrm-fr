@@ -44,6 +44,7 @@ import useDebounce from '@/common_component/useDebounce';
 // =============================================================================
 
 type CounsellingTab = 'pending' | 'in_progress' | 'completed' | 'all';
+type QueueViewTab = 'appointments' | 'cases';
 type PeriodOption = 'All' | 'Today' | 'This Week' | 'This Month' | 'This Year' | 'Custom';
 type CounsellingStatus = 'Pending' | 'In Progress' | 'Completed';
 type FollowUpStatus = string;
@@ -111,12 +112,6 @@ interface AppointmentContact {
 }
 
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
-
-const ROLE_OPTIONS = [
-    { value: 'all', label: 'All Users' },
-    { value: 'telecaller', label: 'Telecaller' },
-    { value: 'counsellor', label: 'Counsellor' },
-];
 
 const mapUserDropdownOptions = (list: any[]): { value: string | number; label: string }[] =>
     Dropdown(
@@ -325,15 +320,15 @@ RangeDateButton.displayName = 'RangeDateButton';
 
 const CounsellorQueuePage = () => {
     const [state, setState] = useSetState({
+        activeViewTab: 'appointments' as QueueViewTab,
         counsellingTab: 'pending' as CounsellingTab,
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
         to_date: null as Date | null,
         search: '',
         institutionFilter: 'All Institutions',
-        roleFilter: ROLE_OPTIONS[0] as { value: string; label: string } | null,
         telecallerFilter: null as { value: string | number; label: string } | null,
-        telecallerOptions: [{ value: 'All Telecallers', label: 'Select users' }] as {
+        telecallerOptions: [{ value: 'All Telecallers', label: 'Select Counsellor' }] as {
             value: string | number;
             label: string;
         }[],
@@ -346,6 +341,12 @@ const CounsellorQueuePage = () => {
         items: [] as QueueItem[],
         appointments: [] as AppointmentItem[],
         appointmentContacts: {} as Record<string, AppointmentContact>,
+        counsellingCounts: {
+            pending: 0,
+            inProgress: 0,
+            completed: 0,
+            allCases: 0,
+        },
 
         // Row dropdown menu
         openRowMenuId: null as string | null,
@@ -385,24 +386,13 @@ const CounsellorQueuePage = () => {
         return staff.map((name) => ({ value: name, label: name }));
     }, [state.items]);
 
-    const loadTelecallerList = async (role?: string | null) => {
-        const roleValue = role ?? state.roleFilter?.value ?? null;
-        if (!roleValue) {
-            setState({
-                telecallerOptions: [{ value: 'All Telecallers', label: 'Select users' }],
-                telecallerPage: 1,
-                telecallerHasNext: null,
-                telecallerLoading: false,
-                telecallerFilter: null,
-            });
-            return;
-        }
+    const loadTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, { role: roleValue });
+            const res: any = await Models.user.userList(1, { role: 'counsellor' });
             const list = res?.data ?? res?.results ?? [];
             const opts = [
-                { value: 'All Telecallers', label: 'Select users' },
+                { value: 'All Telecallers', label: 'Select Counsellor' },
                 ...mapUserDropdownOptions(list),
             ];
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
@@ -419,12 +409,11 @@ const CounsellorQueuePage = () => {
     };
 
     const loadMoreTelecallerList = async () => {
-        const roleValue = state.roleFilter?.value;
-        if (!roleValue || !state.telecallerHasNext || state.telecallerLoading) return;
+        if (!state.telecallerHasNext || state.telecallerLoading) return;
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, { role: roleValue });
+            const res: any = await Models.user.userList(nextPage, { role: 'counsellor' });
             const list = res?.data ?? res?.results ?? [];
             const opts = mapUserDropdownOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
@@ -440,10 +429,29 @@ const CounsellorQueuePage = () => {
         }
     };
 
+    const getCounsellingCounts = async () => {
+        try {
+            const res: any = await Models.contacts.counts({ quick_tab: 'counselling' });
+            const data = res?.data || {};
+            setState({
+                counsellingCounts: {
+                    pending: data.counsellingPending ?? 0,
+                    inProgress: data.counsellingInProgress ?? 0,
+                    completed: data.counsellingCompleted ?? 0,
+                    allCases: data.counsellingAllCases ?? 0,
+                },
+            });
+        } catch (error) {
+            console.error('getCounsellingCounts error:', error);
+        }
+    };
+
     useEffect(() => {
         loadTelecallerList();
+        getCounsellingCounts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
 
     // Load upcoming appointments for the next five days.
     useEffect(() => {
@@ -488,9 +496,6 @@ const CounsellorQueuePage = () => {
             setState({ loading: true });
             try {
                 const params: any = { pagination: false };
-                if (state.roleFilter?.value) {
-                    params.role = state.roleFilter.value;
-                }
                 if (
                     state.telecallerFilter?.value &&
                     String(state.telecallerFilter.value) !== 'All Telecallers'
@@ -546,22 +551,10 @@ const CounsellorQueuePage = () => {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.roleFilter, state.telecallerFilter, state.counsellingTab]);
+    }, [state.telecallerFilter, state.counsellingTab]);
 
-    // Counts for counselling tabs
-    const counts = useMemo(() => {
-        const pending = state.items.filter((i) => i.counselling_status === 'Pending').length;
-        const inProgress = state.items.filter((i) => i.counselling_status === 'In Progress').length;
-        const completed = state.items.filter((i) => i.counselling_status === 'Completed').length;
-        const allCases = state.items.length;
-
-        return {
-            pending,
-            inProgress,
-            completed,
-            allCases,
-        };
-    }, [state.items]);
+    // Counts for counselling tabs — from API
+    const counts = state.counsellingCounts;
 
     // Filtered rows for table
     const filtered = useMemo(() => {
@@ -1072,7 +1065,9 @@ const CounsellorQueuePage = () => {
 
                     <div className="flex flex-wrap items-center gap-2.5 xl:flex-nowrap">
                         {/* Period Filter Pills (stays on row 1 unless Custom range is open) */}
-                        {state.datePeriod !== 'Custom' && periodSelector}
+                        {state.activeViewTab === 'cases' &&
+                            state.datePeriod !== 'Custom' &&
+                            periodSelector}
 
                         {/* Primary CTA */}
                         <button
@@ -1087,7 +1082,7 @@ const CounsellorQueuePage = () => {
                 </div>
 
                 {/* Row 2 when Custom is selected: Period Pills + Custom Date Range */}
-                {state.datePeriod === 'Custom' && (
+                {state.activeViewTab === 'cases' && state.datePeriod === 'Custom' && (
                     <div className="flex flex-wrap items-center justify-start gap-3">
                         {periodSelector}
                         <div className="contacts-custom-range">
@@ -1141,9 +1136,31 @@ const CounsellorQueuePage = () => {
                 )}
             </div>
 
+            <div className="contacts-category-tabs">
+                {(
+                    [
+                        { key: 'appointments', label: 'Upcoming Appointments' },
+                        { key: 'cases', label: 'Counselling Cases' },
+                    ] as const
+                ).map((tab) => (
+                    <button
+                        key={tab.key}
+                        type="button"
+                        className={`contacts-category-tab ${
+                            state.activeViewTab === tab.key ? 'is-active' : ''
+                        }`}
+                        onClick={() => setState({ activeViewTab: tab.key, currentPage: 1 })}
+                    >
+                        <span>{tab.label}</span>
+                    </button>
+                ))}
+            </div>
+
             {/* ============================================================== */}
-            {/* Upcoming Appointments + Counselling Sub-tabs & Filters         */}
+            {/* Upcoming Appointments                                         */}
             {/* ============================================================== */}
+            {state.activeViewTab === 'appointments' && (
+                <>
             {/* Upcoming Appointments 2-Column Panel */}
             <div className="overview-panel overflow-hidden !p-0">
                         <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
@@ -1236,7 +1253,11 @@ const CounsellorQueuePage = () => {
                             )}
                         </div>
             </div>
+                </>
+            )}
 
+            {state.activeViewTab === 'cases' && (
+                <>
             {/* Counselling Sub-tabs + Search & Institution Filter */}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         <div className="contacts-category-tabs">
@@ -1292,27 +1313,6 @@ const CounsellorQueuePage = () => {
                                     bgColor="#ffffff"
                                 />
                             </div>
-                            <div className="w-full sm:w-40">
-                                <CustomSelect
-                                    options={ROLE_OPTIONS}
-                                    value={state.roleFilter}
-                                    onChange={(opt) => {
-                                        const nextRole = opt
-                                            ? { value: String(opt.value), label: String(opt.label || '') }
-                                            : null;
-                                        setState({
-                                            roleFilter: nextRole,
-                                            telecallerFilter: null,
-                                            currentPage: 1,
-                                        });
-                                        loadTelecallerList(nextRole?.value ?? null);
-                                    }}
-                                    placeholder="Choose Role"
-                                    isClearable={false}
-                                    isSearchable={false}
-                                    bgColor="#ffffff"
-                                />
-                            </div>
                             <div className="w-full sm:w-48">
                                 <CustomSelect
                                     options={state.telecallerOptions}
@@ -1326,7 +1326,7 @@ const CounsellorQueuePage = () => {
                                     }
                                     loadMore={loadMoreTelecallerList}
                                     loading={state.telecallerLoading}
-                                    placeholder="Select users"
+                                    placeholder="Select Counsellor"
                                     isClearable={false}
                                     isSearchable
                                     bgColor="#ffffff"
@@ -1337,7 +1337,6 @@ const CounsellorQueuePage = () => {
 
             {(state.search.trim() ||
                 state.institutionFilter !== 'All Institutions' ||
-                (state.roleFilter?.value && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
                 (state.telecallerFilter?.value &&
                     String(state.telecallerFilter.value) !== 'All Telecallers') ||
                 state.datePeriod !== 'All') && (
@@ -1360,24 +1359,6 @@ const CounsellorQueuePage = () => {
                                     onClick={() =>
                                         setState({ institutionFilter: 'All Institutions', currentPage: 1 })
                                     }
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.roleFilter?.value && state.roleFilter.value !== ROLE_OPTIONS[0].value && (
-                            <span className="filter-chip">
-                                Role: {state.roleFilter.label}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setState({
-                                            roleFilter: ROLE_OPTIONS[0],
-                                            telecallerFilter: null,
-                                            currentPage: 1,
-                                        });
-                                        loadTelecallerList(ROLE_OPTIONS[0].value);
-                                    }}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
@@ -1412,14 +1393,12 @@ const CounsellorQueuePage = () => {
                                 setState({
                                     search: '',
                                     institutionFilter: 'All Institutions',
-                                    roleFilter: ROLE_OPTIONS[0],
                                     telecallerFilter: null,
                                     datePeriod: 'All',
                                     from_date: null,
                                     to_date: null,
                                     currentPage: 1,
                                 });
-                                loadTelecallerList(ROLE_OPTIONS[0].value);
                             }}
                         >
                             Clear all
@@ -1486,6 +1465,8 @@ const CounsellorQueuePage = () => {
                     />
                 </div>
             </div>
+                </>
+            )}
 
             {/* ============================================================== */}
             {/* REUSABLE MODALS & DRAWERS (Same as own_dashboard & all_contacts) */}
