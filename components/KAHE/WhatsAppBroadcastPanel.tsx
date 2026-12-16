@@ -6,9 +6,11 @@ import {
     Check,
     CheckCircle2,
     Copy,
+    Download,
     Edit,
     Eye,
     FileText,
+    Image as ImageIcon,
     MapPin,
     MoreHorizontal,
     Save,
@@ -16,10 +18,12 @@ import {
     Send,
     ShieldCheck,
     Trash2,
+    Video,
     X,
 } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
+import useDebounce from '@/common_component/useDebounce';
 import Modal from '@/common_component/modal';
 import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
@@ -46,7 +50,12 @@ export interface BroadcastTemplateItem {
     defaultVenue?: string;
     defaultCta?: string;
     body: string;
+    headerType?: string;
+    hasAttachment?: boolean;
+    attachmentType?: string;
     attachmentName?: string;
+    attachmentUrl?: string;
+    language?: string;
     approved?: boolean;
 }
 
@@ -152,6 +161,15 @@ const ALL_QUALIFICATION_OPTION = {
 const ALL_STAGES_OPTION = { value: 'All Stages', label: 'All Admission Stages' };
 const ALL_SOURCES_OPTION = { value: 'All Lead Sources', label: 'All Lead Sources' };
 
+export const TEMPLATE_ATTACHMENT_FILTER_OPTIONS = [
+    { value: '', label: 'All' },
+    { value: 'none', label: 'Plain Template' },
+    { value: 'image', label: 'Image' },
+    { value: 'document', label: 'Document' },
+    { value: 'video', label: 'Video Template' },
+];
+const LIBRARY_ATTACHMENT_FILTER_OPTIONS = TEMPLATE_ATTACHMENT_FILTER_OPTIONS;
+
 const isAllFilterValue = (value?: string | number | null) => {
     const v = String(value ?? '');
     return !v || v.startsWith('All ');
@@ -178,6 +196,13 @@ const mapApiTemplate = (item: any): BroadcastTemplateItem => {
         item?.active === true ||
         String(item?.category || '').toLowerCase().includes('approved');
 
+    const attachmentUrl = String(item?.attachmentUrl || item?.attachment_url || '').trim();
+    const attachmentName = String(item?.attachmentName || item?.attachment || '').trim();
+    const headerType = String(item?.headerType || item?.header_type || '').trim().toLowerCase();
+    const attachmentType = String(item?.attachmentType || item?.attachment_type || headerType || '')
+        .trim()
+        .toLowerCase();
+
     return {
         id: String(item?.id ?? name ?? label),
         label,
@@ -186,9 +211,121 @@ const mapApiTemplate = (item: any): BroadcastTemplateItem => {
         description: item?.purpose || item?.description ? String(item.purpose || item.description) : undefined,
         body: body || label,
         defaultHeading: title || undefined,
-        attachmentName: item?.attachmentName || item?.attachment || undefined,
+        headerType: headerType || undefined,
+        hasAttachment: Boolean(item?.hasAttachment ?? (attachmentUrl || attachmentName)),
+        attachmentType: attachmentType || undefined,
+        attachmentName: attachmentName || undefined,
+        attachmentUrl: attachmentUrl || undefined,
+        language: item?.language ? String(item.language) : undefined,
         approved,
     };
+};
+
+export const resolveBroadcastTemplateMediaKind = (
+    attachmentType?: string,
+    headerType?: string,
+    attachmentUrl?: string,
+    attachmentName?: string
+): 'image' | 'document' | 'video' | null => {
+    const typeHint = String(attachmentType || headerType || '').trim().toLowerCase();
+    if (typeHint === 'image') return 'image';
+    if (typeHint === 'video') return 'video';
+    if (typeHint === 'document' || typeHint === 'pdf') return 'document';
+    const fileRef = String(attachmentUrl || attachmentName || '').toLowerCase();
+    if (/\.(png|jpe?g|gif|webp|bmp|svg)(\?|#|$)/i.test(fileRef)) return 'image';
+    if (/\.(mp4|mov|webm|m4v|avi|mkv)(\?|#|$)/i.test(fileRef)) return 'video';
+    if (/\.(pdf|docx?|xlsx?|pptx?|csv|txt)(\?|#|$)/i.test(fileRef)) return 'document';
+    return null;
+};
+
+export const renderTemplateMediaPreview = (tpl?: BroadcastTemplateItem | null, compact = false) => {
+    if (!tpl) return null;
+    const mediaKind = resolveBroadcastTemplateMediaKind(
+        tpl.attachmentType,
+        tpl.headerType,
+        tpl.attachmentUrl,
+        tpl.attachmentName
+    );
+    const hasImage = mediaKind === 'image' && Boolean(tpl.attachmentUrl || tpl.attachmentName);
+    const hasVideo = mediaKind === 'video' && Boolean(tpl.attachmentUrl || tpl.attachmentName);
+    const hasDoc = mediaKind === 'document' && Boolean(tpl.attachmentUrl || tpl.attachmentName);
+
+    if (!hasImage && !hasVideo && !hasDoc) return null;
+
+    return (
+        <div className="space-y-2.5 pt-1">
+            {hasImage && (
+                <div>
+                    {tpl.attachmentUrl ? (
+                        <a
+                            href={tpl.attachmentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title={tpl.attachmentName || 'Open image'}
+                            className="group inline-block overflow-hidden rounded-lg border border-[#d1e7da] bg-white p-1 dark:border-[#2c4a39] dark:bg-[#0e1726]"
+                        >
+                            <img
+                                src={tpl.attachmentUrl}
+                                alt={tpl.attachmentName || tpl.label}
+                                className={`w-auto max-w-full rounded object-contain transition group-hover:scale-[1.01] ${
+                                    compact ? 'max-h-44' : 'max-h-60 sm:max-w-[400px]'
+                                }`}
+                            />
+                        </a>
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+                            <ImageIcon className="h-4 w-4 text-[#1b5e3a]" />
+                            <span>{tpl.attachmentName}</span>
+                        </span>
+                    )}
+                </div>
+            )}
+
+            {hasVideo && (
+                <div>
+                    {tpl.attachmentUrl ? (
+                        <video
+                            controls
+                            src={tpl.attachmentUrl}
+                            onClick={(e) => e.stopPropagation()}
+                            className={`w-full max-w-md rounded-lg border border-[#d1e7da] bg-black dark:border-[#2c4a39] ${
+                                compact ? 'max-h-44' : 'max-h-60'
+                            }`}
+                        />
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+                            <Video className="h-4 w-4 text-[#1b5e3a]" />
+                            <span>{tpl.attachmentName}</span>
+                        </span>
+                    )}
+                </div>
+            )}
+
+            {hasDoc && (
+                <div className="flex max-w-md items-center justify-between gap-2 rounded-lg border border-[#d1e7da] bg-white px-3 py-2 dark:border-[#2c4a39] dark:bg-[#0e1726]">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="h-4 w-4 shrink-0 text-[#1b5e3a] dark:text-[#86efac]" />
+                        <span className="truncate text-[12.5px] font-medium text-primary dark:text-gray-200">
+                            {tpl.attachmentName || 'Document attachment'}
+                        </span>
+                    </div>
+                    {tpl.attachmentUrl && (
+                        <a
+                            href={tpl.attachmentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[11.5px] font-semibold text-[#1b5e3a] hover:bg-[#e5f3eb] dark:text-[#86efac] dark:hover:bg-[#1a3827]"
+                        >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>View</span>
+                        </a>
+                    )}
+                </div>
+            )}
+        </div>
+    );
 };
 
 const isApprovedTemplate = (tpl: BroadcastTemplateItem) => {
@@ -425,14 +562,14 @@ const buildAudienceDirectory = (): AudienceStudentOption[] => {
 
 const ALL_AUDIENCE_CONTACTS = buildAudienceDirectory();
 
-/** WhatsApp-style *bold* → bold text without showing asterisks */
+/** WhatsApp-style *bold* and _*bold italic*_ → formatted text without showing markers */
 export const formatWhatsAppMarkdown = (text: string): React.ReactNode[] => {
     const raw = String(text || '');
     if (!raw) return [];
 
     const nodes: React.ReactNode[] = [];
-    // Match *bold* segments (non-greedy, no newlines inside)
-    const pattern = /\*([^*\n]+)\*/g;
+    // Match _*bold italic*_, *_bold italic_*, or *bold* segments (no newlines inside)
+    const pattern = /(?:_\*([^*\n]+)\*_|\*_([^*\n]+)_\*|\*([^*\n]+)\*)/g;
     let lastIndex = 0;
     let match: RegExpExecArray | null;
     let key = 0;
@@ -441,11 +578,20 @@ export const formatWhatsAppMarkdown = (text: string): React.ReactNode[] => {
         if (match.index > lastIndex) {
             nodes.push(raw.slice(lastIndex, match.index));
         }
-        nodes.push(
-            <strong key={`wa-b-${key++}`} className="font-semibold">
-                {match[1]}
-            </strong>
-        );
+        const boldItalicText = match[1] || match[2];
+        if (boldItalicText) {
+            nodes.push(
+                <strong key={`wa-bi-${key++}`} className="font-semibold italic">
+                    {boldItalicText}
+                </strong>
+            );
+        } else {
+            nodes.push(
+                <strong key={`wa-b-${key++}`} className="font-semibold">
+                    {match[3]}
+                </strong>
+            );
+        }
         lastIndex = match.index + match[0].length;
     }
 
@@ -499,6 +645,9 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
         // Step 2: Approved Template & Parameters
         templateSearch: '',
+        step2AttachmentType: TEMPLATE_ATTACHMENT_FILTER_OPTIONS[0],
+        step2ApiTemplates: null as BroadcastTemplateItem[] | null,
+        isLoadingStep2Templates: false,
         selectedTemplateId: initialTpl?.id || '',
         messageHeading: initialTpl?.defaultHeading || initialTpl?.label || '',
         eventDate: '',
@@ -551,8 +700,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         scheduleDate: '2026-12-08',
         scheduleTime: '10:00',
 
-        // Template Library Search
+        // Template Library Search, Attachment Filter & View Modal
         librarySearch: '',
+        libraryAttachmentType: LIBRARY_ATTACHMENT_FILTER_OPTIONS[0],
+        libraryApiTemplates: null as BroadcastTemplateItem[] | null,
+        isLoadingLibraryTemplates: false,
+        viewingLibraryTemplate: null as BroadcastTemplateItem | null,
 
         // Broadcast History Tab Filters & Modal
         historyPeriod: 'all' as 'all' | 'today' | 'week' | 'month' | 'year' | 'custom',
@@ -806,19 +959,26 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         }
     };
 
+    const fetchFilteredApprovedTemplates = async (search: string, attachmentType: string) => {
+        const res: any = await Models.whatsapp.template_list(1, search, attachmentType);
+        const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+        const mapped = (Array.isArray(rawList) ? rawList : [])
+            .filter((item: any) => String(item?.watiStatus || '').trim().toUpperCase() !== 'DELETED')
+            .map(mapApiTemplate);
+        const approved = mapped.filter(isApprovedTemplate);
+        return approved.length > 0 ? approved : mapped;
+    };
+
     useEffect(() => {
         let cancelled = false;
 
         const loadApprovedTemplates = async () => {
             try {
                 setState({ isLoadingTemplates: true });
-                const res: any = await Models.whatsapp.template_list(1);
+                const list = await fetchFilteredApprovedTemplates('', '');
                 if (cancelled) return;
-                const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-                const mapped = (Array.isArray(rawList) ? rawList : []).map(mapApiTemplate);
-                const approved = mapped.filter(isApprovedTemplate);
                 setState({
-                    apiTemplates: approved.length > 0 ? approved : mapped,
+                    apiTemplates: list,
                     isLoadingTemplates: false,
                 });
             } catch (error) {
@@ -840,6 +1000,80 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const debouncedStep2Search = useDebounce(state.templateSearch, 300);
+    const effectiveStep2Search = state.templateSearch.trim() ? debouncedStep2Search.trim() : '';
+
+    const debouncedLibrarySearch = useDebounce(state.librarySearch, 300);
+    const effectiveLibrarySearch = state.librarySearch.trim()
+        ? debouncedLibrarySearch.trim()
+        : '';
+
+    useEffect(() => {
+        if (state.subTab !== 'create' || state.wizardStep !== 2) return;
+
+        let cancelled = false;
+        const loadStep2Templates = async () => {
+            try {
+                setState({ isLoadingStep2Templates: true });
+                const attachmentType = String(state.step2AttachmentType?.value || '').trim();
+                const list = await fetchFilteredApprovedTemplates(
+                    effectiveStep2Search,
+                    attachmentType
+                );
+                if (cancelled) return;
+                setState({
+                    step2ApiTemplates: list,
+                    isLoadingStep2Templates: false,
+                });
+            } catch (error) {
+                if (cancelled) return;
+                console.error('step2 template_list error:', error);
+                Failure('Unable to filter WhatsApp templates.');
+                setState({ step2ApiTemplates: [], isLoadingStep2Templates: false });
+            }
+        };
+
+        loadStep2Templates();
+
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.subTab, state.wizardStep, effectiveStep2Search, state.step2AttachmentType?.value]);
+
+    useEffect(() => {
+        if (state.subTab !== 'templates') return;
+
+        let cancelled = false;
+        const loadLibraryTemplates = async () => {
+            try {
+                setState({ isLoadingLibraryTemplates: true });
+                const attachmentType = String(state.libraryAttachmentType?.value || '').trim();
+                const list = await fetchFilteredApprovedTemplates(
+                    effectiveLibrarySearch,
+                    attachmentType
+                );
+                if (cancelled) return;
+                setState({
+                    libraryApiTemplates: list,
+                    isLoadingLibraryTemplates: false,
+                });
+            } catch (error) {
+                if (cancelled) return;
+                console.error('library template_list error:', error);
+                Failure('Unable to filter WhatsApp templates.');
+                setState({ libraryApiTemplates: [], isLoadingLibraryTemplates: false });
+            }
+        };
+
+        loadLibraryTemplates();
+
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.subTab, effectiveLibrarySearch, state.libraryAttachmentType?.value]);
 
     // Refetch audience table when filters / page change (server-side like all_contacts)
     useEffect(() => {
@@ -889,10 +1123,17 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     }, [availableTemplates]);
 
     const activeTemplate = useMemo(() => {
-        return availableTemplates.find((t) => t.id === state.selectedTemplateId) || availableTemplates[0];
-    }, [availableTemplates, state.selectedTemplateId]);
+        const allPool = [...availableTemplates, ...(state.step2ApiTemplates || [])];
+        return (
+            allPool.find((t) => t.id === state.selectedTemplateId) ||
+            (state.step2ApiTemplates || availableTemplates)[0]
+        );
+    }, [availableTemplates, state.step2ApiTemplates, state.selectedTemplateId]);
 
     const filteredTemplates = useMemo(() => {
+        if (state.step2ApiTemplates !== null) {
+            return state.step2ApiTemplates;
+        }
         const q = String(state.templateSearch || '').trim().toLowerCase();
         if (!q) return availableTemplates;
         return availableTemplates.filter(
@@ -902,7 +1143,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 (t.description || '').toLowerCase().includes(q) ||
                 t.body.toLowerCase().includes(q)
         );
-    }, [availableTemplates, state.templateSearch]);
+    }, [state.step2ApiTemplates, availableTemplates, state.templateSearch]);
 
     const renderedMessagePreview = useMemo(() => {
         const rawBody = activeTemplate?.body || state.templateBody || '';
@@ -1021,6 +1262,9 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         : state.campaignLocation?.label || 'All';
 
     const libraryTemplates = useMemo(() => {
+        if (state.libraryApiTemplates !== null) {
+            return state.libraryApiTemplates;
+        }
         const q = String(state.librarySearch || '').trim().toLowerCase();
         if (!q) return availableTemplates;
         return availableTemplates.filter(
@@ -1030,7 +1274,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 (t.tag || t.category || '').toLowerCase().includes(q) ||
                 t.body.toLowerCase().includes(q)
         );
-    }, [availableTemplates, state.librarySearch]);
+    }, [state.libraryApiTemplates, availableTemplates, state.librarySearch]);
 
     const formatTemplateSample = (tpl: BroadcastTemplateItem) => {
         return String(tpl.body || '')
@@ -1666,7 +1910,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         className={`contacts-category-tab ${state.subTab === 'templates' ? 'is-active' : ''}`}
                     >
                         <span>Template Library</span>
-                        <span className="contacts-category-tab__count">{templates.length}</span>
+                        <span className="contacts-category-tab__count">{libraryTemplates.length}</span>
                     </button>
                     {/* Broadcast History tab (hidden)
                     <button
@@ -1737,15 +1981,46 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                                 {/* Left Template Picker List */}
                                 <div className="lg:col-span-5 space-y-3">
-                                    <TextInput
-                                        value={state.templateSearch}
-                                        onChange={(val: string) => setState({ templateSearch: val })}
-                                        placeholder="Filter approved templates..."
-                                        icon={<Search />}
-                                    />
+                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                        <div className="min-w-0 flex-1">
+                                            <TextInput
+                                                value={state.templateSearch}
+                                                onChange={(val: string) => setState({ templateSearch: val })}
+                                                placeholder="Filter approved templates..."
+                                                icon={<Search />}
+                                            />
+                                        </div>
+                                        <div className="w-full sm:w-44 shrink-0">
+                                            <CustomSelect
+                                                options={TEMPLATE_ATTACHMENT_FILTER_OPTIONS}
+                                                value={state.step2AttachmentType}
+                                                onChange={(opt) =>
+                                                    setState({
+                                                        step2AttachmentType:
+                                                            opt || TEMPLATE_ATTACHMENT_FILTER_OPTIONS[0],
+                                                    })
+                                                }
+                                                placeholder="All"
+                                                isClearable={false}
+                                                isSearchable={false}
+                                                bgColor="#f7f9f7"
+                                            />
+                                        </div>
+                                    </div>
 
                                     <div className="max-h-[430px] overflow-y-auto space-y-2.5 pr-1">
-                                        {                                            filteredTemplates.map((tpl) => {
+                                        {state.isLoadingStep2Templates ? (
+                                            <div className="rounded-lg border border-[#e5e7eb] p-6 text-center chat-meta dark:border-[#1f2937]">
+                                                Loading approved templates...
+                                            </div>
+                                        ) : filteredTemplates.length === 0 ? (
+                                            <div className="rounded-lg border border-[#e5e7eb] p-6 text-center chat-meta dark:border-[#1f2937]">
+                                                {state.templateSearch.trim()
+                                                    ? `No templates found matching "${state.templateSearch.trim()}".`
+                                                    : 'No templates found for the selected filter.'}
+                                            </div>
+                                        ) : (
+                                            filteredTemplates.map((tpl) => {
                                                 const isSelected = activeTemplate?.id === tpl.id;
                                                 return (
                                                     <button
@@ -1776,7 +2051,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                                         </div>
                                                     </button>
                                                 );
-                                            })}
+                                            })
+                                        )}
                                     </div>
                                 </div>
 
@@ -1791,7 +2067,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     
                                     />
 
-                                    <div className="preview-callout space-y-1.5">
+                                    <div className="preview-callout space-y-2.5">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <span className="chat-accent">
                                                 Live WhatsApp Preview (Santhosh Natarajan)
@@ -1808,6 +2084,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         <p className="m-0 chat-message-text whitespace-pre-line">
                                             {formatWhatsAppMarkdown(renderedMessagePreview)}
                                         </p>
+                                        {renderTemplateMediaPreview(activeTemplate)}
                                     </div>
                                 </div>
                             </div>
@@ -2201,11 +2478,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 </div>
                                 */}
 
-                                <div className="preview-callout space-y-1.5 lg:col-span-2">
+                                <div className="preview-callout space-y-2.5 lg:col-span-2">
                                     <div className="chat-accent">Message Preview</div>
                                     <p className="m-0 chat-message-text whitespace-pre-line">
                                         {formatWhatsAppMarkdown(renderedMessagePreview)}
                                     </p>
+                                    {renderTemplateMediaPreview(activeTemplate)}
                                 </div>
                             </div>
 
@@ -2307,19 +2585,43 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             </p>
                         </div>
 
-                        <div className="w-full sm:w-64 shrink-0">
-                            <TextInput
-                                value={state.librarySearch}
-                                onChange={(val: string) => setState({ librarySearch: val })}
-                                placeholder="Search template name or purpose..."
-                                icon={<Search />}
-                            />
+                        <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center shrink-0">
+                            <div className="w-full sm:w-64">
+                                <TextInput
+                                    value={state.librarySearch}
+                                    onChange={(val: string) => setState({ librarySearch: val })}
+                                    placeholder="Search template name or purpose..."
+                                    icon={<Search />}
+                                />
+                            </div>
+                            <div className="w-full sm:w-48">
+                                <CustomSelect
+                                    options={LIBRARY_ATTACHMENT_FILTER_OPTIONS}
+                                    value={state.libraryAttachmentType}
+                                    onChange={(opt) =>
+                                        setState({
+                                            libraryAttachmentType:
+                                                opt || LIBRARY_ATTACHMENT_FILTER_OPTIONS[0],
+                                        })
+                                    }
+                                    placeholder="All"
+                                    isClearable={false}
+                                    isSearchable={false}
+                                    bgColor="#f7f9f7"
+                                />
+                            </div>
                         </div>
                     </div>
 
-                    {libraryTemplates.length === 0 ? (
+                    {state.isLoadingLibraryTemplates ? (
                         <div className="overview-panel p-8 text-center chat-meta">
-                            No templates found matching &ldquo;{state.librarySearch}&rdquo;.
+                            Loading approved templates...
+                        </div>
+                    ) : libraryTemplates.length === 0 ? (
+                        <div className="overview-panel p-8 text-center chat-meta">
+                            {state.librarySearch.trim()
+                                ? `No templates found matching "${state.librarySearch.trim()}".`
+                                : 'No templates found for the selected filter.'}
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2345,15 +2647,23 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                             </p>
                                         )}
 
-                                        <div className="sub-panel">
-                                            <p className="m-0 chat-sub-text text-primary line-clamp-5">
+                                        <div className="sub-panel space-y-2.5">
+                                            <p className="m-0 chat-sub-text whitespace-pre-line text-primary line-clamp-5">
                                                 {formatWhatsAppMarkdown(formatTemplateSample(tpl))}
                                             </p>
+                                            {renderTemplateMediaPreview(tpl, true)}
                                         </div>
                                     </div>
 
                                     <div className="flex items-center justify-between gap-2 pt-1">
-                                        <span className="chat-meta">{tpl.tag || tpl.category}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setState({ viewingLibraryTemplate: tpl })}
+                                            className="btn-sm-outline"
+                                        >
+                                            <Eye className="h-3.5 w-3.5" />
+                                            <span>View</span>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -2661,6 +2971,70 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         </div>
                     </div>
                 )}
+            </Modal>
+
+            {/* ── Approved Template Full Detail Modal ───────────────────────── */}
+            <Modal
+                open={Boolean(state.viewingLibraryTemplate)}
+                close={() => setState({ viewingLibraryTemplate: null })}
+                title={state.viewingLibraryTemplate?.label || 'Template Details'}
+                subTitle={
+                    state.viewingLibraryTemplate?.description
+                        ? `Purpose: ${state.viewingLibraryTemplate.description}`
+                        : undefined
+                }
+                maxWidth="max-w-2xl"
+                zClass="z-[80]"
+            >
+                {state.viewingLibraryTemplate && (() => {
+                    const tpl = state.viewingLibraryTemplate as BroadcastTemplateItem;
+                    return (
+                        <div className="space-y-4">
+                            {tpl.defaultHeading && (
+                                <div className="sub-panel">
+                                    <div className="detail-field-label">Title / Heading</div>
+                                    <div className="detail-field-value mt-1 break-words">
+                                        {formatWhatsAppMarkdown(tpl.defaultHeading)}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div>
+                                <div className="detail-section-title mb-2">Full Template Content</div>
+                                <div className="preview-callout custom-scroll max-h-[52vh] space-y-3 overflow-y-auto">
+                                    <p className="m-0 chat-message-text whitespace-pre-line">
+                                        {formatWhatsAppMarkdown(tpl.body)}
+                                    </p>
+                                    {renderTemplateMediaPreview(tpl)}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#f3f4f6] pt-3 dark:border-[#1f2937]">
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ viewingLibraryTemplate: null })}
+                                    className="btn-modal-outline"
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        handleSelectTemplate(tpl);
+                                        setState({
+                                            viewingLibraryTemplate: null,
+                                            subTab: 'create',
+                                            wizardStep: 2,
+                                        });
+                                    }}
+                                    className="btn-modal-solid"
+                                >
+                                    <span>Select Template</span>
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })()}
             </Modal>
         </div>
     );

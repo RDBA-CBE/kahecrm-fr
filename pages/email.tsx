@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
@@ -425,6 +425,101 @@ const parseEmailThreadParts = (
     return newestFirst;
 };
 
+type EmailThreadPartItem = EmailThreadPart & {
+    subject?: string;
+    isHtml?: boolean;
+    templateName?: string;
+    from_email?: string;
+    to_email?: string;
+    attachments?: EmailAttachmentItem[];
+};
+
+const EmailClampedPartBody = ({
+    part,
+    onViewFull,
+}: {
+    part: EmailThreadPartItem;
+    onViewFull: (part: EmailThreadPartItem) => void;
+}) => {
+    const content = String(part.body || '').trim();
+    const previewRef = useRef<HTMLDivElement | null>(null);
+    const [hasMoreLines, setHasMoreLines] = useState(false);
+    const renderAsHtml =
+        Boolean(content) &&
+        (part.isHtml === true || (part.isHtml !== false && hasRealHtmlTags(content)));
+    const previewText = useMemo(
+        () => normalizePlainEmailText(renderAsHtml ? htmlToPlainText(content) : content),
+        [content, renderAsHtml]
+    );
+
+    useEffect(() => {
+        const el = previewRef.current;
+        if (!el || !previewText) {
+            setHasMoreLines(false);
+            return;
+        }
+        const lineCount = previewText.split('\n').length;
+        const checkOverflow = () => {
+            setHasMoreLines(el.scrollHeight > el.clientHeight + 2 || lineCount > 4);
+        };
+        checkOverflow();
+        const raf = window.requestAnimationFrame(checkOverflow);
+        const timer = window.setTimeout(checkOverflow, 100);
+        let observer: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(checkOverflow);
+            observer.observe(el);
+        }
+        return () => {
+            window.cancelAnimationFrame(raf);
+            window.clearTimeout(timer);
+            observer?.disconnect();
+        };
+    }, [previewText]);
+
+    const hasAttachments = (part.attachments?.length || 0) > 0;
+    const showViewLink = hasMoreLines || hasAttachments;
+
+    if (!content || !previewText) {
+        return (
+            <div>
+                <p className="text-secondary">(Empty message body)</p>
+                {hasAttachments ? (
+                    <button
+                        type="button"
+                        onClick={() => onViewFull(part)}
+                        className="text-dgreen mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold hover:underline"
+                    >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>View</span>
+                    </button>
+                ) : null}
+            </div>
+        );
+    }
+
+    return (
+        <div>
+            <div
+                ref={previewRef}
+                className="line-clamp-4 max-h-[5.6rem] overflow-hidden whitespace-pre-line text-[13px] leading-[1.4rem] text-primary dark:text-gray-200"
+            >
+                {previewText}
+            </div>
+            {showViewLink ? (
+                <button
+                    type="button"
+                    onClick={() => onViewFull(part)}
+                    className="text-dgreen mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold hover:underline"
+                >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>View</span>
+                </button>
+            ) : null}
+        </div>
+    );
+};
+
 /** Gmail-style conversation: oldest at top, newest near reply. */
 const EmailThreadView = ({
     body,
@@ -434,6 +529,11 @@ const EmailThreadView = ({
     rootTime,
     peerAuthor,
     staffAuthor,
+    subject,
+    fromEmail,
+    toEmail,
+    templateName,
+    onViewFull,
     className = '',
 }: {
     body?: string;
@@ -443,14 +543,14 @@ const EmailThreadView = ({
     rootTime?: string;
     peerAuthor?: string;
     staffAuthor?: string;
+    subject?: string;
+    fromEmail?: string;
+    toEmail?: string;
+    templateName?: string;
+    onViewFull: (part: EmailThreadPartItem) => void;
     className?: string;
 }) => {
-    const parts: (EmailThreadPart & {
-        isHtml?: boolean;
-        templateName?: string;
-        from_email?: string;
-        attachments?: EmailAttachmentItem[];
-    })[] =
+    const parts: EmailThreadPartItem[] =
         threadMessages && threadMessages.length > 0
             ? threadMessages.map((m) => ({
                   id: m.id,
@@ -458,9 +558,11 @@ const EmailThreadView = ({
                   author: m.author,
                   timeLabel: m.timeLabel,
                   body: m.body,
+                  subject: m.subject || subject,
                   isHtml: m.isHtml,
-                  templateName: m.templateName,
-                  from_email: m.from_email,
+                  templateName: m.templateName || templateName,
+                  from_email: m.from_email || fromEmail,
+                  to_email: m.to_email || toEmail,
                   attachments: m.attachments || [],
               }))
             : [
@@ -471,7 +573,15 @@ const EmailThreadView = ({
                       peerAuthor,
                       staffAuthor,
                   }),
-              ].reverse();
+              ]
+                  .reverse()
+                  .map((p) => ({
+                      ...p,
+                      subject,
+                      from_email: fromEmail,
+                      to_email: toEmail,
+                      templateName,
+                  }));
 
     if (parts.length === 0) {
         return (
@@ -481,14 +591,13 @@ const EmailThreadView = ({
         );
     }
 
-    // Single part with no quote history — keep simple body render
+    // Single part with no quote history — keep simple 4-line text render in 1st modal
     if (parts.length === 1) {
         return (
             <div
                 className={`rounded-md border border-gray-200 bg-white p-3.5 text-[13px] leading-relaxed text-primary dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200 ${className}`}
             >
-                <EmailHtmlBody html={parts[0].body} isHtml={parts[0].isHtml} className="!p-0" />
-                <EmailAttachmentsBlock attachments={parts[0].attachments} />
+                <EmailClampedPartBody part={parts[0]} onViewFull={onViewFull} />
             </div>
         );
     }
@@ -532,8 +641,7 @@ const EmailThreadView = ({
                                 <span className="text-[11px] text-secondary">{part.timeLabel}</span>
                             ) : null}
                         </div>
-                        <EmailHtmlBody html={part.body} isHtml={part.isHtml} className="!p-0" />
-                        <EmailAttachmentsBlock attachments={part.attachments} />
+                        <EmailClampedPartBody part={part} onViewFull={onViewFull} />
                     </div>
                 );
             })}
@@ -935,6 +1043,7 @@ const EmailPage = () => {
         // View modals
         viewingInbox: null as InboxEmail | null,
         viewingSent: null as SentEmail | null,
+        viewingFullMessage: null as EmailThreadPartItem | null,
 
         // Profile sidebar
         profileStudent: null as StudentRecipient | null,
@@ -951,6 +1060,8 @@ const EmailPage = () => {
 
         // Compose state
         selectedStudentId: '',
+        selectedStudentIds: [] as string[],
+        selectedStudentsMap: {} as Record<string, StudentRecipient>,
         composeTo: '',
         composeTemplate: '',
         composeTemplateId: '' as string,
@@ -999,21 +1110,33 @@ const EmailPage = () => {
             const meta = res?.meta || {};
             const total = Number(meta.total ?? res?.count ?? mapped.length);
 
-            const stillSelected = mapped.find((s: StudentRecipient) => s.id === state.selectedStudentId);
+            const currentIds: string[] = state.selectedStudentIds || [];
+            const nextMap: Record<string, StudentRecipient> = { ...(state.selectedStudentsMap || {}) };
+            mapped.forEach((s: StudentRecipient) => {
+                if (currentIds.includes(s.id)) {
+                    nextMap[s.id] = s;
+                }
+            });
+
+            const stillSelected = mapped.find((s: StudentRecipient) => s.id === state.selectedStudentId && Boolean(String(s.email || '').trim()));
             const matchByEmail = state.composeTo ? mapped.find((s: StudentRecipient) => s.email && s.email.toLowerCase() === String(state.composeTo).toLowerCase()) : null;
-            const preferred = stillSelected || matchByEmail || mapped.find((s: StudentRecipient) => s.email) || mapped[0] || null;
+            const preferred = stillSelected || matchByEmail || mapped.find((s: StudentRecipient) => Boolean(String(s.email || '').trim())) || null;
+            const hasMultiOrExisting = currentIds.length > 0;
 
             setState({
                 students: mapped,
                 studentsTotal: total,
                 isLoadingStudents: false,
-                ...(preferred && !stillSelected
+                selectedStudentsMap: nextMap,
+                ...(!hasMultiOrExisting && preferred
                     ? {
                           selectedStudentId: preferred.id,
+                          selectedStudentIds: [preferred.id],
+                          selectedStudentsMap: { ...nextMap, [preferred.id]: preferred },
                           ...(!state.composeTo ? { composeTo: preferred.email || '' } : {}),
                       }
                     : {}),
-                ...(!preferred ? { selectedStudentId: '' } : {}),
+                ...(!hasMultiOrExisting && !preferred ? { selectedStudentId: '' } : {}),
             });
         } catch (error) {
             console.error('loadStudentRecipients error:', error);
@@ -1230,7 +1353,23 @@ const EmailPage = () => {
 
     const unreadCount = useMemo(() => state.inbox.filter((m) => m.state === 'Unread').length, [state.inbox]);
 
-    const selectedStudent = useMemo(() => state.students.find((s) => s.id === state.selectedStudentId) || state.students[0] || EMPTY_STUDENT, [state.selectedStudentId, state.students]);
+    const selectedRecipients = useMemo<StudentRecipient[]>(() => {
+        const ids: string[] = state.selectedStudentIds || [];
+        const map: Record<string, StudentRecipient> = state.selectedStudentsMap || {};
+        return ids
+            .map((id) => map[id] || state.students.find((s: StudentRecipient) => s.id === id))
+            .filter(Boolean) as StudentRecipient[];
+    }, [state.selectedStudentIds, state.selectedStudentsMap, state.students]);
+
+    const selectedStudent = useMemo(
+        () =>
+            selectedRecipients.find((s) => s.id === state.selectedStudentId) ||
+            selectedRecipients[0] ||
+            state.students.find((s) => s.id === state.selectedStudentId) ||
+            state.students[0] ||
+            EMPTY_STUDENT,
+        [selectedRecipients, state.selectedStudentId, state.students]
+    );
 
     // Date + search handled by API (date_preset / date_from / date_to / search)
     const filteredInbox = state.inbox;
@@ -1362,6 +1501,8 @@ const EmailPage = () => {
         // Gmail-style: never embed quoted history into the new message body
         setState({
             selectedStudentId: stu.id,
+            selectedStudentIds: stu.id ? [stu.id] : [],
+            selectedStudentsMap: stu.id ? { [stu.id]: stu } : {},
             composeTo: email.from_email,
             composeTemplate: '',
             composeTemplateId: '',
@@ -1395,6 +1536,8 @@ const EmailPage = () => {
         const replySubj = subj.startsWith('Re:') ? subj : `Re: ${subj}`;
         setState({
             selectedStudentId: stu.id,
+            selectedStudentIds: stu.id ? [stu.id] : [],
+            selectedStudentsMap: stu.id ? { [stu.id]: stu } : {},
             composeTo: email.to_email,
             composeTemplate: inModal ? '' : email.template_name || '',
             composeTemplateId: inModal ? '' : matchedTpl?.id || '',
@@ -1422,12 +1565,27 @@ const EmailPage = () => {
         }
     };
 
+    const suppressParentModalCloseUntilRef = useRef<number>(0);
+
+    const closeFullMessageModal = () => {
+        suppressParentModalCloseUntilRef.current = Date.now() + 200;
+        setState({ viewingFullMessage: null });
+    };
+
     const closeViewModals = () => {
         setState({
             viewingInbox: null,
             viewingSent: null,
+            viewingFullMessage: null,
             modalComposeMode: false,
         });
+    };
+
+    const handleOuterModalClose = () => {
+        if (state.viewingFullMessage || Date.now() < suppressParentModalCloseUntilRef.current) {
+            return;
+        }
+        closeViewModals();
     };
 
     const openDraftInCompose = (draft: DraftEmail) => {
@@ -1436,6 +1594,8 @@ const EmailPage = () => {
         setState({
             activeTab: 'compose',
             selectedStudentId: stu.id,
+            selectedStudentIds: stu.id ? [stu.id] : [],
+            selectedStudentsMap: stu.id ? { [stu.id]: stu } : {},
             composeTo: draft.to_email,
             composeTemplate: draft.template_name || '',
             composeTemplateId: matchedTpl?.id || '',
@@ -1445,10 +1605,74 @@ const EmailPage = () => {
         });
     };
 
-    const handleSelectRecipient = (student: StudentRecipient) => {
+    const syncRecipientSelectionState = (nextIds: string[], nextMap: Record<string, StudentRecipient>) => {
+        const nextList = nextIds
+            .map((id) => nextMap[id] || state.students.find((s: StudentRecipient) => s.id === id))
+            .filter(Boolean) as StudentRecipient[];
+        const nextPrimary = nextList[0] || null;
         setState({
-            selectedStudentId: student.id,
-            composeTo: student.email,
+            selectedStudentIds: nextIds,
+            selectedStudentsMap: nextMap,
+            selectedStudentId: nextPrimary?.id || '',
+            composeTo:
+                nextList.length <= 1
+                    ? nextPrimary?.email || ''
+                    : nextList
+                          .map((s) => s.email)
+                          .filter(Boolean)
+                          .join(', '),
+        });
+    };
+
+    const handleSelectRecipient = (student: StudentRecipient) => {
+        const currentIds: string[] = state.selectedStudentIds || [];
+        const currentMap: Record<string, StudentRecipient> = { ...(state.selectedStudentsMap || {}) };
+        const exists = currentIds.includes(student.id);
+        const hasEmail = Boolean(String(student.email || '').trim());
+        if (!exists && !hasEmail) return;
+        let nextIds: string[];
+        if (exists) {
+            nextIds = currentIds.filter((id) => id !== student.id);
+            delete currentMap[student.id];
+        } else {
+            nextIds = [...currentIds, student.id];
+            currentMap[student.id] = student;
+        }
+        syncRecipientSelectionState(nextIds, currentMap);
+    };
+
+    const handleSelectAllVisibleRecipients = () => {
+        const visible = (state.students as StudentRecipient[]).filter((s) =>
+            Boolean(String(s.email || '').trim())
+        );
+        if (visible.length === 0) return;
+        const currentIds: string[] = state.selectedStudentIds || [];
+        const currentMap: Record<string, StudentRecipient> = { ...(state.selectedStudentsMap || {}) };
+        const allVisibleSelected = visible.every((s) => currentIds.includes(s.id));
+
+        let nextIds: string[];
+        if (allVisibleSelected) {
+            const visibleSet = new Set(visible.map((s) => s.id));
+            nextIds = currentIds.filter((id) => !visibleSet.has(id));
+            visible.forEach((s) => {
+                delete currentMap[s.id];
+            });
+        } else {
+            nextIds = [...currentIds];
+            visible.forEach((s) => {
+                if (!nextIds.includes(s.id)) nextIds.push(s.id);
+                currentMap[s.id] = s;
+            });
+        }
+        syncRecipientSelectionState(nextIds, currentMap);
+    };
+
+    const handleClearSelectedRecipients = () => {
+        setState({
+            selectedStudentIds: [],
+            selectedStudentsMap: {},
+            selectedStudentId: '',
+            composeTo: '',
         });
     };
 
@@ -1458,11 +1682,12 @@ const EmailPage = () => {
             setState({ composeTemplate: '', composeTemplateId: '' });
             return;
         }
+        const isBulk = selectedRecipients.length > 1;
         setState({
             composeTemplate: tpl.name,
             composeTemplateId: tpl.id,
-            composeSubject: cleanEmailSubject(applyTemplateVars(tpl.subject, selectedStudent)),
-            composeBody: plainTextToHtml(applyTemplateVars(tpl.body, selectedStudent)),
+            composeSubject: cleanEmailSubject(isBulk ? tpl.subject : applyTemplateVars(tpl.subject, selectedStudent)),
+            composeBody: plainTextToHtml(isBulk ? tpl.body : applyTemplateVars(tpl.body, selectedStudent)),
         });
     };
 
@@ -1507,9 +1732,13 @@ const EmailPage = () => {
         });
     };
 
-    const buildComposePayload = (requireSubject = false) => {
-        const contactId = Number(selectedStudent.id || state.selectedStudentId);
-        const toEmail = state.composeTo.trim() || selectedStudent.email;
+    const buildComposePayloadForRecipient = (
+        recipient: StudentRecipient,
+        requireSubject = false,
+        overrideEmail?: string
+    ) => {
+        const contactId = Number(recipient?.id || state.selectedStudentId);
+        const toEmail = String(overrideEmail ?? recipient?.email ?? '').trim();
         const selectedTpl = (state.templates as EmailTemplate[]).find((t) => t.id === state.composeTemplateId || t.name === state.composeTemplate);
         const hasTemplate = Boolean(selectedTpl?.id);
 
@@ -1518,7 +1747,7 @@ const EmailPage = () => {
             return null;
         }
         if (!toEmail) {
-            Failure('Recipient email is required');
+            Failure(`Recipient email is required${recipient?.student_name ? ` (${recipient.student_name})` : ''}`);
             return null;
         }
         if (requireSubject && !state.composeSubject.trim()) {
@@ -1526,11 +1755,14 @@ const EmailPage = () => {
             return null;
         }
 
+        const personalizedSubject = cleanEmailSubject(applyTemplateVars(state.composeSubject, recipient)) || '(No Subject)';
+        const personalizedBody = applyTemplateVars(state.composeBody || '', recipient);
+
         const payload: Record<string, any> = {
             contactId,
             toEmail,
-            subject: cleanEmailSubject(state.composeSubject) || '(No Subject)',
-            body: state.composeBody || '',
+            subject: personalizedSubject,
+            body: personalizedBody,
             isHtml: true,
         };
 
@@ -1543,6 +1775,15 @@ const EmailPage = () => {
 
         const files = (state.composeAttachments as ComposeAttachment[]).map((a) => a.file);
         return { payload, files, toEmail };
+    };
+
+    const buildComposePayload = (requireSubject = false) => {
+        const primaryRecipient = selectedRecipients[0] || selectedStudent;
+        const emailOverride =
+            selectedRecipients.length <= 1
+                ? state.composeTo.trim() || primaryRecipient?.email
+                : primaryRecipient?.email;
+        return buildComposePayloadForRecipient(primaryRecipient, requireSubject, emailOverride);
     };
 
     const handleSaveDraft = async () => {
@@ -1595,25 +1836,166 @@ const EmailPage = () => {
             Failure('Message body is required');
             return;
         }
-
-        const built = buildComposePayload(true);
-        if (!built) return;
-
-        const sendPayload = { ...built.payload };
-        // draftId only when editing a draft and sending mail
-        if (state.editingDraftId) {
-            const draftIdNum = Number(state.editingDraftId);
-            sendPayload.draftId = Number.isFinite(draftIdNum) && draftIdNum > 0 ? draftIdNum : state.editingDraftId;
+        if (!state.composeSubject.trim()) {
+            Failure('Email subject is required');
+            return;
         }
 
-        const attachmentCount = built.files.length;
-        const wasEditingDraft = Boolean(state.editingDraftId);
-        setState({ isSendingEmail: true });
-        try {
-            await Models.email.send_email(sendPayload, built.files.length > 0 ? built.files : undefined);
+        // Single reply/resend inside Inbox/Sent modal
+        if (state.modalComposeMode) {
+            const built = buildComposePayloadForRecipient(
+                selectedStudent,
+                true,
+                state.composeTo.trim() || selectedStudent.email
+            );
+            if (!built) return;
 
+            const sendPayload = { ...built.payload };
+            const attachmentCount = built.files.length;
+            setState({ isSendingEmail: true });
+            try {
+                await Models.email.send_email(sendPayload, built.files.length > 0 ? built.files : undefined);
+                setState({
+                    editingDraftId: null,
+                    composeSubject: '',
+                    composeBody: '',
+                    composeTemplate: '',
+                    composeTemplateId: '',
+                    composeAttachments: [],
+                    isOpenPreview: false,
+                    isSendingEmail: false,
+                    modalComposeMode: false,
+                    viewingInbox: null,
+                    viewingSent: null,
+                    activeTab: 'sent',
+                    currentPage: 1,
+                });
+                Success(
+                    attachmentCount > 0
+                        ? `Email sent to ${built.toEmail} with ${attachmentCount} attachment${attachmentCount > 1 ? 's' : ''}`
+                        : `Email sent to ${built.toEmail}`
+                );
+                loadEmails('sent', 1, state.recordsPerPage, '');
+            } catch (error) {
+                console.error('send_email error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to send email.');
+                setState({ isSendingEmail: false });
+            }
+            return;
+        }
+
+        // Main Compose Tab (supports single or multiple selected recipients in a loop)
+        const targets: StudentRecipient[] =
+            selectedRecipients.length > 0
+                ? selectedRecipients
+                : selectedStudent?.id
+                  ? [selectedStudent]
+                  : [];
+
+        if (targets.length === 0) {
+            Failure('Select at least one student recipient');
+            return;
+        }
+
+        // Single recipient flow
+        if (targets.length === 1) {
+            const built = buildComposePayloadForRecipient(
+                targets[0],
+                true,
+                state.composeTo.trim() || targets[0].email
+            );
+            if (!built) return;
+
+            const sendPayload = { ...built.payload };
+            if (state.editingDraftId) {
+                const draftIdNum = Number(state.editingDraftId);
+                sendPayload.draftId = Number.isFinite(draftIdNum) && draftIdNum > 0 ? draftIdNum : state.editingDraftId;
+            }
+
+            const attachmentCount = built.files.length;
+            const wasEditingDraft = Boolean(state.editingDraftId);
+            setState({ isSendingEmail: true });
+            try {
+                await Models.email.send_email(sendPayload, built.files.length > 0 ? built.files : undefined);
+
+                setState({
+                    editingDraftId: null,
+                    selectedStudentId: '',
+                    selectedStudentIds: [],
+                    selectedStudentsMap: {},
+                    composeTo: '',
+                    composeSubject: '',
+                    composeBody: '',
+                    composeTemplate: '',
+                    composeTemplateId: '',
+                    composeAttachments: [],
+                    isOpenPreview: false,
+                    isSendingEmail: false,
+                    modalComposeMode: false,
+                    viewingInbox: null,
+                    viewingSent: null,
+                    activeTab: 'sent',
+                    currentPage: 1,
+                });
+
+                Success(
+                    attachmentCount > 0
+                        ? `Email sent to ${built.toEmail} with ${attachmentCount} attachment${attachmentCount > 1 ? 's' : ''}`
+                        : `Email sent to ${built.toEmail}`
+                );
+
+                loadEmails('sent', 1, state.recordsPerPage, '');
+                if (wasEditingDraft) {
+                    loadDrafts(1, state.recordsPerPage, '');
+                }
+            } catch (error) {
+                console.error('send_email error:', error);
+                Failure(typeof error === 'string' ? error : 'Unable to send email.');
+                setState({ isSendingEmail: false });
+            }
+            return;
+        }
+
+        // Multiple recipients flow — send sequentially in a loop
+        const missingEmailNames = targets.filter((s) => !String(s.email || '').trim()).map((s) => s.student_name);
+        const validTargets = targets.filter((s) => Boolean(String(s.email || '').trim()));
+
+        if (validTargets.length === 0) {
+            Failure('Selected recipients do not have saved email addresses.');
+            return;
+        }
+
+        const files = (state.composeAttachments as ComposeAttachment[]).map((a) => a.file);
+        const attachmentCount = files.length;
+        const sentIds = new Set<string>();
+        const failedNames: string[] = [];
+
+        setState({ isSendingEmail: true });
+        for (const stu of validTargets) {
+            const built = buildComposePayloadForRecipient(stu, true, stu.email);
+            if (!built) {
+                failedNames.push(stu.student_name);
+                continue;
+            }
+            try {
+                await Models.email.send_email(built.payload, files.length > 0 ? files : undefined);
+                sentIds.add(stu.id);
+            } catch (error) {
+                console.error(`send_email error for ${stu.email}:`, error);
+                failedNames.push(stu.student_name);
+            }
+        }
+
+        const sentCount = sentIds.size;
+        const issueNames = [...missingEmailNames, ...failedNames];
+
+        if (sentCount > 0 && issueNames.length === 0) {
             setState({
                 editingDraftId: null,
+                selectedStudentId: '',
+                selectedStudentIds: [],
+                selectedStudentsMap: {},
+                composeTo: '',
                 composeSubject: '',
                 composeBody: '',
                 composeTemplate: '',
@@ -1627,18 +2009,35 @@ const EmailPage = () => {
                 activeTab: 'sent',
                 currentPage: 1,
             });
-
-            Success(attachmentCount > 0 ? `Email sent to ${built.toEmail} with ${attachmentCount} attachment${attachmentCount > 1 ? 's' : ''}` : `Email sent to ${built.toEmail}`);
-
-            // Refresh sent list / badge
+            Success(
+                attachmentCount > 0
+                    ? `Email sent to ${sentCount} recipients with ${attachmentCount} attachment${attachmentCount > 1 ? 's' : ''}`
+                    : `Email sent to ${sentCount} recipients`
+            );
             loadEmails('sent', 1, state.recordsPerPage, '');
-            if (wasEditingDraft) {
-                loadDrafts(1, state.recordsPerPage, '');
-            }
-        } catch (error) {
-            console.error('send_email error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to send email.');
+        } else if (sentCount > 0) {
+            const remainingIds = (state.selectedStudentIds as string[]).filter((id) => !sentIds.has(id));
+            const nextMap: Record<string, StudentRecipient> = { ...(state.selectedStudentsMap || {}) };
+            sentIds.forEach((id) => {
+                delete nextMap[id];
+            });
+            const nextList = remainingIds
+                .map((id) => nextMap[id] || state.students.find((s: StudentRecipient) => s.id === id))
+                .filter(Boolean) as StudentRecipient[];
+            setState({
+                selectedStudentIds: remainingIds,
+                selectedStudentsMap: nextMap,
+                selectedStudentId: nextList[0]?.id || '',
+                composeTo: nextList.map((s) => s.email).filter(Boolean).join(', '),
+                isSendingEmail: false,
+                isOpenPreview: false,
+            });
+            Success(`Email sent to ${sentCount} recipient${sentCount > 1 ? 's' : ''}`);
+            Failure(`Could not send to: ${issueNames.join(', ')}`);
+            loadEmails('sent', 1, state.recordsPerPage, '');
+        } else {
             setState({ isSendingEmail: false });
+            Failure(`Unable to send email${issueNames.length ? ` (${issueNames.join(', ')})` : '.'}`);
         }
     };
 
@@ -2555,44 +2954,101 @@ const EmailPage = () => {
             {state.activeTab === 'compose' && (
                 <div className="grid w-full grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
                     {/* Left: Student Recipient List — height follows right compose panel */}
-                    <div className="overview-panel flex h-full max-h-full w-full min-w-0 flex-col overflow-hidden !p-0 lg:col-span-4">
-                        <div className="shrink-0 space-y-2.5 border-b border-gray-200 p-4 dark:border-gray-800">
-                            <h2 className="section-title !text-[15px]">
-                                Select Student Recipient ({state.studentsTotal}){state.isLoadingStudents ? <span className="text-muted ml-2 text-[12px] font-normal">Loading...</span> : null}
-                            </h2>
-                            <TextInput
-                                value={state.studentSearch}
-                                onChange={(v: string) => setState({ studentSearch: v })}
-                                placeholder="Search name, Record No., email or mobile..."
-                                bgColor="#f7f9f7"
-                                icon={<Search />}
-                            />
-                        </div>
+                    <div className="relative h-[420px] w-full min-w-0 lg:col-span-4 lg:h-auto">
+                        <div className="overview-panel flex h-full w-full min-w-0 flex-col overflow-hidden !p-0 lg:absolute lg:inset-0">
+                            <div className="shrink-0 space-y-2.5 border-b border-gray-200 p-4 dark:border-gray-800">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 className="section-title !text-[15px]">
+                                        Select Student Recipient ({state.studentsTotal})
+                                        {state.isLoadingStudents ? <span className="text-muted ml-2 text-[12px] font-normal">Loading...</span> : null}
+                                    </h2>
+                                    {selectedRecipients.length > 0 && (
+                                        <span className="rounded-full bg-[#e5f3eb] px-2.5 py-0.5 text-[11px] font-semibold text-[#1b5e3a] dark:bg-[#14281c] dark:text-[#86efac]">
+                                            {selectedRecipients.length} selected
+                                        </span>
+                                    )}
+                                </div>
+                                <TextInput
+                                    value={state.studentSearch}
+                                    onChange={(v: string) => setState({ studentSearch: v })}
+                                    placeholder="Search name, Record No., email or mobile..."
+                                    bgColor="#f7f9f7"
+                                    icon={<Search />}
+                                />
+                                <div className="flex items-center justify-between gap-2 pt-0.5 text-[12px]">
+                                    {(() => {
+                                        const eligibleVisible = (state.students as StudentRecipient[]).filter((s) =>
+                                            Boolean(String(s.email || '').trim())
+                                        );
+                                        const allEligibleSelected =
+                                            eligibleVisible.length > 0 &&
+                                            eligibleVisible.every((s) => (state.selectedStudentIds || []).includes(s.id));
+                                        return (
+                                            <button
+                                                type="button"
+                                                disabled={eligibleVisible.length === 0}
+                                                onClick={handleSelectAllVisibleRecipients}
+                                                className="font-semibold text-[#246B45] hover:underline disabled:cursor-not-allowed disabled:opacity-45 disabled:no-underline dark:text-[#86efac]"
+                                            >
+                                                {allEligibleSelected ? 'Deselect All Visible' : 'Select All Visible'}
+                                            </button>
+                                        );
+                                    })()}
+                                    {selectedRecipients.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleClearSelectedRecipients}
+                                            className="font-medium text-secondary hover:text-primary dark:hover:text-white"
+                                        >
+                                            Clear ({selectedRecipients.length})
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
 
-                        <div className="custom-scroll min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
-                            {!state.isLoadingStudents && state.students.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-secondary">No students found.</div> : null}
-                            {state.students.map((stu) => {
-                                const isSelected = stu.id === selectedStudent.id;
-                                return (
-                                    <button
-                                        key={stu.id}
-                                        type="button"
-                                        onClick={() => handleSelectRecipient(stu)}
-                                        className={`block w-full px-4 py-3 text-left transition ${
-                                            isSelected ? 'border-l-2 border-l-[#246B45] bg-[#eaf5ed]/70 dark:bg-[#14281c]' : 'hover:bg-gray-50 dark:hover:bg-gray-800/40'
-                                        }`}
-                                    >
-                                        <div className="flex w-full min-w-0 items-center justify-between gap-2">
-                                            <span className="truncate text-[13px] font-semibold text-primary dark:text-white">{stu.student_name}</span>
-                                            <span className="shrink-0 font-mono text-[11px] text-secondary">Record No. {stu.record_number}</span>
-                                        </div>
-                                        <div className={`mt-0.5 truncate text-[12px] font-medium ${stu.email ? 'text-dgreen' : 'text-[#b45309]'}`}>{stu.email || 'No email recorded'}</div>
-                                        <div className="mt-0.5 truncate text-[12px] text-secondary">
-                                            {stu.institution} · {stu.course}
-                                        </div>
-                                    </button>
-                                );
-                            })}
+                            <div className="custom-scroll min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
+                                {!state.isLoadingStudents && state.students.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-secondary">No students found.</div> : null}
+                                {state.students.map((stu) => {
+                                    const hasEmail = Boolean(String(stu.email || '').trim());
+                                    const isSelected = hasEmail && (state.selectedStudentIds || []).includes(stu.id);
+                                    return (
+                                        <button
+                                            key={stu.id}
+                                            type="button"
+                                            disabled={!hasEmail}
+                                            onClick={() => handleSelectRecipient(stu)}
+                                            title={!hasEmail ? 'No email recorded for this student' : undefined}
+                                            className={`flex w-full items-start gap-3 px-4 py-3 text-left transition ${
+                                                !hasEmail
+                                                    ? 'cursor-not-allowed bg-gray-50/70 opacity-60 dark:bg-gray-900/40'
+                                                    : isSelected
+                                                      ? 'border-l-2 border-l-[#246B45] bg-[#eaf5ed]/70 dark:bg-[#14281c]'
+                                                      : 'hover:bg-gray-50 dark:hover:bg-gray-800/40'
+                                            }`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={isSelected}
+                                                disabled={!hasEmail}
+                                                readOnly
+                                                tabIndex={-1}
+                                                aria-label={`Select ${stu.student_name}`}
+                                                className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 accent-[#246B45] disabled:cursor-not-allowed"
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                                                    <span className="truncate text-[13px] font-semibold text-primary dark:text-white">{stu.student_name}</span>
+                                                    <span className="shrink-0 font-mono text-[11px] text-secondary">Record No. {stu.record_number}</span>
+                                                </div>
+                                                <div className={`mt-0.5 truncate text-[12px] font-medium ${hasEmail ? 'text-dgreen' : 'text-[#b45309]'}`}>{stu.email || 'No email recorded'}</div>
+                                                <div className="mt-0.5 truncate text-[12px] text-secondary">
+                                                    {stu.institution} · {stu.course}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
 
@@ -2602,7 +3058,13 @@ const EmailPage = () => {
                             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4 dark:border-gray-800">
                                 <div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <h2 className="section-title !text-[16px]">Email to {selectedStudent.student_name}</h2>
+                                        <h2 className="section-title !text-[16px]">
+                                            {selectedRecipients.length > 1
+                                                ? `Email to ${selectedRecipients.length} Students`
+                                                : selectedRecipients.length === 1
+                                                  ? `Email to ${selectedStudent.student_name}`
+                                                  : 'Select Student Recipients'}
+                                        </h2>
                                         {state.editingDraftId && (
                                             <span className="inline-flex items-center rounded border border-[#f3d9a4] bg-[#fef7e6] px-2 py-0.5 text-[11px] font-semibold text-[#b45309]">
                                                 Editing Draft
@@ -2610,21 +3072,61 @@ const EmailPage = () => {
                                         )}
                                     </div>
                                     <p className="mt-0.5 text-[12px] text-secondary">
-                                        Record No. {selectedStudent.record_number} · {selectedStudent.city} · {selectedStudent.course}
+                                        {selectedRecipients.length > 1
+                                            ? `${selectedRecipients.filter((s) => Boolean(s.email)).length} of ${selectedRecipients.length} selected recipients have valid email addresses · Sending individually in sequence`
+                                            : selectedRecipients.length === 1
+                                              ? `Record No. ${selectedStudent.record_number} · ${selectedStudent.city} · ${selectedStudent.course}`
+                                              : 'Select one or more students from the list on the left to send an email.'}
                                     </p>
                                 </div>
-                                <button type="button" className="btn-sm-outline" onClick={() => setState({ profileStudent: selectedStudent })}>
-                                    <User />
-                                    <span>View Details</span>
-                                </button>
+                                {selectedRecipients.length === 1 && (
+                                    <button type="button" className="btn-sm-outline" onClick={() => setState({ profileStudent: selectedStudent })}>
+                                        <User />
+                                        <span>View Details</span>
+                                    </button>
+                                )}
                             </div>
 
                             <div className="mt-4 space-y-4">
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div>
-                                        <TextInput title="To (Recipient Email)" required value={state.composeTo} onChange={(v: string) => setState({ composeTo: v })} placeholder="student@email.com" />
-                                        {!selectedStudent.email && (
-                                            <p className="mt-1.5 text-[11.5px] font-medium text-[#b45309]">Student record has no saved email. Enter one above or update in Student Profile.</p>
+                                        {selectedRecipients.length > 1 ? (
+                                            <div>
+                                                <label className="field-label">
+                                                    To ({selectedRecipients.length} Recipients) <span className="text-red-500">*</span>
+                                                </label>
+                                                <div className="custom-scroll mt-1.5 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-gray-200 bg-[#f8faf9] p-2 dark:border-gray-700 dark:bg-[#121e32]">
+                                                    {selectedRecipients.map((stu) => (
+                                                        <span
+                                                            key={stu.id}
+                                                            className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-medium ${
+                                                                stu.email
+                                                                    ? 'border border-[#cce5d5] bg-white text-primary dark:border-[#264b35] dark:bg-[#0e1726] dark:text-white'
+                                                                    : 'border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200'
+                                                            }`}
+                                                        >
+                                                            <span className="truncate">
+                                                                {stu.student_name} {stu.email ? `<${stu.email}>` : '(No email)'}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleSelectRecipient(stu)}
+                                                                className="shrink-0 text-gray-400 hover:text-gray-700 dark:hover:text-white"
+                                                                aria-label={`Remove ${stu.student_name}`}
+                                                            >
+                                                                <X className="h-3 w-3" />
+                                                            </button>
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <TextInput title="To (Recipient Email)" required value={state.composeTo} onChange={(v: string) => setState({ composeTo: v })} placeholder="student@email.com" />
+                                                {selectedRecipients.length === 1 && !selectedStudent.email && (
+                                                    <p className="mt-1.5 text-[11.5px] font-medium text-[#b45309]">Student record has no saved email. Enter one above or update in Student Profile.</p>
+                                                )}
+                                            </>
                                         )}
                                     </div>
                                     <div>
@@ -2737,7 +3239,13 @@ const EmailPage = () => {
                                 </button>
                                 <button type="button" className="btn-modal-solid" onClick={handleSendEmail} disabled={state.isSendingEmail || state.isSavingDraft}>
                                     <Send />
-                                    <span>{state.isSendingEmail ? 'Sending...' : 'Send Email'}</span>
+                                    <span>
+                                        {state.isSendingEmail
+                                            ? 'Sending...'
+                                            : selectedRecipients.length > 1
+                                              ? `Send Email (${selectedRecipients.length})`
+                                              : 'Send Email'}
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -2864,7 +3372,7 @@ const EmailPage = () => {
             {/* Incoming Student Email Modal — Gmail-style: old message stays, reply fields below */}
             <Modal
                 open={Boolean(state.viewingInbox)}
-                close={closeViewModals}
+                close={handleOuterModalClose}
                 maxWidth={state.modalComposeMode ? 'max-w-3xl' : 'max-w-xl'}
                 addHeader={
                     <div className="py-1 pr-6">
@@ -2907,6 +3415,10 @@ const EmailPage = () => {
                                 rootTime={state.viewingInbox.received_at}
                                 peerAuthor={state.viewingInbox.student_name}
                                 staffAuthor="Staff"
+                                subject={state.viewingInbox.subject}
+                                fromEmail={state.viewingInbox.from_email}
+                                toEmail={state.viewingInbox.to_email}
+                                onViewFull={(part) => setState({ viewingFullMessage: part })}
                                 className={
                                     state.modalComposeMode ? 'max-h-[220px] min-h-[80px]' : 'max-h-[360px] min-h-[120px]'
                                 }
@@ -2955,7 +3467,7 @@ const EmailPage = () => {
             {/* Sent Email Record Modal — Gmail-style: old message stays, reply fields below */}
             <Modal
                 open={Boolean(state.viewingSent)}
-                close={closeViewModals}
+                close={handleOuterModalClose}
                 maxWidth={state.modalComposeMode ? 'max-w-3xl' : 'max-w-xl'}
                 addHeader={
                     <div className="py-1 pr-6">
@@ -3002,6 +3514,11 @@ const EmailPage = () => {
                                 rootTime={state.viewingSent.sent_at}
                                 peerAuthor={state.viewingSent.student_name}
                                 staffAuthor={state.viewingSent.sent_by}
+                                subject={state.viewingSent.subject}
+                                fromEmail={state.viewingSent.from_email}
+                                toEmail={state.viewingSent.to_email}
+                                templateName={state.viewingSent.template_name}
+                                onViewFull={(part) => setState({ viewingFullMessage: part })}
                                 className={
                                     state.modalComposeMode ? 'max-h-[220px] min-h-[80px]' : 'max-h-[360px] min-h-[120px]'
                                 }
@@ -3047,6 +3564,99 @@ const EmailPage = () => {
                 }
             />
 
+            {/* Full Email Content Modal (2nd Modal — full details when View is clicked) */}
+            <Modal
+                open={Boolean(state.viewingFullMessage)}
+                close={closeFullMessageModal}
+                zClass="z-[70]"
+                maxWidth="max-w-2xl"
+                addHeader={
+                    state.viewingFullMessage ? (
+                        <div className="py-1 pr-6">
+                            <div className="section-title !text-[17px]">
+                                {cleanEmailSubject(state.viewingFullMessage.subject) || 'Email Full Details'}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-secondary">
+                                <span
+                                    className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                        state.viewingFullMessage.direction === 'outgoing'
+                                            ? 'bg-[#d1e5d8] text-[#1a5c38] dark:bg-[#1f3d2c] dark:text-[#8fd4ad]'
+                                            : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
+                                    }`}
+                                >
+                                    {state.viewingFullMessage.direction === 'outgoing' ? 'Sent' : 'Received'}
+                                </span>
+                                <span className="font-semibold text-primary dark:text-white">
+                                    {state.viewingFullMessage.author}
+                                </span>
+                                {state.viewingFullMessage.timeLabel ? (
+                                    <span>· {state.viewingFullMessage.timeLabel}</span>
+                                ) : null}
+                            </div>
+                        </div>
+                    ) : null
+                }
+                renderComponent={() =>
+                    state.viewingFullMessage ? (
+                        <div className="space-y-4">
+                            <div className="space-y-1.5 rounded-md border border-gray-200 bg-[#f8faf9] p-4 text-[13px] dark:border-gray-700 dark:bg-[#121e32]">
+                                {state.viewingFullMessage.from_email && (
+                                    <div>
+                                        <span className="font-semibold text-primary dark:text-white">From:</span>{' '}
+                                        <span className="text-secondary">{state.viewingFullMessage.from_email}</span>
+                                    </div>
+                                )}
+                                {state.viewingFullMessage.to_email && (
+                                    <div>
+                                        <span className="font-semibold text-primary dark:text-white">To:</span>{' '}
+                                        <span className="text-secondary">{state.viewingFullMessage.to_email}</span>
+                                    </div>
+                                )}
+                                {state.viewingFullMessage.subject && (
+                                    <div>
+                                        <span className="font-semibold text-primary dark:text-white">Subject:</span>{' '}
+                                        <span className="font-semibold text-primary dark:text-white">
+                                            {cleanEmailSubject(state.viewingFullMessage.subject)}
+                                        </span>
+                                    </div>
+                                )}
+                                {state.viewingFullMessage.templateName && (
+                                    <div>
+                                        <span className="font-semibold text-primary dark:text-white">Template:</span>{' '}
+                                        <span className="text-secondary">{state.viewingFullMessage.templateName}</span>
+                                    </div>
+                                )}
+                                {state.viewingFullMessage.timeLabel && (
+                                    <div>
+                                        <span className="font-semibold text-primary dark:text-white">Date:</span>{' '}
+                                        <span className="text-secondary">{state.viewingFullMessage.timeLabel}</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="custom-scroll max-h-[55vh] space-y-3 overflow-y-auto rounded-md border border-gray-200 bg-white p-4 text-[13px] leading-relaxed text-primary dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200">
+                                <EmailHtmlBody
+                                    html={state.viewingFullMessage.body}
+                                    isHtml={state.viewingFullMessage.isHtml}
+                                    className="!p-0"
+                                />
+                                <EmailAttachmentsBlock attachments={state.viewingFullMessage.attachments} />
+                            </div>
+
+                            <div className="flex justify-end border-t border-gray-100 pt-3 dark:border-gray-800">
+                                <button
+                                    type="button"
+                                    className="btn-modal-outline"
+                                    onClick={closeFullMessageModal}
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    ) : null
+                }
+            />
+
             {/* Compose Email Preview Modal */}
             <Modal
                 open={state.isOpenPreview}
@@ -3063,7 +3673,11 @@ const EmailPage = () => {
                             <div>
                                 <span className="font-semibold text-primary dark:text-white">To:</span>{' '}
                                 <span className="font-semibold text-primary dark:text-white">
-                                    {selectedStudent.student_name} &lt;{state.composeTo.trim() || 'No email entered'}&gt;
+                                    {selectedRecipients.length > 1
+                                        ? `${selectedRecipients.length} recipients (${selectedRecipients
+                                              .map((s) => `${s.student_name} <${s.email || 'No email'}>`)
+                                              .join(', ')})`
+                                        : `${selectedStudent.student_name} <${state.composeTo.trim() || 'No email entered'}>`}
                                 </span>
                             </div>
                             <div>
