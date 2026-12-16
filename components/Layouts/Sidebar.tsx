@@ -67,6 +67,8 @@ const Sidebar = () => {
         assignList: [],
         assignRole: null,
     });
+    const dispatch = useDispatch();
+    const { t } = useTranslation();
 
     const toggleMenu = (value: string) => {
         setOpenMenus((prev) => ({ ...prev, [value]: !prev[value] }));
@@ -115,15 +117,13 @@ const Sidebar = () => {
     const isActive = (href: string) => router.pathname === href || router.pathname.startsWith(href + '/');
 
     const navItemClass = (active: boolean) =>
-        `group flex items-center justify-between rounded-lg px-3 py-2.5 font-inter text-sm font-medium transition ${
-            active
-                ? 'active bg-green !text-white'
-                : '!text-[#26332c] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
+        `group flex items-center justify-between rounded-lg px-3 py-2.5 font-inter text-sm font-medium transition ${active
+            ? 'active bg-green !text-white'
+            : '!text-[#26332c] hover:bg-gray-50 hover:!text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
         }`;
 
     const navIconClass = (active: boolean) =>
-        `inline-flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5 ${
-            active ? '!text-white [&>svg]:!text-white [&>svg]:!stroke-white' : 'text-[#6B7280] group-hover:text-[#39854a]'
+        `inline-flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5 ${active ? '!text-white [&>svg]:!text-white [&>svg]:!stroke-white' : 'text-[#6B7280] group-hover:text-[#39854a]'
         }`;
 
     const SectionHeader = ({ id, label }: { id: string; label: string }) => (
@@ -160,17 +160,20 @@ const Sidebar = () => {
                         <span className={navIconClass(active)}>{icon}</span>
                         <span className={`font-medium ${active ? '!text-white' : ''}`}>{label}</span>
                     </div>
-                    {badge !== undefined && badge !== null && badge !== '' && (
-                        <span
-                            className={`nav-count-badge rounded-md px-1.5 py-0.5 font-inter text-xs font-medium ${
-                                active
-                                    ? '!bg-white !text-[#39854a]'
-                                    : 'bg-plain-green !text-white group-hover:!text-white dark:bg-gray-700 dark:text-gray-300'
-                            }`}
-                        >
-                            {badge}
-                        </span>
-                    )}
+                    {/* {badge !== undefined &&
+                        badge !== null &&
+                        badge !== '' &&
+                        Number(badge) > 0 && (
+                            <span
+                                className={`nav-count-badge rounded-md px-1.5 py-0.5 font-inter text-xs font-medium ${
+                                    active
+                                        ? '!bg-white !text-[#39854a]'
+                                        : 'bg-plain-green !text-white group-hover:!text-white dark:bg-gray-700 dark:text-gray-300'
+                                }`}
+                            >
+                                {badge}
+                            </span>
+                        )} */}
                 </Link>
             </li>
         );
@@ -325,9 +328,6 @@ const Sidebar = () => {
         const selector = document.querySelector('.sidebar ul a[href="' + window.location.pathname + '"]');
         selector?.classList.add('active');
     };
-
-    const dispatch = useDispatch();
-    const { t } = useTranslation();
 
     const taskList = async () => {
         const res: any = await Models.task.list({}, 1);
@@ -496,7 +496,7 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/telecaller/chat" label={t('WhatsApp')} icon={<IconMessage />} badge={2} />
+                                                <NavItem href="/telecaller/chat" label={t('WhatsApp')} icon={<IconMessage />} />
                                                 <NavItem href="/telecaller/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>
@@ -537,7 +537,7 @@ const Sidebar = () => {
                                         <SectionHeader id="communication" label={t('Communication')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('communication') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} badge={3} />
+                                                <NavItem href="/apps/chat" label={t('WhatsApp')} icon={<IconMessage />} />
                                                 <NavItem href="/email" label={t('Email')} icon={<IconMail />} />
                                             </ul>
                                         </AnimateHeight>

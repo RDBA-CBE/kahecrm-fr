@@ -68,6 +68,32 @@ const LoginBoxed = () => {
             localStorage.setItem('role', roleToStore);
             localStorage.setItem('crmRole', roleToStore);
 
+            // Load academic years and persist the active/current year
+            try {
+                const yearRes: any = await Models.masters.academic_year_list(1);
+                const years = yearRes?.data ?? yearRes?.results ?? [];
+                const activeYear =
+                    (Array.isArray(years) ? years : []).find(
+                        (y: any) => y?.isCurrent === true || y?.is_current === true || y?.active === true
+                    ) || years?.[0] || null;
+                if (activeYear) {
+                    const normalizedYear = {
+                        ...activeYear,
+                        id: activeYear.id,
+                        label:
+                            activeYear.label ||
+                            activeYear.year_name ||
+                            activeYear.name ||
+                            (activeYear.id != null ? `AY #${activeYear.id}` : undefined),
+                    };
+                    localStorage.setItem('activeAcademicYear', JSON.stringify(normalizedYear));
+                } else {
+                    localStorage.removeItem('activeAcademicYear');
+                }
+            } catch (yearErr) {
+                console.error('academic_year_list error:', yearErr);
+            }
+
             setState({ loading: false, error: {} });
             Success(res.message || `Login successful as ${capitalizeFLetter(roleToStore)}`);
 

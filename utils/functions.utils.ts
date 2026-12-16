@@ -726,6 +726,129 @@ export const leadSourceColor = (source) => {
     }
 };
 
+/** 10 distinct stage badge colors (all_contacts Stage col + ContactDetailSidebar) */
+export const STAGE_BADGE_PALETTE = [
+    'bg-[#fef3c7] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300',
+    'bg-[#e5e7eb] text-[#374151] dark:bg-gray-800 dark:text-gray-200',
+    'bg-[#dcfce7] text-[#15803d] dark:bg-green-950/40 dark:text-green-400',
+    'bg-[#ede9fe] text-[#6d28d9] dark:bg-violet-950/40 dark:text-violet-300',
+    'bg-[#dbeafe] text-[#1d4ed8] dark:bg-blue-950/40 dark:text-blue-400',
+    'bg-[#d1fae5] text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-400',
+    'bg-[#fee2e2] text-[#b91c1c] dark:bg-red-950/40 dark:text-red-400',
+    'bg-[#ffedd5] text-[#c2410c] dark:bg-orange-950/40 dark:text-orange-300',
+    'bg-[#e0f2fe] text-[#0369a1] dark:bg-sky-950/40 dark:text-sky-300',
+    'bg-[#fce7f3] text-[#be185d] dark:bg-pink-950/40 dark:text-pink-300',
+] as const;
+
+const STAGE_BADGE_BY_KEY: Record<string, string> = {
+    new: STAGE_BADGE_PALETTE[0],
+    'new lead': STAGE_BADGE_PALETTE[0],
+    contacted: STAGE_BADGE_PALETTE[1],
+    interested: STAGE_BADGE_PALETTE[2],
+    counselling: STAGE_BADGE_PALETTE[3],
+    'counselling needed': STAGE_BADGE_PALETTE[3],
+    applied: STAGE_BADGE_PALETTE[4],
+    admitted: STAGE_BADGE_PALETTE[5],
+    'not interested': STAGE_BADGE_PALETTE[6],
+    'documents pending': STAGE_BADGE_PALETTE[7],
+    'fee pending': STAGE_BADGE_PALETTE[8],
+    'no response': STAGE_BADGE_PALETTE[9],
+    'no answer': STAGE_BADGE_PALETTE[9],
+    busy: STAGE_BADGE_PALETTE[7],
+    'call later': STAGE_BADGE_PALETTE[8],
+    callback: STAGE_BADGE_PALETTE[8],
+};
+
+export const getStageBadgeClass = (status: string) => {
+    const key = String(status || '').trim().toLowerCase();
+    if (STAGE_BADGE_BY_KEY[key]) return STAGE_BADGE_BY_KEY[key];
+    if (!key) return STAGE_BADGE_PALETTE[1];
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+        hash = (hash + key.charCodeAt(i) * (i + 1)) % STAGE_BADGE_PALETTE.length;
+    }
+    return STAGE_BADGE_PALETTE[hash];
+};
+
+/** 10 distinct follow-up status badge colors */
+export const FOLLOWUP_BADGE_PALETTE = [
+    'bg-[#d1fae5] text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-400',
+    'bg-[#fee2e2] text-[#b91c1c] dark:bg-red-950/40 dark:text-red-400',
+    'bg-[#ffedd5] text-[#c2410c] dark:bg-orange-950/40 dark:text-orange-300',
+    'bg-[#dbeafe] text-[#1d4ed8] dark:bg-blue-950/40 dark:text-blue-400',
+    'bg-[#f3f4f6] text-[#4b5563] dark:bg-gray-800 dark:text-gray-300',
+    'bg-[#fef3c7] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300',
+    'bg-[#e0f2fe] text-[#0369a1] dark:bg-sky-950/40 dark:text-sky-300',
+    'bg-[#ede9fe] text-[#6d28d9] dark:bg-violet-950/40 dark:text-violet-300',
+    'bg-[#fce7f3] text-[#be185d] dark:bg-pink-950/40 dark:text-pink-300',
+    'bg-[#e5e7eb] text-[#374151] dark:bg-gray-800 dark:text-gray-200',
+] as const;
+
+const FOLLOWUP_BADGE_BY_KEY: Record<string, string> = {
+    completed: FOLLOWUP_BADGE_PALETTE[0],
+    done: FOLLOWUP_BADGE_PALETTE[0],
+    overdue: FOLLOWUP_BADGE_PALETTE[1],
+    'due today': FOLLOWUP_BADGE_PALETTE[2],
+    due: FOLLOWUP_BADGE_PALETTE[2],
+    upcoming: FOLLOWUP_BADGE_PALETTE[3],
+    'not scheduled': FOLLOWUP_BADGE_PALETTE[4],
+    none: FOLLOWUP_BADGE_PALETTE[4],
+    pending: FOLLOWUP_BADGE_PALETTE[5],
+    scheduled: FOLLOWUP_BADGE_PALETTE[6],
+    rescheduled: FOLLOWUP_BADGE_PALETTE[7],
+    callback: FOLLOWUP_BADGE_PALETTE[8],
+    cancelled: FOLLOWUP_BADGE_PALETTE[9],
+    canceled: FOLLOWUP_BADGE_PALETTE[9],
+};
+
+export const getFollowUpBadgeClass = (status: string) => {
+    const key = String(status || '').trim().toLowerCase();
+    if (FOLLOWUP_BADGE_BY_KEY[key]) return FOLLOWUP_BADGE_BY_KEY[key];
+    if (!key) return FOLLOWUP_BADGE_PALETTE[4];
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+        hash = (hash + key.charCodeAt(i) * (i + 1)) % FOLLOWUP_BADGE_PALETTE.length;
+    }
+    return FOLLOWUP_BADGE_PALETTE[hash];
+};
+
+/** Active academic year stored at login (`localStorage.activeAcademicYear`). */
+export const getActiveAcademicYear = (): {
+    id?: string | number;
+    label?: string;
+    year_name?: string;
+    name?: string;
+    [key: string]: any;
+} | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw = localStorage.getItem('activeAcademicYear');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+};
+
+export const getActiveAcademicYearLabel = (fallback = '') => {
+    const year = getActiveAcademicYear();
+    if (!year) return fallback;
+    const label =
+        year.label ||
+        year.year_name ||
+        year.name ||
+        year.code ||
+        (year.id != null ? `AY #${year.id}` : '');
+    return label ? String(label) : fallback;
+};
+
+export const getActiveAcademicYearId = (): string | number | null => {
+    const year = getActiveAcademicYear();
+    if (!year || year.id === '' || year.id == null) return null;
+    return year.id;
+};
+
 let activeModalScrollLocks = 0;
 
 /** Reference-counted scroll lock across nested/concurrent modals and drawers. */

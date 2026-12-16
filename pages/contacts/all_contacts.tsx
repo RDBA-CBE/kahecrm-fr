@@ -42,12 +42,27 @@ import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, confirmAction, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    confirmAction,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
+    getFollowUpBadgeClass,
+    getStageBadgeClass,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import TableRowActionsMenu, {
+    getTableRowMenuPosition,
+    type RowMenuPosition,
+} from '@/components/KAHE/TableRowActionsMenu';
 import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
 import WhatsAppSelectionBar from '@/components/KAHE/WhatsAppSelectionBar';
 import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastPanel';
@@ -56,7 +71,7 @@ import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
     CONTACT_OUTREACH_OPTIONS,
     CONTACT_SORT_OPTIONS,
-    sortContactsList,
+    DEFAULT_CONTACT_SORT,
 } from '@/components/KAHE/ContactsFilterData';
 import DatePicker from 'react-datepicker';
 
@@ -69,6 +84,11 @@ const toOpt = (v: string) => ({ value: v, label: v });
 
 const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
 type PeriodOption = (typeof PERIOD_OPTIONS)[number];
+
+const ROLE_OPTIONS = [
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
+];
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
     const today = moment().endOf('day');
@@ -140,28 +160,18 @@ const deriveLevelLabel = (qual?: string): string => {
 };
 
 const CONTACT_CATEGORY_TABS = [
-    { key: 'all', label: 'All Contacts', count: 32 },
-    { key: 'new', label: 'New', count: 7 },
-    { key: 'unassigned', label: 'Unassigned', count: 5 },
-    { key: 'overdue', label: 'Overdue Follow-ups', count: 3 },
-    { key: 'counselling', label: 'Counselling', count: 13 },
+    { key: 'all', label: 'All Contacts' },
+    { key: 'new', label: 'New' },
+    { key: 'unassigned', label: 'Unassigned' },
+    { key: 'assigned', label: 'Assigned' },
+    { key: 'overdue', label: 'Overdue Follow-ups' },
+    { key: 'counselling', label: 'Counselling' },
 ] as const;
+
+type ContactCategoryKey = (typeof CONTACT_CATEGORY_TABS)[number]['key'];
 
 const SORT_OPTIONS = CONTACT_SORT_OPTIONS;
 const OUTREACH_OPTIONS = CONTACT_OUTREACH_OPTIONS;
-
-const statusBadgeClasses: Record<string, string> = {
-    contacted: 'bg-gray-100 text-secondary dark:bg-gray-800',
-    interested: 'bg-[#dcfce7] text-green dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-blue-600 dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-green dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-red-600 dark:bg-red-950/40 dark:text-red-400',
-    'no response': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    'no answer': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    busy: 'bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400',
-    'call later': 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
-};
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
@@ -205,11 +215,11 @@ const AllContactsPage = () => {
         viewMode: 'table' as 'table' | 'kanban',
         showFilters: true,
         showWhatsAppMenu: false,
-        activeCategory: 'all' as 'all' | 'new' | 'unassigned' | 'overdue' | 'counselling',
+        activeCategory: 'all' as ContactCategoryKey,
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
         to_date: null as Date | null,
-        sortBy: toOpt('Newest Enquiry'),
+        sortBy: DEFAULT_CONTACT_SORT,
         leadSourceFilter: null as any,
         outreachFilter: null as any,
         selectedIds: [] as string[],
@@ -223,12 +233,21 @@ const AllContactsPage = () => {
         count: 0,
         next: null as string | null,
         previous: null as string | null,
+        categoryCounts: {
+            all: 0,
+            new: 0,
+            unassigned: 0,
+            assigned: 0,
+            overdue: 0,
+            counselling: 0,
+        } as Record<ContactCategoryKey, number>,
 
         // Filters & Search
         search: '',
         cityFilter: null as any,
         institutionFilter: null as any,
         qualificationFilter: null as any,
+        roleFilter: ROLE_OPTIONS[0] as { value: string; label: string } | null,
         telecallerFilter: null as any,
         stageFilter: null as any,
 
@@ -282,6 +301,7 @@ const AllContactsPage = () => {
         isOpenViewDetails: false,
         isOpenUpdateStage: false,
         openRowMenuId: null as string | null,
+        rowMenuPos: null as RowMenuPosition | null,
 
         // Student Details Modal State (legacy keep for now)
         viewingContact: null as any | null,
@@ -312,7 +332,7 @@ const AllContactsPage = () => {
         if (typeof stage === 'string' && stage) updates.stageFilter = { value: stage, label: stage };
         if (
             typeof category === 'string' &&
-            ['all', 'new', 'unassigned', 'overdue', 'counselling'].includes(category)
+            ['all', 'new', 'unassigned', 'assigned', 'overdue', 'counselling'].includes(category)
         ) {
             updates.activeCategory = category;
         }
@@ -341,8 +361,10 @@ const AllContactsPage = () => {
             datePeriod: state.datePeriod,
             from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
             to_date: state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null,
+            sortBy: state.sortBy?.value,
             sortStatus: state.sortStatus,
             recordsPerPage: state.recordsPerPage,
+            viewMode: state.viewMode,
         }),
         [
             debouncedSearch,
@@ -358,8 +380,10 @@ const AllContactsPage = () => {
             state.datePeriod,
             state.from_date,
             state.to_date,
+            state.sortBy,
             state.sortStatus,
             state.recordsPerPage,
+            state.viewMode,
         ]
     );
 
@@ -368,9 +392,11 @@ const AllContactsPage = () => {
 
         if (isInitialLoad.current) {
             getContactList(1);
+            getContactCounts();
             isInitialLoad.current = false;
         } else if (prevDeps.current !== currentDeps) {
             getContactList(1);
+            getContactCounts();
         }
 
         prevDeps.current = currentDeps;
@@ -527,10 +553,21 @@ const AllContactsPage = () => {
     };
 
     // ── 4. Telecaller / Assigned Staff Dropdown API Functions ────────────────
-    const loadTelecallerList = async () => {
+    const loadTelecallerList = async (role?: string | null) => {
+        const roleValue = role ?? state.roleFilter?.value ?? null;
+        if (!roleValue) {
+            setState({
+                telecallerOptions: [{ value: 'All Telecallers', label: 'All Assigned Staff' }],
+                telecallerPage: 1,
+                telecallerHasNext: false,
+                telecallerLoading: false,
+                telecallerFilter: null,
+            });
+            return;
+        }
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {});
+            const res: any = await Models.user.userList(1, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts = [
                 { value: 'All Telecallers', label: 'All Assigned Staff' },
@@ -550,10 +587,12 @@ const AllContactsPage = () => {
     };
 
     const loadMoreTelecallerList = async () => {
+        const roleValue = state.roleFilter?.value;
+        if (!roleValue || !state.telecallerHasNext || state.telecallerLoading) return;
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, {});
+            const res: any = await Models.user.userList(nextPage, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
@@ -612,7 +651,7 @@ const AllContactsPage = () => {
     const bodyData = () => {
         const body: any = {
             page_size: state.recordsPerPage || 10,
-            pagination: true,
+            pagination: state.viewMode !== 'kanban',
         };
 
         if (state.academicYear?.value) {
@@ -682,6 +721,10 @@ const AllContactsPage = () => {
             }
         }
 
+        if (state.sortBy?.value) {
+            body.sort = state.sortBy.value;
+        }
+
         if (state.sortStatus?.columnAccessor && state.sortStatus?.direction) {
             body.sort_field = state.sortStatus.columnAccessor;
             body.sort_dir = state.sortStatus.direction;
@@ -699,11 +742,11 @@ const AllContactsPage = () => {
                 item?.assignedByName ||
                 (typeof item?.assigned_to === 'object' && item?.assigned_to
                     ? (
-                          capitalizeFLetter(item.assigned_to.first_name) +
-                          ' ' +
-                          capitalizeFLetter(item.assigned_to.last_name)
-                      ).trim() ||
-                      capitalizeFLetter(item.assigned_to.username)
+                        capitalizeFLetter(item.assigned_to.first_name) +
+                        ' ' +
+                        capitalizeFLetter(item.assigned_to.last_name)
+                    ).trim() ||
+                    capitalizeFLetter(item.assigned_to.username)
                     : item?.assigned_to) ||
                 (item?.assignmentStatus === 'Unassigned' || !item?.assignedToId
                     ? 'Unassigned'
@@ -750,19 +793,19 @@ const AllContactsPage = () => {
                 institution:
                     item?.interestedInstitution ||
                     capitalizeFLetter(item?.preferred_institution?.name) ||
-                    capitalizeFLetter(item?.institution) ,
+                    capitalizeFLetter(item?.institution),
                 lead_source:
                     item?.enquirySource ||
                     capitalizeFLetter(item?.lead_source_category?.name) ||
                     capitalizeFLetter(item?.lead_source?.source) ||
-                    capitalizeFLetter(item?.lead_source) ,
+                    capitalizeFLetter(item?.lead_source),
                 outreach_status: item?.callOutcome || item?.outreach_status || '',
                 assigned_to: assignedName,
                 assigned_role: item?.assigned_role,
                 status:
                     item?.admissionStage ||
                     capitalizeFLetter(item?.status?.status) ||
-                    capitalizeFLetter(item?.status) ,
+                    capitalizeFLetter(item?.status),
                 follow_up_status: item?.followUpStatus || item?.follow_up_status || null,
                 follow_up_date: item?.nextFollowUpDate || item?.follow_up_date || item?.next_followup || '',
                 next_followup: item?.nextFollowUpDate || item?.next_followup || '',
@@ -778,15 +821,17 @@ const AllContactsPage = () => {
                 remark: capitalizeFLetter(item?.remark) || '',
                 personal_remarks: capitalizeFLetter(item?.personal_remarks) || '',
             };
-        }); 
+        });
 
-        const totalFromApi = res?.meta?.total ?? res?.count ?? data.length;
-
+        const meta = res?.meta || {};
         setState({
             contactList: data,
             allData: res,
-            totalRecords: totalFromApi,
-            count: totalFromApi,
+            totalRecords: meta.total || 0,
+            count: meta.total || 0,
+            next: meta.next || null,
+            previous: meta.previous || null,
+            currentPage: meta.page || 1,
         });
     };
 
@@ -797,10 +842,29 @@ const AllContactsPage = () => {
             const body = bodyData();
             const res = await Models.contacts.list(page, body);
             tableData(res);
-            setState({ isLoading: false, next: null, previous: null, currentPage: page });
+            setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
             console.error('getContactList error:', error);
+        }
+    };
+
+    const getContactCounts = async () => {
+        try {
+            const res: any = await Models.contacts.counts(bodyData());
+            const data = res?.data || {};
+            setState({
+                categoryCounts: {
+                    all: data.allContacts || 0,
+                    new: data.new || 0,
+                    unassigned: data.unassigned || 0,
+                    assigned: data.assigned || data.allAssigned || 0,
+                    overdue: data.overdueFollowUps || 0,
+                    counselling: data.counselling || 0,
+                },
+            });
+        } catch (error) {
+            console.error('getContactCounts error:', error);
         }
     };
 
@@ -810,7 +874,7 @@ const AllContactsPage = () => {
             Failure('Contact id not found');
             return;
         }
-        setState({ openRowMenuId: null });
+        setState({ openRowMenuId: null, rowMenuPos: null });
         confirmAction({
             title: 'Delete this contact?',
             text: `Delete ${contact?.student_name || contact?.enquiry_id || 'this contact'}? This cannot be undone.`,
@@ -820,6 +884,7 @@ const AllContactsPage = () => {
                     await Models.contacts.delete(id);
                     Success('Contact deleted successfully');
                     getContactList(state.currentPage || 1);
+                    getContactCounts();
                 } catch (error: any) {
                     Failure(typeof error === 'string' ? error : error?.message || 'Failed to delete contact');
                 }
@@ -842,6 +907,11 @@ const AllContactsPage = () => {
             typeof contact.city === 'object' && contact.city
                 ? contact.city?.city_name || contact.city?.name
                 : contact.city;
+        const cityId =
+            contact.cityId ??
+            contact.city_id ??
+            (typeof contact.city === 'object' && contact.city ? contact.city?.id : null) ??
+            null;
         const assigned =
             contact.assigned_to ||
             contact.assignedToName ||
@@ -855,11 +925,15 @@ const AllContactsPage = () => {
             statusBadge: dash(contact.status || contact.admissionStage),
             recordNumber: dash(contact.record_number || contact.enquiry_id || contact.enquiryId),
             academicYear: dash(contact.academicYear || contact.academic_year),
+            academicYearId: contact.academicYearId ?? contact.academic_year_id ?? null,
             leadSource: dash(contact.lead_source || contact.enquirySource),
             assignedOwner: dash(assigned),
             followUpOwner: dash(assigned),
             owner: dash(assigned),
-            assignedDate: dash(contact.assignedDate || contact.assigned_date),
+            assignedDate: contact.assignedDateTime
+                ? moment(contact.assignedDateTime).format('YYYY-MM-DD')
+                : dash(contact.assignedDate),
+            assignedDateTime: contact.assignedDateTime || '',
             createdDate: dash(
                 contact.createdAt || contact.created_at
                     ? moment(contact.createdAt || contact.created_at).format('YYYY-MM-DD')
@@ -868,6 +942,7 @@ const AllContactsPage = () => {
             mobile: dash(contact.phone_number || contact.mobile),
             email: dash(contact.email),
             city: dash(cityStr),
+            cityId,
             parentName: dash(contact.parent_name || contact.parentName),
             parentRelation: dash(contact.parentRelation || contact.parent_relation),
             parentMobile: dash(
@@ -878,9 +953,14 @@ const AllContactsPage = () => {
             address: dash(contact.address),
             qualification: dash(
                 contact.qualification ||
-                    contact.currentQualification ||
-                    contact.educationLevel
+                contact.currentQualification ||
+                contact.educationLevel
             ),
+            qualificationId:
+                contact.currentQualificationId ??
+                contact.qualificationId ??
+                contact.qualification_id ??
+                null,
             resultMarks: dash(
                 contact.resultPending || contact.result_pending ? 'Result Pending' : contact.resultMarks
             ),
@@ -890,8 +970,12 @@ const AllContactsPage = () => {
             stream: dash(contact.streamOrDegree || contact.stream),
             marks10th: dash(contact.tenthPercentage || contact.marks10th),
             specialization: dash(contact.interestedSpecialization || contact.specialization),
+            specializationId: contact.interestedSpecializationId ?? null,
             institution: dash(contact.institution || contact.interestedInstitution),
+            institutionId: contact.interestedInstitutionId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
+            courseId: contact.interestedCourseId ?? null,
+            leadSourceId: contact.enquirySourceId ?? null,
             applicationNo: dash(contact.applicationNumber || contact.application_no),
             hostel: dash(
                 contact.hostelRequired === undefined && contact.hostel === undefined
@@ -909,10 +993,42 @@ const AllContactsPage = () => {
                     : contact.scholarship ?? contact.scholarshipInterest
             ),
             referenceType: dash(contact.refSourceType || contact.referenceType),
-            callsAttempted: contact.callAttempts ?? contact.calls_count ?? contact.callsAttempted,
-            callsConnected: contact.successfulContacts ?? contact.calls_connected ?? contact.callsConnected,
-            lastOutcome: dash(contact.callOutcome || contact.outreach_status || contact.lastOutcome),
-            nextAction: dash(contact.nextActionText || contact.next_action || contact.nextAction),
+            callsAttempted: contact.callAttempts ?? contact.calls_count ?? contact.callsAttempted ?? 0,
+            callsConnected:
+                contact.successfulContacts ?? contact.calls_connected ?? contact.callsConnected ?? 0,
+            callsCompleted: contact.callsCompleted ?? contact.calls_completed ?? null,
+            lastOutcome: contact.callOutcome || contact.outreach_status || contact.lastOutcome || '',
+            nextAction: contact.nextActionText || contact.next_action || contact.nextAction || '',
+            remarks: contact.remarks ?? contact.remark ?? null,
+            followUpStatus: contact.followUpStatus ?? contact.follow_up_status ?? null,
+            nextFollowUpDate:
+                contact.nextFollowUpDate ||
+                contact.next_follow_up_date ||
+                contact.follow_up_date ||
+                contact.next_followup ||
+                null,
+            nextFollowUpTime:
+                contact.nextFollowUpTime ||
+                contact.next_follow_up_time ||
+                contact.follow_up_time ||
+                null,
+            counsellingStatus: contact.counsellingStatus ?? contact.counselling_status ?? null,
+            counsellingRemark:
+                contact.counselling_remark ?? contact.counsellingRemark ?? null,
+            counsellingFollowUpDate:
+                contact.counselling_followUpDate ?? contact.counsellingFollowUpDate ?? null,
+            counsellingFollowUpTime:
+                contact.counselling_followUpTime ?? contact.counsellingFollowUpTime ?? null,
+            referredByStaffName:
+                contact.referredByStaffName ?? contact.referred_by_staff_name ?? null,
+            referralReason: contact.referralReason ?? contact.referral_reason ?? null,
+            upcomingCounsellingAppointment:
+                contact.upcomingCounsellingAppointment ??
+                contact.upcoming_counselling_appointment ??
+                null,
+            admissionStage: contact.admissionStage || contact.status || null,
+            admissionStageId: contact.admissionStageId ?? contact.admission_stage_id ?? null,
+            resultPending: Boolean(contact.resultPending ?? contact.result_pending),
         };
     };
 
@@ -922,6 +1038,7 @@ const AllContactsPage = () => {
             actionContact: contact,
             isOpenViewDetails: true,
             openRowMenuId: null,
+            rowMenuPos: null,
             viewingContact: contact,
         });
 
@@ -954,9 +1071,13 @@ const AllContactsPage = () => {
                 parentMobile: d.parentMobile || '',
                 parentRelation: d.parentRelation || '',
                 city: d.city || '',
-                cityId: d.cityId ?? null,
+                cityId:
+                    d.cityId ??
+                    (typeof d.city === 'object' && d.city ? d.city?.id : null) ??
+                    null,
                 qualification: d.currentQualification || d.educationLevel || '',
                 currentQualification: d.currentQualification || '',
+                currentQualificationId: d.currentQualificationId ?? d.qualificationId ?? null,
                 educationLevel: d.educationLevel || '',
                 schoolOrCollege: d.schoolOrCollege || '',
                 boardOrUniversity: d.boardOrUniversity || '',
@@ -978,27 +1099,49 @@ const AllContactsPage = () => {
                 refSourceType: d.refSourceType || '',
                 status: d.admissionStage || '',
                 admissionStage: d.admissionStage || '',
+                admissionStageId: d.admissionStageId ?? null,
                 assigned_to: assignedName,
                 assignedToName: assignedName,
                 assignedToId: d.assignedToId ?? null,
                 assignmentStatus: d.assignmentStatus || '',
-                assignedDate: d.assignedDate || '',
+                assignedDate: d.assignedDateTime
+                    ? moment(d.assignedDateTime).format('YYYY-MM-DD')
+                    : '',
+                assignedDateTime: d.assignedDateTime || '',
                 follow_up_status: d.followUpStatus ?? null,
                 followUpStatus: d.followUpStatus ?? null,
-                follow_up_date: d.nextFollowUpDate || '',
-                nextFollowUpDate: d.nextFollowUpDate || '',
+                follow_up_date: d.nextFollowUpDate || d.next_follow_up_date || '',
+                nextFollowUpDate: d.nextFollowUpDate || d.next_follow_up_date || '',
+                nextFollowUpTime: d.nextFollowUpTime || d.next_follow_up_time || null,
+                next_follow_up_time: d.nextFollowUpTime || d.next_follow_up_time || null,
                 nextActionText: d.nextActionText || '',
+                remarks: d.remarks ?? null,
                 counselling_status: d.counsellingStatus ?? null,
                 counsellingStatus: d.counsellingStatus ?? null,
+                counselling_remark: d.counselling_remark ?? d.counsellingRemark ?? null,
+                counsellingRemark: d.counselling_remark ?? d.counsellingRemark ?? null,
+                counselling_followUpDate:
+                    d.counselling_followUpDate ?? d.counsellingFollowUpDate ?? null,
+                counsellingFollowUpDate:
+                    d.counselling_followUpDate ?? d.counsellingFollowUpDate ?? null,
+                counselling_followUpTime:
+                    d.counselling_followUpTime ?? d.counsellingFollowUpTime ?? null,
+                counsellingFollowUpTime:
+                    d.counselling_followUpTime ?? d.counsellingFollowUpTime ?? null,
+                referredByStaffName: d.referredByStaffName ?? null,
+                referralReason: d.referralReason ?? null,
+                upcomingCounsellingAppointment: d.upcomingCounsellingAppointment ?? null,
                 callOutcome: d.callOutcome ?? null,
                 callAttempts: d.callAttempts ?? 0,
+                callsCompleted: d.callsCompleted ?? 0,
                 successfulContacts: d.successfulContacts ?? 0,
                 hostelRequired: Boolean(d.hostelRequired),
                 transportRequired: Boolean(d.transportRequired),
                 scholarshipInterest: Boolean(d.scholarshipInterest),
                 whatsappOptIn: d.whatsappOptIn ?? true,
                 applicationNumber: d.applicationNumber || '',
-                academicYear: d.academicYear || '',
+                academicYear: d.academicYear || getActiveAcademicYearLabel() || '',
+                academicYearId: d.academicYearId ?? getActiveAcademicYearId(),
                 address: d.address || '',
                 createdAt: d.createdAt || '',
                 updatedAt: d.updatedAt || '',
@@ -1023,7 +1166,15 @@ const AllContactsPage = () => {
         }
 
         return {
-            academicYear: payload.academicYear || state.academicYear?.value || null,
+            academicYearId:
+                payload.academicYearId ??
+                state.academicYear?.value ??
+                getActiveAcademicYearId(),
+            academicYear:
+                payload.academicYear ||
+                state.academicYear?.label ||
+                getActiveAcademicYearLabel() ||
+                null,
             studentName: payload.studentName?.trim() || '',
             mobile: payload.mobile?.trim() || '',
             email: payload.email?.trim() || '',
@@ -1032,7 +1183,7 @@ const AllContactsPage = () => {
             parentMobile: payload.parentMobile?.trim() || '',
             city: payload.city?.value ?? null,
             educationLevel,
-            currentQualification: payload.qualifyingBoard?.trim() || '',
+            currentQualification: payload.qualifyingBoard?.value ?? null,
             schoolOrCollege: payload.schoolName?.trim() || '',
             boardOrUniversity: payload.board?.trim() || '',
             streamOrDegree: payload.stream?.trim() || '',
@@ -1060,8 +1211,8 @@ const AllContactsPage = () => {
         try {
             const body = buildContactPayload(payload);
 
-            
-            await Validation.createStudentContactValidation.validate( body, { abortEarly: false });
+
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
 
             const res: any = await Models.contacts.create(body);
             const contactId = res?.data?.id ?? res?.id;
@@ -1086,6 +1237,7 @@ const AllContactsPage = () => {
 
             Success('Contact created successfully');
             getContactList(1);
+            getContactCounts();
         } catch (error: any) {
             if (error instanceof Yup.ValidationError) {
                 const validationErrors: Record<string, string> = {};
@@ -1125,6 +1277,7 @@ const AllContactsPage = () => {
 
             Success('Contact updated successfully');
             getContactList(state.currentPage || 1);
+            getContactCounts();
             if (state.isOpenViewDetails) {
                 await handleViewContact({ id });
             }
@@ -1152,6 +1305,7 @@ const AllContactsPage = () => {
             editingContact: target,
             isOpenAddContact: true,
             openRowMenuId: null,
+            rowMenuPos: null,
         });
     };
 
@@ -1207,6 +1361,7 @@ const AllContactsPage = () => {
             actionContact: contact,
             isOpenCallUpdate: true,
             openRowMenuId: null,
+            rowMenuPos: null,
             callingContact: contact,
         });
     };
@@ -1221,6 +1376,7 @@ const AllContactsPage = () => {
             isOpenUpdateStage: true,
             targetStageForModal: targetStage,
             openRowMenuId: null,
+            rowMenuPos: null,
         });
     };
 
@@ -1249,6 +1405,7 @@ const AllContactsPage = () => {
             cityFilter: null,
             institutionFilter: null,
             qualificationFilter: null,
+            roleFilter: ROLE_OPTIONS[0],
             telecallerFilter: null,
             stageFilter: null,
             leadSourceFilter: null,
@@ -1259,6 +1416,7 @@ const AllContactsPage = () => {
             activeCategory: 'all',
             currentPage: 1,
         });
+        loadTelecallerList(ROLE_OPTIONS[0].value);
     };
 
     const handlePeriodChange = (period: PeriodOption) => {
@@ -1277,9 +1435,8 @@ const AllContactsPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
-              }`
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD / MM / YYYY') : '…'} – ${state.to_date ? moment(state.to_date).format('DD / MM / YYYY') : '…'
+            }`
             : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
@@ -1303,40 +1460,148 @@ const AllContactsPage = () => {
         setState({ selectedIds: Array.from(new Set(ids)) });
     };
 
-    const handleBroadcastFilteredContacts = () => {
-        const audience: AudienceStudentOption[] = (state.contactList || []).map((contact) => {
-            const phone = String(contact.phone_number || '');
-            const city =
-                typeof contact.city === 'object' && contact.city
-                    ? contact.city.city_name || contact.city.name || '—'
-                    : contact.city || '—';
+    const mapContactToAudienceOption = (contact: any): AudienceStudentOption => {
+        const phone = String(contact.phone_number || contact.mobile || '');
+        const city =
+            typeof contact.city === 'object' && contact.city
+                ? contact.city.city_name || contact.city.name || '—'
+                : contact.city || '—';
+        const institution =
+            typeof contact.institution === 'object' && contact.institution
+                ? contact.institution.name || 'KAHE'
+                : contact.interestedInstitution || contact.institution || 'KAHE';
 
-            return {
-                id: String(contact.id || contact.enquiry_id),
-                recordNumber: contact.record_number || contact.record_no || contact.enquiry_id || '—',
-                studentName: contact.student_name || 'Contact',
-                mobile: phone,
-                city: String(city),
-                institution: String(contact.institution || 'KAHE'),
-                course: contact.target_course || 'Course not collected',
-                qualification: contact.qualification || '—',
-                stage: contact.status || 'New',
-                source: contact.lead_source || 'Website',
-                academicYear: contact.academic_year || 'AY 2026–27',
-                consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
-            };
-        });
+        return {
+            id: String(contact.id || contact.enquiry_id || contact.enquiryId || ''),
+            recordNumber:
+                contact.record_number ||
+                contact.record_no ||
+                contact.enquiry_id ||
+                contact.enquiryId ||
+                '—',
+            studentName:
+                contact.student_name || contact.studentName || 'Contact',
+            mobile: phone,
+            city: String(city),
+            institution: String(institution || 'KAHE'),
+            course:
+                contact.target_course ||
+                contact.interestedCourse ||
+                'Course not collected',
+            qualification:
+                contact.qualification ||
+                contact.currentQualification ||
+                contact.educationLevel ||
+                '—',
+            stage: contact.status || contact.admissionStage || 'New',
+            source:
+                contact.lead_source || contact.enquirySource || 'Website',
+            academicYear:
+                contact.academic_year ||
+                contact.academicYear ||
+                getActiveAcademicYearLabel(),
+            consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
+        };
+    };
 
-        try {
-            storeFilteredWhatsAppAudience(audience);
-        } catch (error) {
-            console.error('Failed to store filtered WhatsApp audience:', error);
-            Failure('Unable to open WhatsApp Broadcasts for the filtered contacts.');
+    /** Open broadcasts with contactIds preselected (full table still loads). */
+    const openBroadcastWithContactIds = (
+        contacts: any[],
+        emptyMessage = 'No WhatsApp-eligible contacts to open.'
+    ) => {
+        const audience = contacts
+            .map(mapContactToAudienceOption)
+            .filter(
+                (c) =>
+                    Boolean(String(c.id || '').trim()) &&
+                    c.consent === 'Opted In' &&
+                    Boolean(String(c.mobile || '').replace(/\D/g, ''))
+            );
+
+        const contactIds = (
+            audience.length > 0
+                ? audience.map((c) => c.id)
+                : contacts
+                      .map((c) => String(c.id || c.enquiry_id || c.enquiryId || ''))
+                      .filter(Boolean)
+        ).join(',');
+
+        if (!contactIds) {
+            Failure(emptyMessage);
             return;
         }
 
+        if (audience.length > 0) {
+            try {
+                storeFilteredWhatsAppAudience(audience);
+            } catch (error) {
+                console.error('Failed to store WhatsApp audience:', error);
+            }
+        }
+
         setState({ showWhatsAppMenu: false });
-        router.push('/apps/chat?view=broadcasts&audience=filtered');
+        router.push({
+            pathname: '/apps/chat',
+            query: {
+                view: 'broadcasts',
+                audience: 'selected',
+                contactIds,
+            },
+        });
+    };
+
+    /** Fetch all contacts matching current filters (not just current page). */
+    const fetchAllFilteredContacts = async () => {
+        const total =
+            Number(state.totalRecords || state.categoryCounts?.[state.activeCategory] || 0) ||
+            0;
+        const pageSize = Math.max(total, state.recordsPerPage || 10, 1);
+        const body = {
+            ...bodyData(),
+            page_size: pageSize,
+            pagination: true,
+        };
+        const res: any = await Models.contacts.list(1, body);
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        return Array.isArray(rawList) ? rawList : [];
+    };
+
+    /** Menu 1: filtered/matching contacts → pass ALL matching contactIds */
+    const handleBroadcastFilteredContacts = async () => {
+        try {
+            setState({ showWhatsAppMenu: false });
+            const allFiltered = await fetchAllFilteredContacts();
+            openBroadcastWithContactIds(
+                allFiltered,
+                'No filtered WhatsApp-eligible contacts to open.'
+            );
+        } catch (error) {
+            console.error('fetchAllFilteredContacts error:', error);
+            Failure('Unable to load filtered contacts for WhatsApp bulk message.');
+        }
+    };
+
+    /** Menu 2: current page rows → pass contactIds */
+    const handleBroadcastCurrentPageContacts = () => {
+        const pageRows = state.contactList || [];
+        const ids = pageRows.map((r) => String(r.id || r.enquiry_id));
+        setState({ selectedIds: ids, showWhatsAppMenu: false });
+        openBroadcastWithContactIds(
+            pageRows,
+            'No WhatsApp-eligible contacts on this page.'
+        );
+    };
+
+    /** Selection bar / kanban: checked rows → pass contactIds */
+    const handleBroadcastSelectedContacts = () => {
+        const selectedRows = (state.contactList || []).filter((contact) => {
+            const id = String(contact.id || contact.enquiry_id);
+            return state.selectedIds.includes(id);
+        });
+        openBroadcastWithContactIds(
+            selectedRows,
+            'Select at least one WhatsApp-eligible contact.'
+        );
     };
 
     // =========================================================================
@@ -1352,6 +1617,7 @@ const AllContactsPage = () => {
         !!state.cityFilter?.value ||
         !!state.institutionFilter?.value ||
         !!state.qualificationFilter?.value ||
+        (!!state.roleFilter?.value && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
         !!state.telecallerFilter?.value ||
         !!state.stageFilter?.value ||
         !!state.leadSourceFilter?.value ||
@@ -1359,12 +1625,8 @@ const AllContactsPage = () => {
         state.datePeriod !== 'All';
 
     const filteredCount = totalRecords || state.contactList?.length || 0;
-    // API already returns the current page — do not slice again client-side
-    const sortedContactList = useMemo(
-        () => sortContactsList(state.contactList || [], state.sortBy?.value),
-        [state.contactList, state.sortBy]
-    );
-    const pagedContactList = sortedContactList;
+    // API already returns the current page sorted by `sort` — do not re-sort client-side
+    const pagedContactList = state.contactList || [];
     const pageRowCount = pagedContactList.length;
     const selectedWhatsAppEligibleCount = (state.contactList || []).filter((row) => {
         const id = String(row.id || row.enquiry_id);
@@ -1556,31 +1818,26 @@ const AllContactsPage = () => {
             title: 'Qualification',
             render: (row: any) => {
                 const main =
-                    row.target_course && row.target_course !== '—'
-                        ? row.target_course
-                        : row.qualification || '—';
-                const detail = (row as any).qualification_detail;
-                const level =
-                    detail ||
-                    (String(row.qualification || '').toLowerCase().includes('ug') ||
-                        String(row.qualification || '').toLowerCase().includes('graduate')
-                        ? 'PG - Result Pending'
-                        : String(row.qualification || '').includes('12')
-                            ? 'UG - 12th / HSC'
-                            : row.qualification);
+                    row.qualification && row.qualification !== '—'
+                        ? row.qualification
+                        : '—';
+                const detail = String((row as any).qualification_detail || '').trim();
+                const showDetail = detail && detail.toLowerCase() !== String(main).toLowerCase();
                 return (
                     <div className="flex max-w-[200px] flex-col">
                         <span className="body-text truncate font-semibold text-primary">
                             {main}
                         </span>
-                        <span
-                            className={`body-sub-text mt-0.5 truncate ${String(level).toLowerCase().includes('pending')
-                                    ? 'italic text-secondary'
-                                    : 'font-normal text-secondary'
-                                }`}
-                        >
-                            {level}
-                        </span>
+                        {showDetail ? (
+                            <span
+                                className={`body-sub-text mt-0.5 truncate ${detail.toLowerCase().includes('pending')
+                                        ? 'italic text-secondary'
+                                        : 'font-normal text-secondary'
+                                    }`}
+                            >
+                                {detail}
+                            </span>
+                        ) : null}
                     </div>
                 );
             },
@@ -1646,13 +1903,7 @@ const AllContactsPage = () => {
                     typeof row.status === 'object' && row.status
                         ? (row.status as any).status || (row.status as any).name || 'New'
                         : row.status || 'New';
-                const key = String(statusStr).toLowerCase();
-                const cls =
-                    key === 'interested'
-                        ? 'badge-soft-green'
-                        : key === 'new'
-                            ? 'bg-gray-100 text-secondary'
-                            : statusBadgeClasses[key] || 'bg-gray-100 text-secondary';
+                const cls = getStageBadgeClass(String(statusStr));
                 return (
                     <span className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${cls}`}>
                         {statusStr}
@@ -1673,12 +1924,19 @@ const AllContactsPage = () => {
                 if (stage === 'Applied' || stage === 'Admitted') {
                     return (
                         <div className="flex flex-col">
-                            <span className="badge-soft-green body-sub-text w-fit font-semibold">
+                            <span
+                                className={`body-sub-text inline-flex w-fit rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                                    'Completed'
+                                )}`}
+                            >
                                 Completed
                             </span>
                         </div>
                     );
                 }
+                const apiFollowStatus = String(
+                    (row as any).follow_up_status || (row as any).followUpStatus || ''
+                ).trim();
                 const followDate =
                     (row as any).follow_up_date ||
                     (row as any).next_follow_up ||
@@ -1686,24 +1944,34 @@ const AllContactsPage = () => {
                     (row as any).callback_date ||
                     '';
                 if (!followDate || !moment(followDate).isValid()) {
-                    return <span className="body-text font-medium text-secondary">Not scheduled</span>;
+                    const label = apiFollowStatus || 'Not scheduled';
+                    return (
+                        <span
+                            className={`body-sub-text inline-flex w-fit rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                                label
+                            )}`}
+                        >
+                            {label}
+                        </span>
+                    );
                 }
                 const today = moment().startOf('day');
                 const follow = moment(followDate).startOf('day');
-                const label = follow.isBefore(today, 'day')
+                const derivedLabel = follow.isBefore(today, 'day')
                     ? 'Overdue'
                     : follow.isSame(today, 'day')
-                      ? 'Due Today'
-                      : 'Upcoming';
-                const badgeCls =
-                    label === 'Overdue'
-                        ? 'badge-soft-danger body-sub-text w-fit font-semibold'
-                        : label === 'Due Today'
-                          ? 'badge-stage-warning badge-stage-warning--compact w-fit'
-                          : 'inline-flex w-fit items-center rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-0.5 body-sub-text font-semibold text-secondary';
+                        ? 'Due Today'
+                        : 'Upcoming';
+                const label = apiFollowStatus || derivedLabel;
                 return (
                     <div className="flex flex-col">
-                        <span className={badgeCls}>{label}</span>
+                        <span
+                            className={`body-sub-text inline-flex w-fit rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                                label
+                            )}`}
+                        >
+                            {label}
+                        </span>
                         <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
                             {moment(followDate).format('YYYY-MM-DD')}
                         </span>
@@ -1740,81 +2008,100 @@ const AllContactsPage = () => {
                         >
                             <span>View Details</span>
                         </button>
-                        <div className="relative">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setState({ openRowMenuId: menuOpen ? null : rowId })
+                        <button
+                            type="button"
+                            className="btn-icon"
+                            aria-label="More actions"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpen) {
+                                    setState({ openRowMenuId: null, rowMenuPos: null });
+                                    return;
                                 }
-                                className="btn-icon"
-                                aria-label="More actions"
-                            >
-                                <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                            {menuOpen && (
-                                <>
-                                    <button
-                                        type="button"
-                                        className="fixed inset-0 z-30 cursor-default"
-                                        aria-label="Close row menu"
-                                        onClick={() => setState({ openRowMenuId: null })}
-                                    />
-                                    <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => handleOpenUpdateStage(row)}
-                                        >
-                                            <ArrowRightFromLine />
-                                            <span>Update Stage</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => {
-                                                setState({ openRowMenuId: null });
-                                                handleWhatsAppClick(row.phone_number, row);
-                                            }}
-                                        >
-                                            <MessageCircle />
-                                            <span>WhatsApp Chat</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item"
-                                            onClick={() => {
-                                                setState({ openRowMenuId: null });
-                                                const email =
-                                                    (row as any).email ||
-                                                    (row as any).student_email ||
-                                                    (row as any).email_id ||
-                                                    '';
-                                                router.push({
-                                                    pathname: '/email',
-                                                    query: { tab: 'compose', to: email },
-                                                });
-                                            }}
-                                        >
-                                            <Mail />
-                                            <span>Send Email</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-menu-item text-red-600 hover:bg-red-50 hover:text-red-700"
-                                            onClick={() => handleDeleteContact(row)}
-                                        >
-                                            <Trash2 />
-                                            <span>Delete</span>
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                                setState({
+                                    openRowMenuId: rowId,
+                                    rowMenuPos: getTableRowMenuPosition(
+                                        e.currentTarget as HTMLElement,
+                                        192,
+                                        200
+                                    ),
+                                });
+                            }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
                     </div>
                 );
             },
         },
     ];
+
+    const menuRow = state.openRowMenuId
+        ? pagedContactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+        state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+        null
+        : null;
+
+    const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
+
+    const rowActionsMenu = (
+        <TableRowActionsMenu
+            open={Boolean(menuRow && state.rowMenuPos)}
+            position={state.rowMenuPos}
+            onClose={closeRowMenu}
+            width={192}
+        >
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    handleOpenUpdateStage(menuRow);
+                }}
+            >
+                <ArrowRightFromLine />
+                <span>Update Stage</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    handleWhatsAppClick(menuRow?.phone_number, menuRow);
+                }}
+            >
+                <MessageCircle />
+                <span>WhatsApp Chat</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    const email =
+                        menuRow?.email || menuRow?.student_email || menuRow?.email_id || '';
+                    router.push({
+                        pathname: '/email',
+                        query: { tab: 'compose', to: email },
+                    });
+                }}
+            >
+                <Mail />
+                <span>Send Email</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item !text-red-600 hover:!bg-red-50 hover:!text-red-700 [&>svg]:!text-red-600 hover:[&>svg]:!text-red-700"
+                onClick={() => {
+                    closeRowMenu();
+                    handleDeleteContact(menuRow);
+                }}
+            >
+                <Trash2 />
+                <span>Delete</span>
+            </button>
+        </TableRowActionsMenu>
+    );
 
     // =========================================================================
     // MAIN PAGE DOM (RETURN)
@@ -1824,14 +2111,18 @@ const AllContactsPage = () => {
             <Head>
                 <title>Student Contacts - KAHE CRM</title>
             </Head>
+            {rowActionsMenu}
 
             {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Student Contacts</h1>
                     <p className="page-subtitle">
-                        {(CONTACT_CATEGORY_TABS.find((t) => t.key === state.activeCategory)?.count ?? filteredCount)} of{' '}
-                        {CONTACT_CATEGORY_TABS[0].count} contacts · AY 2026–27
+                        {(state.categoryCounts[state.activeCategory] ?? filteredCount)} of{' '}
+                        {state.categoryCounts.all || filteredCount} contacts
+                        {getActiveAcademicYearLabel()
+                            ? ` · ${getActiveAcademicYearLabel()}`
+                            : ''}
                     </p>
                 </div>
 
@@ -1889,17 +2180,15 @@ const AllContactsPage = () => {
                                     <button
                                         type="button"
                                         className="wa-actions-menu__item"
-                                        onClick={() => {
-                                            handleBroadcastFilteredContacts();
-                                        }}
+                                        onClick={handleBroadcastFilteredContacts}
                                     >
-                                        <span>Broadcast to Filtered Contacts</span>
+                                        <span>Bulk Message to Filtered Contacts</span>
                                         <span className="wa-actions-menu__count">{filteredCount || 7}</span>
                                     </button>
                                     <button
                                         type="button"
                                         className="wa-actions-menu__item"
-                                        onClick={selectCurrentPageRows}
+                                        onClick={handleBroadcastCurrentPageContacts}
                                     >
                                         <span>Select Current Page Rows</span>
                                         <span className="wa-actions-menu__count wa-actions-menu__count--muted">
@@ -1914,7 +2203,7 @@ const AllContactsPage = () => {
                                             router.push('/apps/chat?view=broadcasts');
                                         }}
                                     >
-                                        <span>Open WhatsApp Broadcasts</span>
+                                        <span>Open WhatsApp Bulk Messages</span>
                                         <ArrowRight className="h-3.5 w-3.5" />
                                     </button>
                                 </div>
@@ -1938,6 +2227,7 @@ const AllContactsPage = () => {
                 <div className="contacts-category-tabs">
                     {CONTACT_CATEGORY_TABS.map((tab) => {
                         const isActive = state.activeCategory === tab.key;
+                        const tabCount = state.categoryCounts[tab.key] ?? 0;
                         return (
                             <button
                                 key={tab.key}
@@ -1951,26 +2241,31 @@ const AllContactsPage = () => {
                                 }
                             >
                                 <span>{tab.label}</span>
-                                <span className="contacts-category-tab__count">{tab.count}</span>
+                                <span className="contacts-category-tab__count">{tabCount}</span>
                             </button>
                         );
                     })}
                 </div>
 
-                <div className="flex items-center gap-2 self-start lg:self-auto">
+                {/* <div className="flex items-center gap-2 self-start lg:self-auto">
                     <span className="detail-field-label !mt-0 whitespace-nowrap">Sort by</span>
                     <div className="min-w-[180px]">
                         <CustomSelect
                             options={SORT_OPTIONS}
                             value={state.sortBy}
-                            onChange={(opt) => setState({ sortBy: opt || toOpt('Newest Enquiry') })}
+                            onChange={(opt) =>
+                                setState({
+                                    sortBy: opt || DEFAULT_CONTACT_SORT,
+                                    currentPage: 1,
+                                })
+                            }
                             placeholder="Newest Enquiry"
                             isClearable={false}
                             isSearchable={false}
                             bgColor="#f7f9f7"
                         />
                     </div>
-                </div>
+                </div> */}
             </div>
 
             {/* FILTERS PANEL */}
@@ -2044,7 +2339,7 @@ const AllContactsPage = () => {
                         />
                     </div>
 
-                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                    <div className="contacts-filters__row contacts-filters__row--5 items-center">
                         <CustomSelect
                             options={state.stageOptions}
                             value={
@@ -2064,6 +2359,25 @@ const AllContactsPage = () => {
                             }
                         />
                         <CustomSelect
+                            options={ROLE_OPTIONS}
+                            value={state.roleFilter}
+                            onChange={(e) => {
+                                const nextRole = e
+                                    ? { value: String(e.value), label: String(e.label || '') }
+                                    : null;
+                                setState({
+                                    roleFilter: nextRole,
+                                    telecallerFilter: null,
+                                    currentPage: 1,
+                                });
+                                loadTelecallerList(nextRole?.value ?? null);
+                            }}
+                            placeholder="Choose Role"
+                            isClearable={false}
+                            isSearchable={false}
+                            bgColor="#f7f9f7"
+                        />
+                        <CustomSelect
                             options={state.telecallerOptions}
                             value={
                                 state.telecallerFilter ??
@@ -2081,6 +2395,7 @@ const AllContactsPage = () => {
                                 })
                             }
                             loadMore={loadMoreTelecallerList}
+                            loading={state.telecallerLoading}
                         />
                         <CustomSelect
                             options={state.leadSourceOptions}
@@ -2246,6 +2561,25 @@ const AllContactsPage = () => {
                                 </button>
                             </span>
                         )}
+                        {state.roleFilter?.value &&
+                            state.roleFilter.value !== ROLE_OPTIONS[0].value && (
+                            <span className="filter-chip">
+                                Role: {state.roleFilter.label}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setState({
+                                            roleFilter: ROLE_OPTIONS[0],
+                                            telecallerFilter: null,
+                                            currentPage: 1,
+                                        });
+                                        loadTelecallerList(ROLE_OPTIONS[0].value);
+                                    }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
                         {state.telecallerFilter?.value && (
                             <span className="filter-chip">
                                 Staff: {state.telecallerFilter.label}
@@ -2328,9 +2662,7 @@ const AllContactsPage = () => {
                             router.push('/apps/chat');
                         }
                     }}
-                    onWhatsAppBroadcast={() => {
-                        Success(`WhatsApp broadcast queued for ${state.selectedIds.length} selected contact(s)`);
-                    }}
+                    onWhatsAppBroadcast={handleBroadcastSelectedContacts}
                     onCall={(item) => handleOpenLogCall(item.raw)}
                     onMoveStage={(item) => handleOpenUpdateStage(item.raw)}
                     onDetails={(item) => handleViewContact(item.raw)}
@@ -2348,7 +2680,7 @@ const AllContactsPage = () => {
                                 matchingCount={filteredCount}
                                 onSelectAllMatching={selectAllMatchingRows}
                                 onClearSelection={() => setState({ selectedIds: [] })}
-                                onWhatsAppBroadcast={() => router.push('/apps/chat?view=broadcasts')}
+                                onWhatsAppBroadcast={handleBroadcastSelectedContacts}
                             />
                         </div>
                     )}
@@ -2364,17 +2696,14 @@ const AllContactsPage = () => {
                             noRecordsText="No contacts found matching criteria."
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
-                            onRowClick={(row: any) =>
-                                handleViewContact((row?.record || row) as any)
-                            }
                         />
 
                         <div className="contacts-data-table-footer">
                             <Pagination
-                                totalPage={filteredCount}
+                                totalPage={state.totalRecords}
                                 pageSize={state.recordsPerPage}
-                                currentPages={state.currentPage || 1}
-                                activeNumber={(page: number) => setState({ currentPage: page })}
+                                currentPages={state.currentPage}
+                                activeNumber={getContactList}
                                 infoLabel="contacts"
                                 showInfo
                                 leftExtra={
@@ -2427,11 +2756,18 @@ const AllContactsPage = () => {
             <CallAndUpdateModal
                 open={state.isOpenCallUpdate}
                 onClose={handleCloseLogCall}
+                contactId={state.actionContact?.id}
                 studentName={state.actionContact?.student_name}
                 recordNumber={
                     (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id
                 }
                 mobile={state.actionContact?.phone_number}
+                qualification={state.actionContact?.qualification || state.actionContact?.currentQualification}
+                qualificationId={
+                    state.actionContact?.currentQualificationId ??
+                    state.actionContact?.qualificationId ??
+                    null
+                }
                 statusBadge={String(state.actionContact?.status || 'New')}
                 institutionShort={state.actionContact?.institution || 'KAHE'}
                 course={state.actionContact?.target_course}
@@ -2456,9 +2792,9 @@ const AllContactsPage = () => {
                                 ...c,
                                 ...(payload.nextAction === 'refer'
                                     ? {
-                                          status: 'Counselling',
-                                          referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
-                                      }
+                                        status: 'Counselling',
+                                        referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
+                                    }
                                     : {}),
                                 ...(payload.nextAction === 'schedule' && payload.followUpDate
                                     ? { follow_up_date: moment(payload.followUpDate).format('YYYY-MM-DD') }
@@ -2466,6 +2802,7 @@ const AllContactsPage = () => {
                             };
                         }),
                     });
+                    getContactCounts();
                 }}
             />
 
@@ -2475,17 +2812,24 @@ const AllContactsPage = () => {
                 contact={mapContactToSidebar(state.actionContact)}
                 mode="admin"
                 onEditContact={() => handleEditContact(state.actionContact)}
+                onContactUpdated={async (contactId) => {
+                    await handleViewContact({ id: contactId });
+                    getContactList(state.currentPage || 1);
+                    getContactCounts();
+                }}
             />
 
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, targetStageForModal: undefined })}
+                contactId={state.actionContact?.id}
                 studentName={state.actionContact?.student_name}
                 recordNumber={
                     (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id
                 }
                 institutionShort={state.actionContact?.institution || 'KAHE'}
                 currentStage={String(state.actionContact?.status || 'New')}
+                currentStageId={(state.actionContact as any)?.admissionStageId}
                 initialTargetStage={state.targetStageForModal}
                 mode="admin"
                 onConfirm={({ stage }) => {
@@ -2499,7 +2843,7 @@ const AllContactsPage = () => {
                             targetStageForModal: undefined,
                         });
                     }
-                    Success('Admission stage updated');
+                    getContactCounts();
                 }}
             />
         </div>
@@ -2595,7 +2939,10 @@ const renderStudentDetailsModal = ({
                                 <p className="body-text mt-1 font-medium text-secondary">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-green">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-green">{targetCourse}</span>
+                                    {getActiveAcademicYearLabel()
+                                        ? ` · ${getActiveAcademicYearLabel()}`
+                                        : ''}
                                 </p>
                             </div>
                         </div>
@@ -2763,7 +3110,10 @@ const renderStudentDetailsModal = ({
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
                     <span className="body-text font-semibold text-secondary">
-                        Contact Record · Academic Year 2026–27
+                        Contact Record
+                        {getActiveAcademicYearLabel()
+                            ? ` · ${getActiveAcademicYearLabel()}`
+                            : ''}
                     </span>
                     <div className="flex items-center gap-3">
                         <button

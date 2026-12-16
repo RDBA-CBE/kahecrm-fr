@@ -62,6 +62,15 @@
     @apply !z-[9999];
 }
 
+#root-portal {
+    position: relative;
+    z-index: 9999;
+}
+
+#root-portal .react-datepicker-popper {
+    z-index: 10000 !important;
+}
+
 .funnel-pipeline-chart .funnel-pipeline-chart-row .funnel-pipeline-chart-title {
     @apply !text-base !pb-0 !font-bold;
 }
@@ -593,7 +602,7 @@ body {
 }
 
 .btn-action-solid {
-    @apply bg-green text-white;
+    @apply bg-green text-white ;
 }
 
 .btn-action-solid svg {
@@ -605,11 +614,11 @@ body {
 }
 
 .btn-action-solid:disabled {
-    @apply bg-[#93b5a2] border-[#93b5a2] text-white cursor-not-allowed shadow-none;
+    @apply bg-green/30 border-none text-white cursor-not-allowed shadow-none !bg-none;
 }
 
 .dark .btn-action-solid:disabled {
-    @apply bg-[#2c4a39] border-[#2c4a39] text-muted;
+    @apply !bg-[#2c4a39] border-[#2c4a39] text-muted;
 }
 
 /* Compact outline — table row actions (View Details, secondary CTAs) */
@@ -776,11 +785,15 @@ body {
 }
 
 .btn-menu-item:hover {
-    @apply bg-[#f9fafb];
+    @apply bg-[#39854a]/[0.08] text-[#1b5e3a];
 }
 
 .btn-menu-item svg {
-    @apply w-3.5 h-3.5 shrink-0 text-secondary;
+    @apply w-3.5 h-3.5 shrink-0 text-secondary transition-colors duration-150 ease-in-out;
+}
+
+.btn-menu-item:hover svg {
+    @apply text-[#1b5e3a];
 }
 
 .dark .btn-menu-item {
@@ -788,11 +801,15 @@ body {
 }
 
 .dark .btn-menu-item:hover {
-    @apply bg-[#374151]/50;
+    @apply bg-[#39854a]/20 text-white;
 }
 
 .dark .btn-menu-item svg {
     @apply text-muted;
+}
+
+.dark .btn-menu-item:hover svg {
+    @apply text-[#86efac];
 }
 
 /* Selectable choice chip (call result / priority) */
@@ -1126,7 +1143,7 @@ body {
 }
 
 .wa-actions-menu__item:hover {
-    @apply bg-[#f9fafb];
+    @apply bg-[#39854a]/[0.08];
 }
 
 .wa-actions-menu__count {
@@ -1796,6 +1813,39 @@ table thead tr th,
     @apply !bg-white !border-b !border-[#f3f4f6] body-text text-primary align-middle;
 }
 
+/* Email tables: keep long emails/subjects inside column bounds */
+.email-data-table table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.email-data-table table th,
+.email-data-table table td {
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+.email-data-table table td > * {
+    max-width: 100%;
+}
+
+/* Actions column: keep ⋯ button visible (don't clip) */
+.email-data-table table th:last-child,
+.email-data-table table td:last-child {
+    overflow: visible;
+}
+
+.email-data-table table td:last-child > * {
+    max-width: none;
+}
+
+.email-data-table .btn-icon svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    display: block;
+}
+
 .dark .contacts-data-table table tbody tr td {
     @apply !bg-[#0e1726] !border-b-[#1f2937] text-[#e5e7eb];
 }
@@ -1827,18 +1877,6 @@ table thead tr th,
 /* Panel wrapper for DataTable + footer */
 .contacts-data-table-wrap {
     @apply overflow-hidden rounded-2xl bg-white !p-0;
-}
-
-/* Allow row action menus to escape the table clip (legacy; prefer portal menus) */
-.contacts-data-table-wrap.is-menu-open {
-    overflow: visible;
-}
-
-.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-root,
-.contacts-data-table-wrap.is-menu-open .mantine-ScrollArea-viewport,
-.contacts-data-table-wrap.is-menu-open .mantine-datatable,
-.contacts-data-table-wrap.is-menu-open .mantine-datatable-scroll-area {
-    overflow: visible !important;
 }
 
 .dark .contacts-data-table-wrap {
@@ -2316,7 +2354,7 @@ body.modal-scroll-lock {
 }
 
 .split-chat-thread__body {
-    @apply flex-1 overflow-y-auto p-3 sm:p-4 space-y-3;
+    @apply flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3;
 }
 
 .split-chat-bubble {
@@ -2487,6 +2525,14 @@ body.modal-scroll-lock {
 
 .row-actions-menu {
     @apply absolute right-0 top-[calc(100%+0.35rem)] z-40 w-48 overflow-hidden rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)];
+}
+
+/* Portal variant — fixed to viewport so last-row menus aren't clipped by DataTable */
+.row-actions-menu.row-actions-menu--portal {
+    position: fixed;
+    right: auto;
+    top: auto;
+    @apply py-1;
 }
 
 .dark .row-actions-menu {

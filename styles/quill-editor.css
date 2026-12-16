@@ -90,3 +90,36 @@
   margin-right: 0px !important;
   margin-left: 15px;
 }
+
+/* Gmail-style compose editor on Email page */
+.email-compose-editor .ql-toolbar.ql-snow {
+  border-radius: 8px 8px 0 0;
+  background: #f8faf9;
+}
+
+.email-compose-editor .ql-container.ql-snow {
+  border-radius: 0 0 8px 8px;
+  min-height: 220px;
+}
+
+.email-compose-editor .ql-snow .ql-editor {
+  min-height: 220px;
+  max-height: 360px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.email-compose-preview.ql-editor {
+  padding: 16px !important;
+  overflow-y: auto;
+  white-space: normal;
+  box-sizing: border-box;
+}
+
+.email-compose-preview.ql-editor > p:first-child {
+  margin-top: 0;
+}
+
+.email-compose-preview.ql-editor > p:last-child {
+  margin-bottom: 0;
+}

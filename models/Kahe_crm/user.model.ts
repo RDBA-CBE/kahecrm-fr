@@ -3,13 +3,17 @@ import instance from '@/utils/axios.utils';
 const user = {
     userList: (page: number, body: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `auth/users/?exclude_admin=true&page=${page}`;
-            if (body?.group) {
-                url += `&group=${encodeURIComponent(body.group)}`;
+            let url = `users?page=${page}`;
+            if (body?.role) {
+                url += `&role=${encodeURIComponent(body.role)}`;
             }
 
             if (body?.search) {
                 url += `&search=${encodeURIComponent(body.search)}`;
+            }
+
+            if (body?.role) {
+                url += `&role=${encodeURIComponent(body.role)}`;
             }
 
             instance()
@@ -30,9 +34,9 @@ const user = {
 
     includeAdminuserList: (page: number, body: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `auth/users/?page=${page}`;
-            if (body?.group) {
-                url += `&group=${encodeURIComponent(body.group)}`;
+            let url = `users/?page=${page}`;
+            if (body?.role) {
+                url += `&role=${encodeURIComponent(body.role)}`;
             }
 
             if (body?.search) {
@@ -65,7 +69,7 @@ const user = {
 
     updateUser: (data: any, id: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `auth/users/${id}/`;
+            let url = `users/${id}/`;
             instance()
                 .patch(url, data)
                 .then((res) => {
@@ -84,7 +88,7 @@ const user = {
 
     addUser: (data: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = 'auth/users/';
+            let url = 'users/';
             instance()
                 .post(url, data)
                 .then((res) => {
@@ -103,7 +107,7 @@ const user = {
 
     getUserId: (id: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `auth/users/${id}/`;
+            let url = `users/${id}/`;
             instance()
                 .post(url)
                 .then((res) => {
@@ -122,7 +126,7 @@ const user = {
 
     deleteUser: (id: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `auth/users/${id}/`;
+            let url = `users/${id}/`;
             instance()
                 .delete(url)
                 .then((res) => {

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
     ArrowLeft,
     ArrowRight,
@@ -23,19 +23,17 @@ import CustomeDatePicker from '@/common_component/datePicker';
 import Modal from '@/common_component/modal';
 import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
-import TextArea from '@/components/TextArea';
 import TextInput from '@/components/TextInput';
 import {
     CONTACT_ACADEMIC_YEAR_OPTIONS,
     CONTACT_CITY_OPTIONS,
-    CONTACT_COURSE_OPTIONS,
     CONTACT_INSTITUTION_OPTIONS,
     CONTACT_LEAD_SOURCE_OPTIONS,
     CONTACT_QUALIFICATION_OPTIONS,
     CONTACT_STAGE_OPTIONS,
-    getFilterCourseOptionsForInstitution,
 } from '@/components/KAHE/ContactsFilterData';
-import { confirmAction, Success, useSetState } from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
+import { confirmAction, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
 
 export interface BroadcastTemplateItem {
     id: string;
@@ -49,6 +47,7 @@ export interface BroadcastTemplateItem {
     defaultCta?: string;
     body: string;
     attachmentName?: string;
+    approved?: boolean;
 }
 
 export interface WhatsAppBroadcastItem {
@@ -105,15 +104,32 @@ export interface AudienceStudentOption {
     consent: 'Opted In' | 'Opted Out';
 }
 
+export interface BroadcastSendPayload {
+    contacts: AudienceStudentOption[];
+    templateId: string;
+    templateName: string;
+    messageBody: string;
+    messageHeading: string;
+}
+
 export interface WhatsAppBroadcastPanelProps {
     currentSenderName?: string;
     broadcasts: WhatsAppBroadcastItem[];
     templates: BroadcastTemplateItem[];
+    /** When set, Matching Student List shows only these contacts (filtered audience). */
     initialAudienceContacts?: AudienceStudentOption[];
+    /**
+     * When set (e.g. from ?contactIds=), show the full student table but
+     * pre-check only these IDs. Does not limit which rows are listed.
+     */
+    initialSelectedContactIds?: string[];
+    /** Optional full contact rows for preselected IDs (so send works across pages). */
+    initialSelectedContacts?: AudienceStudentOption[];
     initialSubTab?: 'create' | 'templates' | 'history';
     createSignal?: number;
     onCreateBroadcast: (item: WhatsAppBroadcastItem) => void;
     onUpdateBroadcasts: (nextList: WhatsAppBroadcastItem[]) => void;
+    onSendCampaignMessages?: (payload: BroadcastSendPayload) => Promise<void> | void;
 }
 
 const LOCATION_OPTIONS = CONTACT_CITY_OPTIONS.map((o) =>
@@ -124,14 +140,91 @@ const ACADEMIC_YEAR_OPTIONS = CONTACT_ACADEMIC_YEAR_OPTIONS;
 
 const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS;
 
-const COURSE_OPTIONS = [
-    { value: 'All Courses', label: 'All Courses' },
-    ...CONTACT_COURSE_OPTIONS,
-];
-
 const QUALIFICATION_OPTIONS = CONTACT_QUALIFICATION_OPTIONS;
 const STAGE_OPTIONS = CONTACT_STAGE_OPTIONS;
 const SOURCE_OPTIONS = CONTACT_LEAD_SOURCE_OPTIONS;
+
+const ALL_CITIES_OPTION = { value: 'All Cities', label: 'All Cities / Districts' };
+const ALL_QUALIFICATION_OPTION = {
+    value: 'All Qualifications',
+    label: 'All Qualifications (UG / PG / Diploma)',
+};
+const ALL_STAGES_OPTION = { value: 'All Stages', label: 'All Admission Stages' };
+const ALL_SOURCES_OPTION = { value: 'All Lead Sources', label: 'All Lead Sources' };
+
+const isAllFilterValue = (value?: string | number | null) => {
+    const v = String(value ?? '');
+    return !v || v.startsWith('All ');
+};
+
+const normalizeAcademicYear = (value?: string) =>
+    String(value || '')
+        .replace(/^AY\s*/i, '')
+        .replace(/[–—]/g, '-')
+        .replace(/\s+/g, '')
+        .toLowerCase();
+
+const mapApiTemplate = (item: any): BroadcastTemplateItem => {
+    const name = String(
+        item?.name || item?.watiTemplateName || item?.templateName || item?.label || item?.code || ''
+    ).trim();
+    const title = String(item?.title || item?.defaultHeading || item?.heading || '').trim();
+    const label = name || title || 'Template';
+    const body = String(item?.body || item?.content || item?.message || item?.text || '').trim();
+    const watiStatus = String(item?.watiStatus || item?.status || '').toUpperCase();
+    const approved =
+        item?.approved === true ||
+        watiStatus === 'APPROVED' ||
+        item?.active === true ||
+        String(item?.category || '').toLowerCase().includes('approved');
+
+    return {
+        id: String(item?.id ?? name ?? label),
+        label,
+        category: String(item?.category || item?.watiStatus || 'Approved'),
+        tag: item?.purpose || item?.tag || item?.trigger_stage || item?.triggerStage || undefined,
+        description: item?.purpose || item?.description ? String(item.purpose || item.description) : undefined,
+        body: body || label,
+        defaultHeading: title || undefined,
+        attachmentName: item?.attachmentName || item?.attachment || undefined,
+        approved,
+    };
+};
+
+const isApprovedTemplate = (tpl: BroadcastTemplateItem) => {
+    if (tpl.approved === true) return true;
+    if (tpl.approved === false) return false;
+    const haystack = `${tpl.category || ''} ${tpl.tag || ''}`.toLowerCase();
+    return haystack.includes('approved') || haystack.includes('active') || !haystack.trim();
+};
+
+export const mapContactToAudienceStudent = (item: any): AudienceStudentOption => {
+    const academicYearRaw = String(item?.academicYear || item?.academic_year || '').trim();
+    const academicYear = academicYearRaw
+        ? academicYearRaw.toUpperCase().startsWith('AY')
+            ? academicYearRaw
+            : `AY ${academicYearRaw}`
+        : 'AY 2026–27';
+    const qualification = [item?.educationLevel, item?.currentQualification, item?.qualification]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean)
+        .join(' · ');
+
+    return {
+        id: String(item?.id ?? item?.enquiryId ?? ''),
+        recordNumber: String(item?.enquiryId || item?.record_number || item?.id || '—'),
+        studentName: String(item?.studentName || item?.student_name || 'Student'),
+        mobile: String(item?.mobile || item?.mobileNormalized || item?.phone_number || ''),
+        city: String(item?.city?.city_name || item?.city || '—'),
+        institution: String(item?.interestedInstitution || item?.institution || '—') || '—',
+        course: String(item?.interestedCourse || item?.target_course || 'Course not collected') || 'Course not collected',
+        qualification: qualification || '—',
+        stage: String(item?.admissionStage || item?.status || 'New'),
+        source: String(item?.enquirySource || item?.lead_source || '—'),
+        academicYear,
+        consent: item?.whatsappOptIn === false || item?.whatsapp_opt_in === false ? 'Opted Out' : 'Opted In',
+    };
+};
 
 const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
     {
@@ -332,8 +425,39 @@ const buildAudienceDirectory = (): AudienceStudentOption[] => {
 
 const ALL_AUDIENCE_CONTACTS = buildAudienceDirectory();
 
+/** WhatsApp-style *bold* → bold text without showing asterisks */
+export const formatWhatsAppMarkdown = (text: string): React.ReactNode[] => {
+    const raw = String(text || '');
+    if (!raw) return [];
+
+    const nodes: React.ReactNode[] = [];
+    // Match *bold* segments (non-greedy, no newlines inside)
+    const pattern = /\*([^*\n]+)\*/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+
+    while ((match = pattern.exec(raw)) !== null) {
+        if (match.index > lastIndex) {
+            nodes.push(raw.slice(lastIndex, match.index));
+        }
+        nodes.push(
+            <strong key={`wa-b-${key++}`} className="font-semibold">
+                {match[1]}
+            </strong>
+        );
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < raw.length) {
+        nodes.push(raw.slice(lastIndex));
+    }
+
+    return nodes.length > 0 ? nodes : [raw];
+};
+
 const BROADCAST_STEPS = [
-    { step: 1, label: 'Campaign Details' },
+    // { step: 1, label: 'Campaign Details' },
     { step: 2, label: 'Select Template' },
     { step: 3, label: 'Select Audience' },
     { step: 4, label: 'Review & Send' },
@@ -344,42 +468,83 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     broadcasts,
     templates,
     initialAudienceContacts,
+    initialSelectedContactIds,
+    initialSelectedContacts,
     initialSubTab = 'create',
     createSignal = 0,
     onCreateBroadcast,
     onUpdateBroadcasts,
+    onSendCampaignMessages,
 }) => {
     const initialTpl = templates[0];
+    /** Whitelist selection from contacts page (?contactIds=) — full table still loads. */
+    const useSelectedIdWhitelist = Boolean(
+        initialSelectedContactIds && initialSelectedContactIds.length > 0
+    );
+    const appliedSelectedWhitelist = useRef(false);
 
     const [state, setState] = useSetState({
-        subTab: initialSubTab as 'create' | 'templates' | 'history',
-        wizardStep: 1 as 1 | 2 | 3 | 4,
+        // Broadcast History tab hidden — fall back to create
+        subTab: (initialSubTab === 'history' ? 'create' : initialSubTab) as 'create' | 'templates' | 'history',
+        wizardStep: 2 as 1 | 2 | 3 | 4,
         editingDraftId: null as string | null,
 
         // Step 1: Campaign Details & Location Targeting
         campaignName: 'AY 2026–27 Admission Outreach Campaign',
         campaignTitle: 'Karpagam Institutions Admissions 2026–27',
-        campaignLocation: LOCATION_OPTIONS[0],
+        campaignLocation: ALL_CITIES_OPTION as any,
         academicYear: ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
         institution: INSTITUTION_OPTIONS[0],
-        course: COURSE_OPTIONS[0],
+        course: null as any,
 
         // Step 2: Approved Template & Parameters
         templateSearch: '',
         selectedTemplateId: initialTpl?.id || '',
-        messageHeading: initialTpl?.defaultHeading || 'Admissions Open for {{academic_year}} — Karpagam Institutions',
-        eventDate: initialTpl?.defaultEventDate || 'Admissions Desk Open · Mon–Sat, 9:00 AM – 5:00 PM',
-        venueLocation: initialTpl?.defaultVenue || 'Karpagam Campus, Pollachi Main Road, Coimbatore',
-        ctaInfo: initialTpl?.defaultCta || 'Call Central Admissions at +91 422 2980011 or reply INFO',
+        messageHeading: initialTpl?.defaultHeading || initialTpl?.label || '',
+        eventDate: '',
+        venueLocation: '',
+        ctaInfo: '',
         templateBody: initialTpl?.body || '',
+        apiTemplates: [] as BroadcastTemplateItem[],
+        isLoadingTemplates: false,
 
-        // Step 3: Target Audience Filters & Selection
-        qualificationFilter: QUALIFICATION_OPTIONS[0],
-        stageFilter: STAGE_OPTIONS[0],
-        sourceFilter: SOURCE_OPTIONS[0],
+        // Step 3: Target Audience Filters & Selection (masters APIs like all_contacts)
+        qualificationFilter: ALL_QUALIFICATION_OPTION as any,
+        stageFilter: ALL_STAGES_OPTION as any,
+        sourceFilter: ALL_SOURCES_OPTION as any,
         excludedIds: [] as string[],
+        /** Whitelist of selected contact ids when opened from contacts multi-select */
+        selectedIds: (initialSelectedContactIds || []).map(String) as string[],
+        selectedContactMap: Object.fromEntries(
+            (initialSelectedContacts || [])
+                .filter((c) => c?.id)
+                .map((c) => [String(c.id), c])
+        ) as Record<string, AudienceStudentOption>,
         audiencePage: 1,
         audiencePageSize: 10,
+        audienceContacts: (initialAudienceContacts || null) as AudienceStudentOption[] | null,
+        isLoadingAudience: false,
+        audienceTotal: initialAudienceContacts?.length || 0,
+
+        cityOptions: [ALL_CITIES_OPTION] as any[],
+        cityPage: 1,
+        cityHasNext: null as any,
+        cityLoading: false,
+
+        qualificationOptions: [ALL_QUALIFICATION_OPTION] as any[],
+        qualificationPage: 1,
+        qualificationHasNext: null as any,
+        qualificationLoading: false,
+
+        stageOptions: [ALL_STAGES_OPTION] as any[],
+        stagePage: 1,
+        stageHasNext: null as any,
+        stageLoading: false,
+
+        sourceOptions: [ALL_SOURCES_OPTION] as any[],
+        sourcePage: 1,
+        sourceHasNext: null as any,
+        sourceLoading: false,
 
         // Step 4: Schedule & Notice
         scheduleFuture: false,
@@ -397,9 +562,10 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         historyPage: 1,
         historyPageSize: 10,
         viewingBroadcast: null as WhatsAppBroadcastItem | null,
+        isSendingCampaign: false,
     });
 
-    React.useEffect(() => {
+    useEffect(() => {
         if (!state.openHistoryMenuId) return;
         const closeMenu = () => setState({ openHistoryMenuId: null });
         document.addEventListener('click', closeMenu);
@@ -407,106 +573,399 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state.openHistoryMenuId]);
 
-    React.useEffect(() => {
+    useEffect(() => {
         if (createSignal > 0) {
-            setState({ subTab: 'create', wizardStep: 1, editingDraftId: null });
+            appliedSelectedWhitelist.current = false;
+            setState({
+                subTab: 'create',
+                wizardStep: 2,
+                editingDraftId: null,
+                selectedIds: (initialSelectedContactIds || []).map(String),
+                selectedContactMap: Object.fromEntries(
+                    (initialSelectedContacts || [])
+                        .filter((c) => c?.id)
+                        .map((c) => [String(c.id), c])
+                ),
+            });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [createSignal]);
 
-    const courseOptions = useMemo(() => {
-        return getFilterCourseOptionsForInstitution(state.institution?.value);
-    }, [state.institution]);
+    useEffect(() => {
+        // Filtered audience still replaces the table; selected-ids mode must not.
+        if (initialAudienceContacts && !useSelectedIdWhitelist) {
+            setState({
+                audienceContacts: initialAudienceContacts,
+                audienceTotal: initialAudienceContacts.length,
+            });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [initialAudienceContacts, useSelectedIdWhitelist]);
+
+    useEffect(() => {
+        if (!useSelectedIdWhitelist || appliedSelectedWhitelist.current) return;
+        if (!initialSelectedContactIds?.length) return;
+        appliedSelectedWhitelist.current = true;
+        const map = { ...state.selectedContactMap };
+        (initialSelectedContacts || []).forEach((c) => {
+            if (c?.id) map[String(c.id)] = c;
+        });
+        setState({
+            selectedIds: initialSelectedContactIds.map(String),
+            selectedContactMap: map,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [useSelectedIdWhitelist, initialSelectedContactIds, initialSelectedContacts]);
+
+    const buildAudienceFilterBody = (pageSize = state.audiencePageSize) => {
+        const body: Record<string, any> = {
+            page_size: pageSize || 10,
+            pagination: true,
+        };
+
+        if (!isAllFilterValue(state.campaignLocation?.value)) {
+            body.city = state.campaignLocation.value;
+        }
+        if (!isAllFilterValue(state.qualificationFilter?.value)) {
+            const q = String(state.qualificationFilter.label || state.qualificationFilter.value).toLowerCase();
+            if (q.includes('ug')) body.qualification_level = 'UG';
+            else if (q.includes('pg')) body.qualification_level = 'PG';
+            else if (q.includes('diploma')) body.qualification_level = 'Diploma';
+            else body.qualification_level = state.qualificationFilter.value;
+        }
+        if (!isAllFilterValue(state.stageFilter?.value)) {
+            body.stage = state.stageFilter.value;
+        }
+        if (!isAllFilterValue(state.sourceFilter?.value)) {
+            body.source = state.sourceFilter.value;
+        }
+
+        return body;
+    };
+
+    const loadAudienceContacts = async (page = state.audiencePage) => {
+        // Only the filtered-audience preload replaces API paging
+        if (initialAudienceContacts && initialAudienceContacts.length > 0 && !useSelectedIdWhitelist) {
+            return;
+        }
+        try {
+            setState({ isLoadingAudience: true });
+            const res: any = await Models.contacts.list(page, buildAudienceFilterBody());
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(rawList) ? rawList : []).map(mapContactToAudienceStudent);
+            const total = Number(res?.meta?.total ?? res?.count ?? mapped.length) || mapped.length;
+            setState({
+                audienceContacts: mapped,
+                audienceTotal: total,
+                isLoadingAudience: false,
+                audiencePage: page,
+            });
+        } catch (error) {
+            console.error('getContactList / contacts.list error:', error);
+            Failure('Unable to load target student audience.');
+            setState({ audienceContacts: [], audienceTotal: 0, isLoadingAudience: false });
+        }
+    };
+
+    const loadCityList = async () => {
+        try {
+            setState({ cityLoading: true });
+            const res: any = await Models.masters.city_list(1);
+            setState({
+                cityOptions: [ALL_CITIES_OPTION, ...Dropdown(res?.data ?? [], 'name')],
+                cityPage: 1,
+                cityHasNext: res?.meta?.next || null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadCityList error:', error);
+        }
+    };
+
+    const loadMoreCityList = async () => {
+        if (state.cityLoading || !state.cityHasNext) return;
+        try {
+            setState({ cityLoading: true });
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            setState({
+                cityOptions: [...state.cityOptions, ...Dropdown(res?.data ?? [], 'name')],
+                cityPage: nextPage,
+                cityHasNext: res?.meta?.next || null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadMoreCityList error:', error);
+        }
+    };
+
+    const loadQualificationList = async () => {
+        try {
+            setState({ qualificationLoading: true });
+            const res: any = await Models.masters.qualification_list(1);
+            setState({
+                qualificationOptions: [ALL_QUALIFICATION_OPTION, ...Dropdown(res?.data ?? [], 'name')],
+                qualificationPage: 1,
+                qualificationHasNext: res?.meta?.next || null,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setState({ qualificationLoading: false });
+            console.error('loadQualificationList error:', error);
+        }
+    };
+
+    const loadMoreQualificationList = async () => {
+        if (state.qualificationLoading || !state.qualificationHasNext) return;
+        try {
+            setState({ qualificationLoading: true });
+            const nextPage = (state.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            setState({
+                qualificationOptions: [
+                    ...state.qualificationOptions,
+                    ...Dropdown(res?.data ?? [], 'name'),
+                ],
+                qualificationPage: nextPage,
+                qualificationHasNext: res?.meta?.next || null,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setState({ qualificationLoading: false });
+            console.error('loadMoreQualificationList error:', error);
+        }
+    };
+
+    const loadStageList = async () => {
+        try {
+            setState({ stageLoading: true });
+            const res: any = await Models.masters.stage_list(1);
+            setState({
+                stageOptions: [ALL_STAGES_OPTION, ...Dropdown(res?.data ?? [], 'name')],
+                stagePage: 1,
+                stageHasNext: res?.meta?.next || null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadStageList error:', error);
+        }
+    };
+
+    const loadMoreStageList = async () => {
+        if (state.stageLoading || !state.stageHasNext) return;
+        try {
+            setState({ stageLoading: true });
+            const nextPage = (state.stagePage || 1) + 1;
+            const res: any = await Models.masters.stage_list(nextPage);
+            setState({
+                stageOptions: [...state.stageOptions, ...Dropdown(res?.data ?? [], 'name')],
+                stagePage: nextPage,
+                stageHasNext: res?.meta?.next || null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadMoreStageList error:', error);
+        }
+    };
+
+    const loadSourceList = async () => {
+        try {
+            setState({ sourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            setState({
+                sourceOptions: [ALL_SOURCES_OPTION, ...Dropdown(res?.data ?? [], 'name')],
+                sourcePage: 1,
+                sourceHasNext: res?.meta?.next || null,
+                sourceLoading: false,
+            });
+        } catch (error) {
+            setState({ sourceLoading: false });
+            console.error('loadSourceList error:', error);
+        }
+    };
+
+    const loadMoreSourceList = async () => {
+        if (state.sourceLoading || !state.sourceHasNext) return;
+        try {
+            setState({ sourceLoading: true });
+            const nextPage = (state.sourcePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            setState({
+                sourceOptions: [...state.sourceOptions, ...Dropdown(res?.data ?? [], 'name')],
+                sourcePage: nextPage,
+                sourceHasNext: res?.meta?.next || null,
+                sourceLoading: false,
+            });
+        } catch (error) {
+            setState({ sourceLoading: false });
+            console.error('loadMoreSourceList error:', error);
+        }
+    };
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadApprovedTemplates = async () => {
+            try {
+                setState({ isLoadingTemplates: true });
+                const res: any = await Models.whatsapp.template_list(1);
+                if (cancelled) return;
+                const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+                const mapped = (Array.isArray(rawList) ? rawList : []).map(mapApiTemplate);
+                const approved = mapped.filter(isApprovedTemplate);
+                setState({
+                    apiTemplates: approved.length > 0 ? approved : mapped,
+                    isLoadingTemplates: false,
+                });
+            } catch (error) {
+                if (cancelled) return;
+                console.error('whatsapp.template_list error:', error);
+                Failure('Unable to load approved WhatsApp templates.');
+                setState({ apiTemplates: [], isLoadingTemplates: false });
+            }
+        };
+
+        loadApprovedTemplates();
+        loadCityList();
+        loadQualificationList();
+        loadStageList();
+        loadSourceList();
+
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Refetch audience table when filters / page change (server-side like all_contacts)
+    useEffect(() => {
+        if (initialAudienceContacts && initialAudienceContacts.length > 0 && !useSelectedIdWhitelist) {
+            return;
+        }
+        loadAudienceContacts(state.audiencePage);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        state.campaignLocation?.value,
+        state.qualificationFilter?.value,
+        state.stageFilter?.value,
+        state.sourceFilter?.value,
+        state.audiencePage,
+        state.audiencePageSize,
+        useSelectedIdWhitelist,
+    ]);
 
     const handleInstitutionChange = (opt: any) => {
         const nextInst = opt || INSTITUTION_OPTIONS[0];
-        const nextCourses = getFilterCourseOptionsForInstitution(nextInst?.value);
-        const keepCourse = nextCourses.some((c) => c.value === state.course?.value);
         setState({
             institution: nextInst,
-            course: keepCourse ? state.course : nextCourses[0],
             audiencePage: 1,
         });
     };
 
+    const availableTemplates = useMemo(() => {
+        const fromApi = state.apiTemplates || [];
+        if (fromApi.length > 0) return fromApi;
+        const fromProps = (templates || []).filter(isApprovedTemplate);
+        return fromProps.length > 0 ? fromProps : templates || [];
+    }, [state.apiTemplates, templates]);
+
+    useEffect(() => {
+        if (!availableTemplates.length) return;
+        const stillValid = availableTemplates.some((t) => t.id === state.selectedTemplateId);
+        if (stillValid) return;
+        const first = availableTemplates[0];
+        // Keep any body the user already customized; only seed from template when empty
+        const existingBody = String(state.templateBody || '').trim();
+        setState({
+            selectedTemplateId: first.id,
+            messageHeading: state.messageHeading || first.defaultHeading || first.label || '',
+            templateBody: existingBody || first.body,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [availableTemplates]);
+
     const activeTemplate = useMemo(() => {
-        return templates.find((t) => t.id === state.selectedTemplateId) || templates[0];
-    }, [templates, state.selectedTemplateId]);
+        return availableTemplates.find((t) => t.id === state.selectedTemplateId) || availableTemplates[0];
+    }, [availableTemplates, state.selectedTemplateId]);
 
     const filteredTemplates = useMemo(() => {
         const q = String(state.templateSearch || '').trim().toLowerCase();
-        if (!q) return templates;
-        return templates.filter(
+        if (!q) return availableTemplates;
+        return availableTemplates.filter(
             (t) =>
                 t.label.toLowerCase().includes(q) ||
+                (t.defaultHeading || '').toLowerCase().includes(q) ||
                 (t.description || '').toLowerCase().includes(q) ||
                 t.body.toLowerCase().includes(q)
         );
-    }, [templates, state.templateSearch]);
+    }, [availableTemplates, state.templateSearch]);
 
     const renderedMessagePreview = useMemo(() => {
-        const rawBody = state.templateBody || activeTemplate?.body || '';
-        const academicYear = state.academicYear?.value || 'AY 2026–27';
-        const resolvedHeading = String(state.messageHeading || '').replace(/\{\{academic_year\}\}/g, academicYear);
-        return rawBody
-            .replace(/\{\{student_name\}\}/g, 'Santhosh Natarajan')
-            .replace(/\{\{academic_year\}\}/g, academicYear)
-            .replace(/\{\{message_title\}\}/g, resolvedHeading)
-            .replace(/\{\{event_date\}\}/g, state.eventDate || '')
-            .replace(/\{\{venue\}\}/g, state.venueLocation || '')
-            .replace(/\{\{cta_info\}\}/g, state.ctaInfo || '');
-    }, [state.templateBody, state.messageHeading, state.eventDate, state.venueLocation, state.ctaInfo, state.academicYear, activeTemplate]);
+        const rawBody = activeTemplate?.body || state.templateBody || '';
+        const sampleName = 'Santhosh Natarajan';
+        return String(rawBody)
+            .replace(/\{\{\s*1\s*\}\}/g, sampleName)
+            .replace(/\{\{\s*student_name\s*\}\}/gi, sampleName)
+            .replace(/\{\{\s*name\s*\}\}/gi, sampleName);
+    }, [activeTemplate, state.templateBody]);
+
+    const useClientAudienceFilter = Boolean(
+        initialAudienceContacts && initialAudienceContacts.length > 0 && !useSelectedIdWhitelist
+    );
 
     const matchingContacts = useMemo(() => {
-        const normDash = (v: string) => v.replace(/[–—]/g, '-').trim().toLowerCase();
-        const isAll = (v?: string) => !v || v.startsWith('All ');
-        const audienceDirectory = initialAudienceContacts ?? ALL_AUDIENCE_CONTACTS;
+        const audienceDirectory =
+            state.audienceContacts !== null ? state.audienceContacts : ALL_AUDIENCE_CONTACTS;
+
+        // Normal create flow / selected-ids mode: contacts.list already applied filters
+        if (!useClientAudienceFilter) {
+            return audienceDirectory;
+        }
+
+        // Preloaded filtered audience (from contacts page) — keep local refine
+        const isAll = isAllFilterValue;
         return audienceDirectory.filter((c) => {
-            if (!isAll(state.campaignLocation?.value) && c.city !== state.campaignLocation.value) {
-                return false;
+            if (!isAll(state.campaignLocation?.value)) {
+                const cityVal = String(state.campaignLocation.label || state.campaignLocation.value);
+                if (c.city !== cityVal && !c.city.toLowerCase().includes(cityVal.toLowerCase())) {
+                    return false;
+                }
             }
-            if (
-                state.academicYear?.value &&
-                !isAll(state.academicYear.value) &&
-                normDash(c.academicYear) !== normDash(state.academicYear.value)
-            ) {
-                return false;
-            }
-            if (!isAll(state.institution?.value) && c.institution !== state.institution.value) {
-                return false;
-            }
-            if (!isAll(state.course?.value) && c.course !== state.course.value) {
-                return false;
-            }
-            if (!isAll(state.qualificationFilter?.value)) {
-                const qf = state.qualificationFilter.value.toLowerCase();
+            if (!isAll(state.qualificationFilter?.value) && c.qualification !== '—') {
+                const qf = String(state.qualificationFilter.label || state.qualificationFilter.value).toLowerCase();
                 const cq = c.qualification.toLowerCase();
                 if (
                     cq !== qf &&
-                    !(qf.startsWith('ug') && cq.startsWith('ug')) &&
-                    !(qf.startsWith('pg') && cq.startsWith('pg')) &&
+                    !(qf.includes('ug') && cq.includes('ug')) &&
+                    !(qf.includes('pg') && cq.includes('pg')) &&
                     !(qf.includes('diploma') && cq.includes('diploma'))
                 ) {
                     return false;
                 }
             }
-            if (!isAll(state.stageFilter?.value) && c.stage !== state.stageFilter.value) {
+            if (!isAll(state.stageFilter?.value) && c.stage !== state.stageFilter.label && c.stage !== state.stageFilter.value) {
                 return false;
             }
-            if (!isAll(state.sourceFilter?.value) && c.source !== state.sourceFilter.value) {
+            if (
+                !isAll(state.sourceFilter?.value) &&
+                c.source !== state.sourceFilter.label &&
+                c.source !== state.sourceFilter.value
+            ) {
                 return false;
             }
             return true;
         });
     }, [
+        useClientAudienceFilter,
         state.campaignLocation,
-        state.academicYear,
-        state.institution,
-        state.course,
         state.qualificationFilter,
         state.stageFilter,
         state.sourceFilter,
-        initialAudienceContacts,
+        state.audienceContacts,
     ]);
 
     const eligibleContacts = useMemo(
@@ -514,42 +973,70 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         [matchingContacts]
     );
     const excludedOptedOutCount = matchingContacts.length - eligibleContacts.length;
-    const selectedContacts = useMemo(
-        () => eligibleContacts.filter((c) => !state.excludedIds.includes(c.id)),
-        [eligibleContacts, state.excludedIds]
-    );
+
+    const isContactSelected = (contactId: string) => {
+        if (useSelectedIdWhitelist) {
+            return state.selectedIds.includes(String(contactId));
+        }
+        return !state.excludedIds.includes(String(contactId));
+    };
+
+    const selectedContacts = useMemo(() => {
+        if (useSelectedIdWhitelist) {
+            const fromMap = state.selectedIds
+                .map((id) => state.selectedContactMap[String(id)])
+                .filter(Boolean) as AudienceStudentOption[];
+            // Merge any visible eligible rows that are selected but not yet in the map
+            const seen = new Set(fromMap.map((c) => String(c.id)));
+            eligibleContacts.forEach((c) => {
+                if (state.selectedIds.includes(String(c.id)) && !seen.has(String(c.id))) {
+                    fromMap.push(c);
+                    seen.add(String(c.id));
+                }
+            });
+            return fromMap.filter((c) => c.consent === 'Opted In');
+        }
+        return eligibleContacts.filter((c) => !state.excludedIds.includes(c.id));
+    }, [
+        useSelectedIdWhitelist,
+        state.selectedIds,
+        state.selectedContactMap,
+        eligibleContacts,
+        state.excludedIds,
+    ]);
 
     const audienceStart = (state.audiencePage - 1) * state.audiencePageSize;
     const paginatedAudience = useMemo(() => {
+        // Server-paginated contacts.list already returns one page
+        if (!useClientAudienceFilter) return matchingContacts;
         return matchingContacts.slice(audienceStart, audienceStart + state.audiencePageSize);
-    }, [matchingContacts, audienceStart, state.audiencePageSize]);
+    }, [useClientAudienceFilter, matchingContacts, audienceStart, state.audiencePageSize]);
 
-    const locationShortLabel =
-        state.campaignLocation?.value === 'All Cities / Districts'
-            ? 'All'
-            : state.campaignLocation?.label || 'All';
+    const audienceTableTotal = useClientAudienceFilter
+        ? matchingContacts.length
+        : state.audienceTotal || matchingContacts.length;
+
+    const locationShortLabel = isAllFilterValue(state.campaignLocation?.value)
+        ? 'All'
+        : state.campaignLocation?.label || 'All';
 
     const libraryTemplates = useMemo(() => {
         const q = String(state.librarySearch || '').trim().toLowerCase();
-        if (!q) return templates;
-        return templates.filter(
+        if (!q) return availableTemplates;
+        return availableTemplates.filter(
             (t) =>
                 t.label.toLowerCase().includes(q) ||
                 (t.description || '').toLowerCase().includes(q) ||
                 (t.tag || t.category || '').toLowerCase().includes(q) ||
                 t.body.toLowerCase().includes(q)
         );
-    }, [templates, state.librarySearch]);
+    }, [availableTemplates, state.librarySearch]);
 
     const formatTemplateSample = (tpl: BroadcastTemplateItem) => {
-        const heading = (tpl.defaultHeading || tpl.label).replace(/\{\{academic_year\}\}/g, 'AY 2026–27');
-        return tpl.body
-            .replace(/\{\{student_name\}\}/g, 'Priya')
-            .replace(/\{\{academic_year\}\}/g, 'AY 2026–27')
-            .replace(/\{\{message_title\}\}/g, heading)
-            .replace(/\{\{event_date\}\}/g, tpl.defaultEventDate || 'Admissions Desk Open')
-            .replace(/\{\{venue\}\}/g, tpl.defaultVenue || 'Karpagam Campus, Coimbatore')
-            .replace(/\{\{cta_info\}\}/g, tpl.defaultCta || 'Reply INFO to connect');
+        return String(tpl.body || '')
+            .replace(/\{\{\s*1\s*\}\}/g, 'Priya')
+            .replace(/\{\{\s*student_name\s*\}\}/gi, 'Priya')
+            .replace(/\{\{\s*name\s*\}\}/gi, 'Priya');
     };
 
     const filteredHistory = useMemo(() => {
@@ -577,33 +1064,94 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     const handleSelectTemplate = (tpl: BroadcastTemplateItem) => {
         setState({
             selectedTemplateId: tpl.id,
-            messageHeading: tpl.defaultHeading || state.messageHeading,
-            eventDate: tpl.defaultEventDate || state.eventDate,
-            venueLocation: tpl.defaultVenue || state.venueLocation,
-            ctaInfo: tpl.defaultCta || state.ctaInfo,
-            templateBody: tpl.body,
+            messageHeading: tpl.defaultHeading || tpl.label || '',
+            templateBody: tpl.body || '',
         });
     };
 
     const handleToggleAudienceContact = (contact: AudienceStudentOption) => {
         if (contact.consent !== 'Opted In') return;
-        const isExcluded = state.excludedIds.includes(contact.id);
+        const id = String(contact.id);
+        if (useSelectedIdWhitelist) {
+            const isSelected = state.selectedIds.includes(id);
+            if (isSelected) {
+                const nextMap = { ...state.selectedContactMap };
+                delete nextMap[id];
+                setState({
+                    selectedIds: state.selectedIds.filter((x) => x !== id),
+                    selectedContactMap: nextMap,
+                });
+            } else {
+                setState({
+                    selectedIds: [...state.selectedIds, id],
+                    selectedContactMap: { ...state.selectedContactMap, [id]: contact },
+                });
+            }
+            return;
+        }
+        const isExcluded = state.excludedIds.includes(id);
         setState({
             excludedIds: isExcluded
-                ? state.excludedIds.filter((id: string) => id !== contact.id)
-                : [...state.excludedIds, contact.id],
+                ? state.excludedIds.filter((x: string) => x !== id)
+                : [...state.excludedIds, id],
         });
+    };
+
+    const allEligibleSelected =
+        eligibleContacts.length > 0 &&
+        eligibleContacts.every((c) => isContactSelected(String(c.id)));
+    const someEligibleSelected =
+        eligibleContacts.some((c) => isContactSelected(String(c.id))) && !allEligibleSelected;
+
+    const handleSelectAllEligible = () => {
+        if (useSelectedIdWhitelist) {
+            const nextIds = new Set(state.selectedIds.map(String));
+            const nextMap = { ...state.selectedContactMap };
+            eligibleContacts.forEach((c) => {
+                nextIds.add(String(c.id));
+                nextMap[String(c.id)] = c;
+            });
+            setState({ selectedIds: Array.from(nextIds), selectedContactMap: nextMap });
+            return;
+        }
+        setState({ excludedIds: [] });
+    };
+
+    const handleUnselectAllEligible = () => {
+        if (useSelectedIdWhitelist) {
+            const pageIds = new Set<string>(eligibleContacts.map((c) => String(c.id)));
+            const nextMap = { ...state.selectedContactMap };
+            pageIds.forEach((id) => {
+                delete nextMap[id];
+            });
+            setState({
+                selectedIds: state.selectedIds.filter((id) => !pageIds.has(String(id))),
+                selectedContactMap: nextMap,
+            });
+            return;
+        }
+        setState({
+            excludedIds: eligibleContacts.map((c) => c.id),
+        });
+    };
+
+    const handleToggleSelectAllEligible = () => {
+        if (allEligibleSelected) {
+            handleUnselectAllEligible();
+        } else {
+            handleSelectAllEligible();
+        }
     };
 
     const handleResetAudienceFilters = () => {
         setState({
-            campaignLocation: LOCATION_OPTIONS[0],
+            campaignLocation: ALL_CITIES_OPTION,
             academicYear: ACADEMIC_YEAR_OPTIONS[0],
             institution: INSTITUTION_OPTIONS[0],
-            course: COURSE_OPTIONS[0],
-            qualificationFilter: QUALIFICATION_OPTIONS[0],
-            stageFilter: STAGE_OPTIONS[0],
-            sourceFilter: SOURCE_OPTIONS[0],
+            course: null,
+            qualificationFilter: ALL_QUALIFICATION_OPTION,
+            stageFilter: ALL_STAGES_OPTION,
+            sourceFilter: ALL_SOURCES_OPTION,
             audiencePage: 1,
         });
     };
@@ -635,7 +1183,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 campaignLocation: state.campaignLocation.value,
                 academicYear: state.academicYear.value,
                 institution: state.institution.value,
-                course: state.course.value,
+                course: state.course?.value || '',
                 selectedTemplateId: state.selectedTemplateId,
                 messageHeading: state.messageHeading,
                 eventDate: state.eventDate,
@@ -655,59 +1203,87 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             onUpdateBroadcasts(
                 broadcasts.map((broadcast) => (broadcast.id === draftItem.id ? draftItem : broadcast))
             );
-            setState({ editingDraftId: null, subTab: 'history', historyPage: 1 });
-            Success(`Draft "${title}" updated in Broadcast History.`);
+            setState({ editingDraftId: null, subTab: 'create', historyPage: 1 });
+            Success(`Draft "${title}" updated.`);
             return;
         }
         onCreateBroadcast(draftItem);
-        Success(`Draft "${title}" saved to Broadcast History.`);
+        Success(`Draft "${title}" saved.`);
     };
 
-    const handleSendCampaign = () => {
+    const handleSendCampaign = async () => {
         const title = String(state.campaignTitle || state.campaignName || '').trim();
         if (!title) return;
+        if (!selectedContacts.length) {
+            Failure('Select at least one contact to send.');
+            return;
+        }
+        if (!activeTemplate?.id) {
+            Failure('Select an approved template before sending.');
+            return;
+        }
 
         const isScheduled = Boolean(state.scheduleFuture);
         const nowTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
-        const newItem: WhatsAppBroadcastItem = {
-            id: state.editingDraftId || `BC-2026-0${broadcasts.length + 2}`,
-            title,
-            campaignName: state.campaignName,
-            location: locationShortLabel,
-            audience: `${state.campaignLocation?.label || 'All Cities / Districts'} · ${
-                state.institution?.value === 'All Institutions' ? 'All Institutions' : state.institution?.value
-            }`,
-            templateName: activeTemplate?.label || 'College Admission Announcement',
-            messageBody: renderedMessagePreview,
-            attachmentName: activeTemplate?.attachmentName,
-            recipientCount: selectedContacts.length,
-            deliveredCount: isScheduled ? 0 : selectedContacts.length,
-            readCount: 0,
-            status: isScheduled ? 'Scheduled (Demo)' : 'Sent (Demo)',
-            sentAt: isScheduled ? `${state.scheduleDate} · ${state.scheduleTime}` : `2026-12-07 · ${nowTime}`,
-            period: 'today',
-            createdBy: currentSenderName,
-        };
 
-        if (state.editingDraftId) {
-            onUpdateBroadcasts(
-                broadcasts.map((broadcast) => (broadcast.id === newItem.id ? newItem : broadcast))
+        try {
+            setState({ isSendingCampaign: true });
+
+            if (!isScheduled && onSendCampaignMessages) {
+                await onSendCampaignMessages({
+                    contacts: selectedContacts,
+                    templateId: String(activeTemplate.id),
+                    templateName: activeTemplate.label,
+                    messageBody: activeTemplate.body || state.templateBody || '',
+                    messageHeading: state.messageHeading || activeTemplate.defaultHeading || '',
+                });
+            }
+
+            const newItem: WhatsAppBroadcastItem = {
+                id: state.editingDraftId || `BC-2026-0${broadcasts.length + 2}`,
+                title,
+                campaignName: state.campaignName,
+                location: locationShortLabel,
+                audience: `${state.campaignLocation?.label || 'All Cities / Districts'} · ${
+                    state.institution?.value === 'All Institutions' ? 'All Institutions' : state.institution?.value
+                }`,
+                templateName: activeTemplate?.label || 'College Admission Announcement',
+                messageBody: renderedMessagePreview,
+                attachmentName: activeTemplate?.attachmentName,
+                recipientCount: selectedContacts.length,
+                deliveredCount: isScheduled ? 0 : selectedContacts.length,
+                readCount: 0,
+                status: isScheduled ? 'Scheduled (Demo)' : 'Sent',
+                sentAt: isScheduled ? `${state.scheduleDate} · ${state.scheduleTime}` : `Today · ${nowTime}`,
+                period: 'today',
+                createdBy: currentSenderName,
+            };
+
+            if (state.editingDraftId) {
+                onUpdateBroadcasts(
+                    broadcasts.map((broadcast) => (broadcast.id === newItem.id ? newItem : broadcast))
+                );
+            } else {
+                onCreateBroadcast(newItem);
+            }
+            setState({
+                subTab: 'create',
+                wizardStep: 2,
+                historyPage: 1,
+                scheduleFuture: false,
+                editingDraftId: null,
+                isSendingCampaign: false,
+            });
+            Success(
+                isScheduled
+                    ? `Bulk message "${title}" scheduled for ${selectedContacts.length} recipients.`
+                    : `Bulk message "${title}" sent to ${selectedContacts.length} recipients.`
             );
-        } else {
-            onCreateBroadcast(newItem);
+        } catch (error) {
+            console.error('Bulk message send error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to send bulk messages.');
+            setState({ isSendingCampaign: false });
         }
-        setState({
-            subTab: 'history',
-            wizardStep: 1,
-            historyPage: 1,
-            scheduleFuture: false,
-            editingDraftId: null,
-        });
-        Success(
-            isScheduled
-                ? `Campaign "${title}" scheduled for ${selectedContacts.length} recipients.`
-                : `Campaign "${title}" sent to ${selectedContacts.length} recipients.`
-        );
     };
 
     const handleDispatchScheduled = (item: WhatsAppBroadcastItem) => {
@@ -754,7 +1330,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         const matchedTpl = templates.find((t) => t.label === row.templateName);
         setState({
             subTab: 'create',
-            wizardStep: 1,
+            wizardStep: 2,
             editingDraftId: row.status === 'Draft' ? row.id : null,
             campaignName: details?.campaignName || row.campaignName || row.title,
             campaignTitle: details?.campaignTitle || row.title,
@@ -765,7 +1341,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             institution:
                 INSTITUTION_OPTIONS.find((option) => option.value === details?.institution) ||
                 INSTITUTION_OPTIONS[0],
-            course: COURSE_OPTIONS.find((option) => option.value === details?.course) || COURSE_OPTIONS[0],
+            course: null,
             selectedTemplateId: details?.selectedTemplateId || matchedTpl?.id || state.selectedTemplateId,
             messageHeading: details?.messageHeading || matchedTpl?.defaultHeading || state.messageHeading,
             eventDate: details?.eventDate || matchedTpl?.defaultEventDate || state.eventDate,
@@ -791,14 +1367,29 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
     const audienceColumns: DataTableColumn<AudienceStudentOption>[] = [
         {
             accessor: 'include',
-            title: 'Include',
-            width: 75,
+            title: (
+                <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0"
+                    checked={allEligibleSelected}
+                    ref={(el) => {
+                        if (el) el.indeterminate = someEligibleSelected;
+                    }}
+                    disabled={eligibleContacts.length === 0}
+                    onChange={handleToggleSelectAllEligible}
+                    aria-label="Select all eligible students"
+                    title={allEligibleSelected ? 'Unselect all' : 'Select all'}
+                />
+            ),
+            width: 72,
+            cellsClassName: '!overflow-visible',
             render: (row) => {
                 const isOptedIn = row.consent === 'Opted In';
-                const checked = isOptedIn && !state.excludedIds.includes(row.id);
+                const checked = isOptedIn && isContactSelected(String(row.id));
                 return (
                     <input
                         type="checkbox"
+                        className="h-4 w-4 shrink-0"
                         checked={checked}
                         disabled={!isOptedIn}
                         onChange={() => handleToggleAudienceContact(row)}
@@ -810,8 +1401,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'studentName',
             title: 'Student Name',
-            width: 210,
-            render: (row) => <span className="chat-title">{row.studentName}</span>,
+            width: 180,
+            render: (row) => (
+                <span className="block max-w-full truncate text-[13px] font-semibold text-primary">
+                    {row.studentName}
+                </span>
+            ),
         },
         {
             accessor: 'mobile',
@@ -864,7 +1459,11 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             accessor: 'studentName',
             title: 'Student Name',
             width: 190,
-            render: (row) => <span className="chat-title">{row.studentName}</span>,
+            render: (row) => (
+                <span className="block max-w-full truncate text-[13px] font-semibold text-primary">
+                    {row.studentName}
+                </span>
+            ),
         },
         {
             accessor: 'mobile',
@@ -1049,7 +1648,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         <div className="space-y-4">
             {/* ── Top Sub-Tabs: Create Broadcast | Template Library 7 | Broadcast History 5 ── */}
             <div>
-                <div className="contacts-category-tabs" role="tablist" aria-label="Broadcast sections">
+                <div className="contacts-category-tabs" role="tablist" aria-label="Bulk message sections">
                     <button
                         type="button"
                         role="tab"
@@ -1057,7 +1656,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         onClick={() => setState({ subTab: 'create', editingDraftId: null })}
                         className={`contacts-category-tab ${state.subTab === 'create' ? 'is-active' : ''}`}
                     >
-                        <span>{state.editingDraftId ? 'Edit Draft Broadcast' : 'Create Broadcast'}</span>
+                        <span>{state.editingDraftId ? 'Edit Draft Bulk Message' : 'Create Bulk Message'}</span>
                     </button>
                     <button
                         type="button"
@@ -1069,6 +1668,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         <span>Template Library</span>
                         <span className="contacts-category-tab__count">{templates.length}</span>
                     </button>
+                    {/* Broadcast History tab (hidden)
                     <button
                         type="button"
                         role="tab"
@@ -1079,6 +1679,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         <span>Broadcast History</span>
                         <span className="contacts-category-tab__count">{broadcasts.length}</span>
                     </button>
+                    */}
                 </div>
             </div>
 
@@ -1107,105 +1708,13 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         })}
                     </div>
 
-                    {/* ── STEP 1: Campaign Details & Location Targeting ─────── */}
+                    {/* ── STEP 1: Campaign Details & Location Targeting (hidden) ──
                     {state.wizardStep === 1 && (
                         <div className="overview-panel max-w-4xl space-y-5">
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                <div>
-                                    <h2 className="section-title m-0">
-                                        1. Campaign Details &amp; Location Targeting
-                                    </h2>
-                                    <p className="section-sub-title m-0">
-                                        Selecting a Campaign Location automatically filters student contacts in
-                                        Step 3
-                                    </p>
-                                </div>
-
-                                <span className="chat-accent whitespace-nowrap">
-                                    {selectedContacts.length} selected ({eligibleContacts.length} eligible)
-                                </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <TextInput
-                                    title="Campaign Name"
-                                    required
-                                    value={state.campaignName}
-                                    onChange={(val: string) => setState({ campaignName: val })}
-                                    placeholder="e.g. AY 2026–27 Admission Outreach Campaign"
-                                />
-
-                                <TextInput
-                                    title="Campaign Title"
-                                    required
-                                    value={state.campaignTitle}
-                                    onChange={(val: string) => setState({ campaignTitle: val })}
-                                    placeholder="e.g. Karpagam Institutions Admissions 2026–27"
-                                />
-
-                                <CustomSelect
-                                    title="Campaign Location"
-                                    required
-                                    options={LOCATION_OPTIONS}
-                                    value={state.campaignLocation}
-                                    onChange={(opt) => setState({ campaignLocation: opt, audiencePage: 1 })}
-                                    isSearchable={false}
-                                    isClearable={false}
-                                />
-
-                                <CustomSelect
-                                    title="Academic Year"
-                                    options={ACADEMIC_YEAR_OPTIONS}
-                                    value={state.academicYear}
-                                    onChange={(opt) => setState({ academicYear: opt, audiencePage: 1 })}
-                                    isSearchable={false}
-                                    isClearable={false}
-                                />
-
-                                <CustomSelect
-                                    title="Institution (Optional)"
-                                    options={INSTITUTION_OPTIONS}
-                                    value={state.institution}
-                                    onChange={handleInstitutionChange}
-                                    isSearchable={false}
-                                    isClearable={false}
-                                />
-
-                                <CustomSelect
-                                    title="Course (Optional)"
-                                    options={courseOptions}
-                                    value={state.course}
-                                    onChange={(opt) => setState({ course: opt, audiencePage: 1 })}
-                                    isSearchable={false}
-                                    isClearable={false}
-                                />
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#f3f4f6] dark:border-[#1f2937]">
-                                <button
-                                    type="button"
-                                    onClick={handleSaveDraft}
-                                    className="btn-modal-outline"
-                                >
-                                    <Save />
-                                    <span>Save Draft</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ wizardStep: 2 })}
-                                    disabled={
-                                        !String(state.campaignName || '').trim() ||
-                                        !String(state.campaignTitle || '').trim()
-                                    }
-                                    className="btn-action-solid rounded-md"
-                                >
-                                    <span>Next: Select Template</span>
-                                    <ArrowRight />
-                                </button>
-                            </div>
+                            ... Campaign Details step commented out ...
                         </div>
                     )}
+                    */}
 
                     {/* ── STEP 2: Select Approved Template & Customize Permitted Fields ── */}
                     {state.wizardStep === 2 && (
@@ -1216,7 +1725,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         2. Select Approved Template &amp; Customize Permitted Fields
                                     </h2>
                                     <p className="section-sub-title m-0">
-                                        Production WhatsApp broadcasts must follow approved Meta WhatsApp Business
+                                        Production WhatsApp bulk messages must follow approved Meta WhatsApp Business
                                         API template structure
                                     </p>
                                 </div>
@@ -1236,71 +1745,50 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     />
 
                                     <div className="max-h-[430px] overflow-y-auto space-y-2.5 pr-1">
-                                        {filteredTemplates.map((tpl) => {
-                                            const isSelected = activeTemplate?.id === tpl.id;
-                                            return (
-                                                <button
-                                                    key={tpl.id}
-                                                    type="button"
-                                                    onClick={() => handleSelectTemplate(tpl)}
-                                                    className={`option-card w-full ${
-                                                        isSelected ? 'is-selected' : ''
-                                                    }`}
-                                                >
-                                                    <div className="flex items-start justify-between gap-2 w-full">
-                                                        <span className="chat-title text-left">
-                                                            {tpl.label}
-                                                        </span>
-                                                        <span className="badge-soft-green shrink-0">
-                                                            {tpl.category}
-                                                        </span>
-                                                    </div>
-                                                    {tpl.description && (
-                                                        <p className="mt-1 mb-0 chat-sub-text text-left">
-                                                            {tpl.description}
-                                                        </p>
-                                                    )}
-                                                    <p className="mt-1.5 mb-0 chat-meta text-left line-clamp-2">
-                                                        {tpl.body}
-                                                    </p>
-                                                </button>
-                                            );
-                                        })}
+                                        {                                            filteredTemplates.map((tpl) => {
+                                                const isSelected = activeTemplate?.id === tpl.id;
+                                                return (
+                                                    <button
+                                                        key={tpl.id}
+                                                        type="button"
+                                                        onClick={() => handleSelectTemplate(tpl)}
+                                                        className={`option-card w-full min-w-0 overflow-hidden ${
+                                                            isSelected ? 'is-selected' : ''
+                                                        }`}
+                                                    >
+                                                        <div className="flex w-full min-w-0 flex-col gap-1.5 text-left">
+                                                            <div className="flex w-full min-w-0 items-center gap-2">
+                                                                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold leading-5 text-primary">
+                                                                    {tpl.label}
+                                                                </span>
+                                                                <span className="badge-soft-green max-w-[38%] shrink-0 truncate !px-2.5 !py-0.5 !text-[12px]">
+                                                                    {tpl.category}
+                                                                </span>
+                                                            </div>
+                                                            {tpl.description && (
+                                                                <p className="m-0 text-[13px] leading-5 text-secondary">
+                                                                    {tpl.description}
+                                                                </p>
+                                                            )}
+                                                            <p className="m-0 line-clamp-2 text-[12px] leading-5 text-muted">
+                                                                {formatWhatsAppMarkdown(tpl.body)}
+                                                            </p>
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
                                     </div>
                                 </div>
 
-                                {/* Right Template Parameter Form + Live Preview */}
-                                <div className="lg:col-span-7 space-y-3.5">
+                                {/* Right: Heading + Live Preview (template body is read-only) */}
+                                <div className="lg:col-span-7 flex min-h-0 flex-col space-y-3.5 lg:h-[calc(100vh-260px)] lg:overflow-y-auto">
                                     <TextInput
                                         title="Message Title / Heading"
                                         value={state.messageHeading}
                                         onChange={(val: string) => setState({ messageHeading: val })}
-                                    />
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <TextInput
-                                            title="Event Date / Deadline"
-                                            value={state.eventDate}
-                                            onChange={(val: string) => setState({ eventDate: val })}
-                                        />
-                                        <TextInput
-                                            title="Venue / Campus Location"
-                                            value={state.venueLocation}
-                                            onChange={(val: string) => setState({ venueLocation: val })}
-                                        />
-                                    </div>
-
-                                    <TextInput
-                                        title="Call-to-Action / Contact Info"
-                                        value={state.ctaInfo}
-                                        onChange={(val: string) => setState({ ctaInfo: val })}
-                                    />
-
-                                    <TextArea
-                                        title="Template Body (Editable Parameters)"
-                                        rows={3}
-                                        value={state.templateBody}
-                                        onChange={(val: string) => setState({ templateBody: val })}
+                                        placeholder="Selected template title"
+                                        disabled={true}
+                                    
                                     />
 
                                     <div className="preview-callout space-y-1.5">
@@ -1312,14 +1800,20 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                                 WhatsApp Business Template Format
                                             </span>
                                         </div>
+                                        {state.messageHeading ? (
+                                            <div className="text-[13px] leading-5 font-semibold text-primary">
+                                                {formatWhatsAppMarkdown(state.messageHeading)}
+                                            </div>
+                                        ) : null}
                                         <p className="m-0 chat-message-text whitespace-pre-line">
-                                            {renderedMessagePreview}
+                                            {formatWhatsAppMarkdown(renderedMessagePreview)}
                                         </p>
                                     </div>
                                 </div>
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#f3f4f6] dark:border-[#1f2937]">
+                                {/* Campaign Details step hidden — no back to step 1
                                 <button
                                     type="button"
                                     onClick={() => setState({ wizardStep: 1 })}
@@ -1328,6 +1822,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     <ArrowLeft />
                                     <span>Back: Campaign Details</span>
                                 </button>
+                                */}
+                                <div />
 
                                 <div className="flex items-center gap-2.5">
                                     <button
@@ -1380,78 +1876,82 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                     <CustomSelect
-                                        options={LOCATION_OPTIONS}
+                                        options={state.cityOptions}
                                         value={state.campaignLocation}
                                         onChange={(opt) =>
-                                            setState({ campaignLocation: opt, audiencePage: 1 })
+                                            setState({
+                                                campaignLocation: opt?.value === 'All Cities' ? ALL_CITIES_OPTION : opt,
+                                                audiencePage: 1,
+                                            })
                                         }
-                                        isSearchable={false}
+                                        placeholder="All Cities / Districts"
+                                        isSearchable
                                         isClearable={false}
+                                        loadMore={loadMoreCityList}
                                     />
                                     <CustomSelect
-                                        options={ACADEMIC_YEAR_OPTIONS}
-                                        value={state.academicYear}
-                                        onChange={(opt) => setState({ academicYear: opt, audiencePage: 1 })}
-                                        isSearchable={false}
-                                        isClearable={false}
-                                    />
-                                    <CustomSelect
-                                        options={INSTITUTION_OPTIONS}
-                                        value={state.institution}
-                                        onChange={handleInstitutionChange}
-                                        isSearchable={false}
-                                        isClearable={false}
-                                    />
-                                    <CustomSelect
-                                        options={courseOptions}
-                                        value={state.course}
-                                        onChange={(opt) => setState({ course: opt, audiencePage: 1 })}
-                                        isSearchable={false}
-                                        isClearable={false}
-                                    />
-                                    <CustomSelect
-                                        options={QUALIFICATION_OPTIONS}
+                                        options={state.qualificationOptions}
                                         value={state.qualificationFilter}
                                         onChange={(opt) =>
-                                            setState({ qualificationFilter: opt, audiencePage: 1 })
+                                            setState({
+                                                qualificationFilter:
+                                                    opt?.value === 'All Qualifications'
+                                                        ? ALL_QUALIFICATION_OPTION
+                                                        : opt,
+                                                audiencePage: 1,
+                                            })
                                         }
-                                        isSearchable={false}
+                                        placeholder="All Qualifications (UG / PG / Diploma)"
+                                        isSearchable
                                         isClearable={false}
+                                        loadMore={loadMoreQualificationList}
                                     />
                                     <CustomSelect
-                                        options={STAGE_OPTIONS}
+                                        options={state.stageOptions}
                                         value={state.stageFilter}
-                                        onChange={(opt) => setState({ stageFilter: opt, audiencePage: 1 })}
-                                        isSearchable={false}
+                                        onChange={(opt) =>
+                                            setState({
+                                                stageFilter:
+                                                    opt?.value === 'All Stages' ? ALL_STAGES_OPTION : opt,
+                                                audiencePage: 1,
+                                            })
+                                        }
+                                        placeholder="All Admission Stages"
+                                        isSearchable
                                         isClearable={false}
+                                        loadMore={loadMoreStageList}
                                     />
                                     <CustomSelect
-                                        options={SOURCE_OPTIONS}
+                                        options={state.sourceOptions}
                                         value={state.sourceFilter}
-                                        onChange={(opt) => setState({ sourceFilter: opt, audiencePage: 1 })}
-                                        isSearchable={false}
+                                        onChange={(opt) =>
+                                            setState({
+                                                sourceFilter:
+                                                    opt?.value === 'All Lead Sources' ? ALL_SOURCES_OPTION : opt,
+                                                audiencePage: 1,
+                                            })
+                                        }
+                                        placeholder="All Lead Sources"
+                                        isSearchable
                                         isClearable={false}
+                                        loadMore={loadMoreSourceList}
                                     />
                                 </div>
 
-                                {(state.campaignLocation?.value !== LOCATION_OPTIONS[0].value ||
-                                    state.academicYear?.value !==
-                                        (ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0]).value ||
-                                    state.institution?.value !== INSTITUTION_OPTIONS[0].value ||
-                                    state.course?.value !== COURSE_OPTIONS[0].value ||
-                                    state.qualificationFilter?.value !== QUALIFICATION_OPTIONS[0].value ||
-                                    state.stageFilter?.value !== STAGE_OPTIONS[0].value ||
-                                    state.sourceFilter?.value !== SOURCE_OPTIONS[0].value) && (
+                                {(!isAllFilterValue(state.campaignLocation?.value) ||
+                                    !isAllFilterValue(state.qualificationFilter?.value) ||
+                                    !isAllFilterValue(state.stageFilter?.value) ||
+                                    !isAllFilterValue(state.sourceFilter?.value)) && (
                                     <div className="contacts-filters__active mt-3">
                                         <span className="contacts-filters__active-label">Active filters:</span>
-                                        {state.campaignLocation?.value !== LOCATION_OPTIONS[0].value && (
+                                        {!isAllFilterValue(state.campaignLocation?.value) && (
                                             <span className="filter-chip">
-                                                Location: {state.campaignLocation?.label}
+                                                City: {state.campaignLocation?.label}
                                                 <button
                                                     type="button"
                                                     onClick={() =>
                                                         setState({
-                                                            campaignLocation: LOCATION_OPTIONS[0],
+                                                            campaignLocation: ALL_CITIES_OPTION,
                                                             audiencePage: 1,
                                                         })
                                                     }
@@ -1460,56 +1960,14 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                                 </button>
                                             </span>
                                         )}
-                                        {state.academicYear?.value !==
-                                            (ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0]).value && (
-                                            <span className="filter-chip">
-                                                Academic Year: {state.academicYear?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setState({
-                                                            academicYear:
-                                                                ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
-                                                            audiencePage: 1,
-                                                        })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        {state.institution?.value !== INSTITUTION_OPTIONS[0].value && (
-                                            <span className="filter-chip">
-                                                Institution: {state.institution?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleInstitutionChange(INSTITUTION_OPTIONS[0])}
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        {state.course?.value !== COURSE_OPTIONS[0].value && (
-                                            <span className="filter-chip">
-                                                Course: {state.course?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setState({ course: COURSE_OPTIONS[0], audiencePage: 1 })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        {state.qualificationFilter?.value !== QUALIFICATION_OPTIONS[0].value && (
+                                        {!isAllFilterValue(state.qualificationFilter?.value) && (
                                             <span className="filter-chip">
                                                 Qualification: {state.qualificationFilter?.label}
                                                 <button
                                                     type="button"
                                                     onClick={() =>
                                                         setState({
-                                                            qualificationFilter: QUALIFICATION_OPTIONS[0],
+                                                            qualificationFilter: ALL_QUALIFICATION_OPTION,
                                                             audiencePage: 1,
                                                         })
                                                     }
@@ -1518,26 +1976,32 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                                 </button>
                                             </span>
                                         )}
-                                        {state.stageFilter?.value !== STAGE_OPTIONS[0].value && (
+                                        {!isAllFilterValue(state.stageFilter?.value) && (
                                             <span className="filter-chip">
                                                 Stage: {state.stageFilter?.label}
                                                 <button
                                                     type="button"
                                                     onClick={() =>
-                                                        setState({ stageFilter: STAGE_OPTIONS[0], audiencePage: 1 })
+                                                        setState({
+                                                            stageFilter: ALL_STAGES_OPTION,
+                                                            audiencePage: 1,
+                                                        })
                                                     }
                                                 >
                                                     <X className="h-3 w-3" />
                                                 </button>
                                             </span>
                                         )}
-                                        {state.sourceFilter?.value !== SOURCE_OPTIONS[0].value && (
+                                        {!isAllFilterValue(state.sourceFilter?.value) && (
                                             <span className="filter-chip">
                                                 Source: {state.sourceFilter?.label}
                                                 <button
                                                     type="button"
                                                     onClick={() =>
-                                                        setState({ sourceFilter: SOURCE_OPTIONS[0], audiencePage: 1 })
+                                                        setState({
+                                                            sourceFilter: ALL_SOURCES_OPTION,
+                                                            audiencePage: 1,
+                                                        })
                                                     }
                                                 >
                                                     <X className="h-3 w-3" />
@@ -1547,19 +2011,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         <button
                                             type="button"
                                             className="contacts-filters__clear"
-                                            onClick={() =>
-                                                setState({
-                                                    campaignLocation: LOCATION_OPTIONS[0],
-                                                    academicYear:
-                                                        ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
-                                                    institution: INSTITUTION_OPTIONS[0],
-                                                    course: COURSE_OPTIONS[0],
-                                                    qualificationFilter: QUALIFICATION_OPTIONS[0],
-                                                    stageFilter: STAGE_OPTIONS[0],
-                                                    sourceFilter: SOURCE_OPTIONS[0],
-                                                    audiencePage: 1,
-                                                })
-                                            }
+                                            onClick={handleResetAudienceFilters}
                                         >
                                             Clear all
                                         </button>
@@ -1571,7 +2023,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             <div className="stat-grid">
                                 <div className="stat-card">
                                     <span className="stat-card-title is-muted">Matching Contacts</span>
-                                    <div className="stat-card-value is-compact">{matchingContacts.length}</div>
+                                    <div className="stat-card-value is-compact">{audienceTableTotal}</div>
                                 </div>
                                 <div className="stat-card">
                                     <span className="stat-card-title is-muted">Eligible Recipients</span>
@@ -1595,8 +2047,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             <div className="overview-panel contacts-data-table-wrap">
                                 <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
                                     <div>
-                                        <div className="detail-section-title">
-                                            Matching Student List ({matchingContacts.length})
+                                        <div className="section-title m-0">
+                                            Matching Student List ({audienceTableTotal})
                                         </div>
                                         <div className="section-sub-title !pt-0.5">
                                             {state.academicYear?.value} · Location: {locationShortLabel}
@@ -1606,22 +2058,20 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     <div className="flex items-center gap-3">
                                         <button
                                             type="button"
-                                            onClick={() => setState({ excludedIds: [] })}
-                                            className="contacts-filters__clear"
+                                            onClick={handleSelectAllEligible}
+                                            disabled={eligibleContacts.length === 0 || allEligibleSelected}
+                                            className="contacts-filters__clear disabled:opacity-40 disabled:cursor-not-allowed"
                                         >
-                                            Select All Eligible
+                                            Select All
                                         </button>
                                         <span className="chat-meta">|</span>
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                setState({
-                                                    excludedIds: eligibleContacts.map((c) => c.id),
-                                                })
-                                            }
-                                            className="border-0 bg-transparent p-0 chat-sub-text cursor-pointer hover:underline"
+                                            onClick={handleUnselectAllEligible}
+                                            disabled={eligibleContacts.length === 0 || !someEligibleSelected && !allEligibleSelected}
+                                            className="border-0 bg-transparent p-0 chat-sub-text cursor-pointer hover:underline disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline"
                                         >
-                                            Clear
+                                            Unselect All
                                         </button>
                                     </div>
                                 </div>
@@ -1633,12 +2083,16 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     minHeight={240}
                                     withBorder={false}
                                     highlightOnHover
-                                    noRecordsText="No matching students for selected filters."
+                                    noRecordsText={
+                                        state.isLoadingAudience
+                                            ? 'Loading contacts...'
+                                            : 'No matching students for selected filters.'
+                                    }
                                 />
 
                                 <div className="contacts-data-table-footer">
                                     <Pagination
-                                        totalPage={matchingContacts.length}
+                                        totalPage={audienceTableTotal || 1}
                                         pageSize={state.audiencePageSize}
                                         currentPages={state.audiencePage}
                                         activeNumber={(page: number) => setState({ audiencePage: page })}
@@ -1705,9 +2159,9 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <div className="flex items-start gap-2.5">
                                     <CheckCircle2 className="w-5 h-5 text-green shrink-0 mt-0.5" />
                                     <div>
-                                        <h2 className="section-title m-0">4. Review &amp; Send Campaign</h2>
+                                        <h2 className="section-title m-0">4. Review &amp; Send Bulk Message</h2>
                                         <p className="section-sub-title m-0">
-                                            Verify campaign details, message preview, target location, and
+                                            Verify bulk message details, message preview, target location, and
                                             recipients
                                         </p>
                                     </div>
@@ -1719,6 +2173,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                {/* Campaign Details summary (hidden)
                                 <div className="sub-panel space-y-2">
                                     <div className="chat-sub-text">
                                         Campaign Name:{' '}
@@ -1744,32 +2199,43 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         </span>
                                     </div>
                                 </div>
+                                */}
 
-                                <div className="preview-callout space-y-1.5">
+                                <div className="preview-callout space-y-1.5 lg:col-span-2">
                                     <div className="chat-accent">Message Preview</div>
                                     <p className="m-0 chat-message-text whitespace-pre-line">
-                                        {renderedMessagePreview}
+                                        {formatWhatsAppMarkdown(renderedMessagePreview)}
                                     </p>
                                 </div>
                             </div>
 
-                            {/* Recipients Compact Preview Table */}
-                            <div className="summary-table-box !rounded-2xl">
-                                <div className="max-h-60 overflow-y-auto">
+                            {/* Selected Contact List */}
+                            <div className="overview-panel contacts-data-table-wrap">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f3f4f6] px-5 py-3.5 dark:border-[#1f2937]">
+                                    <div>
+                                        <div className="section-title m-0">
+                                            Selected Contacts ({selectedContacts.length})
+                                        </div>
+                                        <div className="section-sub-title !pt-0.5">
+                                            These recipients will receive the bulk message
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="max-h-80 overflow-y-auto">
                                     <DataTable
-                                        className="contacts-data-table table-responsive "
-                                        records={selectedContacts.slice(0, 12)}
+                                        className="contacts-data-table table-responsive"
+                                        records={selectedContacts}
                                         columns={recipientPreviewColumns}
-                                        minHeight={120}
+                                        minHeight={160}
                                         withBorder={false}
                                         highlightOnHover
-                                        noRecordsText="No selected recipients to preview."
+                                        noRecordsText="No selected contacts. Go back and choose recipients."
                                     />
                                 </div>
                             </div>
 
                             {/* Optional Schedule Bar */}
-                            <div className="rounded-lg border border-[#e5e7eb] bg-white px-4 py-3 space-y-3 dark:border-[#374151] dark:bg-[#0e1726]">
+                            {/* <div className="rounded-lg border border-[#e5e7eb] bg-white px-4 py-3 space-y-3 dark:border-[#374151] dark:bg-[#0e1726]">
                                 <label className="flex items-center gap-2.5 cursor-pointer m-0">
                                     <input
                                         type="checkbox"
@@ -1797,45 +2263,34 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         />
                                     </div>
                                 )}
-                            </div>
-
-                            {/* Simulation Notice */}
-                            <div className="notice-banner-amber">
-                                Simulation notice: Sending or scheduling is simulated in this frontend prototype.
-                                Real WhatsApp delivery and analytics require future approved WhatsApp Business
-                                API integration.
-                            </div>
+                            </div> */}
 
                             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#f3f4f6] dark:border-[#1f2937]">
                                 <button
                                     type="button"
                                     onClick={() => setState({ wizardStep: 3 })}
                                     className="btn-modal-outline"
+                                    disabled={state.isSendingCampaign}
                                 >
                                     <ArrowLeft />
                                     <span>Back to Audience</span>
                                 </button>
 
-                                <div className="flex items-center gap-2.5">
-                                    <button
-                                        type="button"
-                                        onClick={handleSaveDraft}
-                                        className="btn-modal-outline"
-                                    >
-                                        <Save />
-                                        <span>Save Draft</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleSendCampaign}
-                                        className="btn-action-solid rounded-md"
-                                    >
-                                        <Send />
-                                        <span>
-                                            {state.scheduleFuture ? 'Schedule Campaign' : 'Send Campaign'}
-                                        </span>
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleSendCampaign}
+                                    disabled={state.isSendingCampaign || selectedContacts.length === 0}
+                                    className="btn-action-solid rounded-md disabled:opacity-60"
+                                >
+                                    <Send />
+                                    <span>
+                                        {state.isSendingCampaign
+                                            ? `Sending (${selectedContacts.length})...`
+                                            : state.scheduleFuture
+                                              ? 'Schedule Bulk Message'
+                                              : `Send Bulk Message (${selectedContacts.length})`}
+                                    </span>
+                                </button>
                             </div>
                         </div>
                     )}
@@ -1848,7 +2303,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                             <h2 className="section-title m-0">Approved WhatsApp Template Library</h2>
                             <p className="section-sub-title m-0">
                                 Pre-approved institution templates synced with Masters · Select a template
-                                to start building a campaign
+                                to start building a bulk message
                             </p>
                         </div>
 
@@ -1873,24 +2328,26 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     key={tpl.id}
                                     className="overview-panel flex flex-col justify-between gap-3"
                                 >
-                                    <div className="space-y-2.5">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <h3 className="m-0 chat-title">{tpl.label}</h3>
-                                            <span className="badge-soft-green gap-1 shrink-0">
-                                                <ShieldCheck className="w-3.5 h-3.5" />
-                                                <span>{tpl.category}</span>
+                                    <div className="min-w-0 space-y-2">
+                                        <div className="flex w-full min-w-0 items-center gap-2">
+                                            <h3 className="m-0 min-w-0 flex-1 truncate text-[14px] font-semibold leading-5 text-primary">
+                                                {tpl.label}
+                                            </h3>
+                                            <span className="badge-soft-green inline-flex max-w-[38%] shrink-0 items-center gap-1 truncate !px-2.5 !py-0.5 !text-[12px]">
+                                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                                                <span className="truncate">{tpl.category}</span>
                                             </span>
                                         </div>
 
                                         {tpl.description && (
-                                            <p className="m-0 chat-sub-text">
+                                            <p className="m-0 text-[13px] leading-5 text-secondary">
                                                 Purpose: {tpl.description}
                                             </p>
                                         )}
 
                                         <div className="sub-panel">
                                             <p className="m-0 chat-sub-text text-primary line-clamp-5">
-                                                {formatTemplateSample(tpl)}
+                                                {formatWhatsAppMarkdown(formatTemplateSample(tpl))}
                                             </p>
                                         </div>
                                     </div>
@@ -1913,8 +2370,10 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         </div>
                     )}
                 </div>
-            ) : (
-                /* ── BROADCAST HISTORY TAB ──────────────────────────────────── */
+            ) : null}
+
+            {/* Broadcast History tab content hidden */}
+            {false && (
                 <div
                     className={`overview-panel contacts-data-table-wrap ${
                         state.openHistoryMenuId ? 'is-menu-open' : ''
@@ -1998,7 +2457,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
                         <button
                             type="button"
-                            onClick={() => setState({ subTab: 'create', wizardStep: 1, editingDraftId: null })}
+                            onClick={() => setState({ subTab: 'create', wizardStep: 2, editingDraftId: null })}
                             className="btn-action-solid rounded-md"
                         >
                             <span>Create Broadcast</span>
@@ -2170,8 +2629,10 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     </div>
                                 )}
                                 <p className="m-0 chat-message-text whitespace-pre-line">
-                                    {state.viewingBroadcast.messageBody ||
-                                        `Template: ${state.viewingBroadcast.templateName}`}
+                                    {formatWhatsAppMarkdown(
+                                        state.viewingBroadcast.messageBody ||
+                                            `Template: ${state.viewingBroadcast.templateName}`
+                                    )}
                                 </p>
                                 <div className="mt-2 text-right chat-sub-text">
                                     {state.viewingBroadcast.createdBy} · {state.viewingBroadcast.sentAt}

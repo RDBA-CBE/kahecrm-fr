@@ -186,14 +186,16 @@ export const CONTACT_ASSIGNMENT_FILTER_OPTIONS: ContactSelectOption[] = [
 
 // ── Sort ────────────────────────────────────────────────────────────────────
 export const CONTACT_SORT_OPTIONS: ContactSelectOption[] = [
-    opt('Assignment Date (Newest)'),
-    opt('Assignment Date (Oldest)'),
-    opt('Newest Enquiry'),
-    opt('Oldest Enquiry'),
-    opt('Next Follow-up (Soonest)'),
-    opt('Student Name (A-Z)', 'Student Name (A–Z)'),
-    opt('Admission Stage (Highest)'),
+    opt('assignment_date_newest', 'Assignment Date (Newest)'),
+    opt('assignment_date_oldest', 'Assignment Date (Oldest)'),
+    opt('newest_enquiry', 'Newest Enquiry'),
+    opt('oldest_enquiry', 'Oldest Enquiry'),
+    opt('next_follow_up_soonest', 'Next Follow-up (Soonest)'),
+    opt('student_name_az', 'Student Name (A–Z)'),
+    opt('admission_stage_highest', 'Admission Stage (Highest)'),
 ];
+
+export const DEFAULT_CONTACT_SORT = CONTACT_SORT_OPTIONS[2]; // newest_enquiry
 
 const STAGE_RANK: Record<string, number> = {
     admitted: 6,
@@ -216,43 +218,48 @@ export function sortContactsList<T extends Record<string, any>>(
     rows: T[],
     sortValue?: string | null
 ): T[] {
-    const sortKey = String(sortValue || 'Newest Enquiry');
+    const sortKey = String(sortValue || 'newest_enquiry');
     const copy = [...rows];
     copy.sort((a, b) => {
-        if (sortKey === 'Student Name (A-Z)' || sortKey === 'Student Name (A–Z)' || sortKey === 'Student Name A–Z') {
+        if (
+            sortKey === 'student_name_az' ||
+            sortKey === 'Student Name (A-Z)' ||
+            sortKey === 'Student Name (A–Z)' ||
+            sortKey === 'Student Name A–Z'
+        ) {
             return String(a.student_name || '').localeCompare(String(b.student_name || ''));
         }
         if (sortKey === 'Student Name Z–A') {
             return String(b.student_name || '').localeCompare(String(a.student_name || ''));
         }
-        if (sortKey === 'Assignment Date (Newest)') {
+        if (sortKey === 'assignment_date_newest' || sortKey === 'Assignment Date (Newest)') {
             const aTime = toTimeMs(a.assigned_date || a.created_at);
             const bTime = toTimeMs(b.assigned_date || b.created_at);
             return bTime - aTime;
         }
-        if (sortKey === 'Assignment Date (Oldest)') {
+        if (sortKey === 'assignment_date_oldest' || sortKey === 'Assignment Date (Oldest)') {
             const aTime = toTimeMs(a.assigned_date || a.created_at) || Number.MAX_SAFE_INTEGER;
             const bTime = toTimeMs(b.assigned_date || b.created_at) || Number.MAX_SAFE_INTEGER;
             return aTime - bTime;
         }
-        if (sortKey === 'Oldest Enquiry') {
+        if (sortKey === 'oldest_enquiry' || sortKey === 'Oldest Enquiry') {
             const aTime = toTimeMs(a.created_at || a.assigned_date) || Number.MAX_SAFE_INTEGER;
             const bTime = toTimeMs(b.created_at || b.assigned_date) || Number.MAX_SAFE_INTEGER;
             return aTime - bTime;
         }
-        if (sortKey === 'Next Follow-up (Soonest)') {
+        if (sortKey === 'next_follow_up_soonest' || sortKey === 'Next Follow-up (Soonest)') {
             const aFollow = a.follow_up_date || a.next_follow_up || a.next_followup || a.callback_date;
             const bFollow = b.follow_up_date || b.next_follow_up || b.next_followup || b.callback_date;
             const aTime = toTimeMs(aFollow) || Number.MAX_SAFE_INTEGER;
             const bTime = toTimeMs(bFollow) || Number.MAX_SAFE_INTEGER;
             return aTime - bTime;
         }
-        if (sortKey === 'Admission Stage (Highest)') {
+        if (sortKey === 'admission_stage_highest' || sortKey === 'Admission Stage (Highest)') {
             const aRank = STAGE_RANK[String(a.status || '').toLowerCase()] || 0;
             const bRank = STAGE_RANK[String(b.status || '').toLowerCase()] || 0;
             return bRank - aRank;
         }
-        // Default: Newest Enquiry
+        // Default: newest_enquiry
         const aTime = toTimeMs(a.created_at || a.assigned_date);
         const bTime = toTimeMs(b.created_at || b.assigned_date);
         return bTime - aTime;

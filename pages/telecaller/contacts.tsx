@@ -879,6 +879,11 @@ const AllContactsPage = () => {
             typeof contact.city === 'object' && contact.city
                 ? (contact.city as any).city_name || (contact.city as any).name
                 : contact.city;
+        const cityId =
+            (contact as any).cityId ??
+            (contact as any).city_id ??
+            (typeof contact.city === 'object' && contact.city ? (contact.city as any).id : null) ??
+            null;
         return {
             id: contact.id,
             studentName: contact.student_name,
@@ -891,6 +896,7 @@ const AllContactsPage = () => {
             mobile: contact.phone_number,
             email: (contact as any).email,
             city: cityStr || '—',
+            cityId,
             qualification: contact.qualification,
             institution: contact.institution,
             course: contact.target_course,
@@ -1462,7 +1468,7 @@ const AllContactsPage = () => {
             </Head>
 
             {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">My Contacts</h1>
                     <p className="page-subtitle">
@@ -1978,6 +1984,7 @@ const AllContactsPage = () => {
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, targetStageForModal: undefined })}
+                contactId={state.actionContact?.id}
                 studentName={state.actionContact?.student_name}
                 recordNumber={
                     (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id

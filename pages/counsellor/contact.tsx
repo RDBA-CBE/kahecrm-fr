@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
@@ -137,7 +137,7 @@ const stageBadgeClass = (status: string) => {
     return 'inline-flex items-center rounded-md bg-gray-100 px-2.5 py-0.5 body-sub-text font-semibold text-secondary';
 };
 
-const followUpBadge = (kind: FollowUpKind, date: string) => {
+const followUpBadge = (kind: FollowUpKind, date: string, today: string | null) => {
     if (kind === 'completed') {
         return (
             <div className="flex flex-col">
@@ -148,9 +148,9 @@ const followUpBadge = (kind: FollowUpKind, date: string) => {
     if (kind === 'none' || !date || !moment(date).isValid()) {
         return <span className="body-text font-medium text-muted">Not scheduled</span>;
     }
-    const today = moment().startOf('day');
+    const todayMoment = today ? moment(today).startOf('day') : null;
     const follow = moment(date).startOf('day');
-    if (follow.isBefore(today, 'day')) {
+    if (todayMoment && follow.isBefore(todayMoment, 'day')) {
         return (
             <div className="flex flex-col">
                 <span className="badge-soft-danger body-sub-text w-fit font-semibold">Overdue</span>
@@ -158,7 +158,7 @@ const followUpBadge = (kind: FollowUpKind, date: string) => {
             </div>
         );
     }
-    if (follow.isSame(today, 'day') || kind === 'due_today') {
+    if ((todayMoment && follow.isSame(todayMoment, 'day')) || kind === 'due_today') {
         return (
             <div className="flex flex-col">
                 <span className="badge-stage-warning badge-stage-warning--compact w-fit">Due Today</span>
@@ -322,6 +322,11 @@ const SAMPLE_CONTACTS: CounsellorContact[] = [
 
 export default function CounsellorContactPage() {
     const router = useRouter();
+    const [today, setToday] = useState<string | null>(null);
+
+    useEffect(() => {
+        setToday(moment().format('YYYY-MM-DD'));
+    }, []);
 
     const [state, setState] = useSetState({
         contacts: SAMPLE_CONTACTS as CounsellorContact[],
@@ -410,15 +415,18 @@ export default function CounsellorContactPage() {
         } else if (state.activeCategory === 'admitted') {
             rows = rows.filter((r) => r.status === 'Admitted');
         } else if (state.activeCategory === 'overdue') {
-            const today = moment().startOf('day');
-            rows = rows.filter(
-                (r) =>
-                    r.follow_up_kind !== 'completed' &&
-                    r.follow_up_kind !== 'none' &&
-                    Boolean(r.follow_up_date) &&
-                    moment(r.follow_up_date).isValid() &&
-                    moment(r.follow_up_date).startOf('day').isBefore(today, 'day')
-            );
+            rows = today
+                ? rows.filter(
+                      (r) =>
+                          r.follow_up_kind !== 'completed' &&
+                          r.follow_up_kind !== 'none' &&
+                          Boolean(r.follow_up_date) &&
+                          moment(r.follow_up_date).isValid() &&
+                          moment(r.follow_up_date)
+                              .startOf('day')
+                              .isBefore(moment(today).startOf('day'), 'day')
+                  )
+                : [];
         } else if (state.activeCategory === 'follow_ups') {
             rows = rows.filter((r) => r.follow_up_kind === 'due_today' || r.follow_up_kind === 'scheduled');
         }
@@ -468,6 +476,7 @@ export default function CounsellorContactPage() {
         state.from_date,
         state.to_date,
         state.sortBy,
+        today,
     ]);
 
     const filteredCount = filteredContacts.length;
@@ -508,17 +517,20 @@ export default function CounsellorContactPage() {
             };
         }
         if (tab.key === 'overdue') {
-            const today = moment().startOf('day');
             return {
                 ...tab,
-                count: (state.contacts as CounsellorContact[]).filter(
-                    (r) =>
-                        r.follow_up_kind !== 'completed' &&
-                        r.follow_up_kind !== 'none' &&
-                        Boolean(r.follow_up_date) &&
-                        moment(r.follow_up_date).isValid() &&
-                        moment(r.follow_up_date).startOf('day').isBefore(today, 'day')
-                ).length,
+                count: today
+                    ? (state.contacts as CounsellorContact[]).filter(
+                          (r) =>
+                              r.follow_up_kind !== 'completed' &&
+                              r.follow_up_kind !== 'none' &&
+                              Boolean(r.follow_up_date) &&
+                              moment(r.follow_up_date).isValid() &&
+                              moment(r.follow_up_date)
+                                  .startOf('day')
+                                  .isBefore(moment(today).startOf('day'), 'day')
+                      ).length
+                    : 0,
             };
         }
         return {
@@ -740,7 +752,8 @@ export default function CounsellorContactPage() {
                 </span>
             ),
             width: 130,
-            render: (row: CounsellorContact) => followUpBadge(row.follow_up_kind, row.follow_up_date),
+            render: (row: CounsellorContact) =>
+                followUpBadge(row.follow_up_kind, row.follow_up_date, today),
         },
         {
             accessor: 'actions',
@@ -848,7 +861,7 @@ export default function CounsellorContactPage() {
             </Head>
 
             {/* PAGE HEADER — same shell as all_contacts */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Student Contacts</h1>
                     <p className="page-subtitle">
@@ -1285,11 +1298,13 @@ export default function CounsellorContactPage() {
                                 : row.follow_up_kind === 'due_today' ||
                                   (row.follow_up_date &&
                                     moment(row.follow_up_date).isValid() &&
-                                    moment(row.follow_up_date).isSame(moment(), 'day'))
+                                    today &&
+                                    moment(row.follow_up_date).isSame(moment(today), 'day'))
                                 ? ('Due Today' as const)
                                 : row.follow_up_date &&
                                   moment(row.follow_up_date).isValid() &&
-                                  moment(row.follow_up_date).isBefore(moment(), 'day')
+                                  today &&
+                                  moment(row.follow_up_date).isBefore(moment(today), 'day')
                                 ? ('Overdue' as const)
                                 : row.follow_up_kind === 'scheduled'
                                 ? ('Upcoming' as const)

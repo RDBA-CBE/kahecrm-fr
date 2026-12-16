@@ -1,11 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
     CalendarClock,
+    Download,
     FileText,
+    Film,
+    Image as ImageIcon,
+    Loader2,
     LogIn,
     Mail,
     MessageCircle,
+    Music,
+    Paperclip,
     Pencil,
     Phone,
     PhoneOutgoing,
@@ -19,27 +27,130 @@ import {
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
+import Pagination from '@/common_component/pagination';
+import 'react-quill/dist/quill.snow.css';
+
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
+
+const CONTACT_EMAIL_EDITOR_MODULES = {
+    toolbar: [
+        [{ header: [1, 2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike'],
+        [{ color: [] }, { background: [] }],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ indent: '-1' }, { indent: '+1' }],
+        [{ align: [] }],
+        ['link'],
+        ['clean'],
+    ],
+};
+
+const CONTACT_EMAIL_EDITOR_FORMATS = [
+    'header',
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'color',
+    'background',
+    'list',
+    'bullet',
+    'indent',
+    'align',
+    'link',
+];
+
+const CONTACT_EMAIL_MAX_ATTACHMENTS = 10;
+const CONTACT_EMAIL_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+type ContactComposeAttachment = {
+    id: string;
+    file: File;
+    name: string;
+    size: number;
+    type: string;
+};
+
+const formatContactEmailFileSize = (bytes: number) => {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const isEmptyContactEmailHtml = (html?: string) => {
+    if (!html) return true;
+    const text = String(html)
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return !text;
+};
+
+const hasContactEmailHtmlTags = (value?: string) => {
+    const str = String(value || '');
+    return /<\/(?:p|div|br|span|strong|em|b|i|u|ul|ol|li|a|table|thead|tbody|tr|td|th|h[1-6]|blockquote|pre)\b[^>]*>|<(?:p|div|br|hr|span|strong|em|b|i|u|ul|ol|li|a|table|tr|td|th|h[1-6]|blockquote|pre|html|body)(?:\s+[^>]*)?\/?>/i.test(
+        str
+    );
+};
+
+const ContactEmailHtmlBody = ({
+    html,
+    className = '',
+}: {
+    html?: string;
+    className?: string;
+}) => {
+    const content = String(html || '').trim();
+    if (!content) {
+        return (
+            <div className={className}>
+                <p className="text-[13px] text-gray-500">(Empty message body)</p>
+            </div>
+        );
+    }
+    if (!hasContactEmailHtmlTags(content)) {
+        return (
+            <div className={`email-compose-preview ql-editor whitespace-pre-line !p-0 ${className}`}>
+                {content}
+            </div>
+        );
+    }
+    return (
+        <div
+            className={`email-compose-preview ql-editor !p-0 ${className}`}
+            dangerouslySetInnerHTML={{ __html: content }}
+        />
+    );
+};
 import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
-import { confirmAction, Failure, Success } from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
+import { Validation } from '@/utils/imports.utils';
 import {
-    CONTACT_CITY_OPTIONS,
-    CONTACT_COUNSELLOR_OPTIONS,
-    CONTACT_COURSE_OPTIONS,
+    capitalizeFLetter,
+    confirmAction,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
+    getStageBadgeClass,
+    Success,
+    useModalScrollLock,
+    useSetState,
+} from '@/utils/functions.utils';
+import * as Yup from 'yup';
+import {
     CONTACT_DOCUMENT_OPTIONS,
     CONTACT_FORM_COUNSELLING_STATUS_OPTIONS,
-    CONTACT_FORM_INSTITUTION_OPTIONS,
-    CONTACT_FORM_LEAD_SOURCE_OPTIONS,
-    CONTACT_FORM_SPECIALIZATION_OPTIONS,
-    CONTACT_FORM_STAGE_OPTIONS,
     CONTACT_GENDER_OPTIONS,
     CONTACT_REFERENCE_OPTIONS,
     CONTACT_RELATION_OPTIONS,
     CONTACT_SESSION_MODE_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
-import { useModalScrollLock } from '@/utils/functions.utils';
 
 type Option = { value: string | number; label: string };
 
@@ -49,19 +160,53 @@ export interface ContactDetailData {
     statusBadge?: string;
     recordNumber: string;
     academicYear?: string;
+    academicYearId?: string | number | null;
     leadSource?: string;
+    leadSourceId?: string | number | null;
     owner?: string;
     callsAttempted?: number;
     callsConnected?: number;
+    callsCompleted?: number;
+    callOutcome?: string;
     lastOutcome?: string;
     nextAction?: string;
+    remarks?: string | null;
+    followUpStatus?: string | null;
+    nextFollowUpDate?: string | null;
+    nextFollowUpTime?: string | null;
+    counsellingStatus?: string | null;
+    counsellingRemark?: string | null;
+    counsellingFollowUpDate?: string | null;
+    counsellingFollowUpTime?: string | null;
+    referredByStaffName?: string | null;
+    referralReason?: string | null;
+    upcomingCounsellingAppointment?: {
+        id?: string | number;
+        contactId?: string | number;
+        date?: string | null;
+        time?: string | null;
+        mode?: string | null;
+        counsellorId?: string | number | null;
+        counsellorName?: string | null;
+        status?: string | null;
+        followUpDate?: string | null;
+        followUpTime?: string | null;
+        notes?: string | null;
+        createdAt?: string | null;
+        updatedAt?: string | null;
+    } | null;
+    admissionStage?: string | null;
+    admissionStageId?: string | number | null;
+    resultPending?: boolean;
     assignedOwner?: string;
     followUpOwner?: string;
     assignedDate?: string;
+    assignedDateTime?: string;
     createdDate?: string;
     mobile?: string;
     email?: string;
     city?: string;
+    cityId?: string | number | null;
     dob?: string | Date | null;
     age?: string;
     gender?: string;
@@ -70,6 +215,7 @@ export interface ContactDetailData {
     parentMobile?: string;
     address?: string;
     qualification?: string;
+    qualificationId?: string | number | null;
     resultMarks?: string;
     batch?: string;
     school?: string;
@@ -77,24 +223,33 @@ export interface ContactDetailData {
     stream?: string;
     marks10th?: string;
     specialization?: string;
+    specializationId?: string | number | null;
     institution?: string;
+    institutionId?: string | number | null;
     course?: string;
+    courseId?: string | number | null;
     applicationNo?: string;
-    hostel?: string;
-    transport?: string;
-    scholarship?: string;
+    hostel?: string | boolean;
+    transport?: string | boolean;
+    scholarship?: string | boolean;
     admissionNotes?: string;
     referenceType?: string;
     referrerName?: string;
     referrerContact?: string;
     referenceNotes?: string;
     documents?: Array<{
-        id: string;
-        type: string;
+        id?: string | number;
+        type?: string;
+        docType?: string;
         fileName: string;
-        size: string;
-        uploadedAt: string;
-        uploadedBy: string;
+        size?: string;
+        fileSizeLabel?: string;
+        notes?: string;
+        storagePath?: string;
+        mimeType?: string;
+        contactId?: string | number;
+        uploadedAt?: string;
+        uploadedBy?: string;
     }>;
 }
 
@@ -107,24 +262,27 @@ export interface ContactDetailSidebarProps {
     initialTab?: ContactDetailTab;
     /** Opens the shared create/edit contact modal (same flow as Add Contact). */
     onEditContact?: () => void;
+    /** Called after a successful inline section update (refresh parent contact). */
+    onContactUpdated?: (contactId: string | number) => void | Promise<void>;
     /** Admin keeps assignment/verify tools; telecaller sees simplified actions + counselling. */
     mode?: 'admin' | 'telecaller';
 }
 
 const GENDER_OPTIONS: Option[] = CONTACT_GENDER_OPTIONS;
 const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
-const CITY_OPTIONS: Option[] = CONTACT_CITY_OPTIONS.filter((o) => o.value !== 'All Cities');
-const INSTITUTION_OPTIONS: Option[] = CONTACT_FORM_INSTITUTION_OPTIONS.filter((o) => o.value !== '');
-const COURSE_OPTIONS: Option[] = CONTACT_COURSE_OPTIONS;
-const SPECIALIZATION_OPTIONS: Option[] = CONTACT_FORM_SPECIALIZATION_OPTIONS;
-const LEAD_SOURCE_OPTIONS: Option[] = CONTACT_FORM_LEAD_SOURCE_OPTIONS;
 const REFERENCE_OPTIONS: Option[] = CONTACT_REFERENCE_OPTIONS;
 
-const COUNSELLING_STATUS_OPTIONS: Option[] = CONTACT_FORM_COUNSELLING_STATUS_OPTIONS;
+const toOption = (value: any, label?: any): Option | null => {
+    if (value === null || value === undefined || value === '' || value === '-') return null;
+    const resolvedLabel =
+        label === null || label === undefined || label === '' || label === '-'
+            ? String(value)
+            : String(label);
+    return { value, label: capitalizeFLetter(resolvedLabel) };
+};
 
-const ADMISSION_STAGE_OPTIONS: Option[] = CONTACT_FORM_STAGE_OPTIONS;
+const COUNSELLING_STATUS_OPTIONS: Option[] = CONTACT_FORM_COUNSELLING_STATUS_OPTIONS;
 const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
-const COUNSELLOR_OPTIONS: Option[] = CONTACT_COUNSELLOR_OPTIONS;
 
 const APPOINTMENT_STATUS_OPTIONS: Option[] = [
     { value: 'Scheduled', label: 'Scheduled' },
@@ -139,150 +297,632 @@ const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Adm
 
 const TABS = [
     { id: 'overview', label: 'Overview' },
-    { id: 'timeline', label: 'Activity Timeline', count: 4 },
-    { id: 'calls', label: 'Calls & Follow-ups', count: 2 },
+    { id: 'timeline', label: 'Activity Timeline' },
+    { id: 'calls', label: 'Calls & Follow-ups' },
     { id: 'counselling', label: 'Counselling' },
-    { id: 'whatsapp', label: 'WhatsApp', count: 3 },
-    { id: 'emails', label: 'Emails', count: 1 },
+    { id: 'whatsapp', label: 'WhatsApp' },
+    { id: 'emails', label: 'Emails' },
 ] as const;
 
-const SAMPLE_EMAILS = [
-    {
-        id: 'em-1',
-        status: 'Sent',
-        subject: 'Proposal',
-        to: 'sabarish.n2026@gmail.com',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 5:11 pm',
-        body: 'Hellow',
-    },
-];
+const displayValue = (value: any, fallback = '-') => {
+    if (value === null || value === undefined || value === '' || value === '-') return fallback;
+    return String(value);
+};
 
-const WHATSAPP_TEMPLATE_OPTIONS: Option[] = [
-    { value: '', label: 'Optional: Fill from approved WhatsApp template...' },
-    { value: 'campus', label: 'Campus Visit Invitation' },
-    { value: 'scholarship', label: 'Scholarship Follow-up' },
-    { value: 'reminder', label: 'Callback Reminder' },
-];
+type ContactEmailAttachment = {
+    id: string;
+    fileName: string;
+    contentType: string;
+    size: number;
+    url: string;
+};
 
-const SAMPLE_WHATSAPP = [
-    {
-        id: 'wa-1',
-        text: 'Hello Sabarish, this is Dr. Kavitha from Karpagam. Based on your interest in CSE, we invite you for a campus counselling visit this week.',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 4:20 pm',
-    },
-    {
-        id: 'wa-2',
-        text: 'dsf',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 4:35 pm',
-    },
-    {
-        id: 'wa-3',
-        text: 'ewfewfwe',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 4:37 pm',
-    },
-];
+type ContactEmailItem = {
+    id: string;
+    status: string;
+    subject: string;
+    to: string;
+    from: string;
+    by: string;
+    when: string;
+    body: string;
+    bodyHtml: string;
+    direction: 'Sent' | 'Received';
+    sortTs: number;
+    attachments: ContactEmailAttachment[];
+};
+
+type ContactEmailTemplate = Option & { subject: string; body: string; bodyHtml: string };
+
+const formatContactEmailTime = (iso?: string | null) => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso);
+    const datePart = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `${datePart} · ${timePart}`;
+};
+
+const stripEmailHtml = (html?: string) =>
+    String(html || '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>/gi, '\n')
+        .replace(/<\/div>/gi, '\n')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n[ \t]+/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+
+const plainEmailToHtml = (text?: string) => {
+    const value = String(text || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    if (!value) return '';
+    if (hasContactEmailHtmlTags(value)) return value;
+    return value
+        .split(/\n/)
+        .map((line) => `<p>${line ? line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '<br>'}</p>`)
+        .join('');
+};
+
+const cleanContactEmailSubject = (subject?: string) =>
+    String(subject || '')
+        .replace(/^\s*\*{0,2}\s*Subject\s*:\s*\*{0,2}\s*/i, '')
+        .trim();
+
+const applyContactEmailVars = (text: string, contact: ContactDetailData) =>
+    String(text || '')
+        .replace(/\{\{student_name\}\}/gi, contact.studentName || '')
+        .replace(/\{\{course\}\}/gi, contact.course || '')
+        .replace(/\{\{institution\}\}/gi, contact.institution || '')
+        .replace(/\{\{record_number\}\}/gi, contact.recordNumber || '')
+        .replace(/\{\{enquiry_id\}\}/gi, contact.recordNumber || '')
+        .replace(/\{\{academic_year\}\}/gi, contact.academicYear || 'AY 2026–27')
+        .replace(/\{name\}/gi, contact.studentName || '')
+        .replace(/\{email\}/gi, contact.email || '')
+        .replace(/\{course\}/gi, contact.course || '')
+        .replace(/\{institution\}/gi, contact.institution || '')
+        .replace(/\{enquiry_id\}/gi, contact.recordNumber || '');
+
+const resolveContactEmailDirection = (item: any): 'Sent' | 'Received' => {
+    const raw = String(item?.folder || item?.direction || item?.type || '').toLowerCase();
+    if (['inbox', 'received', 'incoming', 'receive', 'in'].includes(raw)) return 'Received';
+    if (['sent', 'outgoing', 'outbox', 'send', 'out'].includes(raw)) return 'Sent';
+    if (item?.receivedAt || item?.read !== undefined) return 'Received';
+    return 'Sent';
+};
+
+const guessContactEmailContentType = (fileName: string, contentType?: string) => {
+    const typed = String(contentType || '').trim();
+    if (typed) return typed;
+    const ext = String(fileName || '')
+        .split('.')
+        .pop()
+        ?.toLowerCase();
+    if (!ext) return 'application/octet-stream';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    if (['mp4', 'webm', 'mov', 'mkv', 'avi'].includes(ext)) return `video/${ext === 'mov' ? 'quicktime' : ext}`;
+    if (['mp3', 'wav', 'ogg', 'm4a', 'aac'].includes(ext)) return `audio/${ext}`;
+    if (ext === 'pdf') return 'application/pdf';
+    if (['doc', 'docx'].includes(ext)) return 'application/msword';
+    if (['xls', 'xlsx', 'csv'].includes(ext)) return 'application/vnd.ms-excel';
+    if (['ppt', 'pptx'].includes(ext)) return 'application/vnd.ms-powerpoint';
+    if (['zip', 'rar', '7z'].includes(ext)) return 'application/zip';
+    return 'application/octet-stream';
+};
+
+const collectContactEmailAttachments = (item: any): ContactEmailAttachment[] => {
+    // One email card = root message only (don't flatten threadMessages — that duplicates files)
+    if (!item) return [];
+    const out: ContactEmailAttachment[] = [];
+    const seenUrls = new Set<string>();
+
+    const push = (raw: any, fallbackUrl?: string) => {
+        const url = String(raw?.url || raw?.fileUrl || fallbackUrl || '').trim();
+        const fileName = String(
+            raw?.fileName || raw?.filename || raw?.name || url.split('/').pop() || 'Attachment'
+        ).trim();
+        if (!url && !fileName) return;
+        const urlKey = url || `name:${fileName}`;
+        if (seenUrls.has(urlKey)) return;
+        seenUrls.add(urlKey);
+        out.push({
+            id: String(raw?.id ?? urlKey),
+            fileName,
+            contentType: guessContactEmailContentType(fileName, raw?.contentType || raw?.mimeType),
+            size: Number(raw?.size || 0) || 0,
+            url,
+        });
+    };
+
+    const list = item?.attachments ?? item?.files ?? [];
+    if (Array.isArray(list)) {
+        list.forEach((att) => push(att));
+    }
+    // attachmentUrls is a mirror of attachments — only add URLs not already present
+    const urls = item?.attachmentUrls ?? item?.attachment_urls ?? [];
+    if (Array.isArray(urls)) {
+        urls.forEach((u) => {
+            if (typeof u === 'string' && u.trim()) push({ url: u.trim() }, u.trim());
+        });
+    }
+
+    return out;
+};
+
+const getContactEmailAttachmentKind = (contentType: string, fileName: string) => {
+    const type = String(contentType || '').toLowerCase();
+    const name = String(fileName || '').toLowerCase();
+    if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) return 'image';
+    if (type.startsWith('video/') || /\.(mp4|webm|mov|mkv|avi)$/i.test(name)) return 'video';
+    if (type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(name)) return 'audio';
+    if (type.includes('pdf') || name.endsWith('.pdf')) return 'pdf';
+    return 'file';
+};
+
+const ContactEmailAttachmentIcon = ({ kind }: { kind: string }) => {
+    if (kind === 'image') return <ImageIcon className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    if (kind === 'video') return <Film className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    if (kind === 'audio') return <Music className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    if (kind === 'pdf') return <FileText className="h-4 w-4 shrink-0 text-[#39854a]" />;
+    return <Paperclip className="h-4 w-4 shrink-0 text-[#39854a]" />;
+};
+
+const ContactEmailAttachmentsList = ({
+    attachments,
+}: {
+    attachments: ContactEmailAttachment[];
+}) => {
+    if (!attachments?.length) return null;
+    return (
+        <div className="mt-3 space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                Attachments ({attachments.length})
+            </p>
+            <div className="flex flex-col gap-2">
+                {attachments.map((att) => {
+                    const kind = getContactEmailAttachmentKind(att.contentType, att.fileName);
+                    return (
+                        <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
+                        >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                                <ContactEmailAttachmentIcon kind={kind} />
+                                <div className="min-w-0">
+                                    <p className="truncate text-[13px] font-medium text-gray-900 dark:text-white">
+                                        {att.fileName}
+                                    </p>
+                                    <p className="text-[11px] text-gray-500">
+                                        {att.contentType || 'file'}
+                                        {att.size > 0 ? ` · ${formatContactEmailFileSize(att.size)}` : ''}
+                                    </p>
+                                </div>
+                            </div>
+                            {att.url ? (
+                                <a
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    download={att.fileName}
+                                    className="btn-sm-outline shrink-0 inline-flex items-center gap-1.5"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>Download</span>
+                                </a>
+                            ) : null}
+                        </div>
+                    );
+                })}
+            </div>
+            {/* Inline previews for images / video / audio */}
+            <div className="space-y-2">
+                {attachments.map((att) => {
+                    const kind = getContactEmailAttachmentKind(att.contentType, att.fileName);
+                    if (!att.url) return null;
+                    if (kind === 'image') {
+                        return (
+                            <a
+                                key={`preview-${att.id}`}
+                                href={att.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block overflow-hidden rounded-md border border-gray-200 dark:border-gray-700"
+                            >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={att.url}
+                                    alt={att.fileName}
+                                    className="max-h-48 w-full object-contain bg-[#f8faf9]"
+                                />
+                            </a>
+                        );
+                    }
+                    if (kind === 'video') {
+                        return (
+                            <video
+                                key={`preview-${att.id}`}
+                                src={att.url}
+                                controls
+                                className="max-h-56 w-full rounded-md border border-gray-200 bg-black dark:border-gray-700"
+                            >
+                                <track kind="captions" />
+                            </video>
+                        );
+                    }
+                    if (kind === 'audio') {
+                        return (
+                            <audio
+                                key={`preview-${att.id}`}
+                                src={att.url}
+                                controls
+                                className="w-full"
+                            />
+                        );
+                    }
+                    return null;
+                })}
+            </div>
+        </div>
+    );
+};
+
+const mapApiContactEmail = (item: any): ContactEmailItem => {
+    const direction = resolveContactEmailDirection(item);
+    const when = item?.sentAt || item?.receivedAt || item?.createdAt || '';
+    const sortTs = when ? new Date(when).getTime() : 0;
+    const rawBody = String(item?.body || '');
+    return {
+        id: String(item?.id ?? `em-${Math.random()}`),
+        status:
+            direction === 'Received'
+                ? item?.read === true || String(item?.status || '').toLowerCase() === 'read'
+                    ? 'Read'
+                    : 'Unread'
+                : String(item?.status || 'Sent'),
+        subject: cleanContactEmailSubject(item?.subject) || '(No Subject)',
+        to: String(item?.toEmail || ''),
+        from: String(item?.fromEmail || ''),
+        by:
+            direction === 'Received'
+                ? String(item?.studentName || item?.fromEmail || 'Student')
+                : String(item?.sentByName || item?.fromEmail || 'Staff'),
+        when: formatContactEmailTime(when),
+        body: stripEmailHtml(rawBody),
+        bodyHtml: hasContactEmailHtmlTags(rawBody) ? rawBody : plainEmailToHtml(rawBody),
+        direction,
+        sortTs: Number.isFinite(sortTs) ? sortTs : 0,
+        attachments: collectContactEmailAttachments(item),
+    };
+};
+
+type WaChatMessage = {
+    id: string;
+    text: string;
+    by: string;
+    when: string;
+    direction: 'incoming' | 'outgoing';
+};
+
+const formatWaChatTime = (iso?: string | number | null) => {
+    if (iso == null || iso === '') return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso).trim();
+    const datePart = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `${datePart} · ${timePart}`;
+};
+
+const fillWaPlaceholders = (text: string, studentName: string) => {
+    const name = String(studentName || 'Contact').trim() || 'Contact';
+    return String(text || '')
+        .replace(/\{\{\s*1\s*\}\}/g, name)
+        .replace(/\{\{\s*student_name\s*\}\}/gi, name)
+        .replace(/\{\{\s*name\s*\}\}/gi, name);
+};
+
+/** WhatsApp-style *bold* without showing asterisks */
+const formatWaMarkdown = (text: string): React.ReactNode[] => {
+    const raw = String(text || '');
+    if (!raw) return [];
+    const nodes: React.ReactNode[] = [];
+    const pattern = /\*([^*\n]+)\*/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+    while ((match = pattern.exec(raw)) !== null) {
+        if (match.index > lastIndex) nodes.push(raw.slice(lastIndex, match.index));
+        nodes.push(
+            <strong key={`wa-b-${key++}`} className="font-semibold">
+                {match[1]}
+            </strong>
+        );
+        lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < raw.length) nodes.push(raw.slice(lastIndex));
+    return nodes.length > 0 ? nodes : [raw];
+};
+
+const mapWaApiMessage = (item: any): WaChatMessage => {
+    const senderType = String(item?.senderType || '').toLowerCase();
+    const isOutgoing = senderType === 'staff' || senderType === 'system' || senderType === 'bot';
+    return {
+        id: String(item?.id ?? item?.watiMessageId ?? `msg-${Date.now()}`),
+        text: String(item?.text || ''),
+        by: String(item?.senderName || (isOutgoing ? 'Staff' : 'Contact')),
+        when: formatWaChatTime(item?.timestamp) || String(item?.displayTime || ''),
+        direction: isOutgoing ? 'outgoing' : 'incoming',
+    };
+};
+
+const extractWaMessageList = (res: any): any[] => {
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.data)) return res.data;
+    if (Array.isArray(res?.results)) return res.results;
+    if (Array.isArray(res?.data?.data)) return res.data.data;
+    if (Array.isArray(res?.messages)) return res.messages;
+    return [];
+};
+
+const sortWaMessages = (rawList: any[]) =>
+    [...rawList].sort((a, b) => {
+        const aTime = new Date(a?.timestamp || 0).getTime();
+        const bTime = new Date(b?.timestamp || 0).getTime();
+        if (aTime !== bTime) return aTime - bTime;
+        return Number(a?.id || 0) - Number(b?.id || 0);
+    });
 
 interface StageHistoryEntry {
     id: string;
-    title: string;
-    subtitle: string;
-    date: string;
-    by: string;
+    toStage: string;
+    fromStage: string;
+    summary: string;
+    displayTime: string;
+    changedByName: string;
+    changedByRole: string;
     isCurrent?: boolean;
 }
 
-const ORDERED_ADMISSION_STAGES = [
-    'New',
-    'Contacted',
-    'Interested',
-    'Counselling',
-    'Applied',
-    'Admitted',
-] as const;
+const mapStageHistoryItem = (item: any, index: number, isFirst: boolean): StageHistoryEntry => ({
+    id: String(item?.id ?? `stage-${index}`),
+    toStage: item?.toStage || '—',
+    fromStage: item?.fromStage || '—',
+    summary: String(item?.summary || '').trim(),
+    displayTime: item?.displayTime || formatDisplayDate(item?.changedAt) || '—',
+    changedByName: item?.changedByName || '—',
+    changedByRole: item?.changedByRole || '',
+    isCurrent: isFirst,
+});
 
-const STAGE_TRANSITION_NOTES: Record<string, string> = {
-    Contacted: 'Initial outreach call connected',
-    Interested: 'Student expressed interest in programme',
-    Counselling: 'Referred to academic counsellor for guidance',
-    Applied: 'Application submitted & documents received',
-    Admitted: 'Admission confirmed & seat allotted',
+const mapStageHistoryList = (res: any): StageHistoryEntry[] => {
+    const list = Array.isArray(res) ? res : res?.data ?? [];
+    if (!Array.isArray(list)) return [];
+    return list.map((item: any, index: number) => mapStageHistoryItem(item, index, index === 0));
 };
 
-const buildStageHistory = (
-    currentStageRaw: string | undefined,
-    owner: string | undefined
-): StageHistoryEntry[] => {
-    const raw = String(currentStageRaw || '-').trim();
-    const actor = owner && owner !== '-' && owner !== 'Unassigned' ? owner : '-';
-    const normalized =
-        ORDERED_ADMISSION_STAGES.find((s) => s.toLowerCase() === raw.toLowerCase()) ||
-        (raw.toLowerCase().includes('counsell') ? 'Counselling' : raw);
-
-    return [
-        {
-            id: 'stage-current',
-            title: normalized,
-            subtitle: 'Current admission stage',
-            date: new Date().toISOString().slice(0, 10),
-            by: actor,
-            isCurrent: true,
-        },
-    ];
+type TimelineItem = {
+    id: string;
+    title: string;
+    body: string;
+    by: string;
+    when: string;
+    action?: string;
+    outcome?: string;
+    remarks?: string;
+    staffName?: string;
+    staffRole?: string;
+    status?: string;
+    callType?: string;
+    duration?: string;
 };
 
-const SAMPLE_TIMELINE = [
-    {
-        id: 'act-1',
-        title: 'Document Removed',
-        body: 'Removed 12th Marksheet (Dummy.pdf).',
-        by: 'Dr. Kavitha Rajan (admin)',
-        when: 'Today · 4:17 pm',
-    },
-    {
-        id: 'act-2',
-        title: 'Document Uploaded',
-        body: 'Uploaded 12th Marksheet (Dummy.pdf).',
-        by: 'Dr. Kavitha Rajan (admin)',
-        when: 'Today · 4:09 pm',
-    },
-    {
-        id: 'act-3',
-        title: 'Call Logged',
-        body: 'Successful call — student interested in KCE CSE; shared scholarship & hostel info.',
-        by: 'Priya Nair (telecaller)',
-        when: 'Today · 3:42 pm',
-    },
-    {
-        id: 'act-4',
-        title: 'Contact Created',
-        body: 'Student contact created from School Outreach.',
-        by: 'Priya Nair (telecaller)',
-        when: 'Today · 2:15 pm',
-    },
-];
+const formatCallDuration = (seconds?: number | string | null) => {
+    const total = Number(seconds);
+    if (!Number.isFinite(total) || total < 0) return '';
+    if (total === 0) return '0s';
+    const mins = Math.floor(total / 60);
+    const secs = Math.floor(total % 60);
+    if (mins <= 0) return `${secs}s`;
+    return `${mins}m ${String(secs).padStart(2, '0')}s`;
+};
 
-const SAMPLE_CALL_LOG = [
-    {
-        id: 'call-1',
-        title: 'Assigned to Telecaller',
-        body: 'Assigned from morning Tiruppur batch to Priya Nair.',
-        by: 'Dr. Kavitha Rajan',
-        when: 'Today · 9:20 AM',
-        accent: null as string | null,
-    },
-    {
-        id: 'call-2',
-        title: 'Successful Call Logged',
-        accent: 'Interested',
-        body: 'Collected email and school details; student interested in KCE CSE.',
-        by: 'Priya Nair',
-        when: 'Today · 10:10 AM',
-    },
-];
+const resolveOutcomeBadgeClass = (outcome?: string) => {
+    const value = String(outcome || '');
+    if (/counselling|interested/i.test(value)) return 'badge-soft-green';
+    if (/callback|busy|no answer|missed/i.test(value)) return 'badge-soft-warning';
+    if (/not interested|wrong/i.test(value)) return 'badge-soft-danger';
+    return 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200';
+};
+
+const resolveActivityTitle = (item: any) => {
+    const actionObj = item?.action && typeof item.action === 'object' ? item.action : null;
+    const outcomeObj = item?.outcome && typeof item.outcome === 'object' ? item.outcome : null;
+    return (
+        item?.actionName ||
+        item?.action_name ||
+        (typeof item?.action === 'string' ? item.action : null) ||
+        actionObj?.name ||
+        actionObj?.label ||
+        item?.outcomeLabel ||
+        item?.outcome_label ||
+        (typeof item?.outcome === 'string' ? item.outcome : null) ||
+        outcomeObj?.name ||
+        outcomeObj?.label ||
+        item?.title ||
+        item?.type ||
+        item?.activityType ||
+        'Activity'
+    );
+};
+
+const resolveActivityBody = (item: any) => {
+    const parts = [
+        item?.remarks ||
+            item?.notes ||
+            item?.note ||
+            item?.description ||
+            item?.body ||
+            item?.comment ||
+            item?.message ||
+            '',
+        item?.nextActionText || item?.next_action || item?.nextAction || '',
+    ]
+        .map((part) => String(part || '').trim())
+        .filter(Boolean);
+    return parts.join(' · ') || '—';
+};
+
+const resolveActivityActor = (item: any) => {
+    const userObj =
+        item?.createdBy ||
+        item?.created_by ||
+        item?.user ||
+        item?.staff ||
+        item?.owner ||
+        item?.telecaller ||
+        null;
+    if (userObj && typeof userObj === 'object') {
+        const name =
+            userObj.name ||
+            `${userObj.first_name || userObj.firstName || ''} ${userObj.last_name || userObj.lastName || ''}`.trim() ||
+            userObj.username ||
+            userObj.email;
+        if (name) return capitalizeFLetter(name);
+    }
+    return (
+        item?.createdByName ||
+        item?.created_by_name ||
+        item?.by ||
+        item?.actor ||
+        item?.staffName ||
+        item?.telecallerName ||
+        (typeof userObj === 'string' ? userObj : '') ||
+        '-'
+    );
+};
+
+const resolveActivityWhen = (item: any) => {
+    const raw =
+        item?.createdAt ||
+        item?.created_at ||
+        item?.updatedAt ||
+        item?.updated_at ||
+        item?.sessionAt ||
+        item?.session_at ||
+        item?.calledAt ||
+        item?.called_at ||
+        item?.date ||
+        item?.when ||
+        null;
+    if (!raw) return '—';
+    const parsed = parseDob(raw);
+    if (parsed) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        const hh = String(parsed.getHours()).padStart(2, '0');
+        const mm = String(parsed.getMinutes()).padStart(2, '0');
+        const hasTime = String(raw).includes('T') || String(raw).includes(':');
+        return hasTime ? `${y}-${m}-${d} ${hh}:${mm}` : `${y}-${m}-${d}`;
+    }
+    return String(raw);
+};
+
+const mapCallSessionItem = (item: any, index: number): TimelineItem => {
+    const outcome = String(
+        (typeof item?.outcome === 'string' ? item.outcome : null) ||
+            item?.outcome?.name ||
+            item?.outcome?.label ||
+            item?.outcomeLabel ||
+            item?.outcome_label ||
+            ''
+    ).trim();
+    const remarks = String(item?.remarks || item?.notes || item?.note || '').trim();
+    const staffNameRaw = String(item?.staffName || item?.staff_name || '').trim();
+    const staffName = staffNameRaw ? capitalizeFLetter(staffNameRaw) : '';
+    const callTypeRaw = String(item?.callType || item?.call_type || '').trim();
+    const callType = callTypeRaw ? capitalizeFLetter(callTypeRaw) : '';
+    const statusRaw = String(item?.status || '').trim();
+    const status = statusRaw ? capitalizeFLetter(statusRaw) : '';
+    const duration = formatCallDuration(item?.durationSeconds ?? item?.duration_seconds);
+    const title =
+        callType || outcome
+            ? [callType ? `${callType} Call` : 'Call', outcome].filter(Boolean).join(' · ')
+            : String(resolveActivityTitle(item));
+    const when = resolveActivityWhen({
+        ...item,
+        createdAt: item?.startedAt || item?.started_at || item?.createdAt || item?.created_at,
+    });
+
+    return {
+        id: String(item?.id ?? item?.callSessionId ?? item?.activityId ?? `session-${index}`),
+        title,
+        body: remarks || '—',
+        by: staffName || resolveActivityActor(item) || '-',
+        when: when || '—',
+        action: callType ? `${callType} Call` : 'Call',
+        outcome: outcome || undefined,
+        remarks: remarks || undefined,
+        staffName: staffName || undefined,
+        status: status || undefined,
+        callType: callType || undefined,
+        duration: duration || undefined,
+    };
+};
+
+const mapCallSessionsList = (res: any): TimelineItem[] => {
+    const list = Array.isArray(res)
+        ? res
+        : res?.data ?? res?.results ?? res?.items ?? res?.sessions ?? [];
+    if (!Array.isArray(list)) return [];
+    return list.map((item: any, index: number) => mapCallSessionItem(item, index));
+};
+
+const mapStudentActivityItem = (item: any, index: number): TimelineItem => {
+    const action = String(item?.action || '').trim();
+    const outcome = String(item?.outcome || item?.outcomeName || '').trim();
+    const remarks = String(item?.remarks || item?.notes || '').trim();
+    const staffNameRaw = String(item?.staffName || item?.staff_name || '').trim();
+    const staffName = staffNameRaw ? capitalizeFLetter(staffNameRaw) : '';
+    const staffRole = String(item?.staffRole || item?.staff_role || '').trim();
+    const title = action || 'Activity';
+    const by = staffName
+        ? `${staffName}${staffRole ? ` (${staffRole})` : ''}`
+        : resolveActivityActor(item);
+    const when =
+        String(item?.displayTime || item?.display_time || '').trim() ||
+        resolveActivityWhen({
+            ...item,
+            createdAt: item?.timestamp || item?.createdAt || item?.created_at,
+        });
+
+    return {
+        id: String(item?.id ?? `activity-${index}`),
+        title,
+        body: remarks || '—',
+        by: by || '-',
+        when: when || '—',
+        action: action || undefined,
+        outcome: outcome || undefined,
+        remarks: remarks || undefined,
+        staffName: staffName || undefined,
+        staffRole: staffRole || undefined,
+    };
+};
+
+const mapStudentActivitiesList = (res: any): TimelineItem[] => {
+    const list = Array.isArray(res)
+        ? res
+        : res?.data ?? res?.results ?? res?.items ?? res?.activities ?? [];
+    if (!Array.isArray(list)) return [];
+    return list.map((item: any, index: number) => mapStudentActivityItem(item, index));
+};
 
 const emptyContact: ContactDetailData = {
     studentName: '-',
@@ -293,8 +933,23 @@ const emptyContact: ContactDetailData = {
     owner: '-',
     callsAttempted: 0,
     callsConnected: 0,
-    lastOutcome: '-',
-    nextAction: '-',
+    callsCompleted: 0,
+    lastOutcome: '',
+    nextAction: '',
+    remarks: null,
+    followUpStatus: null,
+    nextFollowUpDate: null,
+    nextFollowUpTime: null,
+    counsellingStatus: null,
+    counsellingRemark: null,
+    counsellingFollowUpDate: null,
+    counsellingFollowUpTime: null,
+    referredByStaffName: null,
+    referralReason: null,
+    upcomingCounsellingAppointment: null,
+    admissionStage: null,
+    admissionStageId: null,
+    resultPending: false,
     assignedOwner: '-',
     followUpOwner: '-',
     assignedDate: '-',
@@ -310,6 +965,7 @@ const emptyContact: ContactDetailData = {
     parentMobile: '-',
     address: '-',
     qualification: '-',
+    qualificationId: null,
     resultMarks: '-',
     batch: '-',
     school: '-',
@@ -339,6 +995,215 @@ const FieldView = ({ label, value, valueClassName = '' }: { label: string; value
         </div>
     </div>
 );
+
+const matchOption = (options: Option[], raw: any, fallback: Option): Option => {
+    if (raw == null || raw === '' || raw === '-') return fallback;
+    if (typeof raw === 'object' && (raw.value != null || raw.label != null)) {
+        const byValue = options.find((o) => String(o.value) === String(raw.value));
+        if (byValue) return byValue;
+        const byLabel = options.find(
+            (o) => String(o.label).toLowerCase() === String(raw.label || '').toLowerCase()
+        );
+        if (byLabel) return byLabel;
+        return { value: raw.value ?? raw.label, label: raw.label ?? String(raw.value) };
+    }
+    const str = String(raw).trim();
+    return (
+        options.find((o) => String(o.value) === str || String(o.label).toLowerCase() === str.toLowerCase()) || {
+            value: str,
+            label: str,
+        }
+    );
+};
+
+const parseDob = (raw: any): Date | null => {
+    if (!raw || raw === '-') return null;
+    if (raw instanceof Date) return raw;
+    const str = String(raw).trim();
+    // dd-mm-yyyy or dd/mm/yyyy
+    const m = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+    if (m) {
+        const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? null : d;
+};
+
+const formatDisplayDate = (raw: any) => {
+    if (raw === null || raw === undefined || raw === '' || raw === '-') return '-';
+    const parsed = parseDob(raw);
+    if (parsed) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    return String(raw);
+};
+
+const toYyyyMmDd = (d: Date | null) => {
+    if (!d || Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
+
+const to12HourTime = (value: string) => {
+    const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return String(value || '').trim();
+    const hour24 = Number(match[1]);
+    const hour12 = hour24 % 12 || 12;
+    return `${hour12}:${match[2]} ${hour24 < 12 ? 'AM' : 'PM'}`;
+};
+
+const to24HourTime = (value: string) => {
+    const trimmed = String(value || '').trim();
+    const match24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+    if (match24) {
+        return `${String(Number(match24[1])).padStart(2, '0')}:${match24[2]}`;
+    }
+    const match12 = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!match12) return '';
+    let hour = Number(match12[1]);
+    const minutes = match12[2];
+    const period = match12[3].toUpperCase();
+    if (period === 'AM') {
+        if (hour === 12) hour = 0;
+    } else if (hour !== 12) {
+        hour += 12;
+    }
+    return `${String(hour).padStart(2, '0')}:${minutes}`;
+};
+
+type CounsellingAppointment = {
+    id: string;
+    date: string;
+    time: string;
+    mode: string;
+    status: string;
+    notes: string;
+    counsellorId: string | number | null;
+    counsellorLabel: string;
+    rawDate: Date | null;
+};
+
+const mapCounsellingAppointment = (item: any, index: number): CounsellingAppointment => {
+    const counsellorObj =
+        item?.counsellor && typeof item.counsellor === 'object' ? item.counsellor : null;
+    const counsellorLabel =
+        item?.counsellorName ||
+        item?.counsellor_name ||
+        counsellorObj?.name ||
+        `${counsellorObj?.first_name || counsellorObj?.firstName || ''} ${
+            counsellorObj?.last_name || counsellorObj?.lastName || ''
+        }`.trim() ||
+        (typeof item?.counsellor === 'string' ? item.counsellor : '') ||
+        '';
+    const dateRaw =
+        item?.date || item?.appointmentDate || item?.appointment_date || item?.scheduledAt || null;
+    const timeRaw =
+        item?.time || item?.appointmentTime || item?.appointment_time || item?.scheduledTime || '';
+    return {
+        id: String(item?.id ?? `appt-${index}`),
+        date: formatDisplayDate(dateRaw),
+        time: String(timeRaw || ''),
+        mode: String(item?.mode || item?.sessionMode || item?.appointmentMode || ''),
+        status: String(item?.status || item?.appointmentStatus || ''),
+        notes: String(item?.notes || item?.remarks || ''),
+        counsellorId:
+            item?.counsellorId ??
+            item?.counsellor_id ??
+            counsellorObj?.id ??
+            (typeof item?.counsellor === 'number' || typeof item?.counsellor === 'string'
+                ? item.counsellor
+                : null),
+        counsellorLabel: counsellorLabel ? capitalizeFLetter(counsellorLabel) : '',
+        rawDate: parseDob(dateRaw),
+    };
+};
+
+const mapCounsellingAppointmentsList = (res: any): CounsellingAppointment[] => {
+    const list = Array.isArray(res)
+        ? res
+        : res?.data ?? res?.results ?? res?.items ?? res?.appointments ?? [];
+    if (!Array.isArray(list)) return [];
+    return list.map((item: any, index: number) => mapCounsellingAppointment(item, index));
+};
+
+const isUpcomingAppointment = (appt: CounsellingAppointment) => {
+    const status = String(appt.status || '').toLowerCase();
+    if (status.includes('cancel') || status.includes('complete')) return false;
+    if (!appt.rawDate) return Boolean(appt.date && appt.date !== '-');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const day = new Date(appt.rawDate);
+    day.setHours(0, 0, 0, 0);
+    return day.getTime() >= today.getTime();
+};
+
+const buildPersonalFormFromContact = (c: ContactDetailData) => ({
+    studentName: c.studentName && c.studentName !== '-' ? c.studentName : '',
+    mobile: c.mobile && c.mobile !== '-' ? c.mobile : '',
+    dob: parseDob(c.dob),
+    gender: matchOption(GENDER_OPTIONS, c.gender, GENDER_OPTIONS[0]),
+    email: c.email && c.email !== '-' ? c.email : '',
+    city:
+        toOption(c.cityId, c.city && c.city !== '-' ? c.city : undefined) ||
+        (c.city && c.city !== '-' ? toOption(c.city, c.city) : null),
+    parentName: c.parentName && c.parentName !== '-' ? c.parentName : '',
+    relation: matchOption(RELATION_OPTIONS, c.parentRelation, RELATION_OPTIONS[0]),
+    parentMobile: c.parentMobile && c.parentMobile !== '-' ? c.parentMobile : '',
+    address: !c.address || c.address === '-' || c.address === 'Not recorded' ? '' : c.address,
+});
+
+const buildAcademicFormFromContact = (c: ContactDetailData) => ({
+    qualification:
+        toOption(
+            c.qualificationId,
+            c.qualification && c.qualification !== '-' ? c.qualification : undefined
+        ) ||
+        (c.qualification && c.qualification !== '-'
+            ? toOption(c.qualification, c.qualification)
+            : null),
+    school: c.school && c.school !== '-' ? c.school : '',
+    board: c.board && c.board !== '-' ? c.board : '',
+    stream: c.stream && c.stream !== '-' ? c.stream : '',
+    marks10th: c.marks10th && c.marks10th !== '-' && c.marks10th !== '—' ? c.marks10th : '',
+    batch: c.batch && c.batch !== '-' && c.batch !== '—' ? c.batch : '',
+});
+
+const buildAdmissionFormFromContact = (c: ContactDetailData) => ({
+    institution:
+        toOption(c.institutionId, c.institution) ||
+        (c.institution && c.institution !== '-' ? toOption(c.institution, c.institution) : null),
+    course:
+        toOption(c.courseId, c.course) ||
+        (c.course && c.course !== '-' ? toOption(c.course, c.course) : null),
+    specialization:
+        toOption(c.specializationId, c.specialization) ||
+        (c.specialization && c.specialization !== '-'
+            ? toOption(c.specialization, c.specialization)
+            : null),
+    leadSource:
+        toOption(c.leadSourceId, c.leadSource) ||
+        (c.leadSource && c.leadSource !== '-' ? toOption(c.leadSource, c.leadSource) : null),
+    applicationNo:
+        !c.applicationNo || c.applicationNo === '-' || c.applicationNo === 'Not applied yet'
+            ? ''
+            : c.applicationNo,
+    hostel: String(c.hostel || '').toLowerCase() === 'yes' || c.hostel === true || c.hostel === 'true',
+    transport:
+        String(c.transport || '').toLowerCase() === 'yes' ||
+        c.transport === true ||
+        c.transport === 'true',
+    scholarship:
+        String(c.scholarship || '').toLowerCase() === 'yes' ||
+        c.scholarship === true ||
+        c.scholarship === 'true',
+    notes: c.admissionNotes && c.admissionNotes !== '-' ? c.admissionNotes : '',
+});
 
 const SectionCard: React.FC<{
     title: string;
@@ -380,6 +1245,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     contact,
     initialTab = 'overview',
     onEditContact,
+    onContactUpdated,
     mode = 'admin',
 }) => {
     const isTelecaller = mode === 'telecaller';
@@ -387,162 +1253,1868 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         ...emptyContact,
         ...(contact || {}),
     };
-    const beginEdit = onEditContact || (() => undefined);
     const visibleTabs = isTelecaller
         ? ([
               { id: 'overview', label: 'Overview' },
-              { id: 'timeline', label: 'Activity Timeline', count: 2 },
-              { id: 'calls', label: 'Calls & Follow-ups', count: 2 },
+              { id: 'timeline', label: 'Activity Timeline' },
+              { id: 'calls', label: 'Calls & Follow-ups' },
               { id: 'counselling', label: 'Counselling' },
-              { id: 'whatsapp', label: 'WhatsApp', count: 0 },
-              { id: 'emails', label: 'Emails', count: 0 },
+              { id: 'whatsapp', label: 'WhatsApp' },
+              { id: 'emails', label: 'Emails' },
           ] as const)
         : TABS;
-    const [currentStage, setCurrentStage] = useState<string>(data.statusBadge || '-');
-    const [stageHistory, setStageHistory] = useState<StageHistoryEntry[]>(() =>
-        buildStageHistory(data.statusBadge, data.owner)
-    );
-    const [timelineItems, setTimelineItems] = useState<typeof SAMPLE_TIMELINE>([]);
 
-    useEffect(() => {
-        const nextStage = data.statusBadge && data.statusBadge !== '-' ? data.statusBadge : '-';
-        setCurrentStage(nextStage);
-        setStageHistory(buildStageHistory(nextStage, data.owner));
-        setTimelineItems([]);
-        setDocuments(data.documents || []);
-        setVerifyReceiptId('');
-    }, [contact?.id, contact?.recordNumber, data.statusBadge, data.owner, data.recordNumber]);
+    const resolvedStage =
+        (data.admissionStage && data.admissionStage !== '-'
+            ? data.admissionStage
+            : data.statusBadge) || '-';
 
-    const statusKey = String(currentStage || '').toLowerCase();
-    const statusBadgeClass =
-        statusKey === 'interested' || statusKey === 'applied' || statusKey === 'admitted'
-            ? 'badge-soft-green'
-            : statusKey === 'contacted'
-              ? 'inline-flex items-center rounded-md border border-[#ddd6fe] bg-[#ede9fe] px-2.5 text-[#6d28d9]'
-              : statusKey === 'new'
-                ? 'inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2.5 text-secondary'
-                : 'badge-stage-warning';
-    const [activeTab, setActiveTab] = useState<ContactDetailTab>(initialTab);
-    const [editPersonal, setEditPersonal] = useState(false);
-    const [editAcademic, setEditAcademic] = useState(false);
-    const [editAdmission, setEditAdmission] = useState(false);
-    const [editReference, setEditReference] = useState(false);
-    const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th Completed / UG Admission');
-    const [resultPending, setResultPending] = useState(true);
-    const [entryType, setEntryType] = useState<'regular' | 'lateral'>('lateral');
-    const [docType, setDocType] = useState(DOCUMENT_OPTIONS[0]);
-    const [docNote, setDocNote] = useState('Attested copy');
-    const [documents, setDocuments] = useState(data.documents || []);
+    const [state, setState] = useSetState({
+        currentStage: resolvedStage,
+        stageHistory: [] as StageHistoryEntry[],
+        stageHistoryLoading: false,
+        timelineItems: [] as TimelineItem[],
+        timelineLoading: false,
+        callFollowUpItems: [] as TimelineItem[],
+        callFollowUpLoading: false,
+        activeTab: initialTab,
+        editPersonal: false,
+        editAcademic: false,
+        editAdmission: false,
+        editReference: false,
+        academicTrack: '12th Completed / UG Admission',
+        resultPending: Boolean(data.resultPending),
+        entryType: 'lateral',
+        docType: DOCUMENT_OPTIONS[0],
+        docNote: '',
+        documents: data.documents || [],
+        showUploadDocForm: false,
+        uploadFile: null as File | null,
+        isUploadingDoc: false,
+        isDeletingDocId: null as string | number | null,
+        isSavingSection: false,
+        timelineNote: '',
+        timelineNoteSaving: false,
+        showUpdateStage: false,
+        showCallUpdate: false,
+        showReschedule: false,
+        callbackDate: parseDob(data.nextFollowUpDate) as Date | null,
+        callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
+        callbackNote: '',
+        isSavingCallback: false,
+        isVerifyingAdmission: false,
+        showApptEditor: false,
+        counsellingAppointments: [] as CounsellingAppointment[],
+        counsellingAppointmentsLoading: false,
+        upcomingAppointment: null as CounsellingAppointment | null,
+        isSavingAppointment: false,
+        counsellorOptions: [] as Option[],
+        counsellorPage: 1,
+        counsellorHasNext: null as string | null,
+        counsellorLoading: false,
+        stageOptions: [] as Option[],
+        stagePage: 1,
+        stageHasNext: null as string | null,
+        stageLoading: false,
+        counsellingStatus: matchOption(
+            COUNSELLING_STATUS_OPTIONS,
+            data.counsellingStatus,
+            null as any
+        ),
+        admissionStage: toOption(
+            data.admissionStageId,
+            data.admissionStage || data.statusBadge
+        ) as Option | null,
+        counsellingNotes:
+            (data.counsellingRemark && data.counsellingRemark !== '-'
+                ? data.counsellingRemark
+                : '') || '',
+        postFollowUp: Boolean(data.counsellingFollowUpDate),
+        counsellingFollowUpDate: parseDob(data.counsellingFollowUpDate) as Date | null,
+        counsellingFollowUpTime: to24HourTime(String(data.counsellingFollowUpTime || '')) || '',
+        isSavingCounsellingEval: false,
+        apptDate: null as Date | null,
+        apptTime: '',
+        sessionMode: SESSION_MODE_OPTIONS[0] as Option | null,
+        counsellor: null as Option | null,
+        apptStatus: APPOINTMENT_STATUS_OPTIONS[0] as Option | null,
+        waTemplate: null as (Option & { body?: string }) | null,
+        waMessage: '',
+        waMessages: [] as WaChatMessage[],
+        waLoading: false,
+        waSending: false,
+        whatsappTemplates: [] as Array<Option & { body: string }>,
+        emailMessages: [] as ContactEmailItem[],
+        emailLoading: false,
+        emailSending: false,
+        emailPage: 1,
+        emailPageSize: 10,
+        emailTotal: 0,
+        emailTemplates: [] as ContactEmailTemplate[],
+        emailTemplate: null as ContactEmailTemplate | null,
+        composeAttachments: [] as ContactComposeAttachment[],
+        expandedEmailId: null as string | null,
+        showComposeEmail: false,
+        composeSubject: '',
+        composeBody: '',
+        showVerifyAdmission: false,
+        verifyReceiptId: '',
+        personalForm: {
+            studentName: data.studentName,
+            mobile: data.mobile || '',
+            dob: null as Date | null,
+            gender: GENDER_OPTIONS[0],
+            email: data.email || '',
+            city: null as Option | null,
+            parentName: data.parentName || '',
+            relation: RELATION_OPTIONS[0],
+            parentMobile: data.parentMobile || '',
+            address: data.address === 'Not recorded' ? '' : data.address || '',
+        },
+        admissionForm: buildAdmissionFormFromContact(data),
+        referenceForm: {
+            source: REFERENCE_OPTIONS[0],
+            schoolName: data.referrerName || '',
+            referrerContact: data.referrerContact || '',
+            notes: data.referenceNotes || '',
+        },
+        academicForm: buildAcademicFormFromContact(data),
+        cityOptions: [] as Option[],
+        cityPage: 1,
+        cityHasNext: null as string | null,
+        cityLoading: false,
+        institutionOptions: [] as Option[],
+        institutionPage: 1,
+        institutionHasNext: null as string | null,
+        institutionLoading: false,
+        courseOptions: [] as Option[],
+        coursePage: 1,
+        courseHasNext: null as string | null,
+        courseLoading: false,
+        specializationOptions: [] as Option[],
+        specializationPage: 1,
+        specializationHasNext: null as string | null,
+        specializationLoading: false,
+        leadSourceOptions: [] as Option[],
+        leadSourcePage: 1,
+        leadSourceHasNext: null as string | null,
+        leadSourceLoading: false,
+        qualificationOptions: [] as Option[],
+        qualificationPage: 1,
+        qualificationHasNext: null as string | null,
+        qualificationLoading: false,
+    });
+
     const docFileInputRef = useRef<HTMLInputElement | null>(null);
-    const [timelineNote, setTimelineNote] = useState('');
-    const [showUpdateStage, setShowUpdateStage] = useState(false);
-    const [showCallUpdate, setShowCallUpdate] = useState(false);
-    const [showReschedule, setShowReschedule] = useState(false);
-    const [callbackDate, setCallbackDate] = useState<Date | null>(new Date(2026, 11, 6));
-    const [callbackTime, setCallbackTime] = useState('11:30 AM');
-    const [callbackNote, setCallbackNote] = useState('');
-    const [showApptEditor, setShowApptEditor] = useState(false);
-    const [counsellingStatus, setCounsellingStatus] = useState(COUNSELLING_STATUS_OPTIONS[0]);
-    const [admissionStage, setAdmissionStage] = useState(ADMISSION_STAGE_OPTIONS[0]);
-    const [counsellingNotes, setCounsellingNotes] = useState('');
-    const [postFollowUp, setPostFollowUp] = useState(false);
-    const [apptDate, setApptDate] = useState<Date | null>(new Date(2026, 11, 6));
-    const [apptTime, setApptTime] = useState('11:30 AM');
-    const [sessionMode, setSessionMode] = useState(SESSION_MODE_OPTIONS[0]);
-    const [counsellor, setCounsellor] = useState(COUNSELLOR_OPTIONS[0]);
-    const [apptStatus, setApptStatus] = useState(APPOINTMENT_STATUS_OPTIONS[0]);
-    const [waTemplate, setWaTemplate] = useState(WHATSAPP_TEMPLATE_OPTIONS[0]);
-    const [waMessage, setWaMessage] = useState('');
-    const [waMessages, setWaMessages] = useState(SAMPLE_WHATSAPP);
-    const [expandedEmailId, setExpandedEmailId] = useState<string | null>(null);
-    const [showComposeEmail, setShowComposeEmail] = useState(false);
-    const [composeSubject, setComposeSubject] = useState('');
-    const [composeBody, setComposeBody] = useState('');
-    const [showVerifyAdmission, setShowVerifyAdmission] = useState(false);
-    const [verifyReceiptId, setVerifyReceiptId] = useState('');
+    const waMessagesEndRef = useRef<HTMLDivElement | null>(null);
+    const waMessagesScrollRef = useRef<HTMLDivElement | null>(null);
+    const emailAttachmentInputRef = useRef<HTMLInputElement | null>(null);
 
-    const [personalForm, setPersonalForm] = useState({
-        studentName: data.studentName,
-        mobile: data.mobile || '',
-        dob: null as Date | null,
-        gender: GENDER_OPTIONS[0],
-        email: data.email || '',
-        city: CITY_OPTIONS[0],
-        parentName: data.parentName || '',
-        relation: RELATION_OPTIONS[0],
-        parentMobile: data.parentMobile || '',
-        address: data.address === 'Not recorded' ? '' : data.address || '',
-    });
-
-    const [admissionForm, setAdmissionForm] = useState({
-        institution: INSTITUTION_OPTIONS[0],
-        course: COURSE_OPTIONS[0],
-        specialization: SPECIALIZATION_OPTIONS[0],
-        leadSource: LEAD_SOURCE_OPTIONS[0],
-        applicationNo: data.applicationNo === 'Not applied yet' ? '' : data.applicationNo || '',
-        hostel: data.hostel === 'Yes',
-        transport: data.transport === 'Yes',
-        scholarship: data.scholarship === 'Yes',
-        notes: data.admissionNotes || '',
-    });
-
-    const [referenceForm, setReferenceForm] = useState({
-        source: REFERENCE_OPTIONS[0],
-        schoolName: data.referrerName || '',
-        referrerContact: data.referrerContact || '',
-        notes: data.referenceNotes || '',
-    });
-
-    const [academicForm, setAcademicForm] = useState({
-        qualification: data.qualification || '',
-        school: data.school || '',
-        board: data.board || '',
-        stream: data.stream || '',
-        marks10th: data.marks10th || '',
-        batch: data.batch || '',
-    });
+    const scrollWaToLatest = (behavior: ScrollBehavior = 'smooth') => {
+        const end = waMessagesEndRef.current;
+        const box = waMessagesScrollRef.current;
+        if (end) {
+            end.scrollIntoView({ behavior, block: 'end' });
+            return;
+        }
+        if (box) {
+            box.scrollTo({ top: box.scrollHeight, behavior });
+        }
+    };
 
     useModalScrollLock(open);
 
     useEffect(() => {
-        if (!open) return;
-        setActiveTab(initialTab);
-        setEditPersonal(false);
-        setEditAcademic(false);
-        setEditAdmission(false);
-        setEditReference(false);
-        setShowUpdateStage(false);
-        setShowCallUpdate(false);
-        setShowReschedule(false);
-        setShowApptEditor(false);
-        setCounsellingNotes('');
-        setPostFollowUp(false);
-        setWaTemplate(WHATSAPP_TEMPLATE_OPTIONS[0]);
-        setWaMessage('');
-        setWaMessages(SAMPLE_WHATSAPP);
-        setExpandedEmailId(null);
-        setShowComposeEmail(false);
-        setComposeSubject('');
-        setComposeBody('');
-        setShowVerifyAdmission(false);
-        setVerifyReceiptId('');
-    }, [open, initialTab]);
+        const nextAdmission = buildAdmissionFormFromContact(data);
+        setState({
+            currentStage: resolvedStage,
+            documents: data.documents || [],
+            verifyReceiptId: '',
+            personalForm: buildPersonalFormFromContact(data),
+            academicForm: buildAcademicFormFromContact(data),
+            admissionForm: nextAdmission,
+            resultPending: Boolean(data.resultPending),
+            counsellingStatus: matchOption(
+                COUNSELLING_STATUS_OPTIONS,
+                data.counsellingStatus,
+                null as any
+            ),
+            admissionStage: toOption(
+                data.admissionStageId,
+                data.admissionStage || data.statusBadge
+            ),
+            counsellingNotes:
+                (data.counsellingRemark && data.counsellingRemark !== '-'
+                    ? data.counsellingRemark
+                    : '') || '',
+            postFollowUp: Boolean(data.counsellingFollowUpDate),
+            counsellingFollowUpDate: parseDob(data.counsellingFollowUpDate),
+            counsellingFollowUpTime:
+                to24HourTime(String(data.counsellingFollowUpTime || '')) || '',
+            isSavingCounsellingEval: false,
+            callbackDate: parseDob(data.nextFollowUpDate),
+            callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
+            isSavingCallback: false,
+            isVerifyingAdmission: false,
+            showReschedule: false,
+            showVerifyAdmission: false,
+            apptDate: null,
+            apptTime: '',
+            sessionMode: SESSION_MODE_OPTIONS[0],
+            counsellor: null,
+            apptStatus: APPOINTMENT_STATUS_OPTIONS[0],
+            showApptEditor: false,
+            upcomingAppointment: data.upcomingCounsellingAppointment
+                ? mapCounsellingAppointment(data.upcomingCounsellingAppointment, 0)
+                : null,
+            editPersonal: false,
+            editAcademic: false,
+            editAdmission: false,
+            editReference: false,
+            showUploadDocForm: false,
+            uploadFile: null,
+            docNote: '',
+            docType: DOCUMENT_OPTIONS[0],
+            courseOptions: [],
+            coursePage: 1,
+            courseHasNext: null,
+        });
+        if (open) {
+            loadAdmissionDropdowns(nextAdmission.institution?.value ?? null);
+            loadStageHistory(data.id);
+        }
+        // Do not clear callFollowUpItems / timelineItems here — they are loaded by
+        // their own APIs and would disappear after reschedule / contact refresh.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        open,
+        contact?.id,
+        contact?.recordNumber,
+        data.statusBadge,
+        data.admissionStage,
+        data.owner,
+        data.recordNumber,
+        data.callOutcome,
+        data.callsAttempted,
+        data.callsConnected,
+        data.followUpStatus,
+        data.nextFollowUpDate,
+        data.nextFollowUpTime,
+        data.remarks,
+        data.counsellingStatus,
+        data.nextAction,
+        data.remarks,
+        data.counsellingRemark,
+        data.counsellingFollowUpDate,
+        data.counsellingFollowUpTime,
+        data.referredByStaffName,
+        data.referralReason,
+        data.upcomingCounsellingAppointment?.id,
+        data.admissionStageId,
+    ]);
 
     useEffect(() => {
         if (!open) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = prevOverflow;
-        };
+        const nextCity = rematchOption(state.personalForm.city, state.cityOptions);
+        const admissionForm = state.admissionForm;
+        const nextStage = rematchOption(state.admissionStage, state.stageOptions);
+        const nextQualification = rematchOption(
+            state.academicForm.qualification,
+            state.qualificationOptions
+        );
+        setState({
+            personalForm: { ...state.personalForm, city: nextCity },
+            admissionStage: nextStage || state.admissionStage,
+            academicForm: { ...state.academicForm, qualification: nextQualification },
+            admissionForm: {
+                ...admissionForm,
+                institution: rematchOption(admissionForm.institution, state.institutionOptions),
+                course: rematchOption(admissionForm.course, state.courseOptions),
+                specialization: rematchOption(admissionForm.specialization, state.specializationOptions),
+                leadSource: rematchOption(admissionForm.leadSource, state.leadSourceOptions),
+            },
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        open,
+        state.cityOptions,
+        state.institutionOptions,
+        state.courseOptions,
+        state.specializationOptions,
+        state.leadSourceOptions,
+        state.qualificationOptions,
+        state.stageOptions,
+    ]);
+
+    useEffect(() => {
+        if (!open) return;
+        setState({
+            activeTab: initialTab,
+            editPersonal: false,
+            editAcademic: false,
+            editAdmission: false,
+            editReference: false,
+            showUpdateStage: false,
+            showCallUpdate: false,
+            showReschedule: false,
+            showApptEditor: false,
+            counsellingNotes: '',
+            postFollowUp: false,
+            counsellingFollowUpDate: null,
+            counsellingFollowUpTime: '',
+            isSavingCounsellingEval: false,
+            waTemplate: null,
+            waMessage: '',
+            waMessages: [],
+            waLoading: false,
+            waSending: false,
+            whatsappTemplates: [],
+            emailMessages: [],
+            emailLoading: false,
+            emailSending: false,
+            emailPage: 1,
+            emailPageSize: 10,
+            emailTotal: 0,
+            emailTemplates: [],
+            emailTemplate: null,
+            composeAttachments: [],
+            expandedEmailId: null,
+            showComposeEmail: false,
+            composeSubject: '',
+            composeBody: '',
+            showVerifyAdmission: false,
+            verifyReceiptId: '',
+            showUploadDocForm: false,
+            uploadFile: null,
+            docNote: '',
+            docType: DOCUMENT_OPTIONS[0],
+            isUploadingDoc: false,
+            isDeletingDocId: null,
+        });
+        // useSetState recreates its setter, so including it would rerun this reset effect continuously.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, initialTab]);
+
+    useEffect(() => {
+        if (open) {
+            loadWhatsAppTemplates();
+            loadEmailTemplates();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
+
+    useEffect(() => {
+        if (!open || state.activeTab !== 'whatsapp') return;
+        loadWhatsAppMessages(data.id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, data.id]);
+
+    useEffect(() => {
+        if (!open) return;
+        setState({ emailPage: 1, emailTotal: 0, emailMessages: [] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.id]);
+
+    useEffect(() => {
+        if (!open || state.activeTab !== 'emails') return;
+        loadContactEmails(data.id, state.emailPage, state.emailPageSize);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, data.id, state.emailPage, state.emailPageSize]);
+
+    // Smooth scroll to latest when WhatsApp tab is open and messages update
+    useEffect(() => {
+        if (!open || state.activeTab !== 'whatsapp' || state.waLoading) return;
+        if (!state.waMessages.length) return;
+        const t = window.setTimeout(() => scrollWaToLatest('smooth'), 50);
+        return () => window.clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, state.waLoading, state.waMessages.length]);
+
+    const loadCityList = async () => {
+        try {
+            setState({ cityLoading: true });
+            const res: any = await Models.masters.city_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadCityList error:', error);
+        }
+    };
+
+    const loadMoreCityList = async () => {
+        if (!state.cityHasNext || state.cityLoading) return;
+        try {
+            setState({ cityLoading: true });
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                cityOptions: [...state.cityOptions, ...opts],
+                cityPage: nextPage,
+                cityHasNext: hasNext,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadMoreCityList error:', error);
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            setState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            setState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: [...state.institutionOptions, ...opts],
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadCourseList = async (institutionId?: string | number | null) => {
+        if (!institutionId) {
+            setState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+            return;
+        }
+        try {
+            setState({ courseLoading: true });
+            const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'courseName');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
+        } catch (error) {
+            setState({ courseOptions: [], courseLoading: false });
+            console.error('loadCourseList error:', error);
+        }
+    };
+
+    const loadMoreCourseList = async () => {
+        if (!state.courseHasNext || state.courseLoading) return;
+        const institutionId = state.admissionForm?.institution?.value;
+        if (!institutionId) return;
+        try {
+            setState({ courseLoading: true });
+            const nextPage = (state.coursePage || 1) + 1;
+            const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'courseName');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                courseOptions: [...state.courseOptions, ...opts],
+                coursePage: nextPage,
+                courseHasNext: hasNext,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.error('loadMoreCourseList error:', error);
+        }
+    };
+
+    const loadSpecializationList = async () => {
+        try {
+            setState({ specializationLoading: true });
+            const res: any = await Models.masters.specialization_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                specializationOptions: opts,
+                specializationPage: 1,
+                specializationHasNext: hasNext,
+                specializationLoading: false,
+            });
+        } catch (error) {
+            setState({ specializationLoading: false });
+            console.error('loadSpecializationList error:', error);
+        }
+    };
+
+    const loadMoreSpecializationList = async () => {
+        if (!state.specializationHasNext || state.specializationLoading) return;
+        try {
+            setState({ specializationLoading: true });
+            const nextPage = (state.specializationPage || 1) + 1;
+            const res: any = await Models.masters.specialization_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                specializationOptions: [...state.specializationOptions, ...opts],
+                specializationPage: nextPage,
+                specializationHasNext: hasNext,
+                specializationLoading: false,
+            });
+        } catch (error) {
+            setState({ specializationLoading: false });
+            console.error('loadMoreSpecializationList error:', error);
+        }
+    };
+
+    const loadLeadSourceList = async () => {
+        try {
+            setState({ leadSourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: opts,
+                leadSourcePage: 1,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.error('loadLeadSourceList error:', error);
+        }
+    };
+
+    const loadMoreLeadSourceList = async () => {
+        if (!state.leadSourceHasNext || state.leadSourceLoading) return;
+        try {
+            setState({ leadSourceLoading: true });
+            const nextPage = (state.leadSourcePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: [...state.leadSourceOptions, ...opts],
+                leadSourcePage: nextPage,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.error('loadMoreLeadSourceList error:', error);
+        }
+    };
+
+    const rematchOption = (current: Option | null, options: Option[]) => {
+        if (!current || !options?.length) return current;
+        const byValue = options.find((o) => String(o.value) === String(current.value));
+        if (byValue) return byValue;
+        const byLabel = options.find(
+            (o) => String(o.label).toLowerCase() === String(current.label).toLowerCase()
+        );
+        return byLabel || current;
+    };
+
+    const loadQualificationList = async () => {
+        try {
+            setState({ qualificationLoading: true });
+            const res: any = await Models.masters.qualification_list(1);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                qualificationOptions: opts,
+                qualificationPage: 1,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setState({ qualificationLoading: false });
+            console.error('loadQualificationList error:', error);
+        }
+    };
+
+    const loadMoreQualificationList = async () => {
+        if (!state.qualificationHasNext || state.qualificationLoading) return;
+        try {
+            setState({ qualificationLoading: true });
+            const nextPage = (state.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                qualificationOptions: [...state.qualificationOptions, ...opts],
+                qualificationPage: nextPage,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            setState({ qualificationLoading: false });
+            console.error('loadMoreQualificationList error:', error);
+        }
+    };
+
+    const loadAdmissionDropdowns = (institutionId?: string | number | null) => {
+        loadInstitutionList();
+        loadSpecializationList();
+        loadLeadSourceList();
+        loadQualificationList();
+        if (institutionId) {
+            loadCourseList(institutionId);
+        } else {
+            setState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+        }
+    };
+
+    const loadStageHistory = async (contactId?: string | number | null) => {
+        if (contactId == null || contactId === '') {
+            setState({ stageHistory: [], stageHistoryLoading: false });
+            return;
+        }
+        try {
+            setState({ stageHistoryLoading: true });
+            const res: any = await Models.contacts.stage_histories(contactId, { pagination: false });
+            setState({
+                stageHistory: mapStageHistoryList(res),
+                stageHistoryLoading: false,
+            });
+        } catch (error) {
+            console.error('stage_histories error:', error);
+            setState({ stageHistory: [], stageHistoryLoading: false });
+        }
+    };
+
+    const loadWhatsAppTemplates = async () => {
+        try {
+            const res: any = await Models.whatsapp.template_list(1);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const templates = (Array.isArray(list) ? list : [])
+                .map((item: any) => {
+                    const value = item?.id ?? item?.code ?? item?.name ?? item?.templateName;
+                    const label =
+                        item?.name ||
+                        item?.watiTemplateName ||
+                        item?.title ||
+                        item?.templateName ||
+                        item?.label ||
+                        item?.code;
+                    if (value == null || !label) return null;
+                    const watiStatus = String(item?.watiStatus || item?.status || '').toUpperCase();
+                    const approved =
+                        item?.approved === true ||
+                        watiStatus === 'APPROVED' ||
+                        item?.active === true;
+                    if (item?.approved === false && !approved) return null;
+                    return {
+                        value,
+                        label: String(label),
+                        body: String(
+                            item?.body ||
+                                item?.content ||
+                                item?.message ||
+                                item?.text ||
+                                item?.description ||
+                                ''
+                        ),
+                    };
+                })
+                .filter((item): item is Option & { body: string } => item !== null);
+            setState({ whatsappTemplates: templates });
+        } catch (error) {
+            console.error('whatsapp.template_list error:', error);
+            Failure('Unable to load WhatsApp templates.');
+            setState({ whatsappTemplates: [] });
+        }
+    };
+
+    const loadWhatsAppMessages = async (contactId?: string | number | null) => {
+        if (contactId == null || contactId === '') {
+            setState({ waMessages: [], waLoading: false });
+            return;
+        }
+        try {
+            setState({ waLoading: true });
+            const res: any = await Models.whatsapp.message_list(contactId);
+            const sorted = sortWaMessages(extractWaMessageList(res));
+            setState({
+                waMessages: sorted.map(mapWaApiMessage),
+                waLoading: false,
+            });
+            // Mark thread read (same as apps/chat)
+            Models.whatsapp.read_msg(contactId).catch(() => null);
+            requestAnimationFrame(() => scrollWaToLatest('smooth'));
+        } catch (error) {
+            console.error('whatsapp.message_list error:', error);
+            Failure('Unable to load WhatsApp messages.');
+            setState({ waMessages: [], waLoading: false });
+        }
+    };
+
+    const handleSendWhatsAppMessage = async () => {
+        const contactId = Number(data.id);
+        if (!Number.isFinite(contactId)) {
+            Failure('Invalid contact selected.');
+            return;
+        }
+        const trimmed = String(state.waMessage || '').trim();
+        const templateRaw = String(state.waTemplate?.body || '').trim();
+        const templateId = Number(state.waTemplate?.value);
+        const hasTemplate = state.waTemplate != null && Number.isFinite(templateId);
+        const hasText = Boolean(trimmed);
+        // One send at a time: template takes priority; otherwise text
+        if (!hasTemplate && !hasText) return;
+
+        const staffName = data.owner && data.owner !== '-' ? data.owner : 'Staff';
+        const templateBody = fillWaPlaceholders(
+            templateRaw || String(state.waTemplate?.label || '').trim(),
+            data.studentName
+        );
+        const textBody = fillWaPlaceholders(trimmed, data.studentName);
+
+        try {
+            setState({ waSending: true });
+            const nowLabel = formatWaChatTime(new Date().toISOString()) || 'Just now';
+            let outgoing: WaChatMessage;
+
+            if (hasTemplate) {
+                await Models.whatsapp.send_msg({
+                    contactId,
+                    messageType: 'template',
+                    text: templateBody,
+                    templateId,
+                });
+                outgoing = {
+                    id: `wa-out-tpl-${Date.now()}`,
+                    text: templateBody || String(state.waTemplate?.label || 'Template'),
+                    by: staffName,
+                    when: nowLabel,
+                    direction: 'outgoing',
+                };
+            } else {
+                await Models.whatsapp.send_msg({
+                    contactId,
+                    messageType: 'text',
+                    text: textBody,
+                });
+                outgoing = {
+                    id: `wa-out-txt-${Date.now()}`,
+                    text: textBody,
+                    by: staffName,
+                    when: nowLabel,
+                    direction: 'outgoing',
+                };
+            }
+
+            setState({
+                waMessages: [...state.waMessages, outgoing],
+                waMessage: '',
+                waTemplate: null,
+                waSending: false,
+            });
+            Success('Message sent.');
+            requestAnimationFrame(() => scrollWaToLatest('smooth'));
+            loadWhatsAppMessages(contactId);
+        } catch (error) {
+            console.error('whatsapp.send_msg error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to send WhatsApp message.');
+            setState({ waSending: false });
+        }
+    };
+
+    const loadEmailTemplates = async () => {
+        try {
+            const res: any = await Models.email.email_templates(1, 50, '');
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const templates = (Array.isArray(list) ? list : [])
+                .map((item: any): ContactEmailTemplate | null => {
+                    const value = item?.id ?? item?.name;
+                    const label = item?.name || item?.title || item?.label;
+                    if (value == null || !label) return null;
+                    const rawBody = String(item?.body || '');
+                    return {
+                        value,
+                        label: String(label),
+                        subject: cleanContactEmailSubject(item?.subject),
+                        body: stripEmailHtml(rawBody),
+                        bodyHtml: hasContactEmailHtmlTags(rawBody) ? rawBody : plainEmailToHtml(rawBody),
+                    };
+                })
+                .filter((item): item is ContactEmailTemplate => item !== null);
+            setState({ emailTemplates: templates });
+        } catch (error) {
+            console.error('email.email_templates error:', error);
+            Failure('Unable to load email templates.');
+            setState({ emailTemplates: [] });
+        }
+    };
+
+    const loadContactEmails = async (
+        contactId?: string | number | null,
+        page = state.emailPage,
+        pageSize = state.emailPageSize
+    ) => {
+        if (contactId == null || contactId === '') {
+            setState({ emailMessages: [], emailLoading: false, emailTotal: 0 });
+            return;
+        }
+        try {
+            setState({ emailLoading: true });
+            const res: any = await Models.email.email_list(
+                null,
+                page,
+                pageSize,
+                '',
+                'all',
+                null,
+                null,
+                contactId
+            );
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const meta = res?.meta || {};
+            const contactKey = String(contactId);
+            const contactEmail = String(data.email || '')
+                .trim()
+                .toLowerCase();
+            const list = Array.isArray(rawList) ? rawList : [];
+            // Prefer API contactId filter; only fall back to email match when contactId missing on items
+            const filtered = list.filter((item: any) => {
+                const itemContact = String(item?.contactId ?? item?.contact_id ?? '');
+                if (itemContact) return itemContact === contactKey;
+                if (!contactEmail) return true;
+                const to = String(item?.toEmail || '').trim().toLowerCase();
+                const from = String(item?.fromEmail || '').trim().toLowerCase();
+                return to === contactEmail || from === contactEmail;
+            });
+            const mapped = filtered
+                .map(mapApiContactEmail)
+                .sort((a, b) => b.sortTs - a.sortTs);
+            const total = Number(meta.total ?? meta.count ?? mapped.length) || 0;
+            // If current page is empty but total says earlier pages exist, snap back
+            if (mapped.length === 0 && total > 0 && page > 1) {
+                setState({ emailPage: 1, emailLoading: false });
+                return;
+            }
+            setState({
+                emailMessages: mapped,
+                emailTotal: total,
+                emailLoading: false,
+            });
+        } catch (error) {
+            console.error('email.email_list error:', error);
+            Failure('Unable to load emails.');
+            setState({ emailMessages: [], emailTotal: 0, emailLoading: false });
+        }
+    };
+
+    const clearEmailCompose = () => {
+        setState({
+            emailTemplate: null,
+            composeSubject: '',
+            composeBody: '',
+            composeAttachments: [],
+            showComposeEmail: false,
+        });
+        if (emailAttachmentInputRef.current) emailAttachmentInputRef.current.value = '';
+    };
+
+    const handleSelectEmailTemplate = (o: Option | null) => {
+        if (!o) {
+            setState({ emailTemplate: null, composeSubject: '', composeBody: '' });
+            return;
+        }
+        const next = state.emailTemplates.find((t) => String(t.value) === String(o.value));
+        if (!next) {
+            setState({ emailTemplate: null });
+            return;
+        }
+        const filledSubject = cleanContactEmailSubject(applyContactEmailVars(next.subject, data));
+        const filledBody = plainEmailToHtml(applyContactEmailVars(next.bodyHtml || next.body, data));
+        setState({
+            emailTemplate: next,
+            composeSubject: filledSubject,
+            composeBody: filledBody,
+            showComposeEmail: true,
+        });
+    };
+
+    const handleAttachEmailFiles = (fileList: FileList | null) => {
+        if (!fileList || fileList.length === 0) return;
+        const current = state.composeAttachments || [];
+        const next: ContactComposeAttachment[] = [...current];
+        let skipped = 0;
+
+        for (const file of Array.from(fileList)) {
+            if (next.length >= CONTACT_EMAIL_MAX_ATTACHMENTS) {
+                skipped += 1;
+                continue;
+            }
+            if (file.size > CONTACT_EMAIL_MAX_ATTACHMENT_BYTES) {
+                Failure(`"${file.name}" exceeds 10 MB limit.`);
+                continue;
+            }
+            const alreadyAdded = next.some(
+                (a) => a.name === file.name && a.size === file.size && a.type === file.type
+            );
+            if (alreadyAdded) continue;
+            next.push({
+                id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                file,
+                name: file.name,
+                size: file.size,
+                type: file.type || 'application/octet-stream',
+            });
+        }
+
+        setState({ composeAttachments: next, showComposeEmail: true });
+        if (emailAttachmentInputRef.current) emailAttachmentInputRef.current.value = '';
+        if (skipped > 0) {
+            Failure(`Maximum ${CONTACT_EMAIL_MAX_ATTACHMENTS} attachments allowed.`);
+        }
+    };
+
+    const handleRemoveEmailAttachment = (id: string) => {
+        setState({
+            composeAttachments: (state.composeAttachments || []).filter((a) => a.id !== id),
+        });
+    };
+
+    const handleSendContactEmail = async () => {
+        const contactId = Number(data.id);
+        if (!Number.isFinite(contactId)) {
+            Failure('Invalid contact selected.');
+            return;
+        }
+        const toEmail = String(data.email || '').trim();
+        if (!toEmail) {
+            Failure('Recipient email is required.');
+            return;
+        }
+        const subject = cleanContactEmailSubject(state.composeSubject);
+        const bodyHtml = String(state.composeBody || '');
+        if (!subject) {
+            Failure('Email subject is required.');
+            return;
+        }
+        if (isEmptyContactEmailHtml(bodyHtml)) {
+            Failure('Message body is required.');
+            return;
+        }
+
+        const templateId = Number(state.emailTemplate?.value);
+        const hasTemplate = state.emailTemplate != null && Number.isFinite(templateId) && templateId > 0;
+        const files = (state.composeAttachments || []).map((a) => a.file);
+        const attachmentCount = files.length;
+        const wasOnFirstPage = state.emailPage === 1;
+
+        try {
+            setState({ emailSending: true });
+            const payload: Record<string, any> = {
+                contactId,
+                toEmail,
+                subject: subject || '(No Subject)',
+                body: bodyHtml,
+                isHtml: true,
+            };
+            if (hasTemplate) {
+                payload.templateId = templateId;
+            } else {
+                payload.templateName = 'Custom Email';
+            }
+
+            await Models.email.send_email(payload, attachmentCount > 0 ? files : undefined);
+
+            setState({
+                emailTemplate: null,
+                composeSubject: '',
+                composeBody: '',
+                composeAttachments: [],
+                showComposeEmail: false,
+                emailSending: false,
+                emailPage: 1,
+            });
+            if (emailAttachmentInputRef.current) emailAttachmentInputRef.current.value = '';
+            Success(
+                attachmentCount > 0
+                    ? `Email sent to ${toEmail} with ${attachmentCount} attachment${attachmentCount > 1 ? 's' : ''}`
+                    : `Email sent to ${toEmail}`
+            );
+            // If already on page 1, effect won't re-run — refresh explicitly
+            if (wasOnFirstPage) {
+                loadContactEmails(contactId, 1, state.emailPageSize);
+            }
+        } catch (error) {
+            console.error('email.send_email error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to send email.');
+            setState({ emailSending: false });
+        }
+    };
+
+    const loadCallSessions = async (contactId?: string | number | null) => {
+        if (contactId == null || contactId === '') {
+            setState({ callFollowUpItems: [], callFollowUpLoading: false });
+            return;
+        }
+        try {
+            setState({ callFollowUpLoading: true });
+            const res: any = await Models.contacts.call_sessions(contactId, { pagination: false });
+            setState({
+                callFollowUpItems: mapCallSessionsList(res),
+                callFollowUpLoading: false,
+            });
+        } catch (error) {
+            console.error('call_sessions error:', error);
+            setState({ callFollowUpItems: [], callFollowUpLoading: false });
+        }
+    };
+
+    const loadStudentActivities = async (contactId?: string | number | null) => {
+        if (contactId == null || contactId === '') {
+            setState({ timelineItems: [], timelineLoading: false });
+            return;
+        }
+        try {
+            setState({ timelineLoading: true });
+            const res: any = await Models.contacts.student_activities_list(contactId, {
+                pagination: false,
+            });
+            setState({
+                timelineItems: mapStudentActivitiesList(res),
+                timelineLoading: false,
+            });
+        } catch (error) {
+            console.error('student_activities_list error:', error);
+            setState({ timelineItems: [], timelineLoading: false });
+        }
+    };
+
+    const loadStageList = async () => {
+        try {
+            setState({ stageLoading: true });
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            const current =
+                state.admissionStage ||
+                toOption(data.admissionStageId, data.admissionStage || data.statusBadge);
+            const matched = rematchOption(current, opts) || current;
+            setState({
+                stageOptions: opts,
+                stagePage: 1,
+                stageHasNext: hasNext,
+                stageLoading: false,
+                admissionStage: matched,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadStageList error:', error);
+        }
+    };
+
+    const loadMoreStageList = async () => {
+        if (!state.stageHasNext || state.stageLoading) return;
+        try {
+            setState({ stageLoading: true });
+            const nextPage = (state.stagePage || 1) + 1;
+            const res: any = await Models.masters.stage_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stageOptions: [...state.stageOptions, ...opts],
+                stagePage: nextPage,
+                stageHasNext: hasNext,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadMoreStageList error:', error);
+        }
+    };
+
+    const loadCounsellorList = async () => {
+        try {
+            setState({ counsellorLoading: true });
+            const res: any = await Models.user.userList(1, { role: 'counsellor' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                counsellorOptions: opts,
+                counsellorPage: 1,
+                counsellorHasNext: hasNext,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            setState({ counsellorLoading: false });
+            console.error('loadCounsellorList error:', error);
+        }
+    };
+
+    const loadMoreCounsellorList = async () => {
+        if (!state.counsellorHasNext || state.counsellorLoading) return;
+        try {
+            setState({ counsellorLoading: true });
+            const nextPage = (state.counsellorPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: 'counsellor' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                counsellorOptions: [...state.counsellorOptions, ...opts],
+                counsellorPage: nextPage,
+                counsellorHasNext: hasNext,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            setState({ counsellorLoading: false });
+            console.error('loadMoreCounsellorList error:', error);
+        }
+    };
+
+    const applyUpcomingAppointmentToForm = (appt: CounsellingAppointment | null) => {
+        if (!appt) {
+            setState({
+                upcomingAppointment: null,
+                apptDate: null,
+                apptTime: '',
+                sessionMode: SESSION_MODE_OPTIONS[0],
+                counsellor: null,
+                apptStatus: APPOINTMENT_STATUS_OPTIONS[0],
+            });
+            return;
+        }
+        const mode =
+            SESSION_MODE_OPTIONS.find(
+                (o) =>
+                    String(o.label).toLowerCase() === String(appt.mode).toLowerCase() ||
+                    String(o.value).toLowerCase() === String(appt.mode).toLowerCase()
+            ) || SESSION_MODE_OPTIONS[0];
+        const status =
+            APPOINTMENT_STATUS_OPTIONS.find(
+                (o) =>
+                    String(o.label).toLowerCase() === String(appt.status).toLowerCase() ||
+                    String(o.value).toLowerCase() === String(appt.status).toLowerCase()
+            ) || APPOINTMENT_STATUS_OPTIONS[0];
+        const counsellor =
+            appt.counsellorId != null
+                ? toOption(appt.counsellorId, appt.counsellorLabel || String(appt.counsellorId))
+                : appt.counsellorLabel
+                  ? toOption(appt.counsellorLabel, appt.counsellorLabel)
+                  : null;
+        setState({
+            upcomingAppointment: appt,
+            apptDate: appt.rawDate,
+            apptTime: to24HourTime(appt.time) || appt.time || '',
+            sessionMode: mode,
+            counsellor,
+            apptStatus: status,
+            counsellingNotes: appt.notes || state.counsellingNotes,
+        });
+    };
+
+    const loadCounsellingAppointments = async (contactId?: string | number | null) => {
+        if (contactId == null || contactId === '') {
+            setState({
+                counsellingAppointments: [],
+                counsellingAppointmentsLoading: false,
+                upcomingAppointment: null,
+            });
+            return;
+        }
+        const fromDetails = data.upcomingCounsellingAppointment
+            ? mapCounsellingAppointment(data.upcomingCounsellingAppointment, 0)
+            : null;
+        try {
+            setState({ counsellingAppointmentsLoading: true });
+            const res: any = await Models.contacts.counselling_appointments_list(contactId, {
+                pagination: false,
+            });
+            const list = mapCounsellingAppointmentsList(res);
+            const upcoming =
+                fromDetails ||
+                list.find((item) => isUpcomingAppointment(item)) ||
+                null;
+            setState({
+                counsellingAppointments: list,
+                counsellingAppointmentsLoading: false,
+                upcomingAppointment: upcoming,
+            });
+            if (upcoming) applyUpcomingAppointmentToForm(upcoming);
+            else if (!state.showApptEditor) applyUpcomingAppointmentToForm(null);
+        } catch (error) {
+            console.error('counselling_appointments_list error:', error);
+            setState({
+                counsellingAppointments: [],
+                counsellingAppointmentsLoading: false,
+                upcomingAppointment: fromDetails,
+            });
+            if (fromDetails) applyUpcomingAppointmentToForm(fromDetails);
+        }
+    };
+
+    const handleSaveCounsellingAppointment = async () => {
+        if (data.id == null || data.id === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+        const date = toYyyyMmDd(state.apptDate);
+        const time = to12HourTime(state.apptTime);
+        const mode = String(state.sessionMode?.label || state.sessionMode?.value || '').trim();
+        const counsellorId = state.counsellor?.value;
+        const status = String(state.apptStatus?.label || state.apptStatus?.value || 'Scheduled').trim();
+
+        if (!date) {
+            Failure('Please select appointment date.');
+            return;
+        }
+        if (!time) {
+            Failure('Please select appointment time.');
+            return;
+        }
+        if (!mode) {
+            Failure('Please select session mode.');
+            return;
+        }
+        if (counsellorId == null || counsellorId === '') {
+            Failure('Please select a counsellor.');
+            return;
+        }
+
+        try {
+            setState({ isSavingAppointment: true });
+            await Models.contacts.counselling_appointments({
+                contactId: data.id,
+                date,
+                time,
+                mode,
+                counsellorId,
+                status: status || 'Scheduled',
+                notes: state.counsellingNotes?.trim() || '',
+            });
+            setState({ isSavingAppointment: false, showApptEditor: false });
+            Success(
+                state.upcomingAppointment
+                    ? 'Appointment updated successfully'
+                    : 'Appointment added successfully'
+            );
+            await loadCounsellingAppointments(data.id);
+            if (onContactUpdated) {
+                Promise.resolve(onContactUpdated(data.id)).catch(() => null);
+            }
+        } catch (error: any) {
+            setState({ isSavingAppointment: false });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to save appointment'
+            );
+        }
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        const contactId = contact?.id ?? data.id;
+        if (contactId == null || contactId === '') return;
+        loadCallSessions(contactId);
+        loadStudentActivities(contactId);
+        loadCounsellingAppointments(contactId);
+        loadCounsellorList();
+        loadStageList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, contact?.id, data.id]);
+
+    const startInlineEdit = (section: 'personal' | 'academic' | 'admission' | 'reference') => {
+        if (section === 'personal') {
+            setState({
+                editPersonal: true,
+                editAcademic: false,
+                editAdmission: false,
+                editReference: false,
+                personalForm: buildPersonalFormFromContact(data),
+            });
+            loadCityList();
+            return;
+        }
+        if (section === 'academic') {
+            setState({
+                editPersonal: false,
+                editAcademic: true,
+                editAdmission: false,
+                editReference: false,
+                academicForm: buildAcademicFormFromContact(data),
+            });
+            loadQualificationList();
+            return;
+        }
+        if (section === 'admission') {
+            const nextAdmission = buildAdmissionFormFromContact(data);
+            setState({
+                editPersonal: false,
+                editAcademic: false,
+                editAdmission: true,
+                editReference: false,
+                admissionForm: nextAdmission,
+            });
+            loadAdmissionDropdowns(nextAdmission.institution?.value ?? null);
+            return;
+        }
+        setState({
+            editPersonal: false,
+            editAcademic: false,
+            editAdmission: false,
+            editReference: true,
+        });
+    };
+
+    /** Same field mapping as AddStudentContactModal → all_contacts buildContactPayload */
+    const buildUpdatePayload = () => {
+        const track = String(state.academicTrack || '');
+        let educationLevel: string | null = null;
+        if (track.includes('PG')) educationLevel = 'PG';
+        else if (track.includes('Diploma')) educationLevel = 'Diploma';
+        else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+
+        const dob = state.personalForm.dob;
+        const dateOfBirth =
+            dob instanceof Date && !Number.isNaN(dob.getTime())
+                ? `${String(dob.getDate()).padStart(2, '0')}-${String(dob.getMonth() + 1).padStart(2, '0')}-${dob.getFullYear()}`
+                : null;
+
+        const activeYearId = getActiveAcademicYearId();
+        const activeYearLabel = getActiveAcademicYearLabel();
+
+        return {
+            studentName: state.personalForm.studentName?.trim() || '',
+            mobile: String(state.personalForm.mobile || '')
+                .replace(/\D/g, '')
+                .slice(0, 10),
+            email: state.personalForm.email?.trim() || '',
+            parentName: state.personalForm.parentName?.trim() || '',
+            parentRelation: state.personalForm.relation?.value ?? null,
+            parentMobile: String(state.personalForm.parentMobile || '')
+                .replace(/\D/g, '')
+                .slice(0, 10),
+            city: state.personalForm.city?.value ?? null,
+            gender: state.personalForm.gender?.value ?? null,
+            dateOfBirth,
+            address: state.personalForm.address?.trim() || '',
+            educationLevel,
+            currentQualification: state.academicForm.qualification?.value ?? null,
+            schoolOrCollege: state.academicForm.school?.trim() || '',
+            boardOrUniversity: state.academicForm.board?.trim() || '',
+            streamOrDegree: state.academicForm.stream?.trim() || '',
+            resultPending: Boolean(state.resultPending),
+            tenthPercentage: state.academicForm.marks10th?.trim() || '',
+            passingYear: state.academicForm.batch?.trim() || '',
+            interestedInstitution: state.admissionForm.institution?.value ?? null,
+            interestedCourse: state.admissionForm.course?.value ?? null,
+            interestedSpecialization: state.admissionForm.specialization?.value ?? null,
+            enquirySource: state.admissionForm.leadSource?.value ?? null,
+            hostelRequired: Boolean(state.admissionForm.hostel),
+            transportRequired: Boolean(state.admissionForm.transport),
+            scholarshipInterest: Boolean(state.admissionForm.scholarship),
+            whatsappOptIn: true,
+            academicYearId: data.academicYearId ?? activeYearId,
+            academicYear:
+                data.academicYear && data.academicYear !== '-'
+                    ? data.academicYear
+                    : activeYearLabel || null,
+        };
+    };
+
+    const handleSaveSection = async (section: 'personal' | 'academic' | 'admission') => {
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        try {
+            setState({ isSavingSection: true });
+            const body = buildUpdatePayload();
+            await Validation.createStudentContactValidation.validate(
+                {
+                    studentName: body.studentName,
+                    mobile: body.mobile,
+                    email: body.email,
+                    parentMobile: body.parentMobile,
+                },
+                { abortEarly: false }
+            );
+
+            await Models.contacts.update(body, contactId);
+            setState({
+                isSavingSection: false,
+                editPersonal: section === 'personal' ? false : state.editPersonal,
+                editAcademic: section === 'academic' ? false : state.editAcademic,
+                editAdmission: section === 'admission' ? false : state.editAdmission,
+            });
+            Success('Contact updated successfully');
+            await Promise.resolve(onContactUpdated?.(contactId));
+        } catch (error: any) {
+            setState({ isSavingSection: false });
+            if (error instanceof Yup.ValidationError) {
+                Failure(error.inner?.[0]?.message || 'Please enter all required fields');
+                return;
+            }
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to update contact'
+            );
+        }
+    };
+
+    const handleSaveCallbackSchedule = async () => {
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        const next_follow_up_date = toYyyyMmDd(state.callbackDate);
+        const next_follow_up_time = to12HourTime(state.callbackTime);
+        if (!next_follow_up_date) {
+            Failure('Please select callback date.');
+            return;
+        }
+        if (!next_follow_up_time) {
+            Failure('Please select callback time.');
+            return;
+        }
+
+        try {
+            setState({ isSavingCallback: true });
+            await Models.contacts.update(
+                {
+                    next_follow_up_date,
+                    next_follow_up_time,
+                    next_action_text: state.callbackNote?.trim() || '',
+                    follow_up_status: 'Scheduled',
+                },
+                contactId
+            );
+            setState({
+                isSavingCallback: false,
+                showReschedule: false,
+                callbackNote: '',
+            });
+            Success('Callback schedule updated');
+            await Promise.resolve(onContactUpdated?.(contactId));
+            // Keep Call & Follow-up Summary visible after contact refresh
+            loadCallSessions(contactId);
+            loadStudentActivities(contactId);
+        } catch (error: any) {
+            setState({ isSavingCallback: false });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to update callback schedule'
+            );
+        }
+    };
+
+    const resolveAdmittedStageOption = (options: Option[] = state.stageOptions) =>
+        options.find((o) => {
+            const label = String(o.label || o.value || '')
+                .toLowerCase()
+                .replace(/\s*\(.*?\)\s*/g, '')
+                .trim();
+            return label === 'admitted' || label.includes('admitted');
+        }) || null;
+
+    const handleVerifyAdmission = async () => {
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        const verificationReferenceId = state.verifyReceiptId.trim();
+        if (!verificationReferenceId) {
+            Failure('Please enter Fee Receipt / Verification ID');
+            return;
+        }
+
+        let stageOptions = state.stageOptions;
+        if (!stageOptions.length) {
+            try {
+                const res: any = await Models.masters.stage_list(1);
+                const list = res?.data ?? res?.results ?? [];
+                stageOptions = Dropdown(list, 'name');
+                setState({ stageOptions });
+            } catch (error) {
+                console.error('stage_list error:', error);
+            }
+        }
+
+        const admittedStage = resolveAdmittedStageOption(stageOptions);
+        const stageId = admittedStage?.value;
+        if (stageId == null || stageId === '' || !/^\d+$/.test(String(stageId))) {
+            Failure('Admitted stage id not found. Please try again.');
+            return;
+        }
+
+        const wasAdmitted = state.currentStage.toLowerCase() === 'admitted';
+        try {
+            setState({ isVerifyingAdmission: true });
+            await Models.contacts.update_stage(contactId, {
+                StageId: Number(stageId),
+                stageId: Number(stageId),
+                targetStageId: Number(stageId),
+                verificationReferenceId,
+            });
+            setState({
+                isVerifyingAdmission: false,
+                currentStage: String(admittedStage?.label || 'Admitted'),
+                showVerifyAdmission: false,
+                verifyReceiptId: '',
+                stageHistory: [
+                    {
+                        id: `stage-${Date.now()}`,
+                        toStage: String(admittedStage?.label || 'Admitted'),
+                        fromStage: state.currentStage || '—',
+                        summary: `Verified (${verificationReferenceId})`,
+                        displayTime: new Date().toLocaleString('en-GB', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                        }),
+                        changedByName: data.owner && data.owner !== '-' ? data.owner : 'Admin',
+                        changedByRole: '',
+                        isCurrent: true,
+                    },
+                    ...state.stageHistory.map((s) => ({ ...s, isCurrent: false })),
+                ],
+            });
+            loadStageHistory(contactId);
+            Success(
+                wasAdmitted
+                    ? 'Admission verification updated'
+                    : 'Admission confirmed — stage moved to Admitted'
+            );
+            await Promise.resolve(onContactUpdated?.(contactId));
+        } catch (error: any) {
+            setState({ isVerifyingAdmission: false });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to verify admission'
+            );
+        }
+    };
+
+    const handleSaveCounsellingEvaluation = async () => {
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        const counselling_status = String(
+            state.counsellingStatus?.label || state.counsellingStatus?.value || ''
+        ).trim();
+        if (!counselling_status) {
+            Failure('Please select counselling status.');
+            return;
+        }
+
+        let counselling_followUpDate = '';
+        let counselling_followUpTime = '';
+        if (state.postFollowUp) {
+            counselling_followUpDate = toYyyyMmDd(state.counsellingFollowUpDate);
+            counselling_followUpTime = to12HourTime(state.counsellingFollowUpTime);
+            if (!counselling_followUpDate) {
+                Failure('Please select follow-up date.');
+                return;
+            }
+            if (!counselling_followUpTime) {
+                Failure('Please select follow-up time.');
+                return;
+            }
+        }
+
+        try {
+            setState({ isSavingCounsellingEval: true });
+            await Models.contacts.update(
+                {
+                    counselling_status,
+                    counselling_remark: state.counsellingNotes?.trim() || '',
+                    counselling_followUpDate,
+                    counselling_followUpTime,
+                },
+                contactId
+            );
+
+            const resolvedStage =
+                rematchOption(state.admissionStage, state.stageOptions) || state.admissionStage;
+            const selectedStageId = resolvedStage?.value;
+            const isNumericStageId =
+                selectedStageId != null &&
+                selectedStageId !== '' &&
+                /^\d+$/.test(String(selectedStageId));
+            const currentStageId = data.admissionStageId;
+            const stageChanged =
+                isNumericStageId &&
+                (currentStageId == null || currentStageId === ''
+                    ? String(resolvedStage?.label || '').toLowerCase() !==
+                      String(data.admissionStage || data.statusBadge || '').toLowerCase()
+                    : String(selectedStageId) !== String(currentStageId));
+
+            if (state.admissionStage && !isNumericStageId && state.stageOptions.length) {
+                Failure('Please reselect admission stage before updating.');
+                setState({ isSavingCounsellingEval: false });
+                return;
+            }
+
+            if (stageChanged && isNumericStageId) {
+                await Models.contacts.update_stage(contactId, {
+                    stageId: Number(selectedStageId),
+                    targetStageId: Number(selectedStageId),
+                    remarks: state.counsellingNotes?.trim() || null,
+                });
+                setState({
+                    currentStage: String(resolvedStage?.label || state.currentStage),
+                    admissionStage: resolvedStage,
+                });
+                loadStageHistory(contactId);
+            }
+
+            setState({ isSavingCounsellingEval: false });
+            Success('Counselling evaluation saved');
+            await Promise.resolve(onContactUpdated?.(contactId));
+        } catch (error: any) {
+            setState({ isSavingCounsellingEval: false });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to save counselling evaluation'
+            );
+        }
+    };
+
+    const statusBadgeClass = getStageBadgeClass(String(state.currentStage || ''));
+
+    const mapUploadedDocument = (raw: any) => {
+        const item = raw?.data ?? raw;
+        return {
+            id: item?.id ?? item?.documentId ?? `doc-${Date.now()}`,
+            contactId: item?.contactId ?? item?.contact_id ?? data.id,
+            type: item?.docType || item?.type || item?.documentType || '',
+            docType: item?.docType || item?.type || '',
+            fileName: item?.fileName || item?.file_name || item?.name || 'Document',
+            size: item?.fileSizeLabel || item?.file_size_label || item?.size || '',
+            fileSizeLabel: item?.fileSizeLabel || item?.file_size_label || item?.size || '',
+            notes: item?.notes || '',
+            storagePath: item?.storagePath || item?.storage_path || '',
+            mimeType: item?.mimeType || item?.mime_type || '',
+            uploadedAt: item?.uploadedAt || item?.createdAt || new Date().toISOString().slice(0, 10),
+            uploadedBy: item?.uploadedBy || item?.uploaded_by || '',
+        };
+    };
+
+    const handleOpenUploadDocForm = () => {
+        if (!data.id) {
+            Failure('Contact id not found. Open a saved contact to upload documents.');
+            return;
+        }
+        setState({
+            showUploadDocForm: true,
+            uploadFile: null,
+            docNote: '',
+            docType: DOCUMENT_OPTIONS[0],
+        });
+        if (docFileInputRef.current) docFileInputRef.current.value = '';
+    };
+
+    const handleCloseUploadDocForm = () => {
+        if (state.isUploadingDoc) return;
+        setState({ showUploadDocForm: false, uploadFile: null, docNote: '', docType: DOCUMENT_OPTIONS[0] });
+        if (docFileInputRef.current) docFileInputRef.current.value = '';
+    };
+
+    const handleAddTimelineNote = async () => {
+        const trimmed = state.timelineNote.trim();
+        if (!trimmed || state.timelineNoteSaving) return;
+        if (data.id == null || data.id === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        try {
+            setState({ timelineNoteSaving: true });
+            await Models.contacts.student_activities({
+                contactId: data.id,
+                action: 'Internal Note',
+                remarks: trimmed,
+            });
+            setState({
+                timelineNoteSaving: false,
+                timelineNote: '',
+            });
+            Success('Note added to timeline');
+            await Promise.all([loadCallSessions(data.id), loadStudentActivities(data.id)]);
+        } catch (error: any) {
+            setState({ timelineNoteSaving: false });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to add note'
+            );
+        }
+    };
+
+    const handleSubmitUploadDocument = async () => {
+        if (!data.id) {
+            Failure('Contact id not found.');
+            return;
+        }
+        if (!state.uploadFile) {
+            Failure('Please choose a file to upload.');
+            return;
+        }
+        if (!state.docType?.label) {
+            Failure('Please select a document type.');
+            return;
+        }
+
+        try {
+            setState({ isUploadingDoc: true });
+            const formData = new FormData();
+            formData.append('contactId', String(data.id));
+            formData.append('docType', state.docType.label);
+            formData.append('file', state.uploadFile);
+            if (state.docNote.trim()) {
+                formData.append('notes', state.docNote.trim());
+            }
+
+            const res: any = await Models.contacts.upload_document(formData);
+            const mapped = mapUploadedDocument(res);
+            setState({
+                isUploadingDoc: false,
+                showUploadDocForm: false,
+                uploadFile: null,
+                docNote: '',
+                docType: DOCUMENT_OPTIONS[0],
+                documents: [mapped, ...state.documents],
+                timelineItems: [
+                    {
+                        id: `act-${Date.now()}`,
+                        title: 'Document Uploaded',
+                        body: `Uploaded ${mapped.type || mapped.docType} (${mapped.fileName})${
+                            mapped.notes ? ` — ${mapped.notes}` : ''
+                        }.`,
+                        by: isTelecaller
+                            ? `${data.owner || 'Staff'} (telecaller)`
+                            : 'Admin',
+                        when: 'Just now',
+                    },
+                    ...state.timelineItems,
+                ],
+            });
+            if (docFileInputRef.current) docFileInputRef.current.value = '';
+            Success('Document uploaded successfully');
+        } catch (error: any) {
+            setState({ isUploadingDoc: false });
+            Failure(
+                error?.message ||
+                    error?.error ||
+                    (typeof error === 'string' ? error : 'Failed to upload document')
+            );
+        }
+    };
+
+    const handleDeleteDocument = (doc: any) => {
+        const docId = doc?.id;
+        if (docId == null || docId === '') {
+            Failure('Document id not found.');
+            return;
+        }
+        confirmAction({
+            title: `Delete "${doc.fileName || 'document'}"?`,
+            text: 'Are you sure you want to remove this document?',
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: async () => {
+                try {
+                    setState({ isDeletingDocId: docId });
+                    await Models.contacts.delete_document(docId);
+                    setState({
+                        isDeletingDocId: null,
+                        documents: state.documents.filter((d) => String(d.id) !== String(docId)),
+                        timelineItems: [
+                            {
+                                id: `act-${Date.now()}`,
+                                title: 'Document Removed',
+                                body: `Removed ${doc.type || doc.docType || 'document'} (${doc.fileName || ''}).`,
+                                by: isTelecaller
+                                    ? `${data.owner || 'Staff'} (telecaller)`
+                                    : 'Admin',
+                                when: 'Just now',
+                            },
+                            ...state.timelineItems,
+                        ],
+                    });
+                    Success('Document removed');
+                } catch (error: any) {
+                    setState({ isDeletingDocId: null });
+                    Failure(
+                        error?.message ||
+                            error?.error ||
+                            (typeof error === 'string' ? error : 'Failed to delete document')
+                    );
+                }
+            },
+        });
+    };
 
     if (!open) return null;
 
     const pendingLabel =
-        academicTrack === '12th Completed / UG Admission'
+        state.academicTrack === '12th Completed / UG Admission'
             ? '12th Result Pending'
-            : academicTrack === 'UG Completed / PG Admission'
+            : state.academicTrack === 'UG Completed / PG Admission'
               ? 'UG Final Result Pending'
               : 'Diploma Result Pending';
 
@@ -558,17 +3130,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         <div className="min-w-0 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="detail-contact-name">{data.studentName}</h2>
-                                <span className={`${statusBadgeClass} !py-0.5 !text-[11px] font-semibold`}>
-                                    {currentStage}
+                                <span
+                                    className={`inline-flex items-center rounded-md px-2.5 ${statusBadgeClass} !py-0.5 !text-[11px] font-semibold`}
+                                >
+                                    {state.currentStage}
                                 </span>
-                                {!isTelecaller && (
+                                {/* {!isTelecaller && (
                                     <span className="badge-stage-warning !py-0.5 !text-[11px]">Pending</span>
-                                )}
+                                )} */}
                             </div>
                             <p className="text-[12px] leading-relaxed text-gray-600 dark:text-gray-400">
                                 Record No. <span className="font-bold text-gray-900 dark:text-white">{data.recordNumber || '-'}</span>
                                 <span className="detail-meta-sep">·</span>
-                                {data.academicYear || '-'}
+                                {data.academicYear && data.academicYear !== '-'
+                                    ? data.academicYear
+                                    : getActiveAcademicYearLabel('-')}
                                 <span className="detail-meta-sep">·</span>
                                 Lead Source: <span className="font-bold text-gray-900 dark:text-white">{data.leadSource || '-'}</span>
                                 <span className="detail-meta-sep">·</span>
@@ -576,8 +3152,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             </p>
                             <p className="text-[12px] font-medium leading-relaxed text-dgreen">
                                 Calls: {data.callsAttempted ?? 0} att / {data.callsConnected ?? 0} conn
-                                <span className="mx-1.5 text-dgreen/50">·</span>
-                                Last: {data.lastOutcome || '-'}
+                                {data.lastOutcome && data.lastOutcome !== '-' ? (
+                                    <>
+                                        <span className="mx-1.5 text-dgreen/50">·</span>
+                                        Last: {data.lastOutcome}
+                                    </>
+                                ) : null}
                             </p>
                         </div>
                         <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
@@ -585,59 +3165,74 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </button>
                     </div>
 
-                    <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                    {data.nextAction &&  <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                         <p className="text-[13px] leading-snug text-gray-700 dark:text-gray-300">
                             <span className="font-semibold text-gray-900 dark:text-white">Next Action:</span>{' '}
-                            {data.nextAction || '-'}
+                           {data.nextAction !== '-' ? data.nextAction : ''}
                         </p>
                     </div>
+                    }
 
                     {/* Action buttons — telecaller: primary row only; admin: + owner / verify */}
                     <div className="mt-3 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <button type="button" className="btn-modal-solid" onClick={() => setShowCallUpdate(true)}>
+                            <button type="button" className="btn-modal-solid" onClick={() => setState({ showCallUpdate: true })}>
                                 <Phone />
                                 Call &amp; Update
                             </button>
-                            <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => setShowUpdateStage(true)}>
+                            <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => setState({ showUpdateStage: true })}>
                                 <LogIn className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
                                 Update Stage
                             </button>
-                            {onEditContact && (
-                                <button type="button" className="btn-soft-green" onClick={onEditContact}>
-                                    <Pencil className="h-3.5 w-3.5" />
-                                    Edit Contact
-                                </button>
-                            )}
-                            <button type="button" className="btn-soft-green" onClick={() => setActiveTab('whatsapp')}>
+                            {/* <button
+                                type="button"
+                                className="btn-soft-green"
+                                onClick={() => {
+                                    setState({ activeTab: 'overview' });
+                                    startInlineEdit('personal');
+                                }}
+                            >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit Contact
+                            </button> */}
+                            <button type="button" className="btn-soft-green" onClick={() => setState({ activeTab: 'whatsapp' })}>
                                 <MessageCircle className="h-3.5 w-3.5" />
                                 WhatsApp Chat
                             </button>
-                            <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => { setActiveTab('emails'); setShowComposeEmail(true); }}>
+                            <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => { setState({ activeTab: 'emails' }); setState({ showComposeEmail: true }); }}>
                                 <Mail className="!text-[#125d3b] !stroke-[#125d3b]" />
                                 Send Email
                             </button>
-                        </div>
+                       
                         {!isTelecaller && (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <>
                                 <div className="w-40">
                                     <CustomSelect
-                                        options={[{ value: 'owner', label: data.owner || 'Arunachalam S.' }]}
-                                        value={{ value: 'owner', label: data.owner || 'Arunachalam S.' }}
+                                        options={[
+                                            {
+                                                value: 'owner',
+                                                label: data.owner && data.owner !== '-' ? data.owner : 'Unassigned',
+                                            },
+                                        ]}
+                                        value={{
+                                            value: 'owner',
+                                            label: data.owner && data.owner !== '-' ? data.owner : 'Unassigned',
+                                        }}
                                         onChange={() => {}}
                                         isClearable={false}
                                         isSearchable={false}
                                     />
                                 </div>
-                                <button type="button" className="btn-soft-green" onClick={() => setShowVerifyAdmission((v) => !v)}>
+                                <button type="button" className="btn-soft-green" onClick={() => setState({ showVerifyAdmission: !state.showVerifyAdmission })}>
                                     <ShieldCheck className="h-3.5 w-3.5" />
-                                    {currentStage.toLowerCase() === 'admitted' ? 'Admission Verified' : 'Verify Admission'}
+                                    {state.currentStage.toLowerCase() === 'admitted' ? 'Admission Verified' : 'Verify Admission'}
                                 </button>
-                            </div>
+                            </>
                         )}
+                         </div>
                     </div>
 
-                    {!isTelecaller && showVerifyAdmission && (
+                    {!isTelecaller && state.showVerifyAdmission && (
                         <div className="mt-3 space-y-3 rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
                             <p className="text-[13px] font-semibold text-gray-900 dark:text-white">
                                 Authorized Admission Verification
@@ -649,8 +3244,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <div className="min-w-0 flex-1">
                                     <TextInput
-                                        value={verifyReceiptId}
-                                        onChange={setVerifyReceiptId}
+                                        value={state.verifyReceiptId}
+                                        onChange={(v) => setState({ verifyReceiptId: v })}
                                         placeholder="Fee Receipt / Verification ID (e.g. KAHE-2026-9041)"
                                         className="!bg-white dark:!bg-gray-800"
                                     />
@@ -658,49 +3253,23 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <button
                                     type="button"
                                     className="btn-modal-solid shrink-0"
-                                    onClick={() => {
-                                        const trimmed = verifyReceiptId.trim();
-                                        if (!trimmed) {
-                                            Failure('Please enter Fee Receipt / Verification ID');
-                                            return;
-                                        }
-                                        const wasAdmitted = currentStage.toLowerCase() === 'admitted';
-                                        setCurrentStage('Admitted');
-                                        setStageHistory([
-                                            {
-                                                id: `stage-${Date.now()}`,
-                                                title: 'Admitted',
-                                                subtitle: `Current admission stage · Verified (${trimmed})`,
-                                                date: new Date().toISOString().slice(0, 10),
-                                                by: data.owner || 'Dr. Kavitha Rajan',
-                                                isCurrent: true,
-                                            },
-                                        ]);
-                                        setTimelineItems((prev) => [
-                                            {
-                                                id: `act-${Date.now()}`,
-                                                title: wasAdmitted ? 'Verification Updated' : 'Admission Confirmed',
-                                                body: `Fee Receipt / Verification ID: ${trimmed}`,
-                                                by: 'Dr. Kavitha Rajan (admin)',
-                                                when: 'Just now',
-                                            },
-                                            ...prev,
-                                        ]);
-                                        setShowVerifyAdmission(false);
-                                        Success(
-                                            wasAdmitted
-                                                ? 'Admission verification updated'
-                                                : 'Admission confirmed — stage moved to Admitted'
-                                        );
-                                    }}
+                                    disabled={state.isVerifyingAdmission}
+                                    onClick={handleVerifyAdmission}
                                 >
-                                    {currentStage.toLowerCase() === 'admitted' ? 'Update Verification' : 'Confirm Admitted'}
+                                    {state.isVerifyingAdmission ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : state.currentStage.toLowerCase() === 'admitted' ? (
+                                        'Update Verification'
+                                    ) : (
+                                        'Confirm Admitted'
+                                    )}
                                 </button>
                                 <button
                                     type="button"
                                     className="shrink-0 text-[13px] font-semibold text-gray-500 hover:text-gray-800"
+                                    disabled={state.isVerifyingAdmission}
                                     onClick={() => {
-                                        setShowVerifyAdmission(false);
+                                        setState({ showVerifyAdmission: false });
                                     }}
                                 >
                                     Cancel
@@ -714,12 +3283,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 <div className="shrink-0 border-b border-gray-200 bg-white px-5 pt-3 dark:border-gray-800 dark:bg-[#0b1220]">
                     <div className="flex gap-4 overflow-x-auto">
                         {visibleTabs.map((tab) => {
-                            const active = activeTab === tab.id;
+                            const active = state.activeTab === tab.id;
                             return (
                                 <button
                                     key={tab.id}
                                     type="button"
-                                    onClick={() => setActiveTab(tab.id)}
+                                    onClick={() => setState({ activeTab: tab.id })}
                                     className={`shrink-0 border-b-2 pb-2.5 text-[15px] transition ${
                                         active
                                             ? 'border-[#246B45] font-semibold text-dgreen'
@@ -736,31 +3305,37 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto px-5 py-4">
-                    {activeTab === 'calls' ? (
+                    {state.activeTab === 'calls' ? (
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Call Attempts</div>
-                                    <div className="mt-1 text-[20px] font-bold leading-tight text-gray-900 dark:text-white">{data.callsAttempted ?? 1}</div>
+                                    <div className="mt-1 text-[20px] font-bold leading-tight text-gray-900 dark:text-white">
+                                        {data.callsAttempted ?? 0}
+                                    </div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Successful Calls</div>
-                                    <div className="mt-1 text-[20px] font-bold leading-tight text-dgreen">{data.callsConnected ?? 1}</div>
+                                    <div className="mt-1 text-[20px] font-bold leading-tight text-dgreen">
+                                        {data.callsConnected ?? 0}
+                                    </div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Last Call Result</div>
                                     <div className="mt-1.5 text-[15px] font-bold leading-tight text-dgreen">
-                                        {data.lastOutcome || 'Interested'}
+                                        {displayValue(data.lastOutcome, '')}
                                     </div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Follow-up Status</div>
                                     <div className="mt-1.5">
                                         <span className="inline-flex rounded-md border border-gray-300 bg-white px-2 py-0.5 text-[12px] font-bold text-gray-900 dark:border-gray-600 dark:bg-[#0e1726] dark:text-white">
-                                            Scheduled
+                                            {displayValue(data.followUpStatus)}
                                         </span>
                                     </div>
-                                    <div className="detail-field-label mt-1.5">2026-12-06</div>
+                                    <div className="detail-field-label mt-1.5">
+                                        {formatDisplayDate(data.nextFollowUpDate)}
+                                    </div>
                                 </div>
                             </div>
 
@@ -769,54 +3344,122 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <div className="min-w-0">
                                         <h3 className="detail-section-title">Next Scheduled Callback</h3>
                                         <p className="detail-banner-text mt-1">
-                                            2026-12-06 at 11:30 AM · Assigned to{' '}
-                                            <span className="detail-meta-strong">{data.followUpOwner || data.owner || 'Priya Nair'}</span>
+                                            {data.nextFollowUpDate
+                                                ? [
+                                                      formatDisplayDate(data.nextFollowUpDate),
+                                                      data.nextFollowUpTime || null,
+                                                  ]
+                                                      .filter(Boolean)
+                                                      .join(' · ')
+                                                : 'No callback scheduled'}
+                                            {(data.followUpOwner || data.owner) &&
+                                            (data.followUpOwner || data.owner) !== '-' ? (
+                                                <>
+                                                    {' '}
+                                                    · Assigned to{' '}
+                                                    <span className="detail-meta-strong">
+                                                        {data.followUpOwner || data.owner}
+                                                    </span>
+                                                </>
+                                            ) : null}
                                         </p>
+                                        {data.remarks ? (
+                                            <p className="detail-field-label mt-1">
+                                                {data.owner && data.owner !== '-' ? (
+                                                    <span className="font-semibold text-gray-800 dark:text-gray-200">
+                                                        {data.owner}:{' '}
+                                                    </span>
+                                                ) : null}
+                                                {data.remarks}
+                                            </p>
+                                        ) : data.nextAction && data.nextAction !== '-' ? (
+                                            <p className="detail-field-label mt-1">
+                                                Next action: {data.nextAction}
+                                            </p>
+                                        ) : null}
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         <button
                                             type="button"
                                             className="btn-modal-outline !text-gray-900"
-                                            onClick={() => setShowReschedule((v) => !v)}
+                                            onClick={() =>
+                                                setState({
+                                                    showReschedule: !state.showReschedule,
+                                                    callbackDate: parseDob(data.nextFollowUpDate),
+                                                    callbackTime:
+                                                        to24HourTime(String(data.nextFollowUpTime || '')) ||
+                                                        state.callbackTime,
+                                                })
+                                            }
                                         >
                                             <CalendarClock className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
                                             Reschedule
                                         </button>
-                                        <button type="button" className="btn-modal-solid" onClick={() => setShowCallUpdate(true)}>
+                                        <button type="button" className="btn-modal-solid" onClick={() => setState({ showCallUpdate: true })}>
                                             <PhoneOutgoing />
                                             Log Call
                                         </button>
                                     </div>
                                 </div>
 
-                                {showReschedule && (
+                                {state.showReschedule && (
                                     <div className="space-y-3 border-t border-gray-100 px-4 py-4 dark:border-gray-800">
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                            <CustomeDatePicker
-                                                title="Date"
+                                            <div>
+                                                <label className="field-label">
+                                                    Date <span className="text-red-500">*</span>
+                                                </label>
+                                                <input
+                                                    type="date"
+                                                    required
+                                                    value={toYyyyMmDd(state.callbackDate)}
+                                                    onChange={(e) => {
+                                                        const value = e.target.value;
+                                                        const next = /^\d{4}-\d{2}-\d{2}$/.test(value)
+                                                            ? new Date(`${value}T00:00:00`)
+                                                            : null;
+                                                        setState({
+                                                            callbackDate:
+                                                                next && !Number.isNaN(next.getTime())
+                                                                    ? next
+                                                                    : null,
+                                                        });
+                                                    }}
+                                                    className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                                />
+                                            </div>
+                                            <TextInput
+                                                title="Time"
+                                                type="time"
                                                 required
-                                                value={callbackDate}
-                                                onChange={setCallbackDate}
-                                                placeholder="dd/mm/yyyy"
-                                                showTimeSelect={false}
-                                                dateFormat="dd/MM/yyyy"
+                                                value={state.callbackTime}
+                                                onChange={(v: string) => setState({ callbackTime: v })}
                                             />
-                                            <TextInput title="Time" value={callbackTime} onChange={setCallbackTime} placeholder="11:30 AM" />
                                             <TextInput
                                                 title="Callback Note"
-                                                value={callbackNote}
-                                                onChange={setCallbackNote}
+                                                value={state.callbackNote}
+                                                onChange={(v) => setState({ callbackNote: v })}
                                                 placeholder="Optional reminder..."
                                             />
                                         </div>
                                         <div className="flex flex-wrap items-center gap-3">
-                                            <button type="button" className="btn-modal-solid" onClick={() => setShowReschedule(false)}>
-                                                Save Schedule
+                                            <button
+                                                type="button"
+                                                className="btn-modal-solid"
+                                                disabled={state.isSavingCallback}
+                                                onClick={handleSaveCallbackSchedule}
+                                            >
+                                                {state.isSavingCallback ? (
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : (
+                                                    'Save Schedule'
+                                                )}
                                             </button>
                                             <button
                                                 type="button"
                                                 className="text-[13px] font-semibold text-gray-600 hover:text-gray-900"
-                                                onClick={() => setShowReschedule(false)}
+                                                disabled={state.isSavingCallback}
+                                                onClick={() => setState({ showReschedule: false })}
                                             >
                                                 Cancel
                                             </button>
@@ -826,35 +3469,89 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             </div>
 
                             <div className="space-y-2">
-                                <h3 className="detail-section-title">Call &amp; Follow-up Log ({SAMPLE_CALL_LOG.length})</h3>
+                                <h3 className="detail-section-title">
+                                    Call &amp; Follow-up Summary (
+                                    {state.callFollowUpLoading ? '…' : state.callFollowUpItems.length})
+                                </h3>
                                 <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                                    {SAMPLE_CALL_LOG.map((item, idx) => (
-                                        <div
-                                            key={item.id}
-                                            className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 ${
-                                                idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
-                                            }`}
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <div className="detail-timeline-title">
-                                                    {item.title}
-                                                    {item.accent ? (
+                                    {state.callFollowUpLoading ? (
+                                        <div className="flex items-center gap-2 px-4 py-3.5 text-[13px] text-gray-500">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Loading call &amp; follow-up activities…
+                                        </div>
+                                    ) : state.callFollowUpItems.length === 0 ? (
+                                        <p className="body-sub-text text-muted m-0 px-4 py-3.5">
+                                            No call or follow-up activity recorded yet.
+                                        </p>
+                                    ) : (
+                                        state.callFollowUpItems.map((item, idx) => (
+                                            <div
+                                                key={item.id}
+                                                className={`px-4 py-3.5 ${
+                                                    idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                                                }`}
+                                            >
+                                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                        <span className="detail-timeline-title !leading-snug">
+                                                            {item.action || item.title || 'Call'}
+                                                        </span>
+                                                        {item.outcome ? (
+                                                            <span
+                                                                className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${resolveOutcomeBadgeClass(
+                                                                    item.outcome
+                                                                )}`}
+                                                            >
+                                                                Outcome: {item.outcome}
+                                                            </span>
+                                                        ) : null}
+                                                        {item.status ? (
+                                                            <span
+                                                                className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                                                                    /missed/i.test(item.status)
+                                                                        ? 'badge-soft-warning'
+                                                                        : /ended|completed/i.test(item.status)
+                                                                          ? 'badge-soft-green'
+                                                                          : 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200'
+                                                                }`}
+                                                            >
+                                                                {item.status}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    <span className="detail-field-label !mb-0 shrink-0 whitespace-nowrap font-mono text-[12px]">
+                                                        {item.when || '—'}
+                                                    </span>
+                                                </div>
+
+                                                <div className="mt-2.5">
+                                                    <div className="detail-field-label">Remarks</div>
+                                                    <p className="detail-timeline-body m-0 mt-0.5 leading-relaxed">
+                                                        {item.remarks || item.body || 'No remarks recorded.'}
+                                                    </p>
+                                                </div>
+
+                                                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 dark:border-gray-800">
+                                                    <span className="detail-field-label !mb-0">Staff</span>
+                                                    <span className="text-[13px] font-semibold text-gray-800 dark:text-gray-100">
+                                                        {item.staffName || item.by || '—'}
+                                                    </span>
+                                                    {item.duration ? (
                                                         <>
-                                                            {' · '}
-                                                            <span className="detail-meta-accent">{item.accent}</span>
+                                                            <span className="detail-field-label !mb-0">Duration</span>
+                                                            <span className="text-[13px] font-medium text-gray-700 dark:text-gray-200">
+                                                                {item.duration}
+                                                            </span>
                                                         </>
                                                     ) : null}
                                                 </div>
-                                                <div className="detail-timeline-body">{item.body}</div>
-                                                <div className="detail-field-label mt-1">By {item.by}</div>
                                             </div>
-                                            <div className="detail-field-label shrink-0 whitespace-nowrap">{item.when}</div>
-                                        </div>
-                                    ))}
+                                        ))
+                                    )}
                                 </div>
                             </div>
                         </div>
-                    ) : activeTab === 'timeline' ? (
+                    ) : state.activeTab === 'timeline' ? (
                         <div className="space-y-5">
                             <div className="detail-strip flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                 <p className="detail-banner-text">
@@ -866,97 +3563,206 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <div className="min-w-0 flex-1">
                                     <TextInput
-                                        value={timelineNote}
-                                        onChange={setTimelineNote}
+                                        value={state.timelineNote}
+                                        onChange={(v) => setState({ timelineNote: v })}
                                         placeholder="Add an internal remark or observation to student timeline..."
                                     />
                                 </div>
                                 <button
                                     type="button"
                                     className="btn-modal-outline shrink-0 !text-gray-900"
-                                    onClick={() => {
-                                        const trimmed = timelineNote.trim();
-                                        if (!trimmed) return;
-                                        const actor = isTelecaller
-                                            ? `${data.owner || 'Priya Nair'} (telecaller)`
-                                            : 'Dr. Kavitha Rajan (admin)';
-                                        setTimelineItems((prev) => [
-                                            {
-                                                id: `act-${Date.now()}`,
-                                                title: 'Internal Note',
-                                                body: trimmed,
-                                                by: actor,
-                                                when: 'Just now',
-                                            },
-                                            ...prev,
-                                        ]);
-                                        setTimelineNote('');
-                                    }}
+                                    disabled={state.timelineNoteSaving || !state.timelineNote.trim()}
+                                    onClick={handleAddTimelineNote}
                                 >
-                                    Add Note
+                                    {state.timelineNoteSaving ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                        'Add Note'
+                                    )}
                                 </button>
                             </div>
 
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-3">
                                     <h3 className="detail-section-title">Admission Stage History</h3>
-                                    <button type="button" className="detail-action-link" onClick={() => setShowUpdateStage(true)}>
+                                    <button type="button" className="detail-action-link" onClick={() => setState({ showUpdateStage: true })}>
                                         <Plus />
                                         Update Stage
                                     </button>
                                 </div>
                                 <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                                    {stageHistory.map((stage, idx) => (
-                                        <div
-                                            key={stage.id}
-                                            className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 ${
-                                                idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
-                                            }`}
-                                        >
-                                            <div className="min-w-0">
+                                    {state.stageHistoryLoading ? (
+                                        <p className="body-sub-text text-muted m-0 flex items-center gap-2 px-4 py-3.5">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Loading stage history…
+                                        </p>
+                                    ) : state.stageHistory.length === 0 ? (
+                                        <p className="body-sub-text text-muted m-0 px-4 py-3.5">No admission stage recorded.</p>
+                                    ) : (
+                                        state.stageHistory.map((stage, idx) => (
+                                            <div
+                                                key={stage.id}
+                                                className={`space-y-2.5 px-4 py-3.5 ${
+                                                    idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                                                }`}
+                                            >
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="detail-timeline-stage">{stage.title}</span>
+                                                    <span className="detail-field-label !mb-0">Changed to</span>
+                                                    <span
+                                                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
+                                                            stage.toStage
+                                                        )}`}
+                                                    >
+                                                        {stage.toStage}
+                                                    </span>
                                                     {stage.isCurrent && (
                                                         <span className="badge-soft-green !py-0.5 !text-[10.5px] font-semibold">
                                                             Current
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div className="detail-field-label mt-0.5">{stage.subtitle}</div>
+                                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                    <div>
+                                                        <div className="detail-field-label">Previous stage</div>
+                                                        <div className="detail-field-value">{stage.fromStage}</div>
+                                                    </div>
+                                                    <div>
+                                                        <div className="detail-field-label">Changed on</div>
+                                                        <div className="detail-field-value">{stage.displayTime}</div>
+                                                    </div>
+                                                    <div>
+                                                        <div className="detail-field-label">Changed by</div>
+                                                        <div className="detail-field-value">
+                                                            {stage.changedByName}
+                                                            {stage.changedByRole
+                                                                ? ` (${stage.changedByRole})`
+                                                                : ''}
+                                                        </div>
+                                                    </div>
+                                                    {stage.summary ? (
+                                                        <div>
+                                                            <div className="detail-field-label">Remark</div>
+                                                            <div className="detail-field-value">{stage.summary}</div>
+                                                        </div>
+                                                    ) : null}
+                                                </div>
                                             </div>
-                                            <div className="detail-field-label text-right">
-                                                <div className="font-mono">{stage.date}</div>
-                                                <div className="mt-0.5">{stage.by}</div>
-                                            </div>
-                                        </div>
-                                    ))}
+                                        ))
+                                    )}
                                 </div>
                             </div>
 
                             <div className="space-y-2">
-                                <h3 className="detail-section-title">Chronological Activity History</h3>
+                                <div className="flex items-center justify-between gap-3">
+                                    <h3 className="detail-section-title">Activity Summary</h3>
+                                    {!state.timelineLoading && state.timelineItems.length > 0 ? (
+                                        <span className="detail-field-label !mb-0">
+                                            {state.timelineItems.length}{' '}
+                                            {state.timelineItems.length === 1 ? 'entry' : 'entries'}
+                                        </span>
+                                    ) : null}
+                                </div>
                                 <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                                    {timelineItems.map((item, idx) => (
-                                        <div
-                                            key={item.id}
-                                            className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 ${
-                                                idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
-                                            }`}
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <div className="detail-timeline-title">{item.title}</div>
-                                                <div className="detail-timeline-body">{item.body}</div>
-                                                <div className="detail-field-label mt-1">By {item.by}</div>
-                                            </div>
-                                            <div className="detail-field-label shrink-0 whitespace-nowrap">{item.when}</div>
+                                    {state.timelineLoading ? (
+                                        <div className="flex items-center gap-2 px-4 py-3.5 text-[13px] text-gray-500">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Loading activities…
                                         </div>
-                                    ))}
+                                    ) : state.timelineItems.length === 0 ? (
+                                        <p className="body-sub-text text-muted m-0 px-4 py-3.5">
+                                            No activity recorded for this contact yet.
+                                        </p>
+                                    ) : (
+                                        <div className="px-4 py-2">
+                                            {state.timelineItems.map((item, idx) => {
+                                                const actionLabel = item.action || item.title || 'Activity';
+                                                const isNote = /note/i.test(actionLabel);
+                                                const isCall = /call/i.test(actionLabel);
+                                                const isFirst = idx === 0;
+                                                const isLast = idx === state.timelineItems.length - 1;
+                                                return (
+                                                    <div key={item.id} className="flex gap-3">
+                                                        <div className="relative flex w-4 shrink-0 flex-col items-center">
+                                                            {!isFirst ? (
+                                                                <div className="absolute left-1/2 top-0 h-5 w-px -translate-x-1/2 bg-[#d7e5dd] dark:bg-gray-700" />
+                                                            ) : null}
+                                                            {!isLast ? (
+                                                                <div className="absolute bottom-0 left-1/2 top-5 w-px -translate-x-1/2 bg-[#d7e5dd] dark:bg-gray-700" />
+                                                            ) : null}
+                                                            <div
+                                                                className={`relative z-[1] mt-5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 bg-white dark:bg-[#0e1726] ${
+                                                                    isCall
+                                                                        ? 'border-dgreen'
+                                                                        : isNote
+                                                                          ? 'border-[#b45309]'
+                                                                          : 'border-gray-400'
+                                                                }`}
+                                                            >
+                                                                <span
+                                                                    className={`h-1.5 w-1.5 rounded-full ${
+                                                                        isCall
+                                                                            ? 'bg-dgreen'
+                                                                            : isNote
+                                                                              ? 'bg-[#b45309]'
+                                                                              : 'bg-gray-400'
+                                                                    }`}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <div className="min-w-0 flex-1 py-2.5">
+                                                            <div className="rounded-md border border-gray-100 bg-[#f8faf9] px-3.5 py-3 dark:border-gray-800 dark:bg-[#121a29]">
+                                                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                                        <span className="detail-timeline-title !leading-snug">
+                                                                            {actionLabel}
+                                                                        </span>
+                                                                        {item.outcome ? (
+                                                                            <span
+                                                                                className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${resolveOutcomeBadgeClass(
+                                                                                    item.outcome
+                                                                                )}`}
+                                                                            >
+                                                                                Outcome: {item.outcome}
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </div>
+                                                                    <span className="detail-field-label !mb-0 shrink-0 whitespace-nowrap font-mono text-[12px]">
+                                                                        {item.when || '—'}
+                                                                    </span>
+                                                                </div>
+
+                                                                <div className="mt-2.5">
+                                                                    <div className="detail-field-label">Remarks</div>
+                                                                    <p className="detail-timeline-body m-0 mt-0.5 leading-relaxed">
+                                                                        {item.remarks ||
+                                                                            item.body ||
+                                                                            'No remarks recorded.'}
+                                                                    </p>
+                                                                </div>
+
+                                                                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 dark:border-gray-800">
+                                                                    <span className="detail-field-label !mb-0">Staff</span>
+                                                                    <span className="text-[13px] font-semibold text-gray-800 dark:text-gray-100">
+                                                                        {item.staffName || item.by || '—'}
+                                                                    </span>
+                                                                    {item.staffRole ? (
+                                                                        <span className="inline-flex rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-medium capitalize text-gray-600 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-300">
+                                                                            {item.staffRole}
+                                                                        </span>
+                                                                    ) : null}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
-                    ) : activeTab === 'counselling' ? (
+                    ) : state.activeTab === 'counselling' ? (
                         <div className="space-y-5">
-                            {/* Case Context Summary */}
                             <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
                                 <div className="px-4 py-3">
                                     <h3 className="detail-section-title">Case Context Summary</h3>
@@ -966,22 +3772,46 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Academics:</span>{' '}
                                             <span className="font-semibold text-gray-900 dark:text-white">
-                                                {data.qualification || 'UG · 12th / HSC'} (Result Pending)
+                                                {displayValue(data.qualification)}
+                                                {data.resultPending
+                                                    ? ' (Result Pending)'
+                                                    : data.resultMarks && data.resultMarks !== '-'
+                                                      ? ` · ${data.resultMarks}`
+                                                      : ''}
                                             </span>
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Email:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">{data.email}</span>
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {displayValue(data.email)}
+                                            </span>
+                                        </p>
+                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
+                                            <span className="detail-field-label inline">Admission Stage:</span>{' '}
+                                            <span
+                                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
+                                                    String(data.admissionStage || data.statusBadge || '')
+                                                )}`}
+                                            >
+                                                {displayValue(data.admissionStage || data.statusBadge)}
+                                            </span>
+                                        </p>
+                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
+                                            <span className="detail-field-label inline">Counselling Status:</span>{' '}
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {displayValue(data.counsellingStatus)}
+                                            </span>
+                                        </p>
+                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
+                                            <span className="detail-field-label inline">Referred By:</span>{' '}
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {displayValue(data.referredByStaffName)}
+                                            </span>
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Referral Reason:</span>{' '}
                                             <span className="font-semibold text-gray-900 dark:text-white">
-                                                {isTelecaller
-                                                    ? data.referenceNotes ||
-                                                      (data.referenceType === 'Direct / None' || !data.referenceType
-                                                          ? 'Direct / General enquiry'
-                                                          : data.referenceType)
-                                                    : data.referenceNotes || data.referenceType || '—'}
+                                                {displayValue(data.referralReason)}
                                             </span>
                                         </p>
                                     </div>
@@ -989,13 +3819,61 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Parent Details:</span>{' '}
                                             <span className="font-semibold text-gray-900 dark:text-white">
-                                                {data.parentName} · {data.parentMobile}
+                                                {displayValue(data.parentName)}
+                                                {data.parentMobile && data.parentMobile !== '-'
+                                                    ? ` · ${data.parentMobile}`
+                                                    : ''}
                                             </span>
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Interest:</span>{' '}
                                             <span className="font-semibold text-dgreen">
-                                                {(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'} · {data.course}
+                                                {[
+                                                    data.institution && data.institution !== '-'
+                                                        ? data.institution
+                                                        : null,
+                                                    data.course && data.course !== '-' ? data.course : null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ') || '-'}
+                                            </span>
+                                        </p>
+                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
+                                            <span className="detail-field-label inline">Counselling Remark:</span>{' '}
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {displayValue(data.counsellingRemark)}
+                                            </span>
+                                        </p>
+                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
+                                            <span className="detail-field-label inline">Counselling Follow-up:</span>{' '}
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {[
+                                                    data.counsellingFollowUpDate
+                                                        ? formatDisplayDate(data.counsellingFollowUpDate)
+                                                        : null,
+                                                    data.counsellingFollowUpTime || null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ') || '-'}
+                                            </span>
+                                        </p>
+                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
+                                            <span className="detail-field-label inline">Upcoming Appointment:</span>{' '}
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {data.upcomingCounsellingAppointment
+                                                    ? [
+                                                          formatDisplayDate(
+                                                              data.upcomingCounsellingAppointment.date
+                                                          ),
+                                                          data.upcomingCounsellingAppointment.time,
+                                                          data.upcomingCounsellingAppointment.mode,
+                                                          data.upcomingCounsellingAppointment
+                                                              .counsellorName,
+                                                          data.upcomingCounsellingAppointment.status,
+                                                      ]
+                                                          .filter(Boolean)
+                                                          .join(' · ')
+                                                    : '-'}
                                             </span>
                                         </p>
                                     </div>
@@ -1003,14 +3881,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
                                     <div className="detail-field-label">Previous Telecaller Remarks</div>
                                     <p className="mt-1 text-[13px] text-gray-800 dark:text-gray-200">
-                                        <span className="font-bold">{data.owner || 'Priya Nair'}</span>
-                                        <span className="detail-field-label"> (Today · 10:10 AM): </span>
-                                        Collected email and school details; student interested in KCE CSE.
+                                        {data.owner && data.owner !== '-' ? (
+                                            <span className="font-bold">{data.owner}: </span>
+                                        ) : data.assignedOwner && data.assignedOwner !== '-' ? (
+                                            <span className="font-bold">{data.assignedOwner}: </span>
+                                        ) : null}
+                                        {displayValue(data.remarks, 'No remarks recorded.')}
                                     </p>
                                 </div>
                             </div>
 
-                            {/* Counselling Evaluation — admin / counsellor only */}
                             {!isTelecaller && (
                                 <div className="space-y-4 overflow-hidden rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1018,31 +3898,89 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <button
                                             type="button"
                                             className="detail-action-link"
-                                            onClick={() => setShowApptEditor((v) => !v)}
+                                            onClick={() => {
+                                                const opening = !state.showApptEditor;
+                                                if (opening) {
+                                                    loadCounsellorList();
+                                                    if (state.upcomingAppointment) {
+                                                        applyUpcomingAppointmentToForm(state.upcomingAppointment);
+                                                    } else {
+                                                        applyUpcomingAppointmentToForm(null);
+                                                    }
+                                                }
+                                                setState({ showApptEditor: opening });
+                                            }}
                                         >
-                                            {showApptEditor ? 'Hide Appointment Editor' : 'Reschedule / Update Appointment'}
+                                            {state.showApptEditor
+                                                ? 'Hide Appointment Editor'
+                                                : state.upcomingAppointment
+                                                  ? 'Reschedule / Update Appointment'
+                                                  : 'Add Appointment'}
                                         </button>
                                     </div>
 
-                                    {!showApptEditor ? (
+                                    {!state.showApptEditor ? (
                                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-[#0e1726]">
                                             <p className="detail-banner-text">
-                                                Appointment: 2026-12-06 · 11:30 AM · On-Campus (Prof. Rajesh Kumar)
+                                                {state.counsellingAppointmentsLoading
+                                                    ? 'Loading appointment…'
+                                                    : state.upcomingAppointment
+                                                      ? `Upcoming: ${state.upcomingAppointment.date}${
+                                                            state.upcomingAppointment.time
+                                                                ? ` · ${state.upcomingAppointment.time}`
+                                                                : ''
+                                                        }${
+                                                            state.upcomingAppointment.mode
+                                                                ? ` · ${state.upcomingAppointment.mode}`
+                                                                : ''
+                                                        }${
+                                                            state.upcomingAppointment.counsellorLabel
+                                                                ? ` · ${state.upcomingAppointment.counsellorLabel}`
+                                                                : ''
+                                                        }`
+                                                      : 'No upcoming appointment scheduled'}
                                             </p>
-                                            <span className="badge-soft-green">Scheduled</span>
+                                            <span className="badge-soft-green">
+                                                {displayValue(
+                                                    state.upcomingAppointment?.status || data.counsellingStatus,
+                                                    'Not set'
+                                                )}
+                                            </span>
                                         </div>
                                     ) : (
                                         <div className="space-y-4 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
                                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                                <CustomeDatePicker
-                                                    title="Appointment Date"
-                                                    value={apptDate}
-                                                    onChange={setApptDate}
-                                                    placeholder="dd/mm/yyyy"
-                                                    showTimeSelect={false}
-                                                    dateFormat="dd/MM/yyyy"
+                                                <div>
+                                                    <label className="field-label">
+                                                        Appointment Date <span className="text-red-500">*</span>
+                                                    </label>
+                                                    <input
+                                                        type="date"
+                                                        required
+                                                        value={toYyyyMmDd(state.apptDate)}
+                                                        onChange={(e) => {
+                                                            const value = e.target.value;
+                                                            const next =
+                                                                /^\d{4}-\d{2}-\d{2}$/.test(value)
+                                                                    ? new Date(`${value}T00:00:00`)
+                                                                    : null;
+                                                            setState({
+                                                                apptDate:
+                                                                    next && !Number.isNaN(next.getTime())
+                                                                        ? next
+                                                                        : null,
+                                                            });
+                                                        }}
+                                                        className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                                    />
+                                                </div>
+                                                <TextInput
+                                                    title="Appointment Time"
+                                                    type="time"
+                                                    required
+                                                    value={state.apptTime}
+                                                    onChange={(v: string) => setState({ apptTime: v })}
                                                 />
-                                                <TextInput title="Appointment Time" value={apptTime} onChange={setApptTime} placeholder="11:30 AM" />
                                             </div>
                                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                                 <div>
@@ -1050,25 +3988,52 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <div className="grid grid-cols-2 gap-2">
                                                         <CustomSelect
                                                             options={SESSION_MODE_OPTIONS}
-                                                            value={sessionMode}
-                                                            onChange={(o) => setSessionMode(o || SESSION_MODE_OPTIONS[0])}
+                                                            value={state.sessionMode}
+                                                            onChange={(o) =>
+                                                                setState({
+                                                                    sessionMode: o || SESSION_MODE_OPTIONS[0],
+                                                                })
+                                                            }
                                                             isClearable={false}
                                                         />
                                                         <CustomSelect
-                                                            options={COUNSELLOR_OPTIONS}
-                                                            value={counsellor}
-                                                            onChange={(o) => setCounsellor(o || COUNSELLOR_OPTIONS[0])}
+                                                            options={state.counsellorOptions}
+                                                            value={state.counsellor}
+                                                            onChange={(o) => setState({ counsellor: o })}
+                                                            loading={state.counsellorLoading}
+                                                            loadMore={loadMoreCounsellorList}
                                                             isClearable={false}
+                                                            placeholder="Select counsellor"
                                                         />
                                                     </div>
                                                 </div>
                                                 <CustomSelect
                                                     title="Appointment Status"
                                                     options={APPOINTMENT_STATUS_OPTIONS}
-                                                    value={apptStatus}
-                                                    onChange={(o) => setApptStatus(o || APPOINTMENT_STATUS_OPTIONS[0])}
+                                                    value={state.apptStatus}
+                                                    onChange={(o) =>
+                                                        setState({
+                                                            apptStatus: o || APPOINTMENT_STATUS_OPTIONS[0],
+                                                        })
+                                                    }
                                                     isClearable={false}
                                                 />
+                                            </div>
+                                            <div className="flex justify-end">
+                                                <button
+                                                    type="button"
+                                                    className="btn-modal-solid"
+                                                    disabled={state.isSavingAppointment}
+                                                    onClick={handleSaveCounsellingAppointment}
+                                                >
+                                                    {state.isSavingAppointment ? (
+                                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                                    ) : state.upcomingAppointment ? (
+                                                        'Save Appointment'
+                                                    ) : (
+                                                        'Add Appointment'
+                                                    )}
+                                                </button>
                                             </div>
                                         </div>
                                     )}
@@ -1077,213 +4042,563 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <CustomSelect
                                             title="Counselling Status"
                                             options={COUNSELLING_STATUS_OPTIONS}
-                                            value={counsellingStatus}
-                                            onChange={(o) => setCounsellingStatus(o || COUNSELLING_STATUS_OPTIONS[0])}
-                                            isClearable={false}
+                                            value={state.counsellingStatus}
+                                            onChange={(o) => setState({ counsellingStatus: o })}
+                                            isClearable
                                         />
                                         <CustomSelect
                                             title="Admission Stage (Authorized Update)"
-                                            options={ADMISSION_STAGE_OPTIONS}
-                                            value={admissionStage}
-                                            onChange={(o) => setAdmissionStage(o || ADMISSION_STAGE_OPTIONS[0])}
-                                            isClearable={false}
+                                            options={state.stageOptions}
+                                            value={state.admissionStage}
+                                            onChange={(o) => setState({ admissionStage: o })}
+                                            loading={state.stageLoading}
+                                            loadMore={loadMoreStageList}
+                                            isClearable
+                                            placeholder="Select admission stage"
                                         />
                                     </div>
 
                                     <TextArea
                                         title="Counselling Notes"
-                                        required
-                                        value={counsellingNotes}
-                                        onChange={setCounsellingNotes}
+                                        value={state.counsellingNotes}
+                                        onChange={(v) => setState({ counsellingNotes: v })}
                                         rows={4}
                                         placeholder="Record eligibility, course fit, scholarship discussion, and next step..."
                                     />
 
                                     <CheckboxInput
-                                        checked={postFollowUp}
-                                        onChange={setPostFollowUp}
+                                        checked={state.postFollowUp}
+                                        onChange={(v) => setState({ postFollowUp: v })}
                                         label="Schedule post-counselling follow-up call"
                                     />
 
+                                    {state.postFollowUp && (
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            <div>
+                                                <label className="field-label">
+                                                    Follow-up Date <span className="text-red-500">*</span>
+                                                </label>
+                                                <input
+                                                    type="date"
+                                                    required
+                                                    value={toYyyyMmDd(state.counsellingFollowUpDate)}
+                                                    onChange={(e) => {
+                                                        const value = e.target.value;
+                                                        const next = /^\d{4}-\d{2}-\d{2}$/.test(value)
+                                                            ? new Date(`${value}T00:00:00`)
+                                                            : null;
+                                                        setState({
+                                                            counsellingFollowUpDate:
+                                                                next && !Number.isNaN(next.getTime())
+                                                                    ? next
+                                                                    : null,
+                                                        });
+                                                    }}
+                                                    className="w-full rounded-md border border-gray-200 bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                                />
+                                            </div>
+                                            <TextInput
+                                                title="Follow-up Time"
+                                                type="time"
+                                                required
+                                                value={state.counsellingFollowUpTime}
+                                                onChange={(v: string) =>
+                                                    setState({ counsellingFollowUpTime: v })
+                                                }
+                                            />
+                                        </div>
+                                    )}
+
                                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
                                         <p className="detail-field-label">Admitted status requires Admin verification.</p>
-                                        <button type="button" className="btn-modal-solid">
-                                            Save Counselling Evaluation
+                                        <button
+                                            type="button"
+                                            className="btn-modal-solid"
+                                            disabled={state.isSavingCounsellingEval}
+                                            onClick={handleSaveCounsellingEvaluation}
+                                        >
+                                            {state.isSavingCounsellingEval ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                'Save Counselling Evaluation'
+                                            )}
                                         </button>
                                     </div>
                                 </div>
                             )}
                         </div>
-                    ) : activeTab === 'whatsapp' ? (
+                    ) : state.activeTab === 'whatsapp' ? (
                         <div className="space-y-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <h3 className="detail-section-title">WhatsApp Conversation</h3>
                                     <p className="detail-section-helper">
-                                        {data.mobile || '94432 88519'}
+                                        {data.mobile || '—'}
                                         <span className="detail-meta-sep">·</span>
-                                        Opted in (Simulated Messaging)
+                                        Live chat via WhatsApp API
                                     </p>
                                 </div>
-                                <button type="button" className="btn-soft-green">
+                                <Link
+                                    href={`/apps/chat?contactId=${encodeURIComponent(String(data.id ?? ''))}`}
+                                    className="btn-soft-green inline-flex items-center gap-1.5"
+                                >
                                     <MessageCircle className="h-3.5 w-3.5" />
                                     Open Full WhatsApp View
-                                </button>
+                                </Link>
                             </div>
 
-                            <div className="detail-strip min-h-[280px] space-y-3 rounded-md border border-gray-200 p-4 dark:border-gray-700">
-                                {waMessages.map((msg) => (
-                                    <div key={msg.id} className="flex justify-end">
-                                        <div className="max-w-[85%] rounded-md border border-[#c2d6cd] bg-[#e8f3ee] px-3 py-2.5 sm:max-w-[75%]">
-                                            <p className="text-[13px] font-medium text-gray-900 dark:text-gray-900">{msg.text}</p>
-                                            <p className="mt-1.5 text-right text-[11px] text-gray-500">
-                                                {msg.by} · {msg.when}
-                                            </p>
-                                        </div>
+                            <div
+                                ref={waMessagesScrollRef}
+                                className="detail-strip custom-scroll flex max-h-[360px] min-h-[280px] flex-col gap-3 overflow-y-auto rounded-md border border-gray-200 p-4 dark:border-gray-700"
+                            >
+                                {state.waLoading ? (
+                                    <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-gray-500">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Loading messages...
                                     </div>
-                                ))}
+                                ) : state.waMessages.length === 0 ? (
+                                    <div className="flex flex-1 items-center justify-center text-[13px] text-gray-500">
+                                        No WhatsApp messages yet for this contact.
+                                    </div>
+                                ) : (
+                                    <>
+                                        {state.waMessages.map((msg) => {
+                                            const isOutgoing = msg.direction === 'outgoing';
+                                            return (
+                                                <div
+                                                    key={msg.id}
+                                                    className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
+                                                >
+                                                    <div
+                                                        className={`max-w-[85%] rounded-md border px-3 py-2.5 sm:max-w-[75%] ${
+                                                            isOutgoing
+                                                                ? 'border-[#c2d6cd] bg-[#e8f3ee]'
+                                                                : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-[#0e1726]'
+                                                        }`}
+                                                    >
+                                                        <p
+                                                            className={`whitespace-pre-line text-[13px] font-medium ${
+                                                                isOutgoing
+                                                                    ? 'text-gray-900 dark:text-gray-900'
+                                                                    : 'text-gray-900 dark:text-gray-100'
+                                                            }`}
+                                                        >
+                                                            {formatWaMarkdown(msg.text)}
+                                                        </p>
+                                                        <p className="mt-1.5 text-right text-[11px] text-gray-500">
+                                                            {msg.by}
+                                                            {msg.when ? ` · ${msg.when}` : ''}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        <div ref={waMessagesEndRef} />
+                                    </>
+                                )}
                             </div>
 
                             <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
+                                {/* Selected template preview — above dropdown (same as apps/chat) */}
+                                {state.waTemplate ? (
+                                    <div className="rounded-md border border-[#e5e7eb] bg-[#f3f6f5] px-3 py-2.5 dark:border-[#1f2937] dark:bg-[#14281c]">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6b7280]">
+                                                    Selected template
+                                                </div>
+                                                <div className="mt-0.5 truncate text-[13px] font-semibold text-[#39854a]">
+                                                    {state.waTemplate.label}
+                                                </div>
+                                                {state.waTemplate.body ? (
+                                                    <div className="custom-scroll mt-1.5 max-h-[160px] overflow-y-auto pr-1">
+                                                        <p className="m-0 whitespace-pre-line text-[13px] leading-5 text-gray-700 dark:text-gray-200">
+                                                            {formatWaMarkdown(
+                                                                fillWaPlaceholders(
+                                                                    state.waTemplate.body,
+                                                                    data.studentName
+                                                                )
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="btn-icon-ghost shrink-0"
+                                                aria-label="Remove template"
+                                                onClick={() =>
+                                                    setState({ waTemplate: null, waMessage: '' })
+                                                }
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : null}
+
                                 <CustomSelect
-                                    options={WHATSAPP_TEMPLATE_OPTIONS}
-                                    value={waTemplate}
+                                    title="WhatsApp Template"
+                                    placeholder="Select approved template..."
+                                    options={state.whatsappTemplates}
+                                    value={state.waTemplate}
                                     menuPlacement="top"
                                     onChange={(o) => {
-                                        const next = o || WHATSAPP_TEMPLATE_OPTIONS[0];
-                                        setWaTemplate(next);
-                                        if (next.value === 'campus') {
-                                            setWaMessage(
-                                                'Hello Sabarish, this is Dr. Kavitha from Karpagam. Based on your interest in CSE, we invite you for a campus counselling visit this week.'
-                                            );
-                                        } else if (next.value === 'scholarship') {
-                                            setWaMessage('Hi Sabarish, sharing the KCE CSE scholarship slab details as discussed. Please review and reply if you have questions.');
-                                        } else if (next.value === 'reminder') {
-                                            setWaMessage('Reminder: Your counselling callback is scheduled. Please keep your phone available.');
+                                        if (!o) {
+                                            setState({ waTemplate: null });
+                                            return;
                                         }
+                                        const next = state.whatsappTemplates.find(
+                                            (template) => String(template.value) === String(o?.value)
+                                        );
+                                        // Keep input for optional extra text — don't dump body into textbox
+                                        setState({
+                                            waTemplate: next || null,
+                                            waMessage: '',
+                                        });
                                     }}
-                                    isClearable={false}
-                                    isSearchable={false}
+                                    isClearable
+                                    isSearchable
                                 />
+
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                    <div className="min-w-0 flex-1">
-                                        <TextInput
-                                            value={waMessage}
-                                            onChange={setWaMessage}
-                                            placeholder={`Send WhatsApp message to ${data.studentName}...`}
-                                        />
+                                    <div className="flex min-h-[42px] min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 dark:border-gray-700 dark:bg-[#0e1726]">
+                                        {state.waTemplate ? (
+                                            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[12px] font-semibold text-[#39854a]">
+                                                <span className="truncate">{state.waTemplate.label}</span>
+                                                <button
+                                                    type="button"
+                                                    className="shrink-0 rounded-full p-0.5 hover:bg-[#d5e8de]"
+                                                    aria-label="Remove selected template"
+                                                    onClick={() =>
+                                                        setState({ waTemplate: null, waMessage: '' })
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        ) : (
+                                            <input
+                                                type="text"
+                                                value={state.waMessage}
+                                                onChange={(e) => setState({ waMessage: e.target.value })}
+                                                placeholder={`Send WhatsApp message to ${data.studentName}...`}
+                                                className="min-w-[120px] flex-1 border-0 bg-transparent py-1 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 dark:text-white"
+                                            />
+                                        )}
                                     </div>
                                     <button
                                         type="button"
-                                        className="btn-modal-solid shrink-0"
-                                        onClick={() => {
-                                            if (!waMessage.trim()) return;
-                                            setWaMessages((prev) => [
-                                                ...prev,
-                                                {
-                                                    id: `wa-${Date.now()}`,
-                                                    text: waMessage.trim(),
-                                                    by: data.owner || 'Priya Nair',
-                                                    when: 'Just now',
-                                                },
-                                            ]);
-                                            setWaMessage('');
-                                            setWaTemplate(WHATSAPP_TEMPLATE_OPTIONS[0]);
-                                        }}
+                                        className="btn-modal-solid shrink-0 disabled:opacity-60"
+                                        disabled={
+                                            state.waSending ||
+                                            (!state.waTemplate && !String(state.waMessage || '').trim())
+                                        }
+                                        onClick={handleSendWhatsAppMessage}
                                     >
-                                        <Send />
-                                        Send
+                                        {state.waSending ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Send />
+                                        )}
+                                        {state.waSending ? 'Sending...' : 'Send'}
                                     </button>
                                 </div>
                             </div>
                         </div>
-                    ) : activeTab === 'emails' ? (
+                    ) : state.activeTab === 'emails' ? (
                         <div className="space-y-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <h3 className="detail-section-title">Student Email History</h3>
-                                    <p className="detail-section-helper">{data.email || 'sabarish.n2026@gmail.com'}</p>
+                                    <p className="detail-section-helper">{data.email || '—'}</p>
                                 </div>
-                                <button type="button" className="btn-modal-solid" onClick={() => setShowComposeEmail((v) => !v)}>
-                                    <Mail />
-                                    Compose Email
-                                </button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Link
+                                        href={`/email?contactId=${encodeURIComponent(String(data.id ?? ''))}`}
+                                        className="btn-soft-green inline-flex items-center gap-1.5"
+                                    >
+                                        <Mail className="h-3.5 w-3.5" />
+                                        Open Full Email View
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        className="btn-modal-solid"
+                                        onClick={() =>
+                                            setState({ showComposeEmail: !state.showComposeEmail })
+                                        }
+                                    >
+                                        <Mail />
+                                        {state.showComposeEmail ? 'Hide Compose' : 'Compose Email'}
+                                    </button>
+                                </div>
                             </div>
 
-                            {showComposeEmail && (
-                                <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
-                                    <TextInput title="Subject" value={composeSubject} onChange={setComposeSubject} placeholder="Email subject" />
-                                    <TextArea
-                                        title="Message"
-                                        value={composeBody}
-                                        onChange={setComposeBody}
-                                        rows={4}
-                                        placeholder="Write your email..."
+                            {state.showComposeEmail && (
+                                <div className="space-y-3 rounded-md border border-[#cce5d5] bg-[#f8faf9] p-4 dark:border-gray-700 dark:bg-[#121e32]">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <TextInput
+                                            title="To (Recipient Email)"
+                                            value={data.email || ''}
+                                            onChange={() => {}}
+                                            placeholder="student@email.com"
+                                            readOnly
+                                        />
+                                        <CustomSelect
+                                            title="Email Template"
+                                            placeholder="Select template or write custom..."
+                                            options={state.emailTemplates}
+                                            value={state.emailTemplate}
+                                            menuPlacement="bottom"
+                                            onChange={handleSelectEmailTemplate}
+                                            isClearable
+                                            isSearchable
+                                        />
+                                    </div>
+
+                                    <TextInput
+                                        title="Subject"
+                                        value={state.composeSubject}
+                                        onChange={(v) => setState({ composeSubject: v })}
+                                        placeholder="e.g. Admission Enquiry Follow-up"
                                     />
-                                    <div className="flex justify-end gap-2">
-                                        <button type="button" className="btn-modal-outline" onClick={() => setShowComposeEmail(false)}>
+
+                                    <div>
+                                        <label className="field-label">
+                                            Message Body <span className="text-red-500">*</span>
+                                        </label>
+                                        <div className="email-compose-editor mt-1.5">
+                                            <ReactQuill
+                                                theme="snow"
+                                                value={state.composeBody || ''}
+                                                onChange={(content: string) =>
+                                                    setState({ composeBody: content })
+                                                }
+                                                modules={CONTACT_EMAIL_EDITOR_MODULES}
+                                                formats={CONTACT_EMAIL_EDITOR_FORMATS}
+                                                placeholder={`Write email to ${data.studentName || 'student'}...`}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <input
+                                            ref={emailAttachmentInputRef}
+                                            type="file"
+                                            className="hidden"
+                                            multiple
+                                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.ppt,.pptx"
+                                            onChange={(e) => handleAttachEmailFiles(e.target.files)}
+                                        />
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                                type="button"
+                                                className="btn-sm-outline"
+                                                onClick={() => emailAttachmentInputRef.current?.click()}
+                                            >
+                                                <Paperclip className="h-4 w-4" />
+                                                <span>Attach files</span>
+                                            </button>
+                                            <span className="text-[12px] text-gray-500">
+                                                Max {CONTACT_EMAIL_MAX_ATTACHMENTS} files · 10 MB each
+                                            </span>
+                                        </div>
+
+                                        {(state.composeAttachments || []).length > 0 && (
+                                            <div className="mt-2.5 flex flex-col gap-2">
+                                                {(state.composeAttachments || []).map((att) => (
+                                                    <div
+                                                        key={att.id}
+                                                        className="flex items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
+                                                    >
+                                                        <div className="flex min-w-0 items-center gap-2.5">
+                                                            <FileText className="h-4 w-4 shrink-0 text-[#39854a]" />
+                                                            <div className="min-w-0">
+                                                                <p className="truncate text-[13px] font-medium text-gray-900 dark:text-white">
+                                                                    {att.name}
+                                                                </p>
+                                                                <p className="text-[11px] text-gray-500">
+                                                                    {formatContactEmailFileSize(att.size)}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            className="btn-icon-ghost shrink-0"
+                                                            aria-label={`Remove ${att.name}`}
+                                                            onClick={() =>
+                                                                handleRemoveEmailAttachment(att.id)
+                                                            }
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
+                                        <button
+                                            type="button"
+                                            className="btn-modal-outline"
+                                            disabled={state.emailSending}
+                                            onClick={clearEmailCompose}
+                                        >
                                             Cancel
                                         </button>
                                         <button
                                             type="button"
-                                            className="btn-modal-solid"
-                                            onClick={() => {
-                                                setShowComposeEmail(false);
-                                                setComposeSubject('');
-                                                setComposeBody('');
-                                            }}
+                                            className="btn-modal-solid disabled:opacity-60"
+                                            disabled={
+                                                state.emailSending ||
+                                                !String(state.composeSubject || '').trim() ||
+                                                isEmptyContactEmailHtml(state.composeBody) ||
+                                                !String(data.email || '').trim()
+                                            }
+                                            onClick={handleSendContactEmail}
                                         >
-                                            Send Email
+                                            {state.emailSending ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <Send />
+                                            )}
+                                            {state.emailSending ? 'Sending...' : 'Send Email'}
                                         </button>
                                     </div>
                                 </div>
                             )}
 
                             <div className="space-y-3">
-                                {SAMPLE_EMAILS.map((email) => {
-                                    const expanded = expandedEmailId === email.id;
-                                    return (
-                                        <div
-                                            key={email.id}
-                                            className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]"
-                                        >
-                                            <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="badge-soft-green">{email.status}</span>
-                                                        <span className="detail-timeline-title">{email.subject}</span>
+                                {state.emailLoading ? (
+                                    <div className="flex items-center justify-center gap-2 rounded-md border border-dashed border-gray-200 bg-white px-4 py-12 text-[13px] text-gray-500 dark:border-gray-700 dark:bg-[#0e1726]">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Loading emails...
+                                    </div>
+                                ) : state.emailMessages.length === 0 ? (
+                                    <div className="rounded-md border border-dashed border-gray-200 bg-white px-4 py-12 text-center text-[13px] text-gray-500 dark:border-gray-700 dark:bg-[#0e1726]">
+                                        No emails yet for this contact.
+                                    </div>
+                                ) : (
+                                    state.emailMessages.map((email) => {
+                                        const expanded = state.expandedEmailId === email.id;
+                                        return (
+                                            <div
+                                                key={email.id}
+                                                className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]"
+                                            >
+                                                <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="badge-soft-green">
+                                                                {email.direction === 'Received'
+                                                                    ? email.status
+                                                                    : email.status || 'Sent'}
+                                                            </span>
+                                                            <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                                                                {email.direction}
+                                                            </span>
+                                                            <span className="detail-timeline-title">
+                                                                {email.subject}
+                                                            </span>
+                                                        </div>
+                                                        <p className="detail-field-label mt-1">
+                                                            {email.direction === 'Sent'
+                                                                ? `To: ${email.to || '—'}`
+                                                                : `From: ${email.from || email.by}`}
+                                                            <span className="detail-meta-sep">·</span>
+                                                            By {email.by}
+                                                            <span className="detail-meta-sep">·</span>
+                                                            {email.when}
+                                                            {email.attachments?.length ? (
+                                                                <>
+                                                                    <span className="detail-meta-sep">·</span>
+                                                                    <span className="inline-flex items-center gap-1 text-[#39854a]">
+                                                                        <Paperclip className="h-3 w-3" />
+                                                                        {email.attachments.length}
+                                                                    </span>
+                                                                </>
+                                                            ) : null}
+                                                        </p>
+                                                        {!expanded && email.body ? (
+                                                            <p className="mt-1.5 line-clamp-2 text-[13px] text-gray-600 dark:text-gray-300">
+                                                                {email.body}
+                                                            </p>
+                                                        ) : null}
                                                     </div>
-                                                    <p className="detail-field-label mt-1">
-                                                        To: {email.to}
-                                                        <span className="detail-meta-sep">·</span>
-                                                        By {email.by}
-                                                        <span className="detail-meta-sep">·</span>
-                                                        {email.when}
-                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        className="detail-action-link shrink-0"
+                                                        onClick={() =>
+                                                            setState({
+                                                                expandedEmailId: expanded
+                                                                    ? null
+                                                                    : email.id,
+                                                            })
+                                                        }
+                                                    >
+                                                        {expanded ? 'Hide' : 'Show'}
+                                                    </button>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    className="detail-action-link shrink-0"
-                                                    onClick={() => setExpandedEmailId(expanded ? null : email.id)}
-                                                >
-                                                    {expanded ? 'Hide' : 'Show'}
-                                                </button>
+                                                {expanded && (
+                                                    <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
+                                                        <div className="detail-strip rounded-md border border-gray-200 px-3 py-2.5 dark:border-gray-700">
+                                                            <ContactEmailHtmlBody
+                                                                html={email.bodyHtml || email.body}
+                                                            />
+                                                            <ContactEmailAttachmentsList
+                                                                attachments={email.attachments || []}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
-                                            {expanded && (
-                                                <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
-                                                    <div className="detail-strip rounded-md border border-gray-200 px-3 py-2.5 text-[13px] text-gray-800 dark:border-gray-700 dark:text-gray-200">
-                                                        {email.body}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })
+                                )}
                             </div>
+
+                            {!state.emailLoading && state.emailTotal > 0 && (
+                                <Pagination
+                                    totalPage={state.emailTotal}
+                                    pageSize={state.emailPageSize}
+                                    currentPages={state.emailPage}
+                                    activeNumber={(page: number) => setState({ emailPage: page })}
+                                    infoLabel="emails"
+                                    showInfo
+                                    leftExtra={
+                                        <div className="pagination__rows">
+                                            <span className="pagination__rows-label">Rows:</span>
+                                            <div className="pagination__rows-select">
+                                                <CustomSelect
+                                                    options={[5, 10, 20, 50].map((n) => ({
+                                                        value: n,
+                                                        label: String(n),
+                                                    }))}
+                                                    value={{
+                                                        value: state.emailPageSize,
+                                                        label: String(state.emailPageSize),
+                                                    }}
+                                                    onChange={(opt) => {
+                                                        const nextSize = Number(opt?.value) || 10;
+                                                        setState({
+                                                            emailPageSize: nextSize,
+                                                            emailPage: 1,
+                                                        });
+                                                    }}
+                                                    isClearable={false}
+                                                    isSearchable={false}
+                                                    menuPlacement="top"
+                                                />
+                                            </div>
+                                        </div>
+                                    }
+                                />
+                            )}
                         </div>
-                    ) : activeTab !== 'overview' ? (
+                    ) : state.activeTab !== 'overview' ? (
                         <div className="rounded-md border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-[13px] text-gray-400 dark:border-gray-700 dark:bg-[#0e1726]">
-                            {TABS.find((t) => t.id === activeTab)?.label} content coming soon
+                            {TABS.find((t) => t.id === state.activeTab)?.label} content coming soon
                         </div>
                     ) : (
                         <div className="space-y-5">
@@ -1291,7 +4606,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="detail-strip grid grid-cols-2 gap-4 rounded-md border border-gray-200 p-4 sm:grid-cols-4 dark:border-gray-700">
                                 <FieldView label="Assigned Owner" value={data.assignedOwner || '-'} />
                                 <FieldView label="Follow-up Owner" value={data.followUpOwner || '-'} />
-                                <FieldView label="Assigned Date" value={data.assignedDate || '-'} />
+                                <FieldView
+                                    label="Assigned Date"
+                                    value={data.assignedDate || data.assignedDateTime || '-'}
+                                />
                                 <FieldView
                                     label="Created / Source"
                                     value={`${data.createdDate || '-'} · ${data.leadSource || '-'}`}
@@ -1301,10 +4619,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             {/* Personal & Parent */}
                             <SectionCard
                                 title="Personal & Parent Information"
-                                editing={editPersonal}
-                                onEdit={onEditContact ? beginEdit : () => setEditPersonal(true)}
+                                editing={state.editPersonal}
+                                onEdit={() => startInlineEdit('personal')}
                             >
-                                {!editPersonal ? (
+                                {!state.editPersonal ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
@@ -1344,34 +4662,67 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 ) : (
                                     <div className="space-y-4">
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            <TextInput title="Student Name" required value={personalForm.studentName} onChange={(v: string) => setPersonalForm((p) => ({ ...p, studentName: v }))} />
-                                            <TextInput title="Mobile Number" required value={personalForm.mobile} onChange={(v: string) => setPersonalForm((p) => ({ ...p, mobile: v }))} />
+                                            <TextInput title="Student Name" required value={state.personalForm.studentName} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, studentName: v }) })} />
+                                            <TextInput title="Mobile Number" required value={state.personalForm.mobile} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, mobile: v }) })} />
                                             <CustomeDatePicker
                                                 title="Date of Birth"
-                                                value={personalForm.dob}
-                                                onChange={(d: Date | null) => setPersonalForm((p) => ({ ...p, dob: d }))}
+                                                value={state.personalForm.dob}
+                                                onChange={(d: Date | null) => setState({ personalForm: ({ ...state.personalForm, dob: d }) })}
                                                 placeholder="dd/mm/yyyy"
                                                 showTimeSelect={false}
                                                 dateFormat="dd/MM/yyyy"
                                             />
-                                            <CustomSelect title="Gender" options={GENDER_OPTIONS} value={personalForm.gender} onChange={(o) => setPersonalForm((p) => ({ ...p, gender: o || GENDER_OPTIONS[0] }))} isClearable={false} />
-                                            <TextInput title="Email Address" value={personalForm.email} onChange={(v: string) => setPersonalForm((p) => ({ ...p, email: v }))} />
-                                            <CustomSelect title="City / District" options={CITY_OPTIONS} value={personalForm.city} onChange={(o) => setPersonalForm((p) => ({ ...p, city: o || CITY_OPTIONS[0] }))} isClearable={false} />
-                                            <TextInput title="Parent / Guardian Name" value={personalForm.parentName} onChange={(v: string) => setPersonalForm((p) => ({ ...p, parentName: v }))} />
+                                            <CustomSelect title="Gender" options={GENDER_OPTIONS} value={state.personalForm.gender} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, gender: o || GENDER_OPTIONS[0] }) })} isClearable={false} />
+                                            <TextInput title="Email Address" value={state.personalForm.email} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, email: v }) })} />
+                                            <CustomSelect
+                                                title="City / District"
+                                                options={state.cityOptions}
+                                                value={state.personalForm.city}
+                                                onChange={(o) => setState({ personalForm: { ...state.personalForm, city: o } })}
+                                                isClearable
+                                                loading={state.cityLoading}
+                                                loadMore={loadMoreCityList}
+                                                placeholder="Select or type city"
+                                            />
+                                            <TextInput title="Parent / Guardian Name" value={state.personalForm.parentName} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, parentName: v }) })} />
                                             <div>
                                                 <label className="field-label">Parent Relation &amp; Mobile</label>
                                                 <div className="flex gap-2">
                                                     <div className="w-28 shrink-0">
-                                                        <CustomSelect options={RELATION_OPTIONS} value={personalForm.relation} onChange={(o) => setPersonalForm((p) => ({ ...p, relation: o || RELATION_OPTIONS[0] }))} isClearable={false} />
+                                                        <CustomSelect options={RELATION_OPTIONS} value={state.personalForm.relation} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, relation: o || RELATION_OPTIONS[0] }) })} isClearable={false} />
                                                     </div>
-                                                    <TextInput value={personalForm.parentMobile} onChange={(v: string) => setPersonalForm((p) => ({ ...p, parentMobile: v }))} placeholder="Mobile" />
+                                                    <TextInput value={state.personalForm.parentMobile} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, parentMobile: v }) })} placeholder="Mobile" />
                                                 </div>
                                             </div>
                                         </div>
-                                        <TextArea title="Residential Address" value={personalForm.address} onChange={(v: string) => setPersonalForm((p) => ({ ...p, address: v }))} rows={3} />
+                                        <TextArea title="Residential Address" value={state.personalForm.address} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, address: v }) })} rows={3} />
                                         <div className="flex gap-2">
-                                            <button type="button" className="btn-modal-solid" onClick={() => setEditPersonal(false)}>Save Personal Details</button>
-                                            <button type="button" className="btn-modal-outline" onClick={() => setEditPersonal(false)}>Cancel</button>
+                                            <button
+                                                type="button"
+                                                className="btn-modal-solid"
+                                                disabled={state.isSavingSection}
+                                                onClick={() => handleSaveSection('personal')}
+                                            >
+                                                {state.isSavingSection ? (
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : null}
+                                                <span>
+                                                    {state.isSavingSection ? 'Saving…' : 'Save Personal Details'}
+                                                </span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-modal-outline"
+                                                disabled={state.isSavingSection}
+                                                onClick={() =>
+                                                    setState({
+                                                        editPersonal: false,
+                                                        personalForm: buildPersonalFormFromContact(data),
+                                                    })
+                                                }
+                                            >
+                                                Cancel
+                                            </button>
                                         </div>
                                     </div>
                                 )}
@@ -1380,10 +4731,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             {/* Academic */}
                             <SectionCard
                                 title="Academic Background (UG)"
-                                editing={editAcademic}
-                                onEdit={onEditContact ? beginEdit : () => setEditAcademic(true)}
+                                editing={state.editAcademic}
+                                onEdit={() => startInlineEdit('academic')}
                             >
-                                {!editAcademic ? (
+                                {!state.editAcademic ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <FieldView label="Qualification" value={data.qualification} />
@@ -1405,9 +4756,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <button
                                                         key={track}
                                                         type="button"
-                                                        onClick={() => setAcademicTrack(track)}
+                                                        onClick={() => setState({ academicTrack: track })}
                                                         className={`rounded-md px-3 py-1.5 text-[12px] transition ${
-                                                            academicTrack === track
+                                                            state.academicTrack === track
                                                                 ? 'bg-white font-bold text-gray-900 shadow-sm'
                                                                 : 'font-semibold text-gray-500'
                                                         }`}
@@ -1416,27 +4767,27 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     </button>
                                                 ))}
                                             </div>
-                                            <CheckboxInput checked={resultPending} onChange={setResultPending} label={pendingLabel} />
+                                            <CheckboxInput checked={state.resultPending} onChange={(v) => setState({ resultPending: v })} label={pendingLabel} />
                                         </div>
 
-                                        {academicTrack === 'Diploma / Lateral Entry' && (
+                                        {state.academicTrack === 'Diploma / Lateral Entry' && (
                                             <div className="flex flex-col gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700">
                                                 <span className="field-label !mb-0">Admission Entry Type</span>
                                                 <div className="inline-flex gap-1 rounded-md bg-[#F1F5F3] p-0.5">
                                                     <button
                                                         type="button"
-                                                        onClick={() => setEntryType('regular')}
+                                                        onClick={() => setState({ entryType: 'regular' })}
                                                         className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                            entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
+                                                            state.entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
                                                         }`}
                                                     >
                                                         Regular
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => setEntryType('lateral')}
+                                                        onClick={() => setState({ entryType: 'lateral' })}
                                                         className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                            entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
+                                                            state.entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
                                                         }`}
                                                     >
                                                         Lateral Entry – Direct Second Year
@@ -1446,52 +4797,119 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         )}
 
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            {academicTrack === '12th Completed / UG Admission' && (
+                                            {state.academicTrack === '12th Completed / UG Admission' && (
                                                 <>
-                                                    <TextInput title="Qualifying Exam / Stream" value={academicForm.qualification} onChange={(v: string) => setAcademicForm((p) => ({ ...p, qualification: v }))} />
-                                                    <TextInput title="School Name" value={academicForm.school} onChange={(v: string) => setAcademicForm((p) => ({ ...p, school: v }))} />
-                                                    <TextInput title="Board" value={academicForm.board} onChange={(v: string) => setAcademicForm((p) => ({ ...p, board: v }))} />
-                                                    <TextInput title="Stream / Branch / Specialization" value={academicForm.stream} onChange={(v: string) => setAcademicForm((p) => ({ ...p, stream: v }))} />
-                                                    <TextInput title="10th Marks / Percentage" value={academicForm.marks10th} onChange={(v: string) => setAcademicForm((p) => ({ ...p, marks10th: v }))} />
-                                                    <TextInput title="Passing Year" value={academicForm.batch} onChange={(v: string) => setAcademicForm((p) => ({ ...p, batch: v }))} />
+                                                    <CustomSelect
+                                                        title="Qualifying Exam / Stream"
+                                                        options={state.qualificationOptions}
+                                                        value={state.academicForm.qualification}
+                                                        onChange={(opt) =>
+                                                            setState({
+                                                                academicForm: {
+                                                                    ...state.academicForm,
+                                                                    qualification: opt,
+                                                                },
+                                                            })
+                                                        }
+                                                        placeholder="Select qualification"
+                                                        loadMore={loadMoreQualificationList}
+                                                        loading={state.qualificationLoading}
+                                                    />
+                                                    <TextInput title="School Name" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
+                                                    <TextInput title="Board" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
+                                                    <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
+                                                    <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
+                                                    <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
                                                 </>
                                             )}
-                                            {academicTrack === 'UG Completed / PG Admission' && (
+                                            {state.academicTrack === 'UG Completed / PG Admission' && (
                                                 <>
-                                                    <TextInput title="UG Qualification / Degree" value={academicForm.qualification} onChange={(v: string) => setAcademicForm((p) => ({ ...p, qualification: v }))} />
-                                                    <TextInput title="UG Institution / College" value={academicForm.school} onChange={(v: string) => setAcademicForm((p) => ({ ...p, school: v }))} />
-                                                    <TextInput title="University" value={academicForm.board} onChange={(v: string) => setAcademicForm((p) => ({ ...p, board: v }))} />
-                                                    <TextInput title="Stream / Branch / Specialization" value={academicForm.stream} onChange={(v: string) => setAcademicForm((p) => ({ ...p, stream: v }))} />
-                                                    <TextInput title="10th Marks / Percentage" value={academicForm.marks10th} onChange={(v: string) => setAcademicForm((p) => ({ ...p, marks10th: v }))} />
+                                                    <CustomSelect
+                                                        title="UG Qualification / Degree"
+                                                        options={state.qualificationOptions}
+                                                        value={state.academicForm.qualification}
+                                                        onChange={(opt) =>
+                                                            setState({
+                                                                academicForm: {
+                                                                    ...state.academicForm,
+                                                                    qualification: opt,
+                                                                },
+                                                            })
+                                                        }
+                                                        placeholder="Select qualification"
+                                                        loadMore={loadMoreQualificationList}
+                                                        loading={state.qualificationLoading}
+                                                    />
+                                                    <TextInput title="UG Institution / College" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
+                                                    <TextInput title="University" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
+                                                    <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
+                                                    <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
                                                     <TextInput title="12th Marks / Percentage (Optional)" value={data.resultMarks || ''} onChange={() => {}} />
-                                                    <TextInput title="Passing Year" value={academicForm.batch} onChange={(v: string) => setAcademicForm((p) => ({ ...p, batch: v }))} />
+                                                    <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
                                                 </>
                                             )}
-                                            {academicTrack === 'Diploma / Lateral Entry' && (
+                                            {state.academicTrack === 'Diploma / Lateral Entry' && (
                                                 <>
-                                                    <TextInput title="Diploma Course / Programme" value="Diploma in Engineering" onChange={() => {}} />
-                                                    <TextInput title="Diploma Institution / Polytechnic" value={academicForm.school} onChange={(v: string) => setAcademicForm((p) => ({ ...p, school: v }))} />
-                                                    <TextInput title="Board (e.g. DOTE)" value={academicForm.board} onChange={(v: string) => setAcademicForm((p) => ({ ...p, board: v }))} />
-                                                    <TextInput title="Stream / Branch / Specialization" value={academicForm.stream} onChange={(v: string) => setAcademicForm((p) => ({ ...p, stream: v }))} />
-                                                    {entryType === 'lateral' ? (
+                                                    <CustomSelect
+                                                        title="Diploma Course / Programme"
+                                                        options={state.qualificationOptions}
+                                                        value={state.academicForm.qualification}
+                                                        onChange={(opt) =>
+                                                            setState({
+                                                                academicForm: {
+                                                                    ...state.academicForm,
+                                                                    qualification: opt,
+                                                                },
+                                                            })
+                                                        }
+                                                        placeholder="Select qualification"
+                                                        loadMore={loadMoreQualificationList}
+                                                        loading={state.qualificationLoading}
+                                                    />
+                                                    <TextInput title="Diploma Institution / Polytechnic" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
+                                                    <TextInput title="Board (e.g. DOTE)" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
+                                                    <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
+                                                    {state.entryType === 'lateral' ? (
                                                         <>
                                                             <TextInput title="Diploma Marks / CGPA" value="8.4 CGPA" onChange={() => {}} />
                                                             <TextInput title="Cutoff / Entrance Score" value="178.5" onChange={() => {}} />
-                                                            <TextInput title="10th Marks / Percentage" value={academicForm.marks10th} onChange={(v: string) => setAcademicForm((p) => ({ ...p, marks10th: v }))} />
-                                                            <TextInput title="Passing Year" value={academicForm.batch} onChange={(v: string) => setAcademicForm((p) => ({ ...p, batch: v }))} />
+                                                            <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
+                                                            <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <TextInput title="10th Marks / Percentage" value={academicForm.marks10th} onChange={(v: string) => setAcademicForm((p) => ({ ...p, marks10th: v }))} />
-                                                            <TextInput title="Passing Year" value={academicForm.batch} onChange={(v: string) => setAcademicForm((p) => ({ ...p, batch: v }))} />
+                                                            <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
+                                                            <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
                                                         </>
                                                     )}
                                                 </>
                                             )}
                                         </div>
                                         <div className="flex gap-2">
-                                            <button type="button" className="btn-modal-solid" onClick={() => setEditAcademic(false)}>Save Education</button>
-                                            <button type="button" className="btn-modal-outline" onClick={() => setEditAcademic(false)}>Cancel</button>
+                                            <button
+                                                type="button"
+                                                className="btn-modal-solid"
+                                                disabled={state.isSavingSection}
+                                                onClick={() => handleSaveSection('academic')}
+                                            >
+                                                {state.isSavingSection ? (
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : null}
+                                                <span>{state.isSavingSection ? 'Saving…' : 'Save Education'}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-modal-outline"
+                                                disabled={state.isSavingSection}
+                                                onClick={() =>
+                                                    setState({
+                                                        editAcademic: false,
+                                                        academicForm: buildAcademicFormFromContact(data),
+                                                    })
+                                                }
+                                            >
+                                                Cancel
+                                            </button>
                                         </div>
                                     </div>
                                 )}
@@ -1500,10 +4918,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             {/* Admission Interest */}
                             <SectionCard
                                 title="Admission Interest & Application Details"
-                                editing={editAdmission}
-                                onEdit={onEditContact ? beginEdit : () => setEditAdmission(true)}
+                                editing={state.editAdmission}
+                                onEdit={() => startInlineEdit('admission')}
                             >
-                                {!editAdmission ? (
+                                {!state.editAdmission ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
@@ -1529,10 +4947,58 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        <CustomSelect title="Preferred Institution" options={INSTITUTION_OPTIONS} value={admissionForm.institution} onChange={(o) => setAdmissionForm((p) => ({ ...p, institution: o || INSTITUTION_OPTIONS[0] }))} isClearable={false} />
+                                        <CustomSelect
+                                            title="Preferred Institution"
+                                            options={state.institutionOptions}
+                                            value={state.admissionForm.institution}
+                                            onChange={(o) => {
+                                                setState({
+                                                    admissionForm: {
+                                                        ...state.admissionForm,
+                                                        institution: o,
+                                                        course: null,
+                                                    },
+                                                });
+                                                loadCourseList(o?.value ?? null);
+                                            }}
+                                            isClearable
+                                            loading={state.institutionLoading}
+                                            loadMore={loadMoreInstitutionList}
+                                        />
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            <CustomSelect title="Interested Course" options={COURSE_OPTIONS} value={admissionForm.course} onChange={(o) => setAdmissionForm((p) => ({ ...p, course: o || COURSE_OPTIONS[0] }))} isClearable={false} />
-                                            <CustomSelect title="Specialization" options={SPECIALIZATION_OPTIONS} value={admissionForm.specialization} onChange={(o) => setAdmissionForm((p) => ({ ...p, specialization: o || SPECIALIZATION_OPTIONS[0] }))} isClearable={false} />
+                                            <CustomSelect
+                                                title="Interested Course"
+                                                options={state.courseOptions}
+                                                value={state.admissionForm.course}
+                                                onChange={(o) =>
+                                                    setState({
+                                                        admissionForm: {
+                                                            ...state.admissionForm,
+                                                            course: o,
+                                                        },
+                                                    })
+                                                }
+                                                isClearable
+                                                loading={state.courseLoading}
+                                                loadMore={loadMoreCourseList}
+                                                disabled={!state.admissionForm.institution?.value}
+                                            />
+                                            <CustomSelect
+                                                title="Specialization"
+                                                options={state.specializationOptions}
+                                                value={state.admissionForm.specialization}
+                                                onChange={(o) =>
+                                                    setState({
+                                                        admissionForm: {
+                                                            ...state.admissionForm,
+                                                            specialization: o,
+                                                        },
+                                                    })
+                                                }
+                                                isClearable
+                                                loading={state.specializationLoading}
+                                                loadMore={loadMoreSpecializationList}
+                                            />
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">
                                                     <span className="field-label !mb-0">Lead Source Category</span>
@@ -1540,31 +5006,71 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         <Plus className="h-3.5 w-3.5" /> Add New Source
                                                     </button>
                                                 </div>
-                                                <CustomSelect options={LEAD_SOURCE_OPTIONS} value={admissionForm.leadSource} onChange={(o) => setAdmissionForm((p) => ({ ...p, leadSource: o || LEAD_SOURCE_OPTIONS[0] }))} isClearable={false} />
+                                                <CustomSelect
+                                                    options={state.leadSourceOptions}
+                                                    value={state.admissionForm.leadSource}
+                                                    onChange={(o) =>
+                                                        setState({
+                                                            admissionForm: {
+                                                                ...state.admissionForm,
+                                                                leadSource: o,
+                                                            },
+                                                        })
+                                                    }
+                                                    isClearable
+                                                    loading={state.leadSourceLoading}
+                                                    loadMore={loadMoreLeadSourceList}
+                                                />
                                             </div>
-                                            <TextInput title="Application Number" value={admissionForm.applicationNo} onChange={(v: string) => setAdmissionForm((p) => ({ ...p, applicationNo: v }))} placeholder="Optional until applied" />
+                                            <TextInput title="Application Number" value={state.admissionForm.applicationNo} onChange={(v: string) => setState({ admissionForm: ({ ...state.admissionForm, applicationNo: v }) })} placeholder="Optional until applied" />
                                         </div>
                                         <div className="flex flex-wrap gap-4">
-                                            <CheckboxInput checked={admissionForm.hostel} onChange={(c) => setAdmissionForm((p) => ({ ...p, hostel: c }))} label="Hostel Required" />
-                                            <CheckboxInput checked={admissionForm.transport} onChange={(c) => setAdmissionForm((p) => ({ ...p, transport: c }))} label="Transport Required" />
-                                            <CheckboxInput checked={admissionForm.scholarship} onChange={(c) => setAdmissionForm((p) => ({ ...p, scholarship: c }))} label="Scholarship Consideration" />
+                                            <CheckboxInput checked={state.admissionForm.hostel} onChange={(c) => setState({ admissionForm: ({ ...state.admissionForm, hostel: c }) })} label="Hostel Required" />
+                                            <CheckboxInput checked={state.admissionForm.transport} onChange={(c) => setState({ admissionForm: ({ ...state.admissionForm, transport: c }) })} label="Transport Required" />
+                                            <CheckboxInput checked={state.admissionForm.scholarship} onChange={(c) => setState({ admissionForm: ({ ...state.admissionForm, scholarship: c }) })} label="Scholarship Consideration" />
                                         </div>
-                                        <TextArea title="Admission Notes" value={admissionForm.notes} onChange={(v: string) => setAdmissionForm((p) => ({ ...p, notes: v }))} rows={3} />
+                                        <TextArea title="Admission Notes" value={state.admissionForm.notes} onChange={(v: string) => setState({ admissionForm: ({ ...state.admissionForm, notes: v }) })} rows={3} />
                                         <div className="flex gap-2">
-                                            <button type="button" className="btn-modal-solid" onClick={() => setEditAdmission(false)}>Save Course &amp; Preferences</button>
-                                            <button type="button" className="btn-modal-outline" onClick={() => setEditAdmission(false)}>Cancel</button>
+                                            <button
+                                                type="button"
+                                                className="btn-modal-solid"
+                                                disabled={state.isSavingSection}
+                                                onClick={() => handleSaveSection('admission')}
+                                            >
+                                                {state.isSavingSection ? (
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : null}
+                                                <span>
+                                                    {state.isSavingSection
+                                                        ? 'Saving…'
+                                                        : 'Save Course & Preferences'}
+                                                </span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-modal-outline"
+                                                disabled={state.isSavingSection}
+                                                onClick={() =>
+                                                    setState({
+                                                        editAdmission: false,
+                                                        admissionForm: buildAdmissionFormFromContact(data),
+                                                    })
+                                                }
+                                            >
+                                                Cancel
+                                            </button>
                                         </div>
                                     </div>
                                 )}
                             </SectionCard>
 
                             {/* Reference */}
-                            <SectionCard
+                            {/* <SectionCard
                                 title="Reference Source"
-                                editing={editReference}
-                                onEdit={onEditContact ? beginEdit : () => setEditReference(true)}
+                                editing={state.editReference}
+                                onEdit={onEditContact ? beginEdit : () => setState({ editReference: true })}
                             >
-                                {!editReference ? (
+                                {!state.editReference ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <FieldView label="Reference Type" value={data.referenceType} />
@@ -1581,131 +5087,154 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        <CustomSelect title="Reference Source" options={REFERENCE_OPTIONS} value={referenceForm.source} onChange={(o) => setReferenceForm((p) => ({ ...p, source: o || REFERENCE_OPTIONS[0] }))} isClearable={false} />
+                                        <CustomSelect title="Reference Source" options={REFERENCE_OPTIONS} value={state.referenceForm.source} onChange={(o) => setState({ referenceForm: ({ ...state.referenceForm, source: o || REFERENCE_OPTIONS[0] }) })} isClearable={false} />
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            <TextInput title="School Name" value={referenceForm.schoolName} onChange={(v: string) => setReferenceForm((p) => ({ ...p, schoolName: v }))} />
-                                            <TextInput title="Referrer Contact" value={referenceForm.referrerContact} onChange={(v: string) => setReferenceForm((p) => ({ ...p, referrerContact: v }))} />
+                                            <TextInput title="School Name" value={state.referenceForm.schoolName} onChange={(v: string) => setState({ referenceForm: ({ ...state.referenceForm, schoolName: v }) })} />
+                                            <TextInput title="Referrer Contact" value={state.referenceForm.referrerContact} onChange={(v: string) => setState({ referenceForm: ({ ...state.referenceForm, referrerContact: v }) })} />
                                         </div>
-                                        <TextInput title="Reference Notes" value={referenceForm.notes} onChange={(v: string) => setReferenceForm((p) => ({ ...p, notes: v }))} />
+                                        <TextInput title="Reference Notes" value={state.referenceForm.notes} onChange={(v: string) => setState({ referenceForm: ({ ...state.referenceForm, notes: v }) })} />
                                         <div className="flex gap-2">
-                                            <button type="button" className="btn-modal-solid" onClick={() => setEditReference(false)}>Save Reference</button>
-                                            <button type="button" className="btn-modal-outline" onClick={() => setEditReference(false)}>Cancel</button>
+                                            <button type="button" className="btn-modal-solid" onClick={() => setState({ editReference: false })}>Save Reference</button>
+                                            <button type="button" className="btn-modal-outline" onClick={() => setState({ editReference: false })}>Cancel</button>
                                         </div>
                                     </div>
                                 )}
-                            </SectionCard>
+                            </SectionCard> */}
 
                             {/* Documents */}
                             <div className="space-y-2">
-                                <div>
-                                    <h3 className="detail-section-title">Documents ({documents.length})</h3>
-                                    <p className="detail-section-helper">
-                                        Optional · Upload 10th/12th/Diploma/UG Marksheet, Aadhaar Card, Transfer Certificate, or Other Documents
-                                    </p>
-                                </div>
-                                <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0e1726]">
-                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                                        <div className="min-w-0 flex-1 sm:max-w-[200px]">
-                                            <CustomSelect options={DOCUMENT_OPTIONS} value={docType} onChange={(o) => setDocType(o || DOCUMENT_OPTIONS[0])} isClearable={false} />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <TextInput value={docNote} onChange={setDocNote} placeholder="Optional note (e.g. Attested...)" />
-                                        </div>
-                                        <input
-                                            ref={docFileInputRef}
-                                            type="file"
-                                            accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-                                            className="hidden"
-                                            onChange={(e) => {
-                                                const file = e.target.files?.[0];
-                                                if (!file) return;
-                                                const sizeLabel =
-                                                    file.size >= 1024 * 1024
-                                                        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-                                                        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
-                                                const uploadedBy = isTelecaller
-                                                    ? data.owner || 'Priya Nair'
-                                                    : 'Dr. Kavitha Rajan';
-                                                const nowDate = new Date().toISOString().slice(0, 10);
-                                                const newDoc = {
-                                                    id: `doc-${Date.now()}`,
-                                                    type: docType.label,
-                                                    fileName: file.name,
-                                                    size: sizeLabel,
-                                                    uploadedAt: `${nowDate} · Just now`,
-                                                    uploadedBy,
-                                                };
-                                                setDocuments((prev) => [newDoc, ...prev]);
-                                                setTimelineItems((prev) => [
-                                                    {
-                                                        id: `act-${Date.now()}`,
-                                                        title: 'Document Uploaded',
-                                                        body: `Uploaded ${docType.label} (${file.name})${docNote.trim() ? ` — ${docNote.trim()}` : ''}.`,
-                                                        by: isTelecaller
-                                                            ? `${uploadedBy} (telecaller)`
-                                                            : `${uploadedBy} (admin)`,
-                                                        when: 'Just now',
-                                                    },
-                                                    ...prev,
-                                                ]);
-                                                Success('Document uploaded successfully');
-                                                e.target.value = '';
-                                            }}
-                                        />
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div>
+                                        <h3 className="detail-section-title">Documents ({state.documents.length})</h3>
+                                        <p className="detail-section-helper">
+                                            Optional · Upload 10th/12th/Diploma/UG Marksheet, Aadhaar Card, Transfer Certificate, or Other Documents
+                                        </p>
+                                    </div>
+                                    {!state.showUploadDocForm ? (
                                         <button
                                             type="button"
                                             className="btn-modal-solid shrink-0"
-                                            onClick={() => docFileInputRef.current?.click()}
+                                            onClick={handleOpenUploadDocForm}
                                         >
                                             <Upload />
                                             Upload Document
                                         </button>
-                                    </div>
-                                    {documents.map((doc) => (
-                                        <div key={doc.id} className="flex items-center gap-3 rounded-md border border-gray-100 px-3 py-2.5 dark:border-gray-800">
-                                            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-soft-green text-[#125d3b]">
-                                                <FileText className="h-4 w-4" />
+                                    ) : null}
+                                </div>
+                                <div
+                                    className={`space-y-3 rounded-md border p-4 ${
+                                        state.showUploadDocForm
+                                            ? 'border-[#bdd0c7] bg-soft-green dark:border-[#246B45]/40 dark:bg-[#0e1726]'
+                                            : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]'
+                                    }`}
+                                >
+                                    {state.showUploadDocForm ? (
+                                        <div className="space-y-4">
+                                            <CustomSelect
+                                                title="Document Type"
+                                                options={DOCUMENT_OPTIONS}
+                                                value={state.docType}
+                                                onChange={(o) => setState({ docType: o || DOCUMENT_OPTIONS[0] })}
+                                                isClearable={false}
+                                                required
+                                            />
+                                            <TextInput
+                                                title="Notes"
+                                                value={state.docNote}
+                                                onChange={(v: string) => setState({ docNote: v })}
+                                                placeholder="Optional note (e.g. Attested copy)"
+                                            />
+                                            <div>
+                                                <div className="detail-field-label mb-1.5">File</div>
+                                                <input
+                                                    ref={docFileInputRef}
+                                                    type="file"
+                                                    accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.csv,.xlsx,.xls"
+                                                    className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-[#eaf5ed] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#125d3b]"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0] || null;
+                                                        setState({ uploadFile: file });
+                                                    }}
+                                                />
+                                                {state.uploadFile ? (
+                                                    <p className="body-sub-text text-muted mt-1.5 mb-0">
+                                                        Selected: {state.uploadFile.name}
+                                                    </p>
+                                                ) : null}
                                             </div>
-                                            <div className="min-w-0 flex-1">
-                                                <div className="detail-field-value detail-field-value--flush">
-                                                    {doc.type} · {doc.fileName} ({doc.size})
-                                                </div>
-                                                <div className="detail-field-label mt-0.5">
-                                                    Uploaded {doc.uploadedAt} by {doc.uploadedBy}
-                                                </div>
+                                            <div className="flex gap-2">
+                                                <button
+                                                    type="button"
+                                                    className="btn-modal-solid"
+                                                    onClick={handleSubmitUploadDocument}
+                                                    disabled={state.isUploadingDoc}
+                                                >
+                                                    {state.isUploadingDoc ? (
+                                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                                    ) : (
+                                                        <Upload className="h-4 w-4" />
+                                                    )}
+                                                    <span>{state.isUploadingDoc ? 'Uploading…' : 'Upload'}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn-modal-outline"
+                                                    onClick={handleCloseUploadDocForm}
+                                                    disabled={state.isUploadingDoc}
+                                                >
+                                                    Cancel
+                                                </button>
                                             </div>
-                                            <button
-                                                type="button"
-                                                aria-label={`Remove ${doc.fileName}`}
-                                                onClick={() => {
-                                                    confirmAction({
-                                                        title: `Delete "${doc.fileName}"?`,
-                                                        text: 'Are you sure you want to remove this document?',
-                                                        confirmButtonText: 'Yes, Delete',
-                                                        onConfirm: () => {
-                                                            setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
-                                                            setTimelineItems((prev) => [
-                                                                {
-                                                                    id: `act-${Date.now()}`,
-                                                                    title: 'Document Removed',
-                                                                    body: `Removed ${doc.type} (${doc.fileName}).`,
-                                                                    by: isTelecaller
-                                                                        ? `${data.owner || 'Priya Nair'} (telecaller)`
-                                                                        : 'Dr. Kavitha Rajan (admin)',
-                                                                    when: 'Just now',
-                                                                },
-                                                                ...prev,
-                                                            ]);
-                                                            Success('Document removed');
-                                                        },
-                                                    });
-                                                }}
-                                                className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
                                         </div>
-                                    ))}
+                                    ) : null}
+
+                                    {!state.showUploadDocForm && state.documents.length === 0 ? (
+                                        <p className="body-sub-text text-muted m-0">No documents uploaded yet.</p>
+                                    ) : null}
+
+                                    {state.documents.length > 0 ? (
+                                        <div className={state.showUploadDocForm ? 'space-y-3 border-t border-[#bdd0c7]/60 pt-4 dark:border-gray-700' : 'space-y-3'}>
+                                            {state.documents.map((doc, idx) => {
+                                                const docTypeLabel = doc.type || doc.docType || 'Document';
+                                                const sizeLabel = doc.fileSizeLabel || doc.size || '';
+                                                return (
+                                                    <div
+                                                        key={String(doc.id ?? `${doc.fileName}-${idx}`)}
+                                                        className="flex items-center gap-3 rounded-md border border-gray-100 bg-white px-3 py-2.5 dark:border-gray-800 dark:bg-[#0e1726]"
+                                                    >
+                                                        <div className="flex h-9 w-9 items-center justify-center rounded-md bg-soft-green text-[#125d3b]">
+                                                            <FileText className="h-4 w-4" />
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="detail-field-value detail-field-value--flush">
+                                                                {docTypeLabel} · {doc.fileName}
+                                                                {sizeLabel ? ` (${sizeLabel})` : ''}
+                                                            </div>
+                                                            <div className="detail-field-label mt-0.5">
+                                                                {[doc.notes, doc.mimeType, doc.storagePath]
+                                                                    .filter(Boolean)
+                                                                    .join(' · ') ||
+                                                                    (doc.uploadedAt
+                                                                        ? `Uploaded ${doc.uploadedAt}${
+                                                                              doc.uploadedBy ? ` by ${doc.uploadedBy}` : ''
+                                                                          }`
+                                                                        : 'Uploaded')}
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Remove ${doc.fileName}`}
+                                                            disabled={state.isDeletingDocId === doc.id}
+                                                            onClick={() => handleDeleteDocument(doc)}
+                                                            className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : null}
                                 </div>
                             </div>
                         </div>
@@ -1714,48 +5243,160 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             </div>
 
             <UpdateAdmissionStageModal
-                open={showUpdateStage}
-                onClose={() => setShowUpdateStage(false)}
+                open={state.showUpdateStage}
+                onClose={() => setState({ showUpdateStage: false })}
+                contactId={data.id}
                 studentName={data.studentName}
                 recordNumber={data.recordNumber}
-                institutionShort={(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'}
-                currentStage={currentStage}
+                institutionShort={
+                    data.institution && data.institution !== '-'
+                        ? data.institution.split('—')[0]?.trim().split(' ')[0] || data.institution
+                        : '-'
+                }
+                currentStage={state.currentStage}
+                currentStageId={data.admissionStageId}
+                initialInstitution={
+                    state.admissionForm.institution ||
+                    (data.institutionId != null
+                        ? {
+                              value: data.institutionId,
+                              label: data.institution || String(data.institutionId),
+                          }
+                        : data.institution &&
+                            data.institution !== '-' &&
+                            data.institution !== '—'
+                          ? { value: data.institution, label: data.institution }
+                          : null)
+                }
+                initialCourse={
+                    state.admissionForm.course ||
+                    (data.courseId != null
+                        ? {
+                              value: data.courseId,
+                              label:
+                                  data.course && data.course !== '-' && data.course !== '—'
+                                      ? data.course
+                                      : String(data.courseId),
+                          }
+                        : data.course && data.course !== '-' && data.course !== '—'
+                          ? { value: data.course, label: data.course }
+                          : null)
+                }
+                initialCallOutcome={data.lastOutcome || data.callOutcome || null}
+                initialRemarks={data.remarks || null}
+                initialConversationSummary={data.remarks || data.nextAction || null}
+                initialReason={data.remarks || null}
+                initialFollowUpDate={data.nextFollowUpDate || data.counsellingFollowUpDate || null}
+                initialFollowUpTime={data.nextFollowUpTime || data.counsellingFollowUpTime || null}
+                initialScheduleFollowUp={Boolean(data.nextFollowUpDate || data.counsellingFollowUpDate)}
+                initialCounsellorId={
+                    data.upcomingCounsellingAppointment?.counsellorId ?? null
+                }
+                initialCounsellorName={
+                    data.upcomingCounsellingAppointment?.counsellorName ||
+                    data.referredByStaffName ||
+                    null
+                }
+                initialSessionMode={data.upcomingCounsellingAppointment?.mode || null}
+                initialAppointmentDate={data.upcomingCounsellingAppointment?.date || null}
+                initialAppointmentTime={data.upcomingCounsellingAppointment?.time || null}
+                initialCounsellingReason={
+                    data.referralReason || data.counsellingRemark || data.remarks || null
+                }
+                initialApplicationNo={
+                    data.applicationNo && data.applicationNo !== '-' ? data.applicationNo : null
+                }
+                initialApplicationNotes={data.admissionNotes && data.admissionNotes !== '-' ? data.admissionNotes : null}
                 mode={mode}
                 onConfirm={({ stage, reason }) => {
                     const nextLabel = String(stage.label || '').trim();
-                    if (!nextLabel || nextLabel === currentStage) return;
-                    setCurrentStage(nextLabel);
-                    setStageHistory([
-                        {
-                            id: `stage-${Date.now()}`,
-                            title: nextLabel,
-                            subtitle: reason?.trim()
-                                ? `Current admission stage · ${reason.trim()}`
-                                : 'Current admission stage',
-                            date: new Date().toISOString().slice(0, 10),
-                            by: data.owner || 'Dr. Kavitha Rajan',
-                            isCurrent: true,
-                        },
-                    ]);
+                    if (!nextLabel) return;
+                    setState({
+                        currentStage: nextLabel,
+                        stageHistory: [
+                            {
+                                id: `stage-${Date.now()}`,
+                                toStage: nextLabel,
+                                fromStage: state.currentStage || '—',
+                                summary: reason?.trim() || '',
+                                displayTime: new Date().toLocaleString('en-GB', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true,
+                                }),
+                                changedByName:
+                                    data.owner && data.owner !== '-' ? data.owner : 'Admin',
+                                changedByRole: '',
+                                isCurrent: true,
+                            },
+                            ...state.stageHistory.map((s) => ({ ...s, isCurrent: false })),
+                        ],
+                    });
+                    loadStageHistory(data.id);
+                    if (data.id != null && onContactUpdated) {
+                        Promise.resolve(onContactUpdated(data.id)).catch(() => null);
+                    }
                 }}
             />
 
             <CallAndUpdateModal
-                open={showCallUpdate}
-                onClose={() => setShowCallUpdate(false)}
+                open={state.showCallUpdate}
+                onClose={() => setState({ showCallUpdate: false })}
+                contactId={data.id}
                 studentName={data.studentName}
                 recordNumber={data.recordNumber}
                 mobile={data.mobile}
-                statusBadge={currentStage}
-                referredCounsellor={
-                    currentStage.toLowerCase().includes('counsell') ? 'Prof. Rajesh Kumar' : undefined
+                email={data.email && data.email !== '-' ? data.email : undefined}
+                parentName={data.parentName && data.parentName !== '-' ? data.parentName : undefined}
+                parentRelation={
+                    data.parentRelation && data.parentRelation !== '-' ? data.parentRelation : undefined
                 }
-                institutionShort={(data.institution || 'KCE').split('—')[0]?.trim().split(' ')[0] || 'KCE'}
-                course={data.course}
-                city={data.city}
+                parentMobile={
+                    data.parentMobile && data.parentMobile !== '-' ? data.parentMobile : undefined
+                }
+                qualification={
+                    data.qualification && data.qualification !== '-' ? data.qualification : undefined
+                }
+                qualificationId={data.qualificationId}
+                statusBadge={state.currentStage}
+                institutionShort={
+                    data.institution && data.institution !== '-'
+                        ? data.institution.split('—')[0]?.trim().split(' ')[0] || data.institution
+                        : undefined
+                }
+                institutionId={data.institutionId}
+                course={data.course && data.course !== '-' ? data.course : undefined}
+                courseId={data.courseId}
+                specializationId={data.specializationId}
+                specialization={
+                    data.specialization && data.specialization !== '-' ? data.specialization : undefined
+                }
+                leadSourceId={data.leadSourceId}
+                dob={data.dob}
+                gender={data.gender && data.gender !== '-' ? data.gender : undefined}
+                school={data.school && data.school !== '-' ? data.school : undefined}
+                board={data.board && data.board !== '-' ? data.board : undefined}
+                stream={data.stream && data.stream !== '-' ? data.stream : undefined}
+                marks10th={data.marks10th && data.marks10th !== '-' ? data.marks10th : undefined}
+                batch={data.batch && data.batch !== '-' ? data.batch : undefined}
+                resultPendingProp={data.resultPending}
+                city={data.city && data.city !== '-' ? data.city : undefined}
                 callsAttempted={data.callsAttempted}
                 callsConnected={data.callsConnected}
-                scheduledAt="2026-12-06 11:30 AM"
+                scheduledAt={
+                    data.nextFollowUpDate ? formatDisplayDate(data.nextFollowUpDate) : undefined
+                }
+                onSaved={() => {
+                    loadStageHistory(data.id);
+                    loadCallSessions(data.id);
+                    loadStudentActivities(data.id);
+                    if (data.id != null && onContactUpdated) {
+                        Promise.resolve(onContactUpdated(data.id)).catch(() => null);
+                    }
+                }}
             />
         </div>
     );

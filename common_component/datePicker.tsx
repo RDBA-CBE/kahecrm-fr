@@ -102,8 +102,9 @@ const CustomeDatePicker = (props: any) => {
                     customInput={<CustomInput />}
                     required={required}
                     minDate={minDate || null}
-                    popperClassName="z-9999"
+                    popperClassName="!z-[9999]"
                     portalId="root-portal"
+                    popperProps={{ strategy: 'fixed' }}
                     wrapperClassName="!w-full"
                     {...rest}
                 />

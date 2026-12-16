@@ -827,7 +827,7 @@ const FollowUpsPage = () => {
             </Head>
 
             {/* Header — title | stats + Add Contact */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Follow-ups</h1>
                     <p className="page-subtitle">{state.counsellorName} · AY 2026–27</p>

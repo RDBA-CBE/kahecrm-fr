@@ -191,7 +191,7 @@ const UserProfilePage = () => {
             };
 
             if (state.userId) {
-                await Models.auth.update(payload, state.userId).catch(() => null);
+                await Models.user.updateUser(payload, state.userId).catch(() => null);
             }
 
             // Update local user and localStorage
