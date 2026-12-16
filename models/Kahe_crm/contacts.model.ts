@@ -59,6 +59,9 @@ const contacts = {
             if (body?.staff_id) {
                 url += `&staff_id=${encodeURIComponent(body.staff_id)}`;
             }
+            if (body?.role) {
+                url += `&role=${encodeURIComponent(body.role)}`;
+            }
             if (body?.follow_up_status) {
                 url += `&follow_up_status=${encodeURIComponent(body.follow_up_status)}`;
             }
@@ -130,6 +133,7 @@ const contacts = {
             if (body?.team) params.push(`team=${encodeURIComponent(body.team)}`);
             if (body?.team_filter_mode) params.push(`team_filter_mode=${encodeURIComponent(body.team_filter_mode)}`);
             if (body?.staff_id) params.push(`staff_id=${encodeURIComponent(body.staff_id)}`);
+            if (body?.role) params.push(`role=${encodeURIComponent(body.role)}`);
             if (body?.follow_up_status) params.push(`follow_up_status=${encodeURIComponent(body.follow_up_status)}`);
             if (body?.counselling_status) params.push(`counselling_status=${encodeURIComponent(body.counselling_status)}`);
             if (body?.call_outcome) params.push(`call_outcome=${encodeURIComponent(body.call_outcome)}`);

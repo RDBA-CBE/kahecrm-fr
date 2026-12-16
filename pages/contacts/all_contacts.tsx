@@ -70,7 +70,6 @@ import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastP
 import { storeFilteredWhatsAppAudience } from '@/components/KAHE/WhatsAppBroadcastAudience';
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
-    CONTACT_OUTREACH_OPTIONS,
     CONTACT_SORT_OPTIONS,
     DEFAULT_CONTACT_SORT,
 } from '@/components/KAHE/ContactsFilterData';
@@ -87,6 +86,7 @@ const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 
 type PeriodOption = (typeof PERIOD_OPTIONS)[number];
 
 const ROLE_OPTIONS = [
+    { value: 'all', label: 'All Users' },
     { value: 'telecaller', label: 'Telecaller' },
     { value: 'counsellor', label: 'Counsellor' },
 ];
@@ -174,7 +174,12 @@ const CONTACT_CATEGORY_TABS = [
 type ContactCategoryKey = (typeof CONTACT_CATEGORY_TABS)[number]['key'];
 
 const SORT_OPTIONS = CONTACT_SORT_OPTIONS;
-const OUTREACH_OPTIONS = CONTACT_OUTREACH_OPTIONS;
+
+const normalizeOutcomeRows = (list: any[]) =>
+    (list || []).map((item) => ({
+        ...item,
+        name: item?.name || item?.outcome_name || '',
+    }));
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
@@ -296,6 +301,14 @@ const AllContactsPage = () => {
         leadSourceHasNext: false,
         leadSourceLoading: false,
 
+        outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }] as {
+            value: string | number;
+            label: string;
+        }[],
+        outcomePage: 1,
+        outcomeHasNext: null as any,
+        outcomeLoading: false,
+
         // Table Pagination & Sorting
         currentPage: 1,
         recordsPerPage: 10,
@@ -368,6 +381,7 @@ const AllContactsPage = () => {
             cityFilter: state.cityFilter,
             institutionFilter: state.institutionFilter,
             qualificationFilter: state.qualificationFilter,
+            roleFilter: state.roleFilter?.value,
             telecallerFilter: state.telecallerFilter,
             stageFilter: state.stageFilter,
             leadSourceFilter: state.leadSourceFilter,
@@ -389,6 +403,7 @@ const AllContactsPage = () => {
             state.cityFilter,
             state.institutionFilter,
             state.qualificationFilter,
+            state.roleFilter,
             state.telecallerFilter,
             state.stageFilter,
             state.leadSourceFilter,
@@ -429,6 +444,7 @@ const AllContactsPage = () => {
         loadTelecallerList();
         loadStageList();
         loadLeadSourceList();
+        loadCallOutcomeList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -665,6 +681,49 @@ const AllContactsPage = () => {
         }
     };
 
+    const loadCallOutcomeList = async () => {
+        try {
+            setState({ outcomeLoading: true });
+            const res: any = await Models.masters.call_outcome_list(1);
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = [
+                { value: 'All Call Status', label: 'All Call Status' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                outcomeOptions: opts,
+                outcomePage: 1,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.error('loadCallOutcomeList error:', error);
+        }
+    };
+
+    const loadMoreCallOutcomeList = async () => {
+        if (!state.outcomeHasNext || state.outcomeLoading) return;
+        try {
+            setState({ outcomeLoading: true });
+            const nextPage = (state.outcomePage || 1) + 1;
+            const res: any = await Models.masters.call_outcome_list(nextPage);
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                outcomeOptions: [...state.outcomeOptions, ...opts],
+                outcomePage: nextPage,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.error('loadMoreCallOutcomeList error:', error);
+        }
+    };
+
     // ── 6. Filter Body Builder ───────────────────────────────────────────────
     const bodyData = () => {
         const body: any = {
@@ -684,16 +743,19 @@ const AllContactsPage = () => {
             body.quick_tab = state.activeCategory;
         }
 
-        if (state.outreachFilter?.value) {
+        if (state.outreachFilter?.value && state.outreachFilter.value !== 'All Call Status') {
             const outreachMap: Record<string, string> = {
                 'Newly Assigned (Today)': 'newly_assigned',
                 'Not Contacted': 'not_contacted',
                 Contacted: 'contacted',
-                Interested: 'interested',
                 'Follow-up Required': 'followup_required',
             };
             const key = String(state.outreachFilter.value);
-            body.outreach_filter = outreachMap[key] || key.toLowerCase().replace(/\s+/g, '_');
+            if (outreachMap[key]) {
+                body.outreach_filter = outreachMap[key];
+            } else {
+                body.call_outcome = state.outreachFilter.value;
+            }
         }
 
         if (state.cityFilter?.value) {
@@ -724,6 +786,9 @@ const AllContactsPage = () => {
 
         if (state.dataScope === 'team') {
             body.team = true;
+            if (state.roleFilter?.value) {
+                body.role = state.roleFilter.value;
+            }
             if (selectedStaffId != null && selectedStaffId !== '') {
                 body.staff_id = selectedStaffId;
             }
@@ -2495,15 +2560,13 @@ const AllContactsPage = () => {
                             }
                         />
                         <CustomSelect
-                            options={OUTREACH_OPTIONS}
-                            value={
-                                state.outreachFilter ??
-                                OUTREACH_OPTIONS.find((o) => o.value === 'All Outreach Statuses') ??
-                                OUTREACH_OPTIONS[0]
-                            }
+                            options={state.outcomeOptions}
+                            value={state.outreachFilter ?? state.outcomeOptions[0]}
+                            loadMore={loadMoreCallOutcomeList}
+                            loading={state.outcomeLoading}
                             placeholder="All Call Status"
                             isClearable={false}
-                            isSearchable={false}
+                            isSearchable
                             bgColor="#f7f9f7"
                             onChange={(e) =>
                                 setState({
