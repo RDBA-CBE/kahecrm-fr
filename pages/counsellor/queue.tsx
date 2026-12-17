@@ -980,7 +980,7 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            width: 220,
+            width: 150,
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
             render: (row: AppointmentItem) => {
