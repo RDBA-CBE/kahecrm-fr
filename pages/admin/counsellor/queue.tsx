@@ -87,6 +87,7 @@ export interface QueueItem {
 interface AppointmentItem {
     id: string;
     contact_id: string;
+    counsellor_id: string;
     record_number: string;
     student_name: string;
     date_label: string;
@@ -95,24 +96,21 @@ interface AppointmentItem {
     course: string;
     institution: string;
     mobile: string;
+    email: string;
     city: string;
     counsellor_name: string;
     status: string;
     notes: string;
     follow_up_date: string;
     follow_up_time: string;
-}
-
-interface AppointmentContact {
-    student_name: string;
-    record_number: string;
-    course: string;
-    institution: string;
-    mobile: string;
-    city: string;
+    call_outcome: string;
+    call_attempts: number;
+    admission_stage: string;
+    counselling_status: string;
 }
 
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
+const RecordType = ['All', 'Created', 'Assigned'] as const;
 
 const mapUserDropdownOptions = (list: any[]): { value: string | number; label: string }[] =>
     Dropdown(
@@ -143,16 +141,15 @@ const TODAY_STR = moment().format('YYYY-MM-DD');
 // =============================================================================
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
-    const today = moment().endOf('day');
     switch (period) {
         case 'Today':
-            return { from: moment().startOf('day').toDate(), to: today.toDate() };
+            return { from: moment().startOf('day').toDate(), to: moment().endOf('day').toDate() };
         case 'This Week':
-            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+            return { from: moment().startOf('week').toDate(), to: moment().endOf('week').toDate() };
         case 'This Month':
-            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+            return { from: moment().startOf('month').toDate(), to: moment().endOf('month').toDate() };
         case 'This Year':
-            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+            return { from: moment().startOf('year').toDate(), to: moment().endOf('year').toDate() };
         default:
             return { from: null, to: null };
     }
@@ -250,58 +247,32 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
 };
 
 const mapAppointment = (item: any): AppointmentItem => {
-    const contact = item.contact && typeof item.contact === 'object' ? item.contact : {};
-    const appointmentDate = item.date || item.appointment_date || item.scheduled_date || '';
+    const appointmentDate = item?.date || '';
     return {
-        id: String(item.id || item.appointment_id || ''),
-        contact_id: String(
-            item.contactId ||
-                item.contact_id ||
-                item.studentId ||
-                item.student_id ||
-                contact.id ||
-                ''
-        ),
-        record_number:
-            item.record_number ||
-            item.enquiry_id ||
-            item.enquiryId ||
-            contact.enquiryId ||
-            contact.enquiry_id ||
-            '',
-        student_name:
-            capitalizeFLetter(
-                item.studentName ||
-                    item.student_name ||
-                    contact.studentName ||
-                    contact.student_name ||
-                    ''
-            ) || '',
+        id: String(item?.id ?? ''),
+        contact_id: String(item?.contactId ?? ''),
+        counsellor_id: String(item?.counsellorId ?? ''),
+        record_number: item?.contact?.enquiryId || '',
+        student_name: capitalizeFLetter(item?.contact?.studentName) || '',
         date_label: moment(appointmentDate).isValid()
             ? moment(appointmentDate).format('YYYY-MM-DD')
             : '',
-        time: item.time || item.appointment_time || '',
-        mode: item.mode || item.appointment_mode || '',
-        course:
-            item.course ||
-            item.interestedCourse ||
-            item.target_course ||
-            contact.interestedCourse ||
-            contact.target_course ||
-            '',
-        institution:
-            item.institution ||
-            item.interestedInstitution ||
-            contact.interestedInstitution ||
-            contact.institution ||
-            '',
-        mobile: String(item.mobile || item.contact_number || contact.mobile || ''),
-        city: capitalizeFLetter(item.city?.city_name || item.city || contact.city?.city_name || contact.city) || '',
-        counsellor_name: item.counsellorName || item.counsellor_name || '',
-        status: String(item.status || item.appointment_status || ''),
-        notes: item.notes || '',
-        follow_up_date: item.followUpDate || item.follow_up_date || '',
-        follow_up_time: item.followUpTime || item.follow_up_time || '',
+        time: item?.time || '',
+        mode: item?.mode || '',
+        course: capitalizeFLetter(item?.contact?.interestedCourse) || '',
+        institution: item?.contact?.interestedInstitution || '',
+        mobile: String(item?.contact?.mobile || ''),
+        email: String(item?.contact?.email || ''),
+        city: capitalizeFLetter(item?.contact?.city) || '',
+        counsellor_name: item?.counsellorName || '',
+        status: String(item?.status || ''),
+        notes: item?.notes || '',
+        follow_up_date: item?.followUpDate || '',
+        follow_up_time: item?.followUpTime || '',
+        call_outcome: item?.contact?.callOutcome || '',
+        call_attempts: Number(item?.contact?.callAttempts ?? 0),
+        admission_stage: item?.contact?.admissionStage || '',
+        counselling_status: item?.contact?.counsellingStatus || '',
     };
 };
 
@@ -323,6 +294,7 @@ const CounsellorQueuePage = () => {
     const [state, setState] = useSetState({
         activeViewTab: 'appointments' as QueueViewTab,
         counsellingTab: 'pending' as CounsellingTab,
+        recordType: 'All' as (typeof RecordType)[number],
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
         to_date: null as Date | null,
@@ -341,7 +313,10 @@ const CounsellorQueuePage = () => {
         loading: false,
         items: [] as QueueItem[],
         appointments: [] as AppointmentItem[],
-        appointmentContacts: {} as Record<string, AppointmentContact>,
+        appointmentsLoading: false,
+        appointmentCounsellorFilter: null as { value: string | number; label: string } | null,
+        appointmentPage: 1,
+        appointmentRecordsPerPage: 10,
         counsellingCounts: {
             pending: 0,
             inProgress: 0,
@@ -373,19 +348,86 @@ const CounsellorQueuePage = () => {
     const debouncedSearch = useDebounce(state.search, 300);
     const institutionOptions = useMemo<QueueOption[]>(() => {
         const institutions = Array.from(
-            new Set<string>(state.items.map((item) => item.institution).filter(Boolean))
+            new Set<string>(
+                [
+                    ...state.items.map((item) => item.institution),
+                    ...state.appointments.map((appt) => appt.institution),
+                ].filter(Boolean)
+            )
         );
         return [
             { value: 'All Institutions', label: 'All Institutions' },
             ...institutions.map((institution) => ({ value: institution, label: institution })),
         ];
-    }, [state.items]);
+    }, [state.items, state.appointments]);
     const followupStaffOptions = useMemo<QueueOption[]>(() => {
         const staff = Array.from(
             new Set<string>(state.items.map((item) => item.assigned_counsellor).filter(Boolean))
         );
         return staff.map((name) => ({ value: name, label: name }));
     }, [state.items]);
+    const appointmentCounsellorOptions = useMemo<QueueOption[]>(
+        () => [
+            { value: 'All Counsellors', label: 'All Counsellors' },
+            ...state.telecallerOptions.filter((option) => option.value !== 'All Telecallers'),
+        ],
+        [state.telecallerOptions]
+    );
+    const filteredAppointments = useMemo(() => {
+        let rows = [...state.appointments];
+        const q = debouncedSearch.trim().toLowerCase();
+        if (q) {
+            rows = rows.filter(
+                (appointment) =>
+                    appointment.student_name.toLowerCase().includes(q) ||
+                    appointment.record_number.toLowerCase().includes(q) ||
+                    appointment.mobile.replace(/\D/g, '').includes(q.replace(/\D/g, '')) ||
+                    appointment.course.toLowerCase().includes(q) ||
+                    appointment.counsellor_name.toLowerCase().includes(q) ||
+                    appointment.city.toLowerCase().includes(q)
+            );
+        }
+        if (state.institutionFilter !== 'All Institutions') {
+            rows = rows.filter((appointment) => appointment.institution === state.institutionFilter);
+        }
+        const selectedCounsellor = state.appointmentCounsellorFilter;
+        if (selectedCounsellor) {
+            const selectedId = String(selectedCounsellor.value);
+            const selectedName = selectedCounsellor.label.trim().toLowerCase();
+            rows = rows.filter(
+                (appointment) =>
+                    appointment.counsellor_id === selectedId ||
+                    appointment.counsellor_name.trim().toLowerCase() === selectedName
+            );
+        }
+        rows = rows.filter((appointment) => {
+            const date = moment(appointment.date_label, 'YYYY-MM-DD', true);
+            if (!date.isValid()) return false;
+            if (state.from_date && date.isBefore(moment(state.from_date).startOf('day'))) {
+                return false;
+            }
+            if (state.to_date && date.isAfter(moment(state.to_date).endOf('day'))) {
+                return false;
+            }
+            return true;
+        });
+        return [...rows].sort((a, b) => {
+            const byDate = a.date_label.localeCompare(b.date_label);
+            return byDate || a.time.localeCompare(b.time);
+        });
+    }, [
+        state.appointments,
+        debouncedSearch,
+        state.institutionFilter,
+        state.appointmentCounsellorFilter,
+        state.from_date,
+        state.to_date,
+    ]);
+
+    const paginatedAppointments = useMemo(() => {
+        const start = (state.appointmentPage - 1) * state.appointmentRecordsPerPage;
+        return filteredAppointments.slice(start, start + state.appointmentRecordsPerPage);
+    }, [filteredAppointments, state.appointmentPage, state.appointmentRecordsPerPage]);
 
     const loadTelecallerList = async () => {
         try {
@@ -430,9 +472,34 @@ const CounsellorQueuePage = () => {
         }
     };
 
+    const getAppointmentDateRangePayload = () => {
+        const range: {
+            from_appointment_scheduled_date?: string;
+            to_appointment_scheduled_date?: string;
+        } = {};
+        if (state.from_date) {
+            range.from_appointment_scheduled_date = moment(state.from_date).format('YYYY-MM-DD');
+        }
+        if (state.to_date) {
+            range.to_appointment_scheduled_date = moment(state.to_date).format('YYYY-MM-DD');
+        }
+        return range;
+    };
+
     const getCounsellingCounts = async () => {
         try {
-            const res: any = await Models.contacts.counts({ quick_tab: 'counselling' });
+            const body: any = {
+                quick_tab: 'counselling',
+                team_filter_mode: state.recordType.toLowerCase(),
+                ...getAppointmentDateRangePayload(),
+            };
+            if (
+                state.telecallerFilter?.value &&
+                String(state.telecallerFilter.value) !== 'All Telecallers'
+            ) {
+                body.staff_id = state.telecallerFilter.value;
+            }
+            const res: any = await Models.contacts.counts(body);
             const data = res?.data || {};
             setState({
                 counsellingCounts: {
@@ -449,38 +516,51 @@ const CounsellorQueuePage = () => {
 
     useEffect(() => {
         loadTelecallerList();
-        getCounsellingCounts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    useEffect(() => {
+        getCounsellingCounts();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.telecallerFilter, state.recordType, state.datePeriod, state.from_date, state.to_date]);
 
-    // Load upcoming appointments for the next five days.
+
+    // Load appointments; the default date filter limits the view to the next five days.
     useEffect(() => {
         let cancelled = false;
         const loadAppointments = async () => {
+            setState({ appointmentsLoading: true });
             try {
-                const dateFrom = moment().startOf('day');
-                const dateTo = moment().add(4, 'days').endOf('day');
-                const res: any = await Models.contacts.counselling_appointments_list(
-                    '',
-                    { pagination: false },
-                    1
-                );
+                const body: {
+                    pagination: boolean;
+                    team_filter_mode: string;
+                    counsellor_id?: string | number;
+                    from_appointment_scheduled_date?: string;
+                    to_appointment_scheduled_date?: string;
+                } = {
+                    pagination: false,
+                    team_filter_mode: state.recordType.toLowerCase(),
+                    ...getAppointmentDateRangePayload(),
+                };
+                if (
+                    state.appointmentCounsellorFilter?.value &&
+                    String(state.appointmentCounsellorFilter.value) !== 'All Counsellors'
+                ) {
+                    body.counsellor_id = state.appointmentCounsellorFilter.value;
+                }
+                const res: any = await Models.contacts.counselling_appointments_list('', body, 1);
                 if (cancelled) return;
                 const raw = res?.data || res?.results || (Array.isArray(res) ? res : []);
                 const appointments = (Array.isArray(raw) ? raw : [])
                     .map(mapAppointment)
-                    .filter((appointment) => {
-                        const date = moment(appointment.date_label, 'YYYY-MM-DD', true);
-                        return (
-                            date.isValid() &&
-                            !date.isBefore(dateFrom, 'day') &&
-                            !date.isAfter(dateTo, 'day')
-                        );
-                    });
+                    .filter((appointment) =>
+                        moment(appointment.date_label, 'YYYY-MM-DD', true).isValid()
+                    );
                 setState({ appointments });
             } catch (error) {
                 console.error('counselling_appointments_list error:', error);
+            } finally {
+                if (!cancelled) setState({ appointmentsLoading: false });
             }
         };
         loadAppointments();
@@ -488,7 +568,13 @@ const CounsellorQueuePage = () => {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [
+        state.recordType,
+        state.appointmentCounsellorFilter,
+        state.datePeriod,
+        state.from_date,
+        state.to_date,
+    ]);
 
     // Load counselling cases using the same contacts list API as the contacts page.
     useEffect(() => {
@@ -496,7 +582,11 @@ const CounsellorQueuePage = () => {
         const getContactList = async () => {
             setState({ loading: true });
             try {
-                const params: any = { pagination: false };
+                const params: any = {
+                    pagination: false,
+                    team_filter_mode: state.recordType.toLowerCase(),
+                    ...getAppointmentDateRangePayload(),
+                };
                 if (
                     state.telecallerFilter?.value &&
                     String(state.telecallerFilter.value) !== 'All Telecallers'
@@ -508,39 +598,10 @@ const CounsellorQueuePage = () => {
                 if (cancelled) return;
                 const raw = res?.data || res?.results || (Array.isArray(res) ? res : []);
                 const contacts = Array.isArray(raw) ? raw : [];
-                const appointmentContacts = contacts.reduce(
-                    (lookup: Record<string, AppointmentContact>, contact: any) => {
-                        if (!contact?.id) return lookup;
-                        lookup[String(contact.id)] = {
-                            student_name: capitalizeFLetter(contact.studentName || contact.student_name) || '',
-                            record_number:
-                                contact.enquiryId ||
-                                contact.enquiry_id ||
-                                contact.record_number ||
-                                contact.record_no ||
-                                '',
-                            course:
-                                contact.interestedCourse ||
-                                contact.target_course ||
-                                contact.course ||
-                                '',
-                            institution:
-                                contact.interestedInstitution ||
-                                contact.institution ||
-                                '',
-                            mobile: String(contact.mobile || contact.phone_number || ''),
-                            city: capitalizeFLetter(
-                                contact.city?.city_name || contact.city?.name || contact.city
-                            ) || '',
-                        };
-                        return lookup;
-                    },
-                    {}
-                );
                 const items = contacts
                     .map(mapContactToQueueItem)
                     .filter((item: QueueItem | null): item is QueueItem => item !== null);
-                setState({ items, appointmentContacts });
+                setState({ items });
             } catch (error) {
                 console.error('getContactList error:', error);
             } finally {
@@ -552,7 +613,14 @@ const CounsellorQueuePage = () => {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.telecallerFilter, state.counsellingTab]);
+    }, [
+        state.telecallerFilter,
+        state.counsellingTab,
+        state.recordType,
+        state.datePeriod,
+        state.from_date,
+        state.to_date,
+    ]);
 
     // Counts for counselling tabs — from API
     const counts = state.counsellingCounts;
@@ -621,15 +689,43 @@ const CounsellorQueuePage = () => {
                 from_date: state.from_date || today,
                 to_date: state.to_date || today,
                 currentPage: 1,
+                appointmentPage: 1,
             });
             return;
         }
         const { from, to } = getPeriodDates(period);
-        setState({ datePeriod: period, from_date: from, to_date: to, currentPage: 1 });
+        setState({
+            datePeriod: period,
+            from_date: from,
+            to_date: to,
+            currentPage: 1,
+            appointmentPage: 1,
+        });
     };
 
     const clearCustomDates = () => {
-        setState({ datePeriod: 'All', from_date: null, to_date: null, currentPage: 1 });
+        setState({
+            datePeriod: 'All',
+            from_date: null,
+            to_date: null,
+            currentPage: 1,
+            appointmentPage: 1,
+        });
+    };
+
+    const handleResetAllFilters = () => {
+        setState({
+            search: '',
+            institutionFilter: 'All Institutions',
+            telecallerFilter: null,
+            appointmentCounsellorFilter: null,
+            recordType: 'All',
+            datePeriod: 'All',
+            from_date: null,
+            to_date: null,
+            currentPage: 1,
+            appointmentPage: 1,
+        });
     };
 
     const periodChipLabel =
@@ -644,28 +740,28 @@ const CounsellorQueuePage = () => {
             (i) => i.enquiry_id === appt.contact_id || i.record_number === appt.record_number
         );
         if (existing) return existing;
-        const contact = state.appointmentContacts[appt.contact_id];
         return {
             id: appt.contact_id,
             enquiry_id: appt.contact_id,
-            record_number: appt.record_number || contact?.record_number || appt.contact_id,
-            student_name: appt.student_name || contact?.student_name || '',
-            city: appt.city || contact?.city || '',
-            mobile: appt.mobile || contact?.mobile || '',
-            institution: appt.institution || contact?.institution || '',
-            target_programme: appt.course || contact?.course || '',
+            record_number: appt.record_number,
+            student_name: appt.student_name,
+            city: appt.city,
+            mobile: appt.mobile,
+            email: appt.email,
+            institution: appt.institution,
+            target_programme: appt.course,
             referred_by: appt.counsellor_name,
-            last_outcome: '',
-            call_count: 0,
+            last_outcome: appt.call_outcome,
+            call_count: appt.call_attempts,
             last_call_when: '',
             last_call_by: '',
             called_today: false,
-            counselling_status: normalizeCounsellingStatus(appt.status),
-            followup_status: normalizeFollowUpStatus('', appt.date_label),
-            followup_date: appt.date_label,
-            followup_time: appt.time,
+            counselling_status: normalizeCounsellingStatus(appt.counselling_status || appt.status),
+            followup_status: normalizeFollowUpStatus('', appt.follow_up_date || appt.date_label),
+            followup_date: appt.follow_up_date || appt.date_label,
+            followup_time: appt.follow_up_time || appt.time,
             next_action: appt.notes,
-            current_stage: 'Counselling',
+            current_stage: appt.admission_stage || 'Counselling',
             assigned_counsellor: appt.counsellor_name,
             notes: appt.notes,
         };
@@ -790,6 +886,118 @@ const CounsellorQueuePage = () => {
             academicYear: getActiveAcademicYearLabel(),
         };
     };
+
+    const appointmentColumns = [
+        {
+            accessor: 'student_name',
+            title: 'Student',
+            width: 220,
+            render: (row: AppointmentItem) => (
+                <button
+                    type="button"
+                    className="flex flex-col text-left"
+                    onClick={() => openViewDetails(findOrBuildItemFromAppointment(row))}
+                >
+                    <span className="body-text font-semibold text-primary hover:text-green">
+                        {row.student_name || '—'}
+                    </span>
+                    <span className="body-sub-text mt-0.5 text-secondary">
+                        {row.record_number || '—'}
+                    </span>
+                </button>
+            ),
+        },
+        {
+            accessor: 'date_label',
+            title: 'Date & Time',
+            width: 155,
+            render: (row: AppointmentItem) => (
+                <div className="flex flex-col">
+                    <span className="body-text font-semibold text-primary">
+                        {formatDisplayDate(row.date_label) || '—'}
+                    </span>
+                    <span className="body-sub-text mt-0.5 font-mono text-secondary">{row.time || '—'}</span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'course',
+            title: 'Interested Course',
+            width: 230,
+            render: (row: AppointmentItem) => (
+                <div className="flex max-w-[220px] flex-col">
+                    <span className="body-text truncate font-semibold text-primary">
+                        {row.institution || '—'}
+                    </span>
+                    <span className="body-sub-text mt-0.5 truncate text-secondary">
+                        {row.course || '—'}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'counsellor_name',
+            title: 'Counsellor',
+            width: 175,
+            render: (row: AppointmentItem) => (
+                <span className="body-text font-medium text-primary">{row.counsellor_name || '—'}</span>
+            ),
+        },
+        {
+            accessor: 'mode',
+            title: 'Mode',
+            width: 120,
+            render: (row: AppointmentItem) => (
+                <span className="body-text text-primary">{row.mode || '—'}</span>
+            ),
+        },
+        {
+            accessor: 'status',
+            title: 'Status',
+            width: 130,
+            render: (row: AppointmentItem) =>
+                row.status ? (
+                    <span
+                        className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                            row.status
+                        )}`}
+                    >
+                        {row.status}
+                    </span>
+                ) : (
+                    <span className="body-sub-text text-secondary">—</span>
+                ),
+        },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            width: 220,
+            titleClassName: '!text-right',
+            textAlignment: 'right' as const,
+            render: (row: AppointmentItem) => {
+                const queueItem = findOrBuildItemFromAppointment(row);
+                return (
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                        <button
+                            type="button"
+                            className="btn-sm-green"
+                            onClick={() => openCallUpdate(queueItem)}
+                        >
+                            <PhoneCall />
+                            <span>Call &amp; Update</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-sm-outline"
+                            onClick={() => openViewDetails(queueItem)}
+                        >
+                            <span>View</span>
+                        </button>
+                    </div>
+                );
+            },
+        },
+    ];
 
     const columns = [
         {
@@ -1029,24 +1237,6 @@ const CounsellorQueuePage = () => {
               )
             : null;
 
-    const periodSelector = (
-        <div className="contacts-period border border-gray-200 bg-white dark:border-gray-700">
-            {PERIOD_OPTIONS.map((period) => (
-                <button
-                    key={period}
-                    type="button"
-                    onClick={() => handlePeriodChange(period)}
-                    className={`contacts-period__btn !px-2.5 whitespace-nowrap ${
-                        state.datePeriod === period ? 'is-active' : ''
-                    }`}
-                >
-                    {period === 'Custom' && <Calendar />}
-                    <span>{period}</span>
-                </button>
-            ))}
-        </div>
-    );
-
     return (
         <div className="main-page">
             <Head>
@@ -1054,94 +1244,30 @@ const CounsellorQueuePage = () => {
             </Head>
             {rowActionsMenu}
 
-            {/* ============================================================== */}
-            {/* HEADER ROW — Title | Period Pills | Add Contact */}
-            {/* ============================================================== */}
-            <div className="space-y-3">
-                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-                    <div className="shrink-0">
-                        <h1 className="page-title whitespace-nowrap">Counselling Queue</h1>
-                        <p className="page-subtitle !mt-1.5">{getActiveAcademicYearLabel()}</p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5 xl:flex-nowrap">
-                        {/* Period Filter Pills (stays on row 1 unless Custom range is open) */}
-                        {state.activeViewTab === 'cases' &&
-                            state.datePeriod !== 'Custom' &&
-                            periodSelector}
-
-                        {/* Primary CTA */}
-                        <button
-                            type="button"
-                            className="btn-action-solid !h-9 shrink-0 whitespace-nowrap !px-3.5 !py-0"
-                            onClick={() => setState({ isOpenAddContact: true })}
-                        >
-                            <Plus />
-                            <span>Add Contact</span>
-                        </button>
-                    </div>
+            {/* Header — title | Add Contact */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
+                <div>
+                    <h1 className="page-title">Counselling Queue</h1>
+                    <p className="page-subtitle">{getActiveAcademicYearLabel()}</p>
                 </div>
-
-                {/* Row 2 when Custom is selected: Period Pills + Custom Date Range */}
-                {state.activeViewTab === 'cases' && state.datePeriod === 'Custom' && (
-                    <div className="flex flex-wrap items-center justify-start gap-3">
-                        {periodSelector}
-                        <div className="contacts-custom-range">
-                            <DatePicker
-                                selected={state.from_date}
-                                onChange={(date: Date | null) =>
-                                    setState({
-                                        from_date: date,
-                                        to_date:
-                                            state.to_date && date && moment(state.to_date).isBefore(date)
-                                                ? date
-                                                : state.to_date,
-                                        currentPage: 1,
-                                    })
-                                }
-                                selectsStart
-                                startDate={state.from_date}
-                                endDate={state.to_date}
-                                dateFormat="dd/MM/yyyy"
-                                customInput={<RangeDateButton date={state.from_date} />}
-                                wrapperClassName="!w-auto"
-                                shouldCloseOnSelect
-                                portalId="root-portal"
-                                popperClassName="z-[9999]"
-                            />
-                            <span className="contacts-custom-range__sep">to</span>
-                            <DatePicker
-                                selected={state.to_date}
-                                onChange={(date: Date | null) => setState({ to_date: date, currentPage: 1 })}
-                                selectsEnd
-                                startDate={state.from_date}
-                                endDate={state.to_date}
-                                minDate={state.from_date || undefined}
-                                dateFormat="dd/MM/yyyy"
-                                customInput={<RangeDateButton date={state.to_date} />}
-                                wrapperClassName="!w-auto"
-                                shouldCloseOnSelect
-                                portalId="root-portal"
-                                popperClassName="z-[9999]"
-                            />
-                            <button
-                                type="button"
-                                onClick={clearCustomDates}
-                                className="btn-icon-ghost"
-                                aria-label="Clear custom dates"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        </div>
-                    </div>
-                )}
+                <div className="flex flex-wrap items-center gap-4">
+                    <button
+                        type="button"
+                        className="btn-action-solid"
+                        onClick={() => setState({ isOpenAddContact: true })}
+                    >
+                        <Plus />
+                        <span>Add Contact</span>
+                    </button>
+                </div>
             </div>
 
+            {/* Tabs */}
             <div className="contacts-category-tabs">
                 {(
                     [
-                        { key: 'appointments', label: 'Upcoming Appointments' },
-                        { key: 'cases', label: 'Counselling Cases' },
+                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
+                        { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
                     ] as const
                 ).map((tab) => (
                     <button
@@ -1150,204 +1276,230 @@ const CounsellorQueuePage = () => {
                         className={`contacts-category-tab ${
                             state.activeViewTab === tab.key ? 'is-active' : ''
                         }`}
-                        onClick={() => setState({ activeViewTab: tab.key, currentPage: 1 })}
+                        onClick={() => setState({ activeViewTab: tab.key, currentPage: 1, appointmentPage: 1 })}
                     >
                         <span>{tab.label}</span>
+                        <span className="contacts-category-tab__count">{tab.count}</span>
                     </button>
                 ))}
             </div>
 
-            {/* ============================================================== */}
-            {/* Upcoming Appointments                                         */}
-            {/* ============================================================== */}
-            {state.activeViewTab === 'appointments' && (
-                <>
-            {/* Upcoming Appointments 2-Column Panel */}
-            <div className="overview-panel overflow-hidden !p-0">
-                        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 dark:border-gray-800">
-                            <h2 className="section-title !text-[15px]">Upcoming Appointments</h2>
-                            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-secondary">
-                                <Calendar className="h-3.5 w-3.5 text-dgreen" />
-                                <span>{state.appointments.length} scheduled</span>
-                            </span>
-                        </div>
+            {/* Filters card (same UI as follow_ups page) */}
+            <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                <div className="contacts-filters__row contacts-filters__row--3 items-center">
+                    <TextInput
+                        value={state.search}
+                        onChange={(val: string) =>
+                            setState({ search: val, currentPage: 1, appointmentPage: 1 })
+                        }
+                        placeholder="Search student, course, mobile..."
+                        bgColor="#f7f9f7"
+                        icon={<Search />}
+                        className="!font-medium"
+                    />
+                    <CustomSelect
+                        options={institutionOptions}
+                        value={
+                            institutionOptions.find((o) => o.value === state.institutionFilter) ||
+                            institutionOptions[0]
+                        }
+                        onChange={(opt) =>
+                            setState({
+                                institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                currentPage: 1,
+                                appointmentPage: 1,
+                            })
+                        }
+                        placeholder="All Institutions"
+                        isClearable={false}
+                        isSearchable={false}
+                        bgColor="#f7f9f7"
+                    />
+                    {state.activeViewTab === 'appointments' ? (
+                        <CustomSelect
+                            options={appointmentCounsellorOptions}
+                            value={
+                                appointmentCounsellorOptions.find((option) =>
+                                    state.appointmentCounsellorFilter
+                                        ? String(option.value) ===
+                                          String(state.appointmentCounsellorFilter.value)
+                                        : option.value === 'All Counsellors'
+                                ) || appointmentCounsellorOptions[0]
+                            }
+                            onChange={(option) =>
+                                setState({
+                                    appointmentCounsellorFilter:
+                                        option?.value === 'All Counsellors' ? null : option,
+                                    appointmentPage: 1,
+                                })
+                            }
+                            loadMore={loadMoreTelecallerList}
+                            loading={state.telecallerLoading}
+                            placeholder="All Counsellors"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                        />
+                    ) : (
+                        <CustomSelect
+                            options={state.telecallerOptions}
+                            value={state.telecallerFilter || state.telecallerOptions[0] || null}
+                            onChange={(opt) =>
+                                setState({
+                                    telecallerFilter:
+                                        opt?.value === 'All Telecallers' ? null : opt || null,
+                                    currentPage: 1,
+                                })
+                            }
+                            loadMore={loadMoreTelecallerList}
+                            loading={state.telecallerLoading}
+                            placeholder="Select Counsellor"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                        />
+                    )}
+                </div>
 
-                        <div className="grid grid-cols-1 gap-[1.5px] bg-gray lg:grid-cols-2 dark:bg-gray-800">
-                            {state.appointments.map((appt) => {
-                                const contact = state.appointmentContacts[appt.contact_id];
-                                const studentName = appt.student_name || contact?.student_name || '';
-                                const course = appt.course || contact?.course || '';
-                                return (
-                                    <div
-                                        key={appt.id}
-                                        className="flex flex-wrap items-center justify-between gap-3  bg-white px-5 py-4 sm:flex-nowrap dark:bg-[#0e1726]"
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        {state.activeViewTab === 'cases' && (
+                            <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                                {PERIOD_OPTIONS.map((period) => (
+                                    <button
+                                        key={period}
+                                        type="button"
+                                        onClick={() => handlePeriodChange(period)}
+                                        className={`contacts-period__btn ${
+                                            state.datePeriod === period ? 'is-active' : ''
+                                        }`}
+                                        style={
+                                            state.datePeriod === period
+                                                ? { backgroundColor: '#ffffff' }
+                                                : undefined
+                                        }
                                     >
-                                        <button
-                                            type="button"
-                                            className="min-w-0 flex-1 text-left"
-                                            onClick={() => openViewDetails(findOrBuildItemFromAppointment(appt))}
-                                        >
-                                            <div className="truncate text-[14px] font-semibold leading-snug text-primary hover:text-dgreen dark:text-white">
-                                                {studentName}
-                                            </div>
-                                            <div className="mt-1 truncate text-[12px] leading-snug text-secondary">
-                                                <span
-                                                    className={
-                                                        moment(appt.date_label, 'YYYY-MM-DD', true).isSame(moment(), 'day')
-                                                            ? ''
-                                                            : 'font-mono'
-                                                    }
-                                                >
-                                                    {formatDisplayDate(appt.date_label)}
-                                                </span>
-                                                {appt.time && (
-                                                    <>
-                                                        <span> · </span>
-                                                        <span className="font-mono">{appt.time}</span>
-                                                    </>
-                                                )}
-                                                {[appt.mode, course, appt.counsellor_name]
-                                                    .filter(Boolean)
-                                                    .map((detail, index) => (
-                                                        <span key={`${appt.id}-detail-${index}`}> · {detail}</span>
-                                                    ))}
-                                                {appt.status && (
-                                                    <span
-                                                        className={`body-sub-text ml-1 inline-flex rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
-                                                            appt.status
-                                                        )}`}
-                                                    >
-                                                        {appt.status}
-                                                    </span>
-                                                )}
-                                                {appt.follow_up_date && (
-                                                    <span>
-                                                        {' '}
-                                                        · Follow-up {formatDisplayDate(appt.follow_up_date)}
-                                                        {appt.follow_up_time ? ` ${appt.follow_up_time}` : ''}
-                                                    </span>
-                                                )}
-                                                {appt.notes && <span> · {appt.notes}</span>}
-                                            </div>
-                                        </button>
-                                        <div className="flex shrink-0 items-center gap-2">
-                                            <button
-                                                type="button"
-                                                className="btn-sm-green"
-                                                onClick={() => openCallUpdate(findOrBuildItemFromAppointment(appt))}
-                                            >
-                                                <span>Call &amp; Update</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="btn-sm-outline"
-                                                onClick={() => openViewDetails(findOrBuildItemFromAppointment(appt))}
-                                            >
-                                                <span>View Details</span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                            {state.appointments.length % 2 === 1 && (
-                                <div className="hidden bg-white lg:block dark:bg-[#111b2c]" />
-                            )}
-                        </div>
-            </div>
-                </>
-            )}
-
-            {state.activeViewTab === 'cases' && (
-                <>
-            {/* Counselling Sub-tabs + Search & Institution Filter */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="contacts-category-tabs">
-                            {(
-                                [
-                                    { key: 'pending', label: 'Pending', count: counts.pending },
-                                    { key: 'in_progress', label: 'In Progress', count: counts.inProgress },
-                                    { key: 'completed', label: 'Completed', count: counts.completed },
-                                    { key: 'all', label: 'All Cases', count: counts.allCases },
-                                ] as const
-                            ).map((tab) => (
-                                <button
-                                    key={tab.key}
-                                    type="button"
-                                    className={`contacts-category-tab ${
-                                        state.counsellingTab === tab.key ? 'is-active' : ''
-                                    }`}
-                                    onClick={() => setState({ counsellingTab: tab.key, currentPage: 1 })}
-                                >
-                                    <span>{tab.label}</span>
-                                    <span className="contacts-category-tab__count">{tab.count}</span>
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="w-full sm:w-64">
-                                <TextInput
-                                    value={state.search}
-                                    onChange={(val: string) => setState({ search: val, currentPage: 1 })}
-                                    placeholder="Search student, course, referrer..."
-                                    bgColor="#ffffff"
-                                    icon={<Search />}
-                                    className="!font-medium"
-                                />
+                                        {period === 'Custom' && <Calendar />}
+                                        <span>{period}</span>
+                                    </button>
+                                ))}
                             </div>
-                            <div className="w-full sm:w-44">
-                                <CustomSelect
-                                    options={institutionOptions}
-                                    value={
-                                        institutionOptions.find((o) => o.value === state.institutionFilter) ||
-                                        institutionOptions[0]
-                                    }
-                                    onChange={(opt) =>
+                        )}
+
+                        {(state.activeViewTab === 'appointments' ||
+                            state.datePeriod === 'Custom') && (
+                            <div className="contacts-custom-range">
+                                <DatePicker
+                                    selected={state.from_date}
+                                    onChange={(date: Date | null) => {
+                                        const nextTo =
+                                            state.to_date &&
+                                            date &&
+                                            moment(state.to_date).isBefore(date)
+                                                ? date
+                                                : state.to_date;
                                         setState({
-                                            institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                            from_date: date,
+                                            to_date: nextTo,
+                                            datePeriod: date || nextTo ? 'Custom' : 'All',
                                             currentPage: 1,
+                                            appointmentPage: 1,
+                                        });
+                                    }}
+                                    selectsStart
+                                    startDate={state.from_date}
+                                    endDate={state.to_date}
+                                    dateFormat="dd/MM/yyyy"
+                                    customInput={<RangeDateButton date={state.from_date} />}
+                                    wrapperClassName="!w-auto"
+                                    shouldCloseOnSelect
+                                    portalId="root-portal"
+                                    popperClassName="z-[9999]"
+                                />
+                                <span className="contacts-custom-range__sep">to</span>
+                                <DatePicker
+                                    selected={state.to_date}
+                                    onChange={(date: Date | null) =>
+                                        setState({
+                                            to_date: date,
+                                            datePeriod: state.from_date || date ? 'Custom' : 'All',
+                                            currentPage: 1,
+                                            appointmentPage: 1,
                                         })
                                     }
-                                    placeholder="All Institutions"
-                                    isClearable={false}
-                                    isSearchable={false}
-                                    bgColor="#ffffff"
+                                    selectsEnd
+                                    startDate={state.from_date}
+                                    endDate={state.to_date}
+                                    minDate={state.from_date || undefined}
+                                    dateFormat="dd/MM/yyyy"
+                                    customInput={<RangeDateButton date={state.to_date} />}
+                                    wrapperClassName="!w-auto"
+                                    shouldCloseOnSelect
+                                    portalId="root-portal"
+                                    popperClassName="z-[9999]"
                                 />
+                                {(state.from_date || state.to_date || state.datePeriod === 'Custom') && (
+                                    <button
+                                        type="button"
+                                        onClick={clearCustomDates}
+                                        className="btn-icon-ghost"
+                                        aria-label="Clear custom dates"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                )}
                             </div>
-                            <div className="w-full sm:w-48">
-                                <CustomSelect
-                                    options={state.telecallerOptions}
-                                    value={state.telecallerFilter || state.telecallerOptions[0] || null}
-                                    onChange={(opt) =>
-                                        setState({
-                                            telecallerFilter:
-                                                opt?.value === 'All Telecallers' ? null : opt || null,
-                                            currentPage: 1,
-                                        })
-                                    }
-                                    loadMore={loadMoreTelecallerList}
-                                    loading={state.telecallerLoading}
-                                    placeholder="Select Counsellor"
-                                    isClearable={false}
-                                    isSearchable
-                                    bgColor="#ffffff"
-                                />
-                            </div>
-                        </div>
-            </div>
+                        )}
+                    </div>
 
-            {(state.search.trim() ||
-                state.institutionFilter !== 'All Institutions' ||
-                (state.telecallerFilter?.value &&
-                    String(state.telecallerFilter.value) !== 'All Telecallers') ||
-                state.datePeriod !== 'All') && (
-                <div className="contacts-filters contacts-filters--chips-only" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                        {RecordType.map((type) => (
+                            <button
+                                key={type}
+                                type="button"
+                                onClick={() =>
+                                    setState({
+                                        recordType: type,
+                                        currentPage: 1,
+                                        appointmentPage: 1,
+                                    })
+                                }
+                                className={`contacts-period__btn ${
+                                    state.recordType === type ? 'is-active' : ''
+                                }`}
+                                style={
+                                    state.recordType === type
+                                        ? { backgroundColor: '#ffffff' }
+                                        : undefined
+                                }
+                            >
+                                <span>{type}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {(state.search.trim() ||
+                    state.institutionFilter !== 'All Institutions' ||
+                    (state.activeViewTab === 'appointments' &&
+                        state.appointmentCounsellorFilter?.value &&
+                        String(state.appointmentCounsellorFilter.value) !== 'All Counsellors') ||
+                    (state.activeViewTab === 'cases' &&
+                        state.telecallerFilter?.value &&
+                        String(state.telecallerFilter.value) !== 'All Telecallers') ||
+                    state.recordType !== 'All' ||
+                    state.datePeriod !== 'All') && (
                     <div className="contacts-filters__active">
                         <span className="contacts-filters__active-label">Active filters:</span>
                         {state.search.trim() && (
                             <span className="filter-chip">
                                 Search: &ldquo;{state.search.trim()}&rdquo;
-                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({ search: '', currentPage: 1, appointmentPage: 1 })
+                                    }
+                                >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
@@ -1358,21 +1510,61 @@ const CounsellorQueuePage = () => {
                                 <button
                                     type="button"
                                     onClick={() =>
-                                        setState({ institutionFilter: 'All Institutions', currentPage: 1 })
+                                        setState({
+                                            institutionFilter: 'All Institutions',
+                                            currentPage: 1,
+                                            appointmentPage: 1,
+                                        })
                                     }
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.telecallerFilter?.value &&
+                        {state.activeViewTab === 'appointments' &&
+                            state.appointmentCounsellorFilter?.value &&
+                            String(state.appointmentCounsellorFilter.value) !== 'All Counsellors' && (
+                                <span className="filter-chip">
+                                    Counsellor: {state.appointmentCounsellorFilter.label}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                appointmentCounsellorFilter: null,
+                                                appointmentPage: 1,
+                                            })
+                                        }
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {state.activeViewTab === 'cases' &&
+                            state.telecallerFilter?.value &&
                             String(state.telecallerFilter.value) !== 'All Telecallers' && (
+                                <span className="filter-chip">
+                                    User: {state.telecallerFilter.label}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({ telecallerFilter: null, currentPage: 1 })
+                                        }
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {state.recordType !== 'All' && (
                             <span className="filter-chip">
-                                User: {state.telecallerFilter.label}
+                                Type: {state.recordType}
                                 <button
                                     type="button"
                                     onClick={() =>
-                                        setState({ telecallerFilter: null, currentPage: 1 })
+                                        setState({
+                                            recordType: 'All',
+                                            currentPage: 1,
+                                            appointmentPage: 1,
+                                        })
                                     }
                                 >
                                     <X className="h-3 w-3" />
@@ -1390,23 +1582,95 @@ const CounsellorQueuePage = () => {
                         <button
                             type="button"
                             className="contacts-filters__clear"
-                            onClick={() => {
-                                setState({
-                                    search: '',
-                                    institutionFilter: 'All Institutions',
-                                    telecallerFilter: null,
-                                    datePeriod: 'All',
-                                    from_date: null,
-                                    to_date: null,
-                                    currentPage: 1,
-                                });
-                            }}
+                            onClick={handleResetAllFilters}
                         >
                             Clear all
                         </button>
                     </div>
+                )}
+            </div>
+
+            {/* ============================================================== */}
+            {/* Upcoming Appointments                                         */}
+            {/* ============================================================== */}
+            {state.activeViewTab === 'appointments' && (
+                <div className="overview-panel contacts-data-table-wrap">
+                    <DataTable
+                        className="contacts-data-table table-responsive"
+                        records={paginatedAppointments}
+                        columns={appointmentColumns}
+                        fetching={state.appointmentsLoading}
+                        minHeight={280}
+                        withBorder={false}
+                        highlightOnHover
+                        noRecordsText="No appointments match your filters."
+                    />
+
+                    <div className="contacts-data-table-footer">
+                        <Pagination
+                            totalPage={filteredAppointments.length}
+                            pageSize={state.appointmentRecordsPerPage}
+                            currentPages={state.appointmentPage}
+                            activeNumber={(page: number) => setState({ appointmentPage: page })}
+                            infoLabel="appointments"
+                            showInfo
+                            leftExtra={
+                                <div className="pagination__rows">
+                                    <span className="pagination__rows-label">Rows:</span>
+                                    <div className="pagination__rows-select">
+                                        <CustomSelect
+                                            options={[10, 20, 50, 100].map((n) => ({
+                                                value: String(n),
+                                                label: String(n),
+                                            }))}
+                                            value={{
+                                                value: String(state.appointmentRecordsPerPage),
+                                                label: String(state.appointmentRecordsPerPage),
+                                            }}
+                                            onChange={(opt) =>
+                                                setState({
+                                                    appointmentRecordsPerPage: Number(opt?.value || 10),
+                                                    appointmentPage: 1,
+                                                })
+                                            }
+                                            isClearable={false}
+                                            isSearchable={false}
+                                            bgColor="#ffffff"
+                                            compact
+                                        />
+                                    </div>
+                                </div>
+                            }
+                        />
+                    </div>
                 </div>
             )}
+
+            {state.activeViewTab === 'cases' && (
+                <>
+            {/* Counselling Sub-tabs */}
+            <div className="contacts-category-tabs">
+                {(
+                    [
+                        { key: 'pending', label: 'Pending', count: counts.pending },
+                        { key: 'in_progress', label: 'In Progress', count: counts.inProgress },
+                        { key: 'completed', label: 'Completed', count: counts.completed },
+                        { key: 'all', label: 'All Cases', count: counts.allCases },
+                    ] as const
+                ).map((tab) => (
+                    <button
+                        key={tab.key}
+                        type="button"
+                        className={`contacts-category-tab ${
+                            state.counsellingTab === tab.key ? 'is-active' : ''
+                        }`}
+                        onClick={() => setState({ counsellingTab: tab.key, currentPage: 1 })}
+                    >
+                        <span>{tab.label}</span>
+                        <span className="contacts-category-tab__count">{tab.count}</span>
+                    </button>
+                ))}
+            </div>
 
             {/* ============================================================== */}
             {/* Counselling data table                                        */}
@@ -1479,6 +1743,7 @@ const CounsellorQueuePage = () => {
                     Success('Contact added');
                     setState({ isOpenAddContact: false });
                 }}
+                 mode="admin"
             />
 
             <CallAndUpdateModal

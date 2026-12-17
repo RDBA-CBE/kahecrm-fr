@@ -4,6 +4,7 @@ import { ClipboardList, Headset } from 'lucide-react';
 import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import { getStageBadgeClass } from '@/utils/functions.utils';
 
 export type ActivityPanelTab = 'call_log' | 'team_updates';
 
@@ -48,17 +49,7 @@ export interface DashboardActivityPanelProps {
     pageSize?: number;
 }
 
-const counsellingBadgeClass: Record<string, string> = {
-    Pending: 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]',
-    'In Progress': 'bg-[#EEF2FF] text-[#4338CA] border border-[#C7D2FE]',
-    Completed: 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]',
-};
 
-const updateBadgeClass: Record<string, string> = {
-    interested: 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]',
-    counselling: 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]',
-    applied: 'bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]',
-};
 
 const defaultCallLogs: CallLogRow[] = [
     {
@@ -441,9 +432,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
                                         </td>
                                         <td className="px-3 py-3.5">
                                             <span
-                                                className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                                    counsellingBadgeClass[row.counsellingStatus] || counsellingBadgeClass.Pending
-                                                }`}
+                                                className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold ${getStageBadgeClass(row.counsellingStatus)}`}
                                             >
                                                 {row.counsellingStatus}
                                             </span>
@@ -500,9 +489,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
 
                             <div className="flex shrink-0 items-center gap-4 sm:gap-6">
                                 <span
-                                    className={`inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${
-                                        updateBadgeClass[item.badgeVariant || ''] || updateBadgeClass.interested
-                                    }`}
+                                    className={`inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${getStageBadgeClass(item.badge)}`}
                                 >
                                     {item.badge}
                                 </span>

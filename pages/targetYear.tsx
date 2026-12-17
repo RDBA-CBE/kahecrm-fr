@@ -11,6 +11,7 @@ import IconArrowBackward from '@/components/Icon/IconArrowBackward';
 import IconArrowForward from '@/components/Icon/IconArrowForward';
 import Tippy from '@tippyjs/react';
 import { DataTable } from 'mantine-datatable';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import IconX from '@/components/Icon/IconX';
 import CustomSelect from '@/components/Select';
 import IconSearch from '@/components/Icon/IconSearch';
@@ -508,7 +509,21 @@ const TargetYear = () => {
                     },
                     { accessor: 'status_date', title: 'Status Date' },
                     { accessor: 'created_by', title: 'Created By' },
-                    { accessor: 'assigned_to', title: 'Assigned To' },
+                    {
+                        accessor: 'assigned_to',
+                        title: 'Assigned To',
+                        render: (row: any) => (
+                            <AssignedToCell
+                                value={row.assigned_to}
+                                role={
+                                    row.assigned_role ||
+                                    row.allData?.lead?.assigned_to?.role ||
+                                    row.allData?.lead?.assigned_to?.staff_role
+                                }
+                            />
+                        ),
+                    },
+                    { accessor: 'assigned_by', title: 'Assigned By', render: (row: any) => <AssignedByCell row={row} /> },
 
                     { accessor: 'remark', title: 'Remark' },
 
@@ -577,7 +592,21 @@ const TargetYear = () => {
                     },
                     { accessor: 'status_date', title: 'Status Date' },
                     { accessor: 'created_by', title: 'Created By' },
-                    { accessor: 'assigned_to', title: 'Assigned To' },
+                    {
+                        accessor: 'assigned_to',
+                        title: 'Assigned To',
+                        render: (row: any) => (
+                            <AssignedToCell
+                                value={row.assigned_to}
+                                role={
+                                    row.assigned_role ||
+                                    row.allData?.lead?.assigned_to?.role ||
+                                    row.allData?.lead?.assigned_to?.staff_role
+                                }
+                            />
+                        ),
+                    },
+                    { accessor: 'assigned_by', title: 'Assigned By', render: (row: any) => <AssignedByCell row={row} /> },
                     { accessor: 'remark', title: 'Remark' },
                     // {
                     //     accessor: 'actions',
@@ -651,7 +680,21 @@ const TargetYear = () => {
                     },
                     { accessor: 'status_date', title: 'Status Date' },
                     { accessor: 'created_by', title: 'Created By' },
-                    { accessor: 'assigned_to', title: 'Assigned To' },
+                    {
+                        accessor: 'assigned_to',
+                        title: 'Assigned To',
+                        render: (row: any) => (
+                            <AssignedToCell
+                                value={row.assigned_to}
+                                role={
+                                    row.assigned_role ||
+                                    row.allData?.lead?.assigned_to?.role ||
+                                    row.allData?.lead?.assigned_to?.staff_role
+                                }
+                            />
+                        ),
+                    },
+                    { accessor: 'assigned_by', title: 'Assigned By', render: (row: any) => <AssignedByCell row={row} /> },
                     { accessor: 'remark', title: 'Remark' },
                     // {
                     //     accessor: 'actions',
@@ -727,7 +770,21 @@ const TargetYear = () => {
                     },
                     { accessor: 'status_date', title: 'Follow Up', width: 120 },
                     { accessor: 'created_by', title: 'Created By' },
-                    { accessor: 'assigned_to', title: 'Assigned To' },
+                    {
+                        accessor: 'assigned_to',
+                        title: 'Assigned To',
+                        render: (row: any) => (
+                            <AssignedToCell
+                                value={row.assigned_to}
+                                role={
+                                    row.assigned_role ||
+                                    row.allData?.lead?.assigned_to?.role ||
+                                    row.allData?.lead?.assigned_to?.staff_role
+                                }
+                            />
+                        ),
+                    },
+                    { accessor: 'assigned_by', title: 'Assigned By', render: (row: any) => <AssignedByCell row={row} /> },
                     { accessor: 'remark', title: 'Remark ' },
                     // {
                     //     accessor: 'actions',
@@ -795,7 +852,21 @@ const TargetYear = () => {
                     },
                     { accessor: 'status_date', title: 'Status Date' },
                     { accessor: 'created_by', title: 'Created By' },
-                    { accessor: 'assigned_to', title: 'Assigned To' },
+                    {
+                        accessor: 'assigned_to',
+                        title: 'Assigned To',
+                        render: (row: any) => (
+                            <AssignedToCell
+                                value={row.assigned_to}
+                                role={
+                                    row.assigned_role ||
+                                    row.allData?.lead?.assigned_to?.role ||
+                                    row.allData?.lead?.assigned_to?.staff_role
+                                }
+                            />
+                        ),
+                    },
+                    { accessor: 'assigned_by', title: 'Assigned By', render: (row: any) => <AssignedByCell row={row} /> },
                     { accessor: 'remark', title: 'Remark' },
 
                     // {
@@ -1525,7 +1596,21 @@ const TargetYear = () => {
                             { accessor: 'closing_date', title: 'Closing Date' },
 
                             { accessor: 'created_by', title: 'Created By' },
-                            { accessor: 'assigned_to', title: 'Assigned To' },
+                            {
+                                accessor: 'assigned_to',
+                                title: 'Assigned To',
+                                render: (row: any) => (
+                                    <AssignedToCell
+                                        value={row.assigned_to}
+                                        role={
+                                            row.assigned_role ||
+                                            row.allData?.lead?.assigned_to?.role ||
+                                            row.allData?.lead?.assigned_to?.staff_role
+                                        }
+                                    />
+                                ),
+                            },
+                            { accessor: 'assigned_by', title: 'Assigned By', render: (row: any) => <AssignedByCell row={row} /> },
 
                             {
                                 accessor: 'remark',

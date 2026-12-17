@@ -4,6 +4,7 @@ import { Dropdown, Success, allValuesAreZero, objIsEmpty, roundOff, sortData, us
 import CommonLoader from './elements/commonLoader';
 import dynamic from 'next/dynamic';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell } from '@/components/KAHE/AssignmentTableCells';
 import IconEdit from '@/components/Icon/IconEdit';
 import IconEye from '@/components/Icon/IconEye';
 import { useRouter } from 'next/router';
@@ -679,7 +680,12 @@ const Index = () => {
                         ),
                     },
                     { accessor: 'created_on', title: 'Status Date ',  },
-                    { accessor: 'assigned', title: 'Assigned To',  },
+                    { accessor: 'assigned', title: 'Assigned To' },
+                    {
+                        accessor: 'assigned_by',
+                        title: 'Assigned By',
+                        render: (row: any) => <AssignedByCell row={row} />,
+                    },
                     { accessor: 'value', title: 'Value ',  },
                     {
                         accessor: 'actions',

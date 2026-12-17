@@ -30,8 +30,9 @@ import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/components/Pagination';
+import { AssignedByCell } from '@/components/KAHE/AssignmentTableCells';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Dropdown, Failure, getStageBadgeClass, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
 import {
     CONTACT_CITY_OPTIONS,
@@ -71,18 +72,7 @@ type StudentDetailsTab = 'personal' | 'academic' | 'preferences' | 'assessment';
 // =============================================================================
 const toOpt = (v: string) => ({ value: v, label: v });
 
-const statusBadgeClasses: Record<string, string> = {
-    contacted: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    interested: 'bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-[#2563eb] dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-[#dc2626] dark:bg-red-950/40 dark:text-red-400',
-    'no response': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    'no answer': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    busy: 'bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400',
-    'call later': 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
-};
+
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
@@ -598,6 +588,10 @@ const AllContactsPage = () => {
                 date: item?.created_at ? moment(item?.created_at).format('DD/MM/YYYY') : '',
                 updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
                 created_by: item?.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : (item?.created_by || ''),
+                assigned_by: item?.assignedByName || item?.assigned_by || item?.created_by || '',
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                assigned_to_id: item?.assignedToId ?? item?.assigned_to?.id ?? item?.assigned_to_id ?? null,
+                created_by_id: item?.createdById ?? item?.created_by?.id ?? item?.created_by_id ?? null,
                 updated_by: item?.updated_by ? capitalizeFLetter(item?.updated_by?.first_name) + ' ' + capitalizeFLetter(item?.updated_by?.last_name) : '',
                 remark: capitalizeFLetter(item?.remark) || '',
                 personal_remarks: capitalizeFLetter(item?.personal_remarks) || '',
@@ -883,17 +877,11 @@ const AllContactsPage = () => {
                         a.email ||
                         'Unassigned';
                 }
-                const createdByStr = row.created_by || (row as any).created_by_name || '';
                 return (
                     <div className="flex flex-col">
                         <span className="font-semibold text-gray-900 dark:text-gray-200">
                             {nameStr}
                         </span>
-                        {createdByStr && (
-                            <span className="mt-0.5 text-xs text-gray-400">
-                                Created: {createdByStr}
-                            </span>
-                        )}
                         {row.assigned_role && (
                             <span
                                 className={`mt-0.5 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -910,6 +898,11 @@ const AllContactsPage = () => {
             },
         },
         {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: AdmissionContact) => <AssignedByCell row={row} />,
+        },
+        {
             accessor: 'status',
             title: 'Status',
             sortable: true,
@@ -919,12 +912,9 @@ const AllContactsPage = () => {
                     typeof row.status === 'object' && row.status
                         ? (row.status as any).status || (row.status as any).name || 'Contacted'
                         : row.status || 'Contacted';
-                const cls =
-                    statusBadgeClasses[String(statusStr).toLowerCase()] ??
-                    'bg-gray-100 text-gray-700';
                 return (
                     <div className="flex justify-center">
-                        <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${cls}`}>
+                        <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${getStageBadgeClass(statusStr)}`}>
                             {statusStr}
                         </span>
                     </div>

@@ -23,6 +23,7 @@ import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
@@ -72,6 +73,9 @@ export interface AssignmentContact {
     assigned_to: string;
     assigned_to_id?: string | number | null;
     assigned_by: string;
+    assigned_by_role?: string;
+    created_by_id?: string | number | null;
+    assigned_role?: string;
     assignment_date: string;
     stage: string;
     newly_imported?: boolean;
@@ -430,7 +434,10 @@ const AssignContactPage = () => {
                     item?.assignedByName ||
                     item?.assigned_by ||
                     item?.assignedBy ||
-                    '—',
+                    '',
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                assigned_role: item?.assignedToRole || item?.assigned_role || '',
+                created_by_id: item?.createdById ?? item?.created_by_id ?? item?.created_by?.id ?? null,
                 assignedDateTime: item?.assignedDateTime || '',
                 assignment_date: item?.assignedDateTime
                     ? moment(item.assignedDateTime).format('DD/MM/YYYY')
@@ -842,16 +849,13 @@ const AssignContactPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             render: (row: AssignmentContact) => {
-                const isUnassigned = !row.assigned_to || row.assigned_to === '—';
-                return (
-                    <span
-                        className={`body-text font-semibold ${isUnassigned ? 'detail-field-value--warning' : 'text-primary'
-                            }`}
-                    >
-                        {isUnassigned ? 'Unassigned' : row.assigned_to}
-                    </span>
-                );
+                return <AssignedToCell value={row.assigned_to} role={row.assigned_role} />;
             },
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: AssignmentContact) => <AssignedByCell row={row} />,
         },
         {
             accessor: 'assignment_date',
@@ -1398,6 +1402,7 @@ const AssignContactPage = () => {
                 onSave={async (payload) => {
                     await handleCreateContact(payload);
                 }}
+                 mode="admin"
             />
 
             <AssignContactsModal

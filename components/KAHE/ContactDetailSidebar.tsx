@@ -253,8 +253,6 @@ export interface ContactDetailData {
     board?: string;
     stream?: string;
     marks10th?: string;
-    specialization?: string;
-    specializationId?: string | number | null;
     institution?: string;
     institutionId?: string | number | null;
     course?: string;
@@ -268,6 +266,7 @@ export interface ContactDetailData {
     referrerName?: string;
     referrerContact?: string;
     referenceNotes?: string;
+    specialization?: any;
     documents?: Array<{
         id?: string | number;
         type?: string;
@@ -1170,7 +1169,6 @@ const emptyContact: ContactDetailData = {
     board: '-',
     stream: '-',
     marks10th: '-',
-    specialization: '-',
     institution: '-',
     course: '-',
     applicationNo: '-',
@@ -1434,11 +1432,6 @@ const buildAdmissionFormFromContact = (c: ContactDetailData) => ({
     course:
         toOption(c.courseId, c.course) ||
         (c.course && c.course !== '-' ? toOption(c.course, c.course) : null),
-    specialization:
-        toOption(c.specializationId, c.specialization) ||
-        (c.specialization && c.specialization !== '-'
-            ? toOption(c.specialization, c.specialization)
-            : null),
     leadSource:
         toOption(c.leadSourceId, c.leadSource) ||
         (c.leadSource && c.leadSource !== '-' ? toOption(c.leadSource, c.leadSource) : null),
@@ -1671,10 +1664,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         coursePage: 1,
         courseHasNext: null as string | null,
         courseLoading: false,
-        specializationOptions: [] as Option[],
-        specializationPage: 1,
-        specializationHasNext: null as string | null,
-        specializationLoading: false,
         leadSourceOptions: [] as Option[],
         leadSourcePage: 1,
         leadSourceHasNext: null as string | null,
@@ -1848,7 +1837,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 ...admissionForm,
                 institution: rematchOption(admissionForm.institution, state.institutionOptions),
                 course: rematchOption(admissionForm.course, state.courseOptions),
-                specialization: rematchOption(admissionForm.specialization, state.specializationOptions),
                 leadSource: rematchOption(admissionForm.leadSource, state.leadSourceOptions),
             },
         });
@@ -1861,7 +1849,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         state.cityOptions,
         state.institutionOptions,
         state.courseOptions,
-        state.specializationOptions,
         state.leadSourceOptions,
         state.qualificationOptions,
         state.stageOptions,
@@ -2306,46 +2293,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
-    const loadSpecializationList = async () => {
-        try {
-            setState({ specializationLoading: true });
-            const res: any = await Models.masters.specialization_list(1);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setState({
-                specializationOptions: opts,
-                specializationPage: 1,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setState({ specializationLoading: false });
-            console.error('loadSpecializationList error:', error);
-        }
-    };
-
-    const loadMoreSpecializationList = async () => {
-        if (!state.specializationHasNext || state.specializationLoading) return;
-        try {
-            setState({ specializationLoading: true });
-            const nextPage = (state.specializationPage || 1) + 1;
-            const res: any = await Models.masters.specialization_list(nextPage);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setState({
-                specializationOptions: [...state.specializationOptions, ...opts],
-                specializationPage: nextPage,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setState({ specializationLoading: false });
-            console.error('loadMoreSpecializationList error:', error);
-        }
-    };
-
     const loadLeadSourceList = async () => {
         try {
             setState({ leadSourceLoading: true });
@@ -2438,7 +2385,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     const loadAdmissionDropdowns = (institutionId?: string | number | null) => {
         loadInstitutionList();
-        loadSpecializationList();
         loadLeadSourceList();
         loadQualificationList();
         if (institutionId) {
@@ -3447,7 +3393,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             }),
             interestedInstitution: state.admissionForm.institution?.value ?? null,
             interestedCourse: state.admissionForm.course?.value ?? null,
-            interestedSpecialization: state.admissionForm.specialization?.value ?? null,
             enquirySource: state.admissionForm.leadSource?.value ?? null,
             hostelRequired: Boolean(state.admissionForm.hostel),
             transportRequired: Boolean(state.admissionForm.transport),
@@ -6099,7 +6044,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
                                                 <FieldView label="Institution" value={data.institution} />
-                                                <FieldView label="Specialization" value={data.specialization} />
                                             </div>
                                             <div className="space-y-5">
                                                 <FieldView label="Course" value={data.course} valueClassName="detail-field-value--accent" />
@@ -6155,22 +6099,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 loading={state.courseLoading}
                                                 loadMore={loadMoreCourseList}
                                                 disabled={!state.admissionForm.institution?.value}
-                                            />
-                                            <CustomSelect
-                                                title="Specialization"
-                                                options={state.specializationOptions}
-                                                value={state.admissionForm.specialization}
-                                                onChange={(o) =>
-                                                    setState({
-                                                        admissionForm: {
-                                                            ...state.admissionForm,
-                                                            specialization: o,
-                                                        },
-                                                    })
-                                                }
-                                                isClearable
-                                                loading={state.specializationLoading}
-                                                loadMore={loadMoreSpecializationList}
                                             />
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">
@@ -6543,10 +6471,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 institutionId={data.institutionId}
                 course={data.course && data.course !== '-' ? data.course : undefined}
                 courseId={data.courseId}
-                specializationId={data.specializationId}
-                specialization={
-                    data.specialization && data.specialization !== '-' ? data.specialization : undefined
-                }
                 leadSourceId={data.leadSourceId}
                 dob={data.dob}
                 gender={data.gender && data.gender !== '-' ? data.gender : undefined}

@@ -53,8 +53,8 @@ const contacts = {
             if (body?.stage) {
                 url += `&stage=${encodeURIComponent(body.stage)}`;
             }
-            if (body?.stage_id) {
-                url += `&stage_id=${encodeURIComponent(body.stage_id)}`;
+            if (body?.admission_stage_id) {
+                url += `&admission_stage_id=${encodeURIComponent(body.admission_stage_id)}`;
             }
             if (body?.assigned_to_id) {
                 url += `&assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`;
@@ -72,7 +72,7 @@ const contacts = {
                 url += `&staff_id=${encodeURIComponent(body.staff_id)}`;
             }
             if (body?.role) {
-                url += `&role=${encodeURIComponent(body.role)}`;
+                url += `&staff_role=${encodeURIComponent(body.role)}`;
             }
             if (body?.follow_up_status) {
                 url += `&follow_up_status=${encodeURIComponent(body.follow_up_status)}`;
@@ -101,6 +101,18 @@ const contacts = {
             if (body?.date_to) {
                 url += `&date_to=${encodeURIComponent(body.date_to)}`;
             }
+            if (body?.from_appointment_scheduled_date) {
+                url += `&from_appointment_scheduled_date=${encodeURIComponent(body.from_appointment_scheduled_date)}`;
+            }
+            if (body?.to_appointment_scheduled_date) {
+                url += `&to_appointment_scheduled_date=${encodeURIComponent(body.to_appointment_scheduled_date)}`;
+            }
+            if (body?.from_follow_up_scheduled_date) {
+                url += `&from_follow_up_scheduled_date=${encodeURIComponent(body.from_follow_up_scheduled_date)}`;
+            }
+            if (body?.to_follow_up_scheduled_date) {
+                url += `&to_follow_up_scheduled_date=${encodeURIComponent(body.to_follow_up_scheduled_date)}`;
+            }
             if (body?.sort) {
                 url += `&sort=${encodeURIComponent(body.sort)}`;
             }
@@ -109,6 +121,9 @@ const contacts = {
             }
             if (body?.sort_dir) {
                 url += `&sort_dir=${encodeURIComponent(body.sort_dir)}`;
+            }
+            if (body?.counsellor_id){
+                url += `&counsellor_id=${encodeURIComponent(body.counsellor_id)}`;
             }
 
             instance()
@@ -148,13 +163,14 @@ const contacts = {
             if (body?.course) params.push(`course=${encodeURIComponent(body.course)}`);
             if (body?.qualification_level) params.push(`qualification_level=${encodeURIComponent(body.qualification_level)}`);
             if (body?.stage) params.push(`stage=${encodeURIComponent(body.stage)}`);
-            if (body?.stage_id) params.push(`stage_id=${encodeURIComponent(body.stage_id)}`);
+            if (body?.admission_stage_id) params.push(`admission_stage_id=${encodeURIComponent(body.admission_stage_id)}`);
+            if (body?.counsellor_id) params.push(`counsellor_id=${encodeURIComponent(body.counsellor_id)}`);
             if (body?.assigned_to_id) params.push(`assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`);
             if (body?.own) params.push(`own=${encodeURIComponent(body.own)}`);
             if (body?.team) params.push(`team=${encodeURIComponent(body.team)}`);
             if (body?.team_filter_mode) params.push(`team_filter_mode=${encodeURIComponent(body.team_filter_mode)}`);
             if (body?.staff_id) params.push(`staff_id=${encodeURIComponent(body.staff_id)}`);
-            if (body?.role) params.push(`role=${encodeURIComponent(body.role)}`);
+            if (body?.role) params.push(`staff_role=${encodeURIComponent(body.role)}`);
             if (body?.follow_up_status) params.push(`follow_up_status=${encodeURIComponent(body.follow_up_status)}`);
             if (body?.counselling_status) params.push(`counselling_status=${encodeURIComponent(body.counselling_status)}`);
             if (body?.call_outcome) params.push(`call_outcome=${encodeURIComponent(body.call_outcome)}`);
@@ -164,6 +180,26 @@ const contacts = {
             if (body?.date_preset) params.push(`date_preset=${encodeURIComponent(body.date_preset)}`);
             if (body?.date_from) params.push(`date_from=${encodeURIComponent(body.date_from)}`);
             if (body?.date_to) params.push(`date_to=${encodeURIComponent(body.date_to)}`);
+            if (body?.from_appointment_scheduled_date) {
+                params.push(
+                    `from_appointment_scheduled_date=${encodeURIComponent(body.from_appointment_scheduled_date)}`
+                );
+            }
+            if (body?.to_appointment_scheduled_date) {
+                params.push(
+                    `to_appointment_scheduled_date=${encodeURIComponent(body.to_appointment_scheduled_date)}`
+                );
+            }
+            if (body?.from_follow_up_scheduled_date) {
+                params.push(
+                    `from_follow_up_scheduled_date=${encodeURIComponent(body.from_follow_up_scheduled_date)}`
+                );
+            }
+            if (body?.to_follow_up_scheduled_date) {
+                params.push(
+                    `to_follow_up_scheduled_date=${encodeURIComponent(body.to_follow_up_scheduled_date)}`
+                );
+            }
 
             if (params.length) url += `?${params.join('&')}`;
 
@@ -453,7 +489,14 @@ const contacts = {
 
     counselling_appointments_list: (
         contactId: string | number,
-        body?: { pagination?: boolean | string  },
+        body?: {
+            pagination?: boolean | string;
+            counsellor_id?: string | number;
+            team_filter_mode?: string;
+            own?: boolean;
+            from_appointment_scheduled_date?: string;
+            to_appointment_scheduled_date?: string;
+        },
         page?: any
     ) => {
         let promise = new Promise((resolve, reject) => {
@@ -468,6 +511,21 @@ const contacts = {
             } 
             if (body?.pagination === undefined) {
                 url += `&pagination=false`;
+            }
+            if (body?.counsellor_id !== undefined) {
+                url += `&counsellor_id=${encodeURIComponent(String(body.counsellor_id))}`;
+            }
+            if (body?.team_filter_mode) {
+                url += `&team_filter_mode=${encodeURIComponent(String(body.team_filter_mode))}`;
+            }
+            if (body?.own !== undefined) {
+                url += `&own=${encodeURIComponent(String(body.own))}`;
+            }
+            if (body?.from_appointment_scheduled_date) {
+                url += `&from_appointment_scheduled_date=${encodeURIComponent(String(body.from_appointment_scheduled_date))}`;
+            }
+            if (body?.to_appointment_scheduled_date) {
+                url += `&to_appointment_scheduled_date=${encodeURIComponent(String(body.to_appointment_scheduled_date))}`;
             }
             instance()
                 .get(url)

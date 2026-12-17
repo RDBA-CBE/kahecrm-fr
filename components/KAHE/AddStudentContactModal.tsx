@@ -1,3 +1,4 @@
+import { useRouter } from 'next/router';
 import React, { useEffect, useRef } from 'react';
 import * as Yup from 'yup';
 import { ChevronDown, ChevronUp, Pencil, Plus, Upload, UserPlus } from 'lucide-react';
@@ -50,8 +51,8 @@ interface AddStudentContactModalProps {
     onSave?: (payload: Record<string, any>) => void | Promise<void>;
     /** When set, modal prefills and updates this contact instead of creating. */
     editContact?: Record<string, any> | null;
-    /** Admin keeps assignment controls; telecaller saves into My Contacts. */
-    mode?: 'admin' | 'telecaller';
+    /** Admin keeps assignment controls; telecaller/counsellor saves into My Contacts. */
+    mode?: 'admin' | 'telecaller' | 'counsellor';
 }
 
 const CollapsibleSection: React.FC<{
@@ -104,7 +105,6 @@ const emptyForm = () => ({
     passingYear: '',
     institution: null as Option | null,
     course: null as Option | null,
-    specialization: null as Option | null,
     reference: null as Option | null,
     documentType: null as Option | null,
     documentFile: null as File | null,
@@ -199,9 +199,6 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
     const institutionLabel = contact.interestedInstitution || contact.institution || '';
     const courseId = contact.interestedCourseId ?? contact.interested_course_id ?? null;
     const courseLabel = contact.interestedCourse || contact.target_course || '';
-    const specializationId =
-        contact.interestedSpecializationId ?? contact.interested_specialization_id ?? null;
-    const specializationLabel = contact.interestedSpecialization || contact.specialization || '';
     const sourceId = contact.enquirySourceId ?? contact.enquiry_source_id ?? null;
     const sourceLabel = contact.enquirySource || contact.lead_source || '';
     const refRaw = contact.refSourceType || contact.referenceType || '';
@@ -279,11 +276,6 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
             : courseLabel
               ? toOption(courseLabel, courseLabel)
               : null,
-        specialization: specializationId
-            ? toOption(specializationId, specializationLabel)
-            : specializationLabel
-              ? toOption(specializationLabel, specializationLabel)
-              : null,
         reference: refRaw ? toOption(refRaw, refRaw) : null,
         notes: contact.notes || contact.admissionNotes || '',
         assignment: assignedToId ? ('telecaller' as const) : ('unassigned' as const),
@@ -300,8 +292,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     editContact = null,
     mode = 'admin',
 }) => {
-    const isTelecaller = mode === 'telecaller';
+    const isTelecaller = mode === 'telecaller' || mode === 'counsellor';
     const isEdit = Boolean(editContact?.id);
+    const router = useRouter();
     const [state, setState] = useSetState({
         form: emptyForm(),
         activeAcademicYearLabel: getActiveAcademicYearLabel(),
@@ -330,10 +323,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         coursePage: 1,
         courseHasNext: null as any,
         courseLoading: false,
-        specializationOptions: [] as Option[],
-        specializationPage: 1,
-        specializationHasNext: null as any,
-        specializationLoading: false,
         leadSourceOptions: [] as Option[],
         leadSourcePage: 1,
         leadSourceHasNext: null as any,
@@ -656,46 +645,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         }
     };
 
-    const loadSpecializationList = async () => {
-        try {
-            setState({ specializationLoading: true });
-            const res: any = await Models.masters.specialization_list(1);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setState({
-                specializationOptions: opts,
-                specializationPage: 1,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setState({ specializationLoading: false });
-            console.error('loadSpecializationList error:', error);
-        }
-    };
-
-    const loadMoreSpecializationList = async () => {
-        if (!state.specializationHasNext || state.specializationLoading) return;
-        try {
-            setState({ specializationLoading: true });
-            const nextPage = (state.specializationPage || 1) + 1;
-            const res: any = await Models.masters.specialization_list(nextPage);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setState({
-                specializationOptions: [...state.specializationOptions, ...opts],
-                specializationPage: nextPage,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setState({ specializationLoading: false });
-            console.error('loadMoreSpecializationList error:', error);
-        }
-    };
-
     const loadLeadSourceList = async () => {
         try {
             setState({ leadSourceLoading: true });
@@ -852,7 +801,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 nextForm.tenthMarks ||
                 nextForm.passingYear
         );
-        const hasInterest = Boolean(nextForm.institution || nextForm.course || nextForm.specialization);
+        const hasInterest = Boolean(nextForm.institution || nextForm.course);
         const hasReference = Boolean(nextForm.reference);
 
         formRef.current = nextForm;
@@ -920,7 +869,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             initCreateLocations();
         }
         loadInstitutionList();
-        loadSpecializationList();
         loadLeadSourceList();
         loadQualificationList();
         loadTelecallerList();
@@ -960,7 +908,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         );
         const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
         const nextCourse = rematchOption(state.form.course, state.courseOptions);
-        const nextSpec = rematchOption(state.form.specialization, state.specializationOptions);
         const nextRef = rematchOption(state.form.reference, state.referenceOptions);
         const nextTelecaller = rematchOption(state.form.telecaller, state.telecallerOptions);
 
@@ -973,7 +920,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             optionChanged(state.form.qualifyingBoard, nextQualification) ||
             optionChanged(state.form.institution, nextInstitution) ||
             optionChanged(state.form.course, nextCourse) ||
-            optionChanged(state.form.specialization, nextSpec) ||
             optionChanged(state.form.reference, nextRef) ||
             optionChanged(state.form.telecaller, nextTelecaller);
 
@@ -989,7 +935,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 qualifyingBoard: nextQualification,
                 institution: nextInstitution,
                 course: nextCourse,
-                specialization: nextSpec,
                 reference: nextRef,
                 telecaller: nextTelecaller,
             },
@@ -1006,7 +951,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         state.qualificationOptions,
         state.institutionOptions,
         state.courseOptions,
-        state.specializationOptions,
         state.referenceOptions,
         state.telecallerOptions,
     ]);
@@ -1145,16 +1089,48 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 academicYear: academicYear || null,
             };
             const payload = isTelecaller
-                ? {
-                      ...basePayload,
-                      assignment: 'telecaller' as const,
-                      assignToSelf: true,
-                      saveTo: 'my_contacts',
-                  }
+                ? (() => {
+                      let selfId: string | number | null = null;
+                      try {
+                          const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+                          selfId = u?.id ?? null;
+                      } catch {
+                          selfId = null;
+                      }
+                      return {
+                          ...basePayload,
+                          assignment: 'telecaller' as const,
+                          assignToSelf: true,
+                          saveTo: 'my_contacts',
+                          ...(selfId != null ? { assignedToId: selfId, telecaller: { value: selfId, label: 'Self' } } : {}),
+                      };
+                  })()
                 : basePayload;
 
             await Promise.resolve(onSave?.(payload));
             resetAndClose();
+            if (!isEdit) {
+                try {
+                    const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+                    const role = (
+                        localStorage.getItem('role') ||
+                        localStorage.getItem('crmRole') ||
+                        u?.role_name ||
+                        u?.role ||
+                        u?.group ||
+                        'admin'
+                    ).toLowerCase();
+                    if (role === 'telecaller') {
+                        router.push('/telecaller/contacts');
+                    } else if (role === 'counsellor') {
+                        router.push('/counsellor/contact');
+                    } else {
+                        router.push('/contacts/all_contacts');
+                    }
+                } catch {
+                    router.push('/contacts/all_contacts');
+                }
+            }
         } catch (error) {
             if (error instanceof Yup.ValidationError) {
                 const validationErrors: Record<string, string> = {};
@@ -1586,14 +1562,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 loading={state.courseLoading}
                             />
                         </div>
-                        <CustomSelect
-                            title="Specialization"
-                            options={state.specializationOptions}
-                            value={form.specialization}
-                            onChange={(opt) => setField({ specialization: opt })}
-                            loadMore={loadMoreSpecializationList}
-                            loading={state.specializationLoading}
-                        />
                     </CollapsibleSection>
 
 

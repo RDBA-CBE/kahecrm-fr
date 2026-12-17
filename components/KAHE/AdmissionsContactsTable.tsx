@@ -14,8 +14,9 @@ import {
     CONTACT_STAGE_OPTIONS,
     CONTACT_STAFF_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
-import { useSetState } from '@/utils/functions.utils';
+import { useSetState, getStageBadgeClass } from '@/utils/functions.utils';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell } from '@/components/KAHE/AssignmentTableCells';
 
 const toOpt = (v: string) => ({ value: v, label: v });
 
@@ -62,15 +63,7 @@ export interface AdmissionsContactsTableProps {
     onStageLoadMore?: () => void;
 }
 
-// ── status badge colours ──────────────────────────────────────────────────────
-const statusBadgeClasses: Record<string, string> = {
-    contacted: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    interested: 'bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-[#2563eb] dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-[#dc2626] dark:bg-red-950/40 dark:text-red-400',
-};
+
 
 // ── component ─────────────────────────────────────────────────────────────────
 const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
@@ -286,12 +279,17 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             ),
         },
         {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: AdmissionContact) => <AssignedByCell row={row} />,
+        },
+        {
             accessor: 'status',
             title: 'Status',
             sortable: true,
             titleClassName: '!text-center',
             render: (row: any) => {
-                const cls = statusBadgeClasses[String(row?.status ?? '').toLowerCase()] ?? 'bg-gray-100 text-gray-700';
+                const cls = getStageBadgeClass(String(row?.status ?? ''));
                 return (
                     <div className="flex justify-center">
                         <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${cls}`}>

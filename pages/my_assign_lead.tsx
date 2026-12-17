@@ -20,6 +20,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { DataTable, DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import Tippy from '@tippyjs/react';
 import IconNotesEdit from '@/components/Icon/IconNotesEdit';
 import IconEye from '@/components/Icon/IconEye';
@@ -796,7 +797,22 @@ const Leads = () => {
                                     return <span className={`text-md rounded-full px-2 py-1 font-medium ${leadStatusColor(row?.lead_status)}`}>{row?.lead_status}</span>;
                                 },
                             },
-                            { accessor: 'assigned', title: 'Assigned To', sortable: true },
+                            {
+                                accessor: 'assigned',
+                                title: 'Assigned To',
+                                sortable: true,
+                                render: (row: any) => (
+                                    <AssignedToCell
+                                        value={row.assigned}
+                                        role={row.assign_to?.role || row.assign_to?.staff_role}
+                                    />
+                                ),
+                            },
+                            {
+                                accessor: 'assigned_by',
+                                title: 'Assigned By',
+                                render: (row: any) => <AssignedByCell row={row} />,
+                            },
 
                             // { accessor: 'status_date', title: `${ROLE.TM == state.role ? 'Follow Up' : 'Status Date'}` },
 

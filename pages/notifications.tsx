@@ -8,6 +8,7 @@ import CustomeDatePicker from '@/common_component/datePicker';
 import Models from '@/imports/models.import';
 import CommonLoader from './elements/commonLoader';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import IconArrowBackward from '@/components/Icon/IconArrowBackward';
 import IconArrowForward from '@/components/Icon/IconArrowForward';
 import moment from 'moment';
@@ -193,7 +194,11 @@ const Notifications = () => {
             type,
             lead_name,
             contact,
-            assigned_to: `${row.assigned_by?.first_name} ${row.assigned_by?.last_name}`,
+            assigned_to: row.assigned_to || row.assigned_to_name || '',
+            assigned_to_id: row.assigned_to?.id ?? row.assigned_to_id ?? null,
+            assigned_role: row.assigned_to?.role || row.assigned_to_role || '',
+            assigned_by: row.assigned_by,
+            assigned_by_role: row.assigned_by?.role || row.assigned_by_role || '',
             status,
             date: row.created_at ? moment(row.created_at).format('DD/MM/YYYY HH:mm') : '',
             remark: remark || row.message,
@@ -385,7 +390,12 @@ const Notifications = () => {
                                 {
                                     accessor: 'assigned_to',
                                     title: 'Assigned To',
-                                    render: (row: any) => <div className="text-sm">{capitalizeFLetter(row.assigned_to)}</div>,
+                                    render: (row: any) => <AssignedToCell value={row.assigned_to} role={row.assigned_role} />,
+                                },
+                                {
+                                    accessor: 'assigned_by',
+                                    title: 'Assigned By',
+                                    render: (row: any) => <AssignedByCell row={row} />,
                                 },
                                 {
                                     accessor: 'status',
