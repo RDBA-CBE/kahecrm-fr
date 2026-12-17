@@ -1027,15 +1027,15 @@ const FollowUpsPage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
-            width: 300,
+            width: 250,
             render: (row: FollowUpRecord) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
                     <div className="relative flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                        <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
+                        {/* <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
                             <PhoneCall className="h-3.5 w-3.5" />
                             <span>Call &amp; Update</span>
-                        </button>
+                        </button> */}
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
                             <span>View Details</span>
                         </button>
@@ -1085,10 +1085,10 @@ const FollowUpsPage = () => {
                               left: state.rowMenuPos.left,
                           }}
                       >
-                          <button type="button" className="btn-menu-item" onClick={() => openReschedule(menuRow)}>
+                          {/* <button type="button" className="btn-menu-item" onClick={() => openReschedule(menuRow)}>
                               <Calendar />
                               <span>Schedule Follow-up</span>
-                          </button>
+                          </button> */}
                           <button
                               type="button"
                               className="btn-menu-item"
