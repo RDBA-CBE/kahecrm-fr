@@ -127,7 +127,7 @@ const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; on
 );
 RangeDateButton.displayName = 'RangeDateButton';
 
-const RecordType = ['All','Created', 'Assigned'] as const;
+const RecordType = ['All', 'Created', 'Assigned'] as const;
 
 const PIPELINE_STAGES: PipelineStageConfig[] = [
     { key: 'New', label: 'New' },
@@ -204,7 +204,7 @@ const CALL_OUTCOMES = [
 const DataType = [
     { key: 'own', label: 'Own' },
     { key: 'team', label: 'Team' },
-    
+
 ] as const;
 
 const DEFAULT_ADD_FORM = {
@@ -919,7 +919,7 @@ const AllContactsPage = () => {
 
         const selectedStaffId =
             state.telecallerFilter?.value &&
-            String(state.telecallerFilter.value) !== 'All Telecallers'
+                String(state.telecallerFilter.value) !== 'All Telecallers'
                 ? state.telecallerFilter.value
                 : null;
 
@@ -1146,9 +1146,9 @@ const AllContactsPage = () => {
             typeof contact.country === 'object' && contact.country
                 ? contact.country?.name || contact.country?.country_name
                 : contact.countryName ||
-                  (typeof contact.country === 'string' && !/^\d+$/.test(contact.country)
-                      ? contact.country
-                      : '');
+                (typeof contact.country === 'string' && !/^\d+$/.test(contact.country)
+                    ? contact.country
+                    : '');
         const countryId =
             contact.countryId ??
             contact.country_id ??
@@ -1158,9 +1158,9 @@ const AllContactsPage = () => {
             typeof contact.state === 'object' && contact.state
                 ? contact.state?.name || contact.state?.state_name
                 : contact.stateName ||
-                  (typeof contact.state === 'string' && !/^\d+$/.test(contact.state)
-                      ? contact.state
-                      : '');
+                (typeof contact.state === 'string' && !/^\d+$/.test(contact.state)
+                    ? contact.state
+                    : '');
         const stateId =
             contact.stateId ??
             contact.state_id ??
@@ -1170,9 +1170,9 @@ const AllContactsPage = () => {
             typeof contact.district === 'object' && contact.district
                 ? contact.district?.name || contact.district?.district_name
                 : contact.districtName ||
-                  (typeof contact.district === 'string' && !/^\d+$/.test(contact.district)
-                      ? contact.district
-                      : '');
+                (typeof contact.district === 'string' && !/^\d+$/.test(contact.district)
+                    ? contact.district
+                    : '');
         const districtId =
             contact.districtId ??
             contact.district_id ??
@@ -1211,13 +1211,13 @@ const AllContactsPage = () => {
                 (typeof contact.createdBy === 'string'
                     ? contact.createdBy
                     : contact.createdBy?.name ||
-                      `${contact.createdBy?.first_name || ''} ${contact.createdBy?.last_name || ''}`.trim() ||
-                      contact.createdBy?.username) ||
+                    `${contact.createdBy?.first_name || ''} ${contact.createdBy?.last_name || ''}`.trim() ||
+                    contact.createdBy?.username) ||
                 (typeof contact.created_by === 'string'
                     ? contact.created_by
                     : contact.created_by?.name ||
-                      `${contact.created_by?.first_name || ''} ${contact.created_by?.last_name || ''}`.trim() ||
-                      contact.created_by?.username) ||
+                    `${contact.created_by?.first_name || ''} ${contact.created_by?.last_name || ''}`.trim() ||
+                    contact.created_by?.username) ||
                 null,
             assignedDate: contact.assignedDateTime
                 ? moment(contact.assignedDateTime).format('DD/MM/YYYY')
@@ -1270,7 +1270,6 @@ const AllContactsPage = () => {
             stream: dash(contact.streamOrDegree || contact.stream),
             marks10th: dash(contact.tenthPercentage || contact.marks10th),
             specialization: dash(contact.interestedSpecialization || contact.specialization),
-            specializationId: contact.interestedSpecializationId ?? null,
             institution: dash(contact.institution || contact.interestedInstitution),
             institutionId: contact.interestedInstitutionId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
@@ -1862,8 +1861,8 @@ const AllContactsPage = () => {
             audience.length > 0
                 ? audience.map((c) => c.id)
                 : contacts
-                      .map((c) => String(c.id || c.enquiry_id || c.enquiryId || ''))
-                      .filter(Boolean)
+                    .map((c) => String(c.id || c.enquiry_id || c.enquiryId || ''))
+                    .filter(Boolean)
         ).join(',');
 
         if (!contactIds) {
@@ -2175,8 +2174,8 @@ const AllContactsPage = () => {
                         {showDetail ? (
                             <span
                                 className={`body-sub-text mt-0.5 truncate ${detail.toLowerCase().includes('pending')
-                                        ? 'italic text-secondary'
-                                        : 'font-normal text-secondary'
+                                    ? 'italic text-secondary'
+                                    : 'font-normal text-secondary'
                                     }`}
                             >
                                 {detail}
@@ -2710,11 +2709,10 @@ const AllContactsPage = () => {
                     </div>
 
                     <div
-                        className={`contacts-filters__row ${
-                            state.dataScope === 'team'
+                        className={`contacts-filters__row ${state.dataScope === 'team'
                                 ? 'contacts-filters__row--4'
                                 : 'contacts-filters__row--5'
-                        } items-center`}
+                            } items-center`}
                     >
                         <CustomSelect
                             options={state.institutionOptions}
@@ -2875,78 +2873,78 @@ const AllContactsPage = () => {
 
                     <div className="flex flex-wrap items-center gap-3 justify-between">
                         <div className='flex  gap-3'>
-                        <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
-                            {PERIOD_OPTIONS.map((period) => (
-                                <button
-                                    key={period}
-                                    type="button"
-                                    onClick={() => handlePeriodChange(period)}
-                                    className={`contacts-period__btn ${state.datePeriod === period ? 'is-active' : ''}`}
-                                    style={
-                                        state.datePeriod === period
-                                            ? { backgroundColor: '#ffffff' }
-                                            : undefined
-                                    }
-                                >
-                                    {period === 'Custom' && <Calendar />}
-                                    <span>{period}</span>
-                                </button>
-                            ))}
-                        </div>
-
-                        {state.datePeriod === 'Custom' && (
-                            <div className="contacts-custom-range">
-                                <DatePicker
-                                    selected={state.from_date}
-                                    onChange={(date: Date | null) =>
-                                        setState({
-                                            from_date: date,
-                                            to_date:
-                                                state.to_date && date && moment(state.to_date).isBefore(date)
-                                                    ? date
-                                                    : state.to_date,
-                                            currentPage: 1,
-                                        })
-                                    }
-                                    selectsStart
-                                    startDate={state.from_date}
-                                    endDate={state.to_date}
-                                    dateFormat="dd/MM/yyyy"
-                                    customInput={<RangeDateButton date={state.from_date} />}
-                                    wrapperClassName="!w-auto"
-                                    shouldCloseOnSelect
-                                    portalId="root-portal"
-                                    popperClassName="z-[9999]"
-                                />
-                                <span className="body-text font-inter font-medium text-muted">to</span>
-                                <DatePicker
-                                    selected={state.to_date}
-                                    onChange={(date: Date | null) => setState({ to_date: date, currentPage: 1 })}
-                                    selectsEnd
-                                    startDate={state.from_date}
-                                    endDate={state.to_date}
-                                    minDate={state.from_date || undefined}
-                                    dateFormat="dd/MM/yyyy"
-                                    customInput={<RangeDateButton date={state.to_date} />}
-                                    wrapperClassName="!w-auto"
-                                    shouldCloseOnSelect
-                                    portalId="root-portal"
-                                    popperClassName="z-[9999]"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={clearCustomDates}
-                                    className="btn-icon-ghost"
-                                    aria-label="Clear custom dates"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
+                            <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                                {PERIOD_OPTIONS.map((period) => (
+                                    <button
+                                        key={period}
+                                        type="button"
+                                        onClick={() => handlePeriodChange(period)}
+                                        className={`contacts-period__btn ${state.datePeriod === period ? 'is-active' : ''}`}
+                                        style={
+                                            state.datePeriod === period
+                                                ? { backgroundColor: '#ffffff' }
+                                                : undefined
+                                        }
+                                    >
+                                        {period === 'Custom' && <Calendar />}
+                                        <span>{period}</span>
+                                    </button>
+                                ))}
                             </div>
-                        )}
+
+                            {state.datePeriod === 'Custom' && (
+                                <div className="contacts-custom-range">
+                                    <DatePicker
+                                        selected={state.from_date}
+                                        onChange={(date: Date | null) =>
+                                            setState({
+                                                from_date: date,
+                                                to_date:
+                                                    state.to_date && date && moment(state.to_date).isBefore(date)
+                                                        ? date
+                                                        : state.to_date,
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        selectsStart
+                                        startDate={state.from_date}
+                                        endDate={state.to_date}
+                                        dateFormat="dd/MM/yyyy"
+                                        customInput={<RangeDateButton date={state.from_date} />}
+                                        wrapperClassName="!w-auto"
+                                        shouldCloseOnSelect
+                                        portalId="root-portal"
+                                        popperClassName="z-[9999]"
+                                    />
+                                    <span className="body-text font-inter font-medium text-muted">to</span>
+                                    <DatePicker
+                                        selected={state.to_date}
+                                        onChange={(date: Date | null) => setState({ to_date: date, currentPage: 1 })}
+                                        selectsEnd
+                                        startDate={state.from_date}
+                                        endDate={state.to_date}
+                                        minDate={state.from_date || undefined}
+                                        dateFormat="dd/MM/yyyy"
+                                        customInput={<RangeDateButton date={state.to_date} />}
+                                        wrapperClassName="!w-auto"
+                                        shouldCloseOnSelect
+                                        portalId="root-portal"
+                                        popperClassName="z-[9999]"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={clearCustomDates}
+                                        className="btn-icon-ghost"
+                                        aria-label="Clear custom dates"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
 
-<div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                        <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
                             {RecordType.map((type) => (
                                 <button
                                     key={type}
@@ -3061,23 +3059,23 @@ const AllContactsPage = () => {
                         {state.dataScope === 'team' &&
                             state.roleFilter?.value &&
                             state.roleFilter.value !== ROLE_OPTIONS[0].value && (
-                            <span className="filter-chip">
-                                Role: {state.roleFilter.label}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setState({
-                                            roleFilter: ROLE_OPTIONS[0],
-                                            telecallerFilter: null,
-                                            currentPage: 1,
-                                        });
-                                        loadTelecallerList(ROLE_OPTIONS[0].value);
-                                    }}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
+                                <span className="filter-chip">
+                                    Role: {state.roleFilter.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setState({
+                                                roleFilter: ROLE_OPTIONS[0],
+                                                telecallerFilter: null,
+                                                currentPage: 1,
+                                            });
+                                            loadTelecallerList(ROLE_OPTIONS[0].value);
+                                        }}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
                         {state.dataScope === 'team' && state.telecallerFilter?.value && (
                             <span className="filter-chip">
                                 Staff: {state.telecallerFilter.label}
