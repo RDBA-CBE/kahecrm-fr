@@ -1495,6 +1495,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     mode = 'admin',
 }) => {
     const isTelecaller = mode === 'telecaller';
+    const isAdmin =  mode === 'telecaller';
     const data: ContactDetailData = {
         ...emptyContact,
         ...(contact || {}),
@@ -3879,7 +3880,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 Send Email
                             </button>
                        
-                        {!isTelecaller && (() => {
+                        {isAdmin && (() => {
                             const rawOwnerName =
                                 state.assignedOwnerName ||
                                 (data.owner && data.owner !== '-' ? data.owner : '') ||
@@ -4554,7 +4555,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </div>
                             </div>
 
-                            {!isTelecaller && (
+                            {isAdmin && (
                                 <div className="space-y-4 overflow-hidden rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h3 className="detail-section-title">Counselling Evaluation</h3>
