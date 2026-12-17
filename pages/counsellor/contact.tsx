@@ -42,6 +42,7 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
@@ -137,8 +138,8 @@ const deriveLevelLabel = (qual?: string): string => {
 const CONTACT_CATEGORY_TABS = [
     { key: 'all', label: 'All Contacts' },
     { key: 'new', label: 'New' },
-    { key: 'assigned', label: 'Assigned' },
-    { key: 'unassigned', label: 'Unassigned' },
+    // { key: 'assigned', label: 'Assigned' },
+    // { key: 'unassigned', label: 'Unassigned' },
     { key: 'overdue', label: 'Overdue Follow-ups' },
     { key: 'counselling', label: 'Counselling' },
 ] as const;
@@ -686,7 +687,11 @@ const CounsellorContactsPage = () => {
                     capitalizeFLetter(item?.lead_source),
                 outreach_status: item?.callOutcome || item?.outreach_status || '',
                 assigned_to: assignedName,
-                assigned_role: item?.assigned_role,
+                assigned_role: item?.assignedToRole || item?.assigned_role || '',
+                assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                created_by_id: item?.createdById ?? item?.created_by_id ?? null,
+                assigned_to_id: item?.assignedToId ?? null,
                 status:
                     item?.admissionStage ||
                     capitalizeFLetter(item?.status?.status) ||
@@ -888,7 +893,7 @@ const CounsellorContactsPage = () => {
             stream: dash(contact.streamOrDegree || contact.stream),
             marks10th: dash(contact.tenthPercentage || contact.marks10th),
             specialization: dash(contact.interestedSpecialization || contact.specialization),
-            specializationId: contact.interestedSpecializationId ?? null,
+            // specializationId: contact.interestedSpecializationId ?? null,
             institution: dash(contact.institution || contact.interestedInstitution),
             institutionId: contact.interestedInstitutionId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
@@ -1573,26 +1578,13 @@ const CounsellorContactsPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             sortable: true,
-            render: (row: any) => {
-                let nameStr = row.assigned_to;
-                if (typeof row.assigned_to === 'object' && row.assigned_to) {
-                    const a = row.assigned_to as any;
-                    nameStr =
-                        `${a.first_name || ''} ${a.last_name || ''}`.trim() ||
-                        a.username ||
-                        'Unassigned';
-                }
-                const isUnassigned = !nameStr || String(nameStr).toLowerCase() === 'unassigned';
-                return (
-                    <span
-                        className={`body-text font-semibold ${
-                            isUnassigned ? 'detail-field-value--warning' : 'text-primary'
-                        }`}
-                    >
-                        {isUnassigned ? 'Unassigned' : nameStr}
-                    </span>
-                );
-            },
+            render: (row: any) => <AssignedToCell value={row.assigned_to} role={row.assigned_role} />,
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            sortable: false,
+            render: (row: any) => <AssignedByCell row={row} />,
         },
         {
             accessor: 'status',
@@ -2095,7 +2087,7 @@ const CounsellorContactsPage = () => {
                             )}
                         </div>
 
-                        <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                       {/* <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
                             {RecordType.map((type) => (
                                 <button
                                     key={type}
@@ -2111,7 +2103,7 @@ const CounsellorContactsPage = () => {
                                     <span>{type}</span>
                                 </button>
                             ))}
-                        </div>
+                        </div> */}
                     </div>
                 </div>
             )}
@@ -2297,6 +2289,7 @@ const CounsellorContactsPage = () => {
                         await handleCreateContact(payload);
                     }
                 }}
+                mode="counsellor"
             />
 
             <CallAndUpdateModal

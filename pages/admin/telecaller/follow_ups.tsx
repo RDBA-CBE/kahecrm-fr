@@ -22,6 +22,7 @@ import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import * as Yup from 'yup';
 import Models from '@/imports/models.import';
 import { Validation } from '@/utils/imports.utils';
@@ -67,7 +68,11 @@ export interface FollowUpRecord {
     scheduled_date: string;
     scheduled_time: string;
     assigned_telecaller: string;
+    assigned_to_role?: string;
     assigned_to_id?: string | number | null;
+    assigned_by?: string;
+    assigned_by_role?: string;
+    created_by_id?: string | number | null;
     status: FollowUpTab;
     follow_up_status?: string | null;
     last_call_notes?: string;
@@ -94,10 +99,11 @@ const toOpt = (label: string, value?: string | number): SelectOption => ({
 
 const TAB_META: { key: FollowUpTab; label: string; countClass?: string }[] = [
     { key: 'all', label: 'All' },
-    { key: 'overdue', label: 'Overdue' },
+    
     { key: 'due_today', label: 'Due Today' },
     { key: 'upcoming', label: 'Upcoming' },
-    { key: 'retry_new', label: 'Retry / New Calls' },
+    { key: 'overdue', label: 'Overdue' },
+    // { key: 'retry_new', label: 'Retry / New Calls' },
     { key: 'completed', label: 'Completed' },
 ];
 
@@ -110,16 +116,15 @@ const OUTCOME_COLOR: Record<string, string> = {
 };
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
-    const today = moment().endOf('day');
     switch (period) {
         case 'Today':
-            return { from: moment().startOf('day').toDate(), to: today.toDate() };
+            return { from: moment().startOf('day').toDate(), to: moment().endOf('day').toDate() };
         case 'This Week':
-            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+            return { from: moment().startOf('week').toDate(), to: moment().endOf('week').toDate() };
         case 'This Month':
-            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+            return { from: moment().startOf('month').toDate(), to: moment().endOf('month').toDate() };
         case 'This Year':
-            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+            return { from: moment().startOf('year').toDate(), to: moment().endOf('year').toDate() };
         default:
             return { from: null, to: null };
     }
@@ -465,17 +470,11 @@ const FollowUpsPage = () => {
         body.team_filter_mode = state.recordType.toLowerCase();
 
         if (state.datePeriod && state.datePeriod !== 'All') {
-            const periodMap: Record<string, string> = {
-                Today: 'today',
-                'This Week': 'this_week',
-                'This Month': 'this_month',
-                'This Year': 'this_year',
-                Custom: 'custom',
-            };
-            body.date_preset = periodMap[state.datePeriod] || 'all';
-            if (state.datePeriod === 'Custom') {
-                if (state.from_date) body.date_from = moment(state.from_date).format('YYYY-MM-DD');
-                if (state.to_date) body.date_to = moment(state.to_date).format('YYYY-MM-DD');
+            if (state.from_date) {
+                body.from_follow_up_scheduled_date = moment(state.from_date).format('YYYY-MM-DD');
+            }
+            if (state.to_date) {
+                body.to_follow_up_scheduled_date = moment(state.to_date).format('YYYY-MM-DD');
             }
         }
 
@@ -506,7 +505,11 @@ const FollowUpsPage = () => {
             scheduled_date: item?.nextFollowUpDate || '',
             scheduled_time: item?.nextFollowUpTime || '',
             assigned_telecaller: item?.assignedToName || 'Unassigned',
+            assigned_to_role: item?.assignedToRole || item?.assigned_role || '',
             assigned_to_id: item?.assignedToId ?? null,
+            assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
+            assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+            created_by_id: item?.createdById ?? item?.created_by_id ?? null,
             status: state.activeTab,
             follow_up_status: item?.followUpStatus || null,
             last_call_notes: item?.remarks || '',
@@ -779,7 +782,7 @@ const FollowUpsPage = () => {
             course: dash(contact.target_course || contact.interestedCourse),
             courseId: contact.interestedCourseId ?? null,
             specialization: dash(contact.specialization || contact.interestedSpecialization),
-            specializationId: contact.interestedSpecializationId ?? null,
+            // specializationId: contact.interestedSpecializationId ?? null,
             applicationNo: dash(contact.applicationNo || contact.applicationNumber),
             hostel: contact.hostel,
             transport: contact.transport,
@@ -1181,7 +1184,7 @@ const FollowUpsPage = () => {
                         {hasDate && (
                             <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
                                 {formatDisplayDate(row.scheduled_date)}
-                                {row.scheduled_time ? ` · ${row.scheduled_time}` : ''}
+                                {/* {row.scheduled_time ? ` · ${row.scheduled_time}` : ''} */}
                             </span>
                         )}
                     </div>
@@ -1201,16 +1204,13 @@ const FollowUpsPage = () => {
             accessor: 'assigned_telecaller',
             title: 'Assigned To',
             render: (row: FollowUpRecord) => (
-                <span
-                    className={`body-text font-semibold ${
-                        row.assigned_telecaller === 'Unassigned'
-                            ? 'detail-field-value--warning'
-                            : 'text-primary'
-                    }`}
-                >
-                    {row.assigned_telecaller}
-                </span>
+                <AssignedToCell value={row.assigned_telecaller} role={row.assigned_to_role} />
             ),
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: FollowUpRecord) => <AssignedByCell row={row} />,
         },
         {
             accessor: 'actions',
@@ -1225,7 +1225,7 @@ const FollowUpsPage = () => {
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button type="button" className="btn-sm-solid" onClick={() => openCallUpdate(row)}>
+                        <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
                             <PhoneCall className="h-3.5 w-3.5" />
                             <span>Call &amp; Update</span>
                         </button>
@@ -1336,7 +1336,7 @@ const FollowUpsPage = () => {
                     <p className="page-subtitle">Calling &amp; callback queue · AY 2026–27</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex flex-wrap items-center gap-4 text-[13px] font-medium text-gray-700">
+                    {/* <div className="flex flex-wrap items-center gap-4 text-[13px] font-medium text-gray-700">
                         <span>
                             Overdue:{' '}
                             <span className="font-bold text-red-600">{state.tabCounts.overdue}</span>
@@ -1349,7 +1349,7 @@ const FollowUpsPage = () => {
                             Upcoming:{' '}
                             <span className="font-bold text-emerald-700">{state.tabCounts.upcoming}</span>
                         </span>
-                    </div>
+                    </div> */}
                     <button
                         type="button"
                         className="btn-action-solid"

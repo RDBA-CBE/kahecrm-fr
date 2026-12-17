@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, Check, PhoneCall } from 'lucide-react';
-import { formatDisplayDate } from '@/utils/functions.utils';
+import { formatDisplayDate, getFollowUpBadgeClass } from '@/utils/functions.utils';
 
 export interface PipelineKanbanCardItem {
     id: string;
@@ -29,13 +29,6 @@ export interface PipelineKanbanCardProps {
     draggable?: boolean;
     onDragStart?: (e: React.DragEvent<HTMLDivElement>, item: PipelineKanbanCardItem) => void;
 }
-
-const FOLLOWUP_BADGE_STYLE: Record<'Due Today' | 'Overdue' | 'Upcoming' | 'Completed', string> = {
-    'Due Today': 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
-    Overdue: 'border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]',
-    Upcoming: 'border-gray-200 bg-gray-100 text-primary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200',
-    Completed: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]',
-};
 
 const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
     item,
@@ -115,9 +108,9 @@ const PipelineKanbanCard: React.FC<PipelineKanbanCardProps> = ({
                 <div className="mt-2 space-y-1">
                     {item.followup_badge && (
                         <span
-                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-                                FOLLOWUP_BADGE_STYLE[item.followup_badge]
-                            }`}
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${getFollowUpBadgeClass(
+                                item.followup_badge
+                            )}`}
                         >
                             {item.followup_badge}
                         </span>
