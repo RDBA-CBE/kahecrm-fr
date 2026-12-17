@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import Head from 'next/head';
 import { Calendar, Download, Info, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
@@ -43,6 +43,7 @@ import {
     WHATSAPP_REPORT_ROWS,
 } from '@/components/KAHE/ReportsAnalyticsData';
 import { Success, useSetState } from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
 
 const PERIOD_META: Record<ReportPeriodKey, { label: string; range: string; multiplier: number }> = {
     today: { label: 'Today (07/12/2026)', range: '07/12/2026 – 07/12/2026', multiplier: 0.25 },
@@ -96,13 +97,28 @@ const ReportsPage = () => {
         waPage: 1,
     });
 
+    useEffect(() => {
+        reports()
+    }, [])
+
+    const reports = async () => {
+        try {
+            const res = await Models.report.reports({})
+            console.log("res", res)
+
+        } catch (error) {
+            console.log("error", error)
+
+        }
+    }
+
     const periodInfo = PERIOD_META[state.period as ReportPeriodKey] || PERIOD_META.year;
     const rangeLabel =
         state.period === 'custom'
             ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
-                  state.customTo,
-                  '31/12/2026'
-              )}`
+                state.customTo,
+                '31/12/2026'
+            )}`
             : periodInfo.range;
 
     const scaleValue = (base: number) =>
@@ -581,9 +597,8 @@ const ReportsPage = () => {
                                 key={item.id}
                                 type="button"
                                 onClick={() => setState({ period: item.id })}
-                                className={`contacts-period__btn ${
-                                    state.period === item.id ? 'is-active' : ''
-                                }`}
+                                className={`contacts-period__btn ${state.period === item.id ? 'is-active' : ''
+                                    }`}
                             >
                                 {item.label}
                             </button>
@@ -666,73 +681,73 @@ const ReportsPage = () => {
                     (state.city?.value && state.city.value !== 'All Cities / Districts') ||
                     (state.staff?.value && state.staff.value !== 'All Staff') ||
                     state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
-                    <div className="contacts-filters__active">
-                        <span className="contacts-filters__active-label">Active filters:</span>
-                        {state.period !== 'year' && (
-                            <span className="filter-chip">
-                                {state.period === 'custom'
-                                    ? `Custom: ${rangeLabel}`
-                                    : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
-                                <button type="button" onClick={() => setState({ period: 'year' })}>
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
-                            <span className="filter-chip">
-                                Year: {state.academicYear?.label}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.institution?.value !== 'All Institutions' && (
-                            <span className="filter-chip">
-                                Institution: {state.institution?.label}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ institution: REPORT_INSTITUTIONS[0] })}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.city?.value && state.city.value !== 'All Cities / Districts' && (
-                            <span className="filter-chip">
-                                City: {state.city?.label}
-                                <button type="button" onClick={() => setState({ city: REPORT_CITIES[0] })}>
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.staff?.value && state.staff.value !== 'All Staff' && (
-                            <span className="filter-chip">
-                                Staff: {state.staff?.label}
-                                <button type="button" onClick={() => setState({ staff: REPORT_STAFF[0] })}>
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            className="contacts-filters__clear"
-                            onClick={() =>
-                                setState({
-                                    period: 'year',
-                                    academicYear: REPORT_ACADEMIC_YEARS[0],
-                                    institution: REPORT_INSTITUTIONS[0],
-                                    city: REPORT_CITIES[0],
-                                    staff: REPORT_STAFF[0],
-                                })
-                            }
-                        >
-                            Clear all
-                        </button>
-                    </div>
-                )}
+                        <div className="contacts-filters__active">
+                            <span className="contacts-filters__active-label">Active filters:</span>
+                            {state.period !== 'year' && (
+                                <span className="filter-chip">
+                                    {state.period === 'custom'
+                                        ? `Custom: ${rangeLabel}`
+                                        : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
+                                    <button type="button" onClick={() => setState({ period: 'year' })}>
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
+                                <span className="filter-chip">
+                                    Year: {state.academicYear?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.institution?.value !== 'All Institutions' && (
+                                <span className="filter-chip">
+                                    Institution: {state.institution?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ institution: REPORT_INSTITUTIONS[0] })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.city?.value && state.city.value !== 'All Cities / Districts' && (
+                                <span className="filter-chip">
+                                    City: {state.city?.label}
+                                    <button type="button" onClick={() => setState({ city: REPORT_CITIES[0] })}>
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.staff?.value && state.staff.value !== 'All Staff' && (
+                                <span className="filter-chip">
+                                    Staff: {state.staff?.label}
+                                    <button type="button" onClick={() => setState({ staff: REPORT_STAFF[0] })}>
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            <button
+                                type="button"
+                                className="contacts-filters__clear"
+                                onClick={() =>
+                                    setState({
+                                        period: 'year',
+                                        academicYear: REPORT_ACADEMIC_YEARS[0],
+                                        institution: REPORT_INSTITUTIONS[0],
+                                        city: REPORT_CITIES[0],
+                                        staff: REPORT_STAFF[0],
+                                    })
+                                }
+                            >
+                                Clear all
+                            </button>
+                        </div>
+                    )}
             </div>
 
             {/* ── 7 Report Tabs ─────────────────────────────────────────────── */}
@@ -745,9 +760,8 @@ const ReportsPage = () => {
                             role="tab"
                             aria-selected={state.activeTab === tab.id}
                             onClick={() => setState({ activeTab: tab.id })}
-                            className={`contacts-category-tab ${
-                                state.activeTab === tab.id ? 'is-active' : ''
-                            }`}
+                            className={`contacts-category-tab ${state.activeTab === tab.id ? 'is-active' : ''
+                                }`}
                         >
                             <span>{tab.label}</span>
                         </button>

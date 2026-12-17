@@ -137,8 +137,8 @@ const deriveLevelLabel = (qual?: string): string => {
 const CONTACT_CATEGORY_TABS = [
     { key: 'all', label: 'All Contacts' },
     { key: 'new', label: 'New' },
-    { key: 'unassigned', label: 'Unassigned' },
     { key: 'assigned', label: 'Assigned' },
+    { key: 'unassigned', label: 'Unassigned' },
     { key: 'overdue', label: 'Overdue Follow-ups' },
     { key: 'counselling', label: 'Counselling' },
 ] as const;
