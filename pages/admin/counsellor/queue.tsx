@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import moment from 'moment';
@@ -1892,4 +1893,4 @@ const CounsellorQueuePage = () => {
     );
 };
 
-export default CounsellorQueuePage;
+export default PrivateRouter(CounsellorQueuePage);

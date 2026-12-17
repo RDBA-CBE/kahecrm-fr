@@ -25,7 +25,7 @@ import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/com
 import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import * as Yup from 'yup';
 import Models from '@/imports/models.import';
-import { Validation } from '@/utils/imports.utils';
+import { PrivateRouter, Validation } from '@/utils/imports.utils';
 import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import {
     capitalizeFLetter,
@@ -1887,4 +1887,4 @@ const FollowUpsPage = () => {
     );
 };
 
-export default FollowUpsPage;
+export default PrivateRouter(FollowUpsPage);

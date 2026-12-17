@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { useDispatch } from 'react-redux';
 import { setPageTitle } from '@/store/themeConfigSlice';
 import WhatsAppWorkspace from '@/components/KAHE/WhatsAppWorkspace';
+import { PrivateRouter } from '@/utils/imports.utils';
 
 const Chat = () => {
     const dispatch = useDispatch();
@@ -21,4 +22,4 @@ const Chat = () => {
     );
 };
 
-export default Chat;
+export default PrivateRouter(Chat);

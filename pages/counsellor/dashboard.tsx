@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -374,7 +375,7 @@ const SAMPLE_APPOINTMENTS: AppointmentRow[] = [
 // PAGE COMPONENT
 // =============================================================================
 
-export default function CounsellorDashboard() {
+function CounsellorDashboard() {
     const router = useRouter();
     const [counsellorActivityView, setCounsellorActivityView] = React.useState<'chart' | 'table'>('chart');
 
@@ -1605,3 +1606,5 @@ export default function CounsellorDashboard() {
         </div>
     );
 }
+
+export default PrivateRouter(CounsellorDashboard);

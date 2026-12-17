@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
@@ -3867,4 +3868,4 @@ const renderReviewDrawer = ({
         : null;
 };
 
-export default BulkImportPage;
+export default PrivateRouter(BulkImportPage);

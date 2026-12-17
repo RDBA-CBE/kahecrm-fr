@@ -3,7 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
 import * as Yup from 'yup';
-import { Validation } from '@/utils/imports.utils';
+import { PrivateRouter, Validation } from '@/utils/imports.utils';
 import {
     Search,
     Phone,
@@ -2387,4 +2387,4 @@ const CounsellorContactsPage = () => {
     );
 };
 
-export default CounsellorContactsPage;
+export default PrivateRouter(CounsellorContactsPage);

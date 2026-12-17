@@ -47,53 +47,59 @@ export const ReportHorizontalBars: React.FC<{
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 
-            <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
-                {items.map((item) => {
-                    const widthPct = Math.max(0, Math.min(100, item.pct));
-                    return (
-                        <div key={item.id} className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="min-w-0">
-                                    <span className="body-sub-text font-semibold text-primary">
-                                        {item.label}
-                                    </span>
-                                    {item.subLabel && (
-                                        <span className="ml-1.5 body-sub-text text-muted">
-                                            · {item.subLabel}
+            {items.length === 0 ? (
+                <div className="py-8 text-center body-sub-text text-muted">
+                    No data recorded for this period.
+                </div>
+            ) : (
+                <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
+                    {items.map((item) => {
+                        const widthPct = Math.max(0, Math.min(100, item.pct));
+                        return (
+                            <div key={item.id} className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <span className="body-sub-text font-semibold text-primary">
+                                            {item.label}
                                         </span>
-                                    )}
+                                        {item.subLabel && (
+                                            <span className="ml-1.5 body-sub-text text-muted">
+                                                · {item.subLabel}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
+                                        {item.stepLabel && (
+                                            <span className="body-sub-text text-muted">{item.stepLabel}</span>
+                                        )}
+                                        <span className="body-sub-text font-bold text-primary">
+                                            {item.value}
+                                        </span>
+                                        <span className="body-sub-text text-secondary w-9 text-right">
+                                            ({item.pct}%)
+                                        </span>
+                                    </div>
                                 </div>
 
-                                <div className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
-                                    {item.stepLabel && (
-                                        <span className="body-sub-text text-muted">{item.stepLabel}</span>
-                                    )}
-                                    <span className="body-sub-text font-bold text-primary">
-                                        {item.value}
-                                    </span>
-                                    <span className="body-sub-text text-secondary w-9 text-right">
-                                        ({item.pct}%)
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div
-                                className={`report-progress-track ${
-                                    compact ? 'report-progress-track--sm' : ''
-                                }`}
-                            >
                                 <div
-                                    className="h-full rounded transition-all duration-300"
-                                    style={{
-                                        width: `${widthPct}%`,
-                                        backgroundColor: item.color || '#246b45',
-                                    }}
-                                />
+                                    className={`report-progress-track ${
+                                        compact ? 'report-progress-track--sm' : ''
+                                    }`}
+                                >
+                                    <div
+                                        className="h-full rounded transition-all duration-300"
+                                        style={{
+                                            width: `${widthPct}%`,
+                                            backgroundColor: item.color || '#246b45',
+                                        }}
+                                    />
+                                </div>
                             </div>
-                        </div>
-                    );
-                })}
-            </div>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 };
@@ -219,6 +225,11 @@ export const ReportGroupedBarChart: React.FC<{
                 </div>
             </div>
 
+            {groups.length === 0 ? (
+                <div className="py-12 text-center body-sub-text text-muted">
+                    No data recorded for this period.
+                </div>
+            ) : (
             <div className="relative pt-5">
                 <div className="flex items-end gap-2">
                     {/* Y-Axis Labels */}
@@ -292,6 +303,7 @@ export const ReportGroupedBarChart: React.FC<{
                     </div>
                 </div>
             </div>
+            )}
         </div>
     );
 };

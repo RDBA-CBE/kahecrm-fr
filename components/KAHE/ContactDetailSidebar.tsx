@@ -2325,6 +2325,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 formData.append('text', messageText);
                 formData.append('attachmentName', fileLabel);
                 formData.append('file', attachmentFile);
+                formData.append('isBot', 'false');
+                formData.append('assigneeEmail', 'subbu@karpagam.com');
                 await Models.whatsapp.send_msg(formData);
                 sentMessages.push({
                     id: `wa-out-doc-${Date.now()}`,
@@ -2343,6 +2345,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         messageType: 'template',
                         text: templateBody,
                         templateId,
+                        isBot: false,
+                        assigneeEmail: 'subbu@karpagam.com',
                     });
                     sentMessages.push({
                         id: `wa-out-tpl-${Date.now()}`,
@@ -2359,6 +2363,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         contactId,
                         messageType: 'text',
                         text: textBody,
+                        isBot: false,
+                        assigneeEmail: 'subbu@karpagam.com',
                     });
                     sentMessages.push({
                         id: `wa-out-txt-${Date.now()}`,

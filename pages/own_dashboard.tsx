@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import { useRouter } from 'next/router';
 import OverviewStatCards from '@/components/KAHE/OverviewStatCards';
 import { ChartTableToggle, ComboActivityChart, PillBarChart } from '@/components/KAHE/DashboardCharts';
@@ -337,7 +338,7 @@ const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; on
 );
 RangeDateButton.displayName = 'RangeDateButton';
 
-export default function DashboardCustomTabs() {
+function DashboardCustomTabs() {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState('summary');
     const [isMount, setIsMount] = useState(false);
@@ -1085,5 +1086,7 @@ export default function DashboardCustomTabs() {
         </div>
     );
 }
+
+export default PrivateRouter(DashboardCustomTabs);
 
 
