@@ -20,12 +20,13 @@ import IconSearch from '@/components/Icon/IconSearch';
 import CustomeDatePicker from '@/common_component/datePicker';
 import useDebounce from '@/common_component/useDebounce';
 import { Text } from '@mantine/core';
+import { PrivateRouter } from '@/utils/imports.utils';
 
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
 
 
-export default function DashboardCustomTabs() {
+function DashboardCustomTabs() {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState('summary');
     const [isMount, setIsMount] = useState(false);
@@ -303,5 +304,7 @@ export default function DashboardCustomTabs() {
         </div>
     );
 }
+
+export default PrivateRouter(DashboardCustomTabs);
 
 
