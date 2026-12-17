@@ -5,12 +5,8 @@ import Modal from '@/common_component/modal';
 import TextInput from '@/components/TextInput';
 import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
-import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Models from '@/imports/models.import';
-import {
-    CONTACT_SESSION_MODE_OPTIONS,
-} from '@/components/KAHE/ContactsFilterData';
 import {
     Dropdown,
     Failure,
@@ -20,16 +16,52 @@ import {
 
 type Option = { value: string | number; label: string };
 
-const CALL_OUTCOME_OPTIONS: Option[] = [
-    { value: 'Interested', label: 'Interested' },
-    { value: 'Callback', label: 'Callback' },
-    { value: 'Busy', label: 'Busy' },
-    { value: 'No Answer', label: 'No Answer' },
-    { value: 'Not Interested', label: 'Not Interested' },
-    { value: 'Wrong Number', label: 'Wrong Number' },
-];
+const STAGE_CALL_STATUS_MAP: Record<string, string[]> = {
+    new: ['New'],
+    contacted: [
+        'Not Attended',
+        'Busy',
+        'No Response',
+        'Wrong Number',
+        'Wrong Lead',
+        'Not Interested',
+        'Out of Scope',
+    ],
+    interested: ['Interested'],
+    'follow up': ['Pending', 'Scheduled', 'Rescheduled', 'Completed', 'No Response'],
+    followup: ['Pending', 'Scheduled', 'Rescheduled', 'Completed', 'No Response'],
+    'follow-up': ['Pending', 'Scheduled', 'Rescheduled', 'Completed', 'No Response'],
+    counselling: [
+        'Required',
+        'Scheduled',
+        'Rescheduled',
+        'In Progress',
+        'Completed',
+        'Not Attended',
+        'Cancelled',
+    ],
+    'admission process': ['Started', 'In Progress', 'On Hold', 'Completed'],
+    applied: ['Started', 'In Progress', 'On Hold', 'Completed'],
+    admitted: ['Completed'],
+};
 
-const SESSION_MODE_OPTIONS: Option[] = CONTACT_SESSION_MODE_OPTIONS;
+const getCallStatusesForStage = (stageOpt?: Option | null): Option[] => {
+    const raw = String(stageOpt?.label || stageOpt?.value || '')
+        .toLowerCase()
+        .replace(/\s*\(.*?\)\s*/g, '')
+        .trim();
+    if (!raw) return [];
+    const exact = STAGE_CALL_STATUS_MAP[raw];
+    if (exact) return exact.map((s) => ({ value: s, label: s }));
+    const partialKey = Object.keys(STAGE_CALL_STATUS_MAP).find(
+        (k) => raw.includes(k) || k.includes(raw)
+    );
+    if (partialKey) {
+        return STAGE_CALL_STATUS_MAP[partialKey].map((s) => ({ value: s, label: s }));
+    }
+    const label = String(stageOpt?.label || stageOpt?.value || '').trim();
+    return label ? [{ value: label, label }] : [];
+};
 
 export interface UpdateAdmissionStagePayload {
     stage: Option;
@@ -204,7 +236,6 @@ const blankStageInputs = () => ({
     followUpTime: '',
     remarks: '',
     counsellor: null as Option | null,
-    sessionMode: null as Option | null,
     appointmentDate: null as Date | null,
     appointmentTime: '',
     counsellingReason: '',
@@ -253,6 +284,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         stagePage: 1,
         stageHasNext: null as any,
         stageLoading: false,
+        stageStatusOptions: [] as Option[],
+        stageStatusPage: 1,
+        stageStatusHasNext: null as any,
+        stageStatusLoading: false,
         institutionOptions: [] as Option[],
         institutionPage: 1,
         institutionHasNext: null as any,
@@ -267,14 +302,13 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         institution: null as Option | null,
         interestedCourse: null as Option | null,
         reason: '',
-        callOutcome: CALL_OUTCOME_OPTIONS[0] as Option | null,
+        callOutcome: null as Option | null,
         conversationSummary: '',
         scheduleFollowUp: false,
         followUpDate: null as Date | null,
         followUpTime: '',
         remarks: '',
         counsellor: null as Option | null,
-        sessionMode: SESSION_MODE_OPTIONS[0] as Option | null,
         appointmentDate: null as Date | null,
         appointmentTime: '',
         counsellingReason: '',
@@ -293,6 +327,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     const prefillInstitutionRef = useRef(false);
     const prefillCounsellorRef = useRef(false);
     const courseApplyRef = useRef(0);
+    const statusApplyRef = useRef(0);
 
     const inputsForStage = (selectedKey: string) => {
         const snap = stageSnapshotRef.current;
@@ -301,6 +336,100 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     };
 
     const stageKey = stageLabelKey(state.moveTo);
+
+    const loadStageStatuses = async (
+        stageId?: string | number | null,
+        savedStatus?: string | number | null,
+        fallbackStageOpt?: Option | null
+    ) => {
+        const token = ++statusApplyRef.current;
+        if (stageId == null || stageId === '') {
+            setState({
+                stageStatusOptions: [],
+                stageStatusPage: 1,
+                stageStatusHasNext: null,
+                stageStatusLoading: false,
+                callOutcome: null,
+            });
+            return;
+        }
+        try {
+            setState({ stageStatusLoading: true, stageStatusOptions: [], callOutcome: null });
+            const res: any = await Models.masters.stage_status_list(1, {
+                stage_id: stageId,
+                active: true,
+                pagination: false,
+            });
+            if (token !== statusApplyRef.current) return;
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const normalizedList = (Array.isArray(list) ? list : []).map((item: any) => ({
+                ...item,
+                name: String(
+                    item?.name ||
+                        item?.statusName ||
+                        item?.status_name ||
+                        item?.outcomeName ||
+                        item?.outcome_name ||
+                        ''
+                ).trim(),
+            }));
+            const opts = Dropdown(normalizedList, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            const savedNorm = String(savedStatus || '').trim().toLowerCase();
+            const resolvedCallOutcome =
+                opts.length === 1
+                    ? opts[0]
+                    : savedNorm
+                      ? opts.find(
+                            (o: Option) =>
+                                String(o.value).toLowerCase() === savedNorm ||
+                                String(o.label).trim().toLowerCase() === savedNorm
+                        ) || null
+                      : null;
+            setState({
+                stageStatusOptions: opts,
+                stageStatusPage: 1,
+                stageStatusHasNext: hasNext,
+                stageStatusLoading: false,
+                callOutcome: resolvedCallOutcome,
+            });
+        } catch (error) {
+            if (token !== statusApplyRef.current) return;
+            const fallbackOpts = fallbackStageOpt ? getCallStatusesForStage(fallbackStageOpt) : [];
+            setState({
+                stageStatusOptions: fallbackOpts,
+                stageStatusPage: 1,
+                stageStatusHasNext: null,
+                stageStatusLoading: false,
+                callOutcome: fallbackOpts.length === 1 ? fallbackOpts[0] : null,
+            });
+            console.error('loadStageStatuses error:', error);
+        }
+    };
+
+    const loadMoreStageStatuses = async () => {
+        if (!state.stageStatusHasNext || state.stageStatusLoading || !state.moveTo?.value) return;
+        try {
+            setState({ stageStatusLoading: true });
+            const nextPage = (state.stageStatusPage || 1) + 1;
+            const res: any = await Models.masters.stage_status_list(nextPage, {
+                stage_id: state.moveTo.value,
+                active: true,
+            });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stageStatusOptions: [...state.stageStatusOptions, ...opts],
+                stageStatusPage: nextPage,
+                stageStatusHasNext: hasNext,
+                stageStatusLoading: false,
+            });
+        } catch (error) {
+            setState({ stageStatusLoading: false });
+            console.error('loadMoreStageStatuses error:', error);
+        }
+    };
 
     const loadStageList = async () => {
         try {
@@ -325,14 +454,20 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             prefillInstitutionRef.current =
                 showSaved && (matchedKey === 'interested' || matchedKey === 'counselling');
             prefillCounsellorRef.current = showSaved && matchedKey === 'counselling';
+            const stageFields = inputsForStage(matchedKey);
+            const savedOutcomeSeed = showSaved
+                ? String(stageFields.callOutcome?.label || stageFields.callOutcome?.value || '')
+                : null;
             setState({
                 stageOptions: decorated,
                 stagePage: 1,
                 stageHasNext: hasNext,
                 stageLoading: false,
                 moveTo: matched,
-                ...inputsForStage(matchedKey),
+                ...stageFields,
+                callOutcome: null,
             });
+            loadStageStatuses(matched?.value ?? null, savedOutcomeSeed, matched);
         } catch (error) {
             setState({ stageLoading: false, stageOptions: [] });
             console.error('loadStageList error:', error);
@@ -530,13 +665,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
 
         const followUpDate = parseDateValue(initialFollowUpDate);
         const appointmentDate = parseDateValue(initialAppointmentDate);
-        const callOutcome =
-            resolveOptionByValueOrLabel(initialCallOutcome, CALL_OUTCOME_OPTIONS) ||
-            CALL_OUTCOME_OPTIONS[0];
-        const sessionMode =
-            resolveOptionByValueOrLabel(initialSessionMode, SESSION_MODE_OPTIONS) ||
-            SESSION_MODE_OPTIONS[0];
         const remarksText = String(initialRemarks || '').trim();
+        const summarySeed = String(initialConversationSummary || remarksText || '');
         const counsellorSeed =
             initialCounsellorId != null || initialCounsellorName
                 ? {
@@ -548,30 +678,46 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             label: String(currentStage || ''),
             value: String(currentStage || ''),
         });
+        const currentStatuses = getCallStatusesForStage({
+            label: String(currentStage || ''),
+            value: String(currentStage || ''),
+        });
+        const callOutcome =
+            currentStatuses.length === 1
+                ? currentStatuses[0]
+                : (initialCallOutcome &&
+                      currentStatuses.find(
+                          (o) =>
+                              String(o.value).toLowerCase() ===
+                              String(initialCallOutcome).toLowerCase()
+                      )) ||
+                  null;
         const fields = blankStageInputs();
+        fields.callOutcome = callOutcome;
+        fields.conversationSummary = summarySeed;
+        fields.scheduleFollowUp =
+            typeof initialScheduleFollowUp === 'boolean'
+                ? initialScheduleFollowUp
+                : Boolean(followUpDate);
+        fields.followUpDate = followUpDate;
+        const seedTime = to24HourTime(String(initialFollowUpTime || ''));
+        fields.followUpTime =
+            seedTime ||
+            (fields.scheduleFollowUp
+                ? followUpDate && isSameCalendarDay(followUpDate, 0)
+                    ? defaultTimeForToday()
+                    : '10:30'
+                : '');
+        fields.remarks = remarksText;
         if (currentKey === 'new') {
             fields.reason = String(initialReason || remarksText || '');
-        }
-        if (currentKey === 'contacted') {
-            fields.callOutcome = callOutcome;
-            fields.conversationSummary = String(initialConversationSummary || remarksText || '');
         }
         if (currentKey === 'interested' || currentKey === 'counselling') {
             fields.institution = initialInstitution;
             fields.interestedCourse = initialCourse;
         }
-        if (currentKey === 'interested') {
-            fields.scheduleFollowUp =
-                typeof initialScheduleFollowUp === 'boolean'
-                    ? initialScheduleFollowUp
-                    : Boolean(followUpDate);
-            fields.followUpDate = followUpDate;
-            fields.followUpTime = to24HourTime(String(initialFollowUpTime || ''));
-            fields.remarks = remarksText;
-        }
         if (currentKey === 'counselling') {
             fields.counsellor = counsellorSeed;
-            fields.sessionMode = sessionMode;
             fields.appointmentDate = appointmentDate;
             fields.appointmentTime = to24HourTime(String(initialAppointmentTime || ''));
             fields.counsellingReason = String(initialCounsellingReason || remarksText || '');
@@ -597,12 +743,15 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             showSavedOnOpen && (currentKey === 'interested' || currentKey === 'counselling');
         prefillCounsellorRef.current = showSavedOnOpen && currentKey === 'counselling';
         courseApplyRef.current += 1;
+        statusApplyRef.current += 1;
 
         setState({
             ...inputsForStage(showSavedOnOpen ? currentKey : openingKey),
             error: '',
             isSubmitting: false,
             courseOptions: [],
+            stageStatusOptions: [],
+            callOutcome: null,
         });
         loadStageList();
         loadInstitutionList();
@@ -626,24 +775,26 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         initialApplicationNo,
     ]);
 
+    const availableCallStatuses = state.stageStatusOptions;
+    const selectedStatusValue = String(state.callOutcome?.label || state.callOutcome?.value || '').trim();
+    const requiresCounsellorAssign =
+        stageKey === 'counselling' && selectedStatusValue.toLowerCase() === 'required';
+
     const handleConfirm = async () => {
         const validationSchema = Yup.object().shape({
             moveTo: Yup.object().nullable().required('Please select a stage to move to'),
-            ...(stageKey === 'contacted'
-                ? { callOutcome: Yup.mixed().required('Call Status is required') }
+            ...(!state.stageStatusLoading && availableCallStatuses.length > 0
+                ? { callOutcome: Yup.mixed().required('Please select a Call Status before saving.') }
                 : {}),
-            ...(stageKey === 'interested' && state.scheduleFollowUp
+            ...(state.scheduleFollowUp
                 ? {
                       followUpDate: Yup.mixed().required('Follow-up date is required'),
                       followUpTime: Yup.string().trim().required('Follow-up time is required'),
                   }
                 : {}),
-            ...(stageKey === 'counselling'
+            ...(requiresCounsellorAssign
                 ? {
-                      counsellor: Yup.mixed().required('Assign counsellor is required'),
-                      counsellingReason: Yup.string()
-                          .trim()
-                          .required('Counselling referral reason is required'),
+                      counsellor: Yup.mixed().required('Please select a counsellor before saving.'),
                   }
                 : {}),
             ...(stageKey === 'applied'
@@ -665,6 +816,27 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             return;
         }
 
+        if (
+            stageKey === 'counselling' &&
+            !requiresCounsellorAssign &&
+            state.appointmentDate &&
+            isPastCalendarDate(state.appointmentDate)
+        ) {
+            setState({ error: 'Appointment date cannot be in the past' });
+            return;
+        }
+
+        if (state.scheduleFollowUp) {
+            if (isPastCalendarDate(state.followUpDate)) {
+                setState({ error: 'Follow-up date cannot be in the past' });
+                return;
+            }
+            if (isPastDateTimeForFollowUp(state.followUpDate, state.followUpTime)) {
+                setState({ error: 'Follow-up time cannot be in the past' });
+                return;
+            }
+        }
+
         // Telecaller cannot finalize Admitted — guide them to Applied.
         let confirmedStage = state.moveTo;
         if (stageKey === 'admitted' && isTelecaller) {
@@ -673,18 +845,31 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         }
 
         const remarksText =
+            state.conversationSummary?.trim() ||
             state.remarks?.trim() ||
             state.reason?.trim() ||
             state.counsellingReason?.trim() ||
             state.applicationNotes?.trim() ||
-            state.conversationSummary?.trim() ||
             state.verificationRef?.trim() ||
             '';
 
+        const selectedStageStatusId =
+            state.callOutcome?.value != null && /^\d+$/.test(String(state.callOutcome.value))
+                ? Number(state.callOutcome.value)
+                : null;
         const payloadBody: Record<string, string | number | boolean | null> = {
             targetStageId: confirmedStage?.value ?? null,
             stageId: confirmedStage?.value ?? null,
+            stageStatusId: selectedStageStatusId,
+            stage_status_id: selectedStageStatusId,
+            callOutcome: state.callOutcome?.label ?? state.callOutcome?.value ?? null,
+            conversationSummary: state.conversationSummary.trim() || state.remarks.trim() || null,
             remarks: remarksText || null,
+            scheduleFollowUp: Boolean(state.scheduleFollowUp),
+            followUpDate: state.scheduleFollowUp ? formatApiDate(state.followUpDate) : null,
+            followUpTime: state.scheduleFollowUp
+                ? to12HourTime(state.followUpTime) || state.followUpTime || null
+                : null,
             applicationNumber: state.applicationNo?.trim() || null,
             applicationDate: formatApiDate(state.applicationDate),
             institutionId: state.institution?.value ?? null,
@@ -694,27 +879,15 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         if (stageKey === 'new') {
             payloadBody.reason = state.reason.trim() || null;
         }
-        if (stageKey === 'contacted') {
-            payloadBody.callOutcome = state.callOutcome?.value ?? null;
-            payloadBody.conversationSummary = state.conversationSummary.trim() || null;
-        }
         if (stageKey === 'interested') {
             payloadBody.interestedCourse = state.interestedCourse?.label ?? null;
-            payloadBody.scheduleFollowUp = Boolean(state.scheduleFollowUp);
-            payloadBody.followUpDate = state.scheduleFollowUp
-                ? formatApiDate(state.followUpDate)
-                : null;
-            payloadBody.followUpTime = state.scheduleFollowUp
-                ? to12HourTime(state.followUpTime) || null
-                : null;
-            payloadBody.remarks = state.remarks.trim() || null;
         }
         if (stageKey === 'counselling') {
             payloadBody.counsellorId = state.counsellor?.value ?? null;
-            payloadBody.sessionMode = state.sessionMode?.label ?? null;
             payloadBody.appointmentDate = formatApiDate(state.appointmentDate);
             payloadBody.appointmentTime = to12HourTime(state.appointmentTime) || null;
-            payloadBody.referralReason = state.counsellingReason.trim() || null;
+            payloadBody.referralReason =
+                state.counsellingReason.trim() || state.conversationSummary.trim() || null;
         }
         if (stageKey === 'applied') {
             payloadBody.applicationNumber = state.applicationNo.trim() || null;
@@ -748,7 +921,6 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     scheduleFollowUp: state.scheduleFollowUp,
                     remarks: state.remarks,
                     counsellor: state.counsellor,
-                    sessionMode: state.sessionMode,
                     appointmentDate: state.appointmentDate,
                     appointmentTime: state.appointmentTime,
                     counsellingReason: state.counsellingReason,
@@ -776,10 +948,98 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         String(currentStage).toLowerCase() === 'interested'
             ? 'badge-soft-green'
             : String(currentStage).toLowerCase() === 'new'
-              ? 'bg-gray-100 text-secondary'
+              ? 'inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 body-sub-text font-semibold text-secondary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200'
               : 'badge-soft-green';
 
     const showInstitutionCourse = stageKey === 'interested' || stageKey === 'counselling';
+    const isRetryOutcome =
+        stageKey === 'contacted' &&
+        ['Busy', 'Not Attended', 'No Response'].includes(selectedStatusValue);
+    const isTerminalOutcome =
+        stageKey === 'contacted' &&
+        ['Wrong Number', 'Wrong Lead', 'Not Interested', 'Out of Scope'].includes(
+            selectedStatusValue
+        );
+    const followTipText = isRetryOutcome
+        ? 'Another call may be needed. Set a date and time below.'
+        : isTerminalOutcome
+          ? 'This result usually does not need a callback; schedule only if appropriate.'
+          : stageKey === 'interested'
+            ? 'Interested students can still have follow-up calls.'
+            : '';
+
+    const startOfToday = () => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        return d;
+    };
+
+    const currentHHMM = () => {
+        const now = new Date();
+        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    };
+
+    const defaultTimeForToday = () => {
+        const now = new Date();
+        const target = new Date(now.getTime() + 15 * 60000);
+        if (target.getDate() !== now.getDate()) {
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+        return `${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`;
+    };
+
+    const isSameCalendarDay = (date: Date | null, daysFromToday: number) => {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) return false;
+        const target = new Date();
+        target.setDate(target.getDate() + daysFromToday);
+        return (
+            date.getFullYear() === target.getFullYear() &&
+            date.getMonth() === target.getMonth() &&
+            date.getDate() === target.getDate()
+        );
+    };
+
+    const isPastCalendarDate = (date: Date | null) => {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) return false;
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        return d.getTime() < startOfToday().getTime();
+    };
+
+    const isPastDateTimeForFollowUp = (date: Date | null, timeStr: string) => {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) return false;
+        if (isPastCalendarDate(date)) return true;
+        if (!isSameCalendarDay(date, 0)) return false;
+        if (!timeStr || !/^\d{2}:\d{2}/.test(timeStr)) return false;
+        const [hh, mm] = timeStr.split(':').map((n) => parseInt(n, 10));
+        if (!Number.isFinite(hh) || !Number.isFinite(mm)) return false;
+        const now = new Date();
+        now.setSeconds(0, 0);
+        const chosen = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm, 0, 0);
+        return chosen.getTime() < now.getTime();
+    };
+
+    const setQuickFollowUpDay = (daysToAdd: number) => {
+        const d = startOfToday();
+        d.setDate(d.getDate() + daysToAdd);
+        const nextTime =
+            daysToAdd === 0 &&
+            (!state.followUpTime || isPastDateTimeForFollowUp(d, state.followUpTime))
+                ? defaultTimeForToday()
+                : state.followUpTime || '10:30';
+        setState({
+            followUpDate: d,
+            followUpTime: nextTime,
+            error: '',
+        });
+    };
+
+    const followUpIsToday = isSameCalendarDay(state.followUpDate, 0);
+    const followUpTimeIsPast = Boolean(
+        state.scheduleFollowUp &&
+            state.followUpDate &&
+            state.followUpTime &&
+            isPastDateTimeForFollowUp(state.followUpDate, state.followUpTime)
+    );
 
     return (
         <Modal
@@ -792,13 +1052,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             zClass="z-[80]"
             addHeader={
                 <div className="py-1 pr-6">
-                    <div className="detail-section-title !text-[16px]">Update Admission Stage</div>
-                    <p className="detail-section-helper !mt-1">
-                        {studentName}
-                        <span className="detail-meta-sep">·</span>
-                        Record No. {recordNumber}
-                        <span className="detail-meta-sep">·</span>
-                        {institutionShort}
+                    <div className="section-title !text-[16px] sm:!text-[18px]">
+                        Update Admission Stage
+                    </div>
+                    <p className="page-subtitle !mt-1">
+                        {studentName} · Record No. {recordNumber} · {institutionShort}
                     </p>
                 </div>
             }
@@ -809,9 +1067,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             <div className="shrink-0">
                                 <div className="field-label">Current Stage</div>
                                 <div className="flex h-[42px] items-center">
-                                    <span
-                                        className={`${currentStageBadgeClass} rounded-md px-2.5 py-1 font-semibold`}
-                                    >
+                                    <span className={currentStageBadgeClass}>
                                         {currentStage}
                                     </span>
                                 </div>
@@ -830,11 +1086,23 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                         prefillInstitutionRef.current = false;
                                         prefillCounsellorRef.current = false;
                                         courseApplyRef.current += 1;
+                                        const nextFields = inputsForStage(stageLabelKey(o));
                                         setState({
                                             error: '',
                                             moveTo: o,
-                                            ...inputsForStage(stageLabelKey(o)),
+                                            ...nextFields,
+                                            callOutcome: null,
+                                            ...(stageLabelKey(o) !== 'counselling'
+                                                ? { counsellor: null }
+                                                : {}),
                                         });
+                                        loadStageStatuses(
+                                            o?.value ?? null,
+                                            nextFields.callOutcome?.label ??
+                                                nextFields.callOutcome?.value ??
+                                                null,
+                                            o
+                                        );
                                     }}
                                     isClearable
                                     isSearchable={false}
@@ -845,6 +1113,59 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         </div>
                     </div>
 
+                    <div>
+                        <CustomSelect
+                            title="Call Status"
+                            required={!state.stageStatusLoading && availableCallStatuses.length > 0}
+                            options={availableCallStatuses}
+                            value={state.callOutcome}
+                            onChange={(o) =>
+                                setState({
+                                    callOutcome: o,
+                                    error: '',
+                                    ...(stageKey === 'counselling' &&
+                                    String(o?.label || o?.value || '').trim().toLowerCase() !== 'required'
+                                        ? { counsellor: null }
+                                        : {}),
+                                })
+                            }
+                            placeholder={
+                                state.stageStatusLoading
+                                    ? 'Loading statuses...'
+                                    : availableCallStatuses.length
+                                      ? 'Select Status'
+                                      : 'Select a stage first'
+                            }
+                            loading={state.stageStatusLoading}
+                            loadMore={loadMoreStageStatuses}
+                            disabled={availableCallStatuses.length === 1}
+                            isClearable={availableCallStatuses.length > 1}
+                            isSearchable={false}
+                        />
+                        <p className="detail-section-helper !mt-1.5">
+                            Only statuses for the selected stage appear here.
+                        </p>
+                    </div>
+
+                    {requiresCounsellorAssign && (
+                        <div className="rounded-md border border-[#c9dfd0] bg-[#f0f7f2] p-3.5 dark:border-green-900/40 dark:bg-green-950/30">
+                            <CustomSelect
+                                title="Assign Counsellor"
+                                required
+                                options={state.counsellorOptions}
+                                value={state.counsellor}
+                                onChange={(o) => setState({ counsellor: o, error: '' })}
+                                isClearable
+                                loading={state.counsellorLoading}
+                                placeholder="Select Counsellor"
+                            />
+                            <p className="detail-section-helper !mt-1.5">
+                                Choose who will handle the student&apos;s counselling. Counselling
+                                appointment can be scheduled separately.
+                            </p>
+                        </div>
+                    )}
+
                     {stageKey === 'new' && (
                         <TextInput
                             title="Reason for Stage Update"
@@ -854,28 +1175,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         />
                     )}
 
-                    {stageKey === 'contacted' && (
-                        <>
-                            <CustomSelect
-                                title="Call Status"
-                                required
-                                options={CALL_OUTCOME_OPTIONS}
-                                value={state.callOutcome}
-                                onChange={(o) => setState({ callOutcome: o })}
-                                isClearable
-                            />
-                            <TextArea
-                                title="Conversation Summary"
-                                value={state.conversationSummary}
-                                onChange={(v) => setState({ conversationSummary: v })}
-                                rows={3}
-                                placeholder="Record student response or preferred callback time..."
-                            />
-                        </>
-                    )}
-
                     {showInstitutionCourse && (
-                        <>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <CustomSelect
                                 title="Preferred Institution"
                                 options={state.institutionOptions}
@@ -898,91 +1199,22 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 loadMore={loadMoreCourseList}
                                 disabled={!state.institution?.value}
                             />
-                        </>
+                        </div>
                     )}
 
-                    {stageKey === 'interested' && (
-                        <>
-                            <CheckboxInput
-                                checked={state.scheduleFollowUp}
-                                onChange={(v) => setState({ scheduleFollowUp: v })}
-                                label="Schedule next follow-up call"
+                    {stageKey === 'counselling' && !requiresCounsellorAssign && (
+                        <div>
+                            <CustomeDatePicker
+                                title="Appointment Date"
+                                value={state.appointmentDate}
+                                onChange={(v) => setState({ appointmentDate: v, error: '' })}
+                                minDate={startOfToday()}
+                                placeholder="DD/MM/YYYY"
+                                showTimeSelect={false}
+                                dateFormat="dd/MM/yyyy"
+                                showCalendarIcon
                             />
-                            {state.scheduleFollowUp && (
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <CustomeDatePicker
-                                        title="Follow-up Date"
-                                        required
-                                        value={state.followUpDate}
-                                        onChange={(v) => setState({ followUpDate: v })}
-                                        placeholder="DD/MM/YYYY"
-                                        showTimeSelect={false}
-                                        dateFormat="dd/MM/yyyy"
-                                        showCalendarIcon
-                                    />
-                                    <TextInput
-                                        title="Follow-up Time"
-                                        type="time"
-                                        required
-                                        value={state.followUpTime}
-                                        onChange={(v) => setState({ followUpTime: v })}
-                                    />
-                                </div>
-                            )}
-                            <TextArea
-                                title="Remarks"
-                                value={state.remarks}
-                                onChange={(v) => setState({ remarks: v })}
-                                rows={3}
-                                placeholder="Course preference, hostel/scholarship query..."
-                            />
-                        </>
-                    )}
-
-                    {stageKey === 'counselling' && (
-                        <>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <CustomSelect
-                                    title="Assign Counsellor"
-                                    required
-                                    options={state.counsellorOptions}
-                                    value={state.counsellor}
-                                    onChange={(o) => setState({ counsellor: o })}
-                                    isClearable
-                                    loading={state.counsellorLoading}
-                                />
-                                <CustomSelect
-                                    title="Session Mode"
-                                    options={SESSION_MODE_OPTIONS}
-                                    value={state.sessionMode}
-                                    onChange={(o) => setState({ sessionMode: o })}
-                                    isClearable
-                                />
-                                <CustomeDatePicker
-                                    title="Appointment Date"
-                                    value={state.appointmentDate}
-                                    onChange={(v) => setState({ appointmentDate: v })}
-                                    placeholder="DD/MM/YYYY"
-                                    showTimeSelect={false}
-                                    dateFormat="dd/MM/yyyy"
-                                    showCalendarIcon
-                                />
-                                <TextInput
-                                    title="Appointment Time"
-                                    type="time"
-                                    value={state.appointmentTime}
-                                    onChange={(v) => setState({ appointmentTime: v })}
-                                />
-                            </div>
-                            <TextArea
-                                title="Counselling Referral Reason"
-                                required
-                                value={state.counsellingReason}
-                                onChange={(v) => setState({ counsellingReason: v })}
-                                rows={3}
-                                placeholder="Why does this student require Counsellor guidance?"
-                            />
-                        </>
+                        </div>
                     )}
 
                     {stageKey === 'applied' && (
@@ -1009,7 +1241,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 title="Application Notes"
                                 value={state.applicationNotes}
                                 onChange={(v) => setState({ applicationNotes: v })}
-                                rows={3}
+                                rows={2}
                                 placeholder="Documents submitted, allotment quota, or fee payment status..."
                             />
                         </>
@@ -1045,6 +1277,136 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             />
                         </>
                     )}
+
+                    {/* Schedule a Follow-up Toggle + Summary */}
+                    <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <div className="detail-section-title !text-[15px]">
+                                    Schedule a Follow-up
+                                </div>
+                                <p className="detail-section-helper !mt-0.5">
+                                    Schedule the next call without changing the Stage.
+                                </p>
+                                {followTipText && (
+                                    <p className="mt-1 body-sub-text font-medium text-dgreen">
+                                        {followTipText}
+                                    </p>
+                                )}
+                            </div>
+                            <label className="relative inline-flex shrink-0 cursor-pointer items-center">
+                                <input
+                                    type="checkbox"
+                                    className="peer sr-only"
+                                    checked={Boolean(state.scheduleFollowUp)}
+                                    onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        let nextTime = state.followUpTime;
+                                        if (checked) {
+                                            if (isSameCalendarDay(state.followUpDate, 0)) {
+                                                nextTime =
+                                                    !nextTime ||
+                                                    isPastDateTimeForFollowUp(
+                                                        state.followUpDate,
+                                                        nextTime
+                                                    )
+                                                        ? defaultTimeForToday()
+                                                        : nextTime;
+                                            } else {
+                                                nextTime = nextTime || '10:30';
+                                            }
+                                        }
+                                        setState({
+                                            scheduleFollowUp: checked,
+                                            followUpTime: nextTime,
+                                            error: '',
+                                        });
+                                    }}
+                                />
+                                <span className="h-6 w-11 rounded-full bg-gray-300 transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:bg-[#246B45] peer-checked:after:translate-x-5" />
+                            </label>
+                        </div>
+
+                        {state.scheduleFollowUp && (
+                            <div className="mt-3 rounded-md border border-gray-200 bg-[#f8faf8] p-3.5 dark:border-gray-700 dark:bg-gray-900/40">
+                                <div className="mb-2.5 flex flex-wrap gap-2">
+                                    {[
+                                        { label: 'Today', days: 0 },
+                                        { label: 'Tomorrow', days: 1 },
+                                        { label: 'In 2 days', days: 2 },
+                                        { label: 'Next week', days: 7 },
+                                    ].map((q) => {
+                                        const active = isSameCalendarDay(state.followUpDate, q.days);
+                                        return (
+                                            <button
+                                                key={q.label}
+                                                type="button"
+                                                onClick={() => setQuickFollowUpDay(q.days)}
+                                                className={`rounded-md border px-3 py-1.5 body-sub-text font-semibold transition ${
+                                                    active
+                                                        ? 'border-[#246B45] bg-[#eaf5ed] text-dgreen'
+                                                        : 'border-gray-200 bg-white text-primary hover:border-[#246B45] hover:bg-[#eaf5ed] dark:border-gray-700 dark:bg-gray-800 dark:text-white'
+                                                }`}
+                                            >
+                                                {q.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <CustomeDatePicker
+                                        title="Follow-up Date"
+                                        required
+                                        value={state.followUpDate}
+                                        onChange={(v) => {
+                                            if (v && isPastCalendarDate(v)) {
+                                                setState({ error: 'Follow-up date cannot be in the past' });
+                                                return;
+                                            }
+                                            const nextTime =
+                                                v &&
+                                                isSameCalendarDay(v, 0) &&
+                                                state.followUpTime &&
+                                                isPastDateTimeForFollowUp(v, state.followUpTime)
+                                                    ? defaultTimeForToday()
+                                                    : state.followUpTime;
+                                            setState({
+                                                followUpDate: v,
+                                                followUpTime: nextTime,
+                                                error: '',
+                                            });
+                                        }}
+                                        minDate={startOfToday()}
+                                        placeholder="DD/MM/YYYY"
+                                        showTimeSelect={false}
+                                        dateFormat="dd/MM/yyyy"
+                                        showCalendarIcon
+                                    />
+                                    <TextInput
+                                        title="Follow-up Time"
+                                        type="time"
+                                        required
+                                        value={state.followUpTime}
+                                        min={followUpIsToday ? currentHHMM() : undefined}
+                                        error={
+                                            followUpTimeIsPast
+                                                ? 'Past time cannot be selected'
+                                                : undefined
+                                        }
+                                        onChange={(v) => setState({ followUpTime: v, error: '' })}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <TextArea
+                        title="Conversation Summary / Remarks"
+                        value={state.conversationSummary}
+                        onChange={(v) => setState({ conversationSummary: v })}
+                        rows={3}
+                        placeholder="Record student response, notes, or preferred callback summary..."
+                    />
 
                     {state.error && <p className="body-sub-text font-medium text-red-600">{state.error}</p>}
 

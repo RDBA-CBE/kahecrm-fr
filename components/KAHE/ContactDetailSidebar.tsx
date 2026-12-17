@@ -21,7 +21,6 @@ import {
     Plus,
     Search,
     Send,
-    ShieldCheck,
     Trash2,
     Upload,
     Video,
@@ -183,6 +182,8 @@ export interface ContactDetailData {
     leadSource?: string;
     leadSourceId?: string | number | null;
     owner?: string;
+    createdBy?: string | null;
+    createdByName?: string | null;
     callsAttempted?: number;
     callsConnected?: number;
     callsCompleted?: number;
@@ -224,6 +225,12 @@ export interface ContactDetailData {
     createdDate?: string;
     mobile?: string;
     email?: string;
+    country?: string;
+    countryId?: string | number | null;
+    state?: string;
+    stateId?: string | number | null;
+    district?: string;
+    districtId?: string | number | null;
     city?: string;
     cityId?: string | number | null;
     dob?: string | Date | null;
@@ -1117,6 +1124,8 @@ const emptyContact: ContactDetailData = {
     academicYear: '-',
     leadSource: '-',
     owner: '-',
+    createdBy: null,
+    createdByName: null,
     callsAttempted: 0,
     callsConnected: 0,
     callsCompleted: 0,
@@ -1142,6 +1151,9 @@ const emptyContact: ContactDetailData = {
     createdDate: '-',
     mobile: '-',
     email: '-',
+    country: '-',
+    state: '-',
+    district: '-',
     city: '-',
     dob: null,
     age: '-',
@@ -1335,6 +1347,15 @@ const buildPersonalFormFromContact = (c: ContactDetailData) => ({
     dob: parseDob(c.dob),
     gender: matchOption(GENDER_OPTIONS, c.gender, GENDER_OPTIONS[0]),
     email: c.email && c.email !== '-' ? c.email : '',
+    country:
+        toOption(c.countryId, c.country && c.country !== '-' ? c.country : undefined) ||
+        (c.country && c.country !== '-' ? toOption(c.country, c.country) : null),
+    state:
+        toOption(c.stateId, c.state && c.state !== '-' ? c.state : undefined) ||
+        (c.state && c.state !== '-' ? toOption(c.state, c.state) : null),
+    district:
+        toOption(c.districtId, c.district && c.district !== '-' ? c.district : undefined) ||
+        (c.district && c.district !== '-' ? toOption(c.district, c.district) : null),
     city:
         toOption(c.cityId, c.city && c.city !== '-' ? c.city : undefined) ||
         (c.city && c.city !== '-' ? toOption(c.city, c.city) : null),
@@ -1372,6 +1393,38 @@ const buildAcademicFormFromContact = (c: ContactDetailData) => {
         entranceScore: hasDegreeResult ? cleanAcademicText(c.cutoffScore) : '',
         batch: cleanAcademicText(c.batch),
     };
+};
+
+const extractCreatedByName = (source: any): string => {
+    if (!source || typeof source !== 'object') return '';
+    const candidates = [
+        source.createdByName,
+        source.created_by_name,
+        source.createdByUserName,
+        source.created_by_user_name,
+        source.creatorName,
+        source.creator_name,
+        source.createdBy,
+        source.created_by,
+        source.creator,
+    ];
+    for (const cand of candidates) {
+        if (!cand) continue;
+        if (typeof cand === 'string') {
+            const trimmed = cand.trim();
+            if (trimmed && trimmed !== '-' && trimmed !== '—') return trimmed;
+        } else if (typeof cand === 'object') {
+            const name = String(
+                cand.name ||
+                    `${cand.first_name || ''} ${cand.last_name || ''}`.trim() ||
+                    cand.username ||
+                    cand.email ||
+                    ''
+            ).trim();
+            if (name && name !== '-' && name !== '—') return name;
+        }
+    }
+    return '';
 };
 
 const buildAdmissionFormFromContact = (c: ContactDetailData) => ({
@@ -1502,7 +1555,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
         callbackNote: '',
         isSavingCallback: false,
-        isVerifyingAdmission: false,
         showApptEditor: false,
         counsellingAppointments: [] as CounsellingAppointment[],
         counsellingAppointmentsLoading: false,
@@ -1512,6 +1564,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         counsellorPage: 1,
         counsellorHasNext: null as string | null,
         counsellorLoading: false,
+        telecallerOptions: [] as Option[],
+        telecallerPage: 1,
+        telecallerHasNext: null as string | null,
+        telecallerLoading: false,
+        isAssigningOwner: false,
+        assignedOwnerId: null as string | number | null,
+        assignedOwnerName: '',
+        fetchedCreatedByName: '',
         stageOptions: [] as Option[],
         stagePage: 1,
         stageHasNext: null as string | null,
@@ -1564,14 +1624,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         showComposeEmail: false,
         composeSubject: '',
         composeBody: '',
-        showVerifyAdmission: false,
-        verifyReceiptId: '',
         personalForm: {
             studentName: data.studentName,
             mobile: data.mobile || '',
             dob: null as Date | null,
             gender: GENDER_OPTIONS[0],
             email: data.email || '',
+            country: null as Option | null,
+            state: null as Option | null,
+            district: null as Option | null,
             city: null as Option | null,
             parentName: data.parentName || '',
             relation: RELATION_OPTIONS[0],
@@ -1586,6 +1647,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             notes: data.referenceNotes || '',
         },
         academicForm: buildAcademicFormFromContact(data),
+        countryOptions: [] as Option[],
+        countryPage: 1,
+        countryHasNext: null as string | null,
+        countryLoading: false,
+        stateOptions: [] as Option[],
+        statePage: 1,
+        stateHasNext: null as string | null,
+        stateLoading: false,
+        districtOptions: [] as Option[],
+        districtPage: 1,
+        districtHasNext: null as string | null,
+        districtLoading: false,
         cityOptions: [] as Option[],
         cityPage: 1,
         cityHasNext: null as string | null,
@@ -1644,7 +1717,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         setState({
             currentStage: resolvedStage,
             documents: data.documents || [],
-            verifyReceiptId: '',
+            assignedOwnerId: null,
+            assignedOwnerName: '',
+            fetchedCreatedByName: '',
+            isAssigningOwner: false,
             personalForm: buildPersonalFormFromContact(data),
             academicTrack: nextTrack,
             entryType: fromAdmissionEntryType(data.admissionEntryType),
@@ -1672,9 +1748,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             callbackDate: parseDob(data.nextFollowUpDate),
             callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
             isSavingCallback: false,
-            isVerifyingAdmission: false,
             showReschedule: false,
-            showVerifyAdmission: false,
             apptDate: null,
             apptTime: '',
             sessionMode: SESSION_MODE_OPTIONS[0],
@@ -1699,6 +1773,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         if (open) {
             loadAdmissionDropdowns(nextAdmission.institution?.value ?? null);
             loadStageHistory(data.id);
+            if (!isTelecaller) {
+                loadTelecallerList();
+            }
+            if (data.id != null && data.id !== '' && !extractCreatedByName(data)) {
+                Models.contacts
+                    .details(data.id)
+                    .then((res: any) => {
+                        const d = res?.data ?? res;
+                        const name = extractCreatedByName(d);
+                        if (name) {
+                            setState({ fetchedCreatedByName: name });
+                        }
+                    })
+                    .catch(() => {});
+            }
         }
         // Do not clear callFollowUpItems / timelineItems here — they are loaded by
         // their own APIs and would disappear after reschedule / contact refresh.
@@ -1734,6 +1823,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useEffect(() => {
         if (!open) return;
+        const nextCountry = rematchOption(state.personalForm.country, state.countryOptions);
+        const nextState = rematchOption(state.personalForm.state, state.stateOptions);
+        const nextDistrict = rematchOption(state.personalForm.district, state.districtOptions);
         const nextCity = rematchOption(state.personalForm.city, state.cityOptions);
         const admissionForm = state.admissionForm;
         const nextStage = rematchOption(state.admissionStage, state.stageOptions);
@@ -1743,7 +1835,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             state.qualificationOptions
         );
         setState({
-            personalForm: { ...state.personalForm, city: nextCity },
+            personalForm: {
+                ...state.personalForm,
+                country: nextCountry,
+                state: nextState,
+                district: nextDistrict,
+                city: nextCity,
+            },
             admissionStage: nextStage || state.admissionStage,
             academicForm: { ...state.academicForm, qualification: nextQualification },
             admissionForm: {
@@ -1757,6 +1855,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         open,
+        state.countryOptions,
+        state.stateOptions,
+        state.districtOptions,
         state.cityOptions,
         state.institutionOptions,
         state.courseOptions,
@@ -1809,8 +1910,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             showComposeEmail: false,
             composeSubject: '',
             composeBody: '',
-            showVerifyAdmission: false,
-            verifyReceiptId: '',
             showUploadDocForm: false,
             uploadFile: null,
             docNote: '',
@@ -1934,11 +2033,161 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, state.activeTab, state.waLoading, state.waMessages.length]);
 
-    const loadCityList = async () => {
+    const loadCountryList = async () => {
+        try {
+            setState({ countryLoading: true });
+            const res: any = await Models.masters.country_list(null, { pagination: false });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                countryOptions: opts,
+                countryPage: 1,
+                countryHasNext: hasNext,
+                countryLoading: false,
+            });
+        } catch (error) {
+            setState({ countryLoading: false });
+            console.error('loadCountryList error:', error);
+        }
+    };
+
+    const loadMoreCountryList = async () => {
+        if (!state.countryHasNext || state.countryLoading) return;
+        try {
+            setState({ countryLoading: true });
+            const nextPage = (state.countryPage || 1) + 1;
+            const res: any = await Models.masters.country_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                countryOptions: [...state.countryOptions, ...opts],
+                countryPage: nextPage,
+                countryHasNext: hasNext,
+                countryLoading: false,
+            });
+        } catch (error) {
+            setState({ countryLoading: false });
+            console.error('loadMoreCountryList error:', error);
+        }
+    };
+
+    const loadStateList = async (countryId?: string | number | null) => {
+        try {
+            setState({ stateLoading: true });
+            const body: Record<string, any> = { pagination: false };
+            if (countryId) body.countryId = countryId;
+            const res: any = await Models.masters.state_list(null, body);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stateOptions: opts,
+                statePage: 1,
+                stateHasNext: hasNext,
+                stateLoading: false,
+            });
+        } catch (error) {
+            setState({ stateLoading: false });
+            console.error('loadStateList error:', error);
+        }
+    };
+
+    const loadMoreStateList = async () => {
+        if (!state.stateHasNext || state.stateLoading) return;
+        try {
+            setState({ stateLoading: true });
+            const nextPage = (state.statePage || 1) + 1;
+            const countryId = state.personalForm.country?.value ?? null;
+            const body = countryId ? { countryId } : undefined;
+            const res: any = await Models.masters.state_list(nextPage, body);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stateOptions: [...state.stateOptions, ...opts],
+                statePage: nextPage,
+                stateHasNext: hasNext,
+                stateLoading: false,
+            });
+        } catch (error) {
+            setState({ stateLoading: false });
+            console.error('loadMoreStateList error:', error);
+        }
+    };
+
+    const loadDistrictList = async (
+        stateId?: string | number | null,
+        countryId?: string | number | null
+    ) => {
+        try {
+            setState({ districtLoading: true });
+            const body: Record<string, any> = {};
+            if (countryId) body.countryId = countryId;
+            if (stateId) body.stateId = stateId;
+            const res: any = await Models.masters.district_list(
+                1,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                districtOptions: opts,
+                districtPage: 1,
+                districtHasNext: hasNext,
+                districtLoading: false,
+            });
+        } catch (error) {
+            setState({ districtLoading: false });
+            console.error('loadDistrictList error:', error);
+        }
+    };
+
+    const loadMoreDistrictList = async () => {
+        if (!state.districtHasNext || state.districtLoading) return;
+        try {
+            setState({ districtLoading: true });
+            const nextPage = (state.districtPage || 1) + 1;
+            const body: Record<string, any> = {};
+            if (state.personalForm.country?.value) body.countryId = state.personalForm.country.value;
+            if (state.personalForm.state?.value) body.stateId = state.personalForm.state.value;
+            const res: any = await Models.masters.district_list(
+                nextPage,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                districtOptions: [...state.districtOptions, ...opts],
+                districtPage: nextPage,
+                districtHasNext: hasNext,
+                districtLoading: false,
+            });
+        } catch (error) {
+            setState({ districtLoading: false });
+            console.error('loadMoreDistrictList error:', error);
+        }
+    };
+
+    const loadCityList = async (
+        districtId?: string | number | null,
+        stateId?: string | number | null,
+        countryId?: string | number | null
+    ) => {
         try {
             setState({ cityLoading: true });
-            const res: any = await Models.masters.city_list(1);
-            const list = res?.data ?? [];
+            const body: Record<string, any> = {};
+            if (countryId) body.countryId = countryId;
+            if (stateId) body.stateId = stateId;
+            if (districtId) body.districtId = districtId;
+            const res: any = await Models.masters.city_list(
+                1,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
@@ -1953,8 +2202,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         try {
             setState({ cityLoading: true });
             const nextPage = (state.cityPage || 1) + 1;
-            const res: any = await Models.masters.city_list(nextPage);
-            const list = res?.data ?? [];
+            const body: Record<string, any> = {};
+            if (state.personalForm.country?.value) body.countryId = state.personalForm.country.value;
+            if (state.personalForm.state?.value) body.stateId = state.personalForm.state.value;
+            if (state.personalForm.district?.value) body.districtId = state.personalForm.district.value;
+            const res: any = await Models.masters.city_list(
+                nextPage,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
@@ -2762,6 +3018,120 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
+    const formatStaffLabel = (item: any) =>
+        capitalizeFLetter(
+            item?.name ||
+                `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                item?.username ||
+                (item?.id != null ? `Staff #${item.id}` : '')
+        );
+
+    const loadTelecallerList = async () => {
+        try {
+            setState({ telecallerLoading: true });
+            const res: any = await Models.user.userList(1, { role: 'telecaller' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (Array.isArray(list) ? list : []).map((item: any) => ({
+                value: item?.id,
+                label: formatStaffLabel(item),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                telecallerOptions: opts,
+                telecallerPage: 1,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadTelecallerList error:', error);
+        }
+    };
+
+    const loadMoreTelecallerList = async () => {
+        if (!state.telecallerHasNext || state.telecallerLoading) return;
+        try {
+            setState({ telecallerLoading: true });
+            const nextPage = (state.telecallerPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: 'telecaller' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (Array.isArray(list) ? list : []).map((item: any) => ({
+                value: item?.id,
+                label: formatStaffLabel(item),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                telecallerOptions: [...state.telecallerOptions, ...opts],
+                telecallerPage: nextPage,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.error('loadMoreTelecallerList error:', error);
+        }
+    };
+
+    const assignContactToTelecaller = async (staffId: string | number, staffName: string) => {
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+        const numericContactId = Number(contactId);
+        const normalizedContactId =
+            Number.isFinite(numericContactId) && String(numericContactId) === String(contactId)
+                ? numericContactId
+                : contactId;
+        const assigneeId =
+            typeof staffId === 'string' && /^\d+$/.test(staffId) ? Number(staffId) : staffId;
+
+        try {
+            setState({ isAssigningOwner: true });
+            await Models.contacts.assignBulk({
+                contactIds: [normalizedContactId],
+                assigneeId,
+                note: '',
+            });
+            setState({
+                isAssigningOwner: false,
+                assignedOwnerId: staffId,
+                assignedOwnerName: staffName,
+            });
+            Success(`Assigned 1 contact to ${staffName}`);
+            await Promise.resolve(onContactUpdated?.(contactId));
+            loadStudentActivities(contactId);
+        } catch (error: any) {
+            setState({ isAssigningOwner: false });
+            Failure(error?.message || error?.error || 'Failed to assign contact');
+        }
+    };
+
+    const requestAssignTelecaller = (staffId: string | number, staffName: string) => {
+        if (staffId == null || staffId === '') return;
+        const currentOwnerId =
+            state.assignedOwnerId ?? (data as any)?.assignedToId ?? (data as any)?.ownerId ?? null;
+        const currentOwnerLabel = String(
+            state.assignedOwnerName || (data.owner && data.owner !== '-' ? data.owner : '')
+        ).trim();
+        if (
+            (currentOwnerId != null && String(currentOwnerId) === String(staffId)) ||
+            (currentOwnerLabel &&
+                currentOwnerLabel.toLowerCase() !== 'unassigned' &&
+                currentOwnerLabel.toLowerCase() === staffName.trim().toLowerCase())
+        ) {
+            return;
+        }
+
+        confirmAction({
+            title: 'Confirm reassignment?',
+            text: `Are you sure to assign ${staffName}?`,
+            confirmButtonText: 'Yes, assign',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => assignContactToTelecaller(staffId, staffName),
+        });
+    };
+
     const loadCounsellorList = async () => {
         try {
             setState({ counsellorLoading: true });
@@ -2972,14 +3342,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     const startInlineEdit = (section: 'personal' | 'academic' | 'admission' | 'reference') => {
         if (section === 'personal') {
+            const nextPersonal = buildPersonalFormFromContact(data);
             setState({
                 editPersonal: true,
                 editAcademic: false,
                 editAdmission: false,
                 editReference: false,
-                personalForm: buildPersonalFormFromContact(data),
+                personalForm: nextPersonal,
             });
-            loadCityList();
+            loadCountryList();
+            loadStateList(nextPersonal.country?.value ?? null);
+            loadDistrictList(nextPersonal.state?.value ?? null, nextPersonal.country?.value ?? null);
+            loadCityList(
+                nextPersonal.district?.value ?? null,
+                nextPersonal.state?.value ?? null,
+                nextPersonal.country?.value ?? null
+            );
             return;
         }
         if (section === 'academic') {
@@ -3041,6 +3419,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             parentMobile: String(state.personalForm.parentMobile || '')
                 .replace(/\D/g, '')
                 .slice(0, 10),
+            country: state.personalForm.country?.value ?? null,
+            state: state.personalForm.state?.value ?? null,
+            district: state.personalForm.district?.value ?? null,
+            countryId: state.personalForm.country?.value ?? null,
+            stateId: state.personalForm.state?.value ?? null,
+            districtId: state.personalForm.district?.value ?? null,
             city: state.personalForm.city?.value ?? null,
             gender: state.personalForm.gender?.value ?? null,
             dateOfBirth,
@@ -3165,99 +3549,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 typeof error === 'string'
                     ? error
                     : error?.message || error?.error || 'Failed to update callback schedule'
-            );
-        }
-    };
-
-    const resolveAdmittedStageOption = (options: Option[] = state.stageOptions) =>
-        options.find((o) => {
-            const label = String(o.label || o.value || '')
-                .toLowerCase()
-                .replace(/\s*\(.*?\)\s*/g, '')
-                .trim();
-            return label === 'admitted' || label.includes('admitted');
-        }) || null;
-
-    const handleVerifyAdmission = async () => {
-        const contactId = data.id;
-        if (contactId == null || contactId === '') {
-            Failure('Contact id not found.');
-            return;
-        }
-
-        const verificationReferenceId = state.verifyReceiptId.trim();
-        if (!verificationReferenceId) {
-            Failure('Please enter Fee Receipt / Verification ID');
-            return;
-        }
-
-        let stageOptions = state.stageOptions;
-        if (!stageOptions.length) {
-            try {
-                const res: any = await Models.masters.stage_list(1);
-                const list = res?.data ?? res?.results ?? [];
-                stageOptions = Dropdown(list, 'name');
-                setState({ stageOptions });
-            } catch (error) {
-                console.error('stage_list error:', error);
-            }
-        }
-
-        const admittedStage = resolveAdmittedStageOption(stageOptions);
-        const stageId = admittedStage?.value;
-        if (stageId == null || stageId === '' || !/^\d+$/.test(String(stageId))) {
-            Failure('Admitted stage id not found. Please try again.');
-            return;
-        }
-
-        const wasAdmitted = state.currentStage.toLowerCase() === 'admitted';
-        try {
-            setState({ isVerifyingAdmission: true });
-            await Models.contacts.update_stage(contactId, {
-                StageId: Number(stageId),
-                stageId: Number(stageId),
-                targetStageId: Number(stageId),
-                verificationReferenceId,
-            });
-            setState({
-                isVerifyingAdmission: false,
-                currentStage: String(admittedStage?.label || 'Admitted'),
-                showVerifyAdmission: false,
-                verifyReceiptId: '',
-                stageHistory: [
-                    {
-                        id: `stage-${Date.now()}`,
-                        toStage: String(admittedStage?.label || 'Admitted'),
-                        fromStage: state.currentStage || '—',
-                        summary: `Verified (${verificationReferenceId})`,
-                        displayTime: new Date().toLocaleString('en-GB', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: true,
-                        }),
-                        changedByName: data.owner && data.owner !== '-' ? data.owner : 'Admin',
-                        changedByRole: '',
-                        isCurrent: true,
-                    },
-                    ...state.stageHistory.map((s) => ({ ...s, isCurrent: false })),
-                ],
-            });
-            loadStageHistory(contactId);
-            Success(
-                wasAdmitted
-                    ? 'Admission verification updated'
-                    : 'Admission confirmed — stage moved to Admitted'
-            );
-            await Promise.resolve(onContactUpdated?.(contactId));
-        } catch (error: any) {
-            setState({ isVerifyingAdmission: false });
-            Failure(
-                typeof error === 'string'
-                    ? error
-                    : error?.message || error?.error || 'Failed to verify admission'
             );
         }
     };
@@ -3597,16 +3888,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <span className="detail-meta-sep">·</span>
                                 Lead Source: <span className="font-bold text-gray-900 dark:text-white">{data.leadSource || '-'}</span>
                                 <span className="detail-meta-sep">·</span>
-                                Owner: <span className="font-bold text-gray-900 dark:text-white">{data.owner || '-'}</span>
-                            </p>
-                            <p className="text-[12px] font-medium leading-relaxed text-dgreen">
-                                Calls: {data.callsAttempted ?? 0} att / {data.callsConnected ?? 0} conn
-                                {data.lastOutcome && data.lastOutcome !== '-' ? (
-                                    <>
-                                        <span className="mx-1.5 text-dgreen/50">·</span>
-                                        Last: {data.lastOutcome}
-                                    </>
-                                ) : null}
+                                Owner:{' '}
+                                <span className="font-bold text-gray-900 dark:text-white">
+                                    {extractCreatedByName(data) || state.fetchedCreatedByName || '-'}
+                                </span>
                             </p>
                         </div>
                         <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
@@ -3625,10 +3910,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     {/* Action buttons — telecaller: primary row only; admin: + owner / verify */}
                     <div className="mt-3 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <button type="button" className="btn-modal-solid" onClick={() => setState({ showCallUpdate: true })}>
-                                <Phone />
-                                Call &amp; Update
-                            </button>
                             <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => setState({ showUpdateStage: true })}>
                                 <LogIn className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
                                 Update Stage
@@ -3653,79 +3934,61 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 Send Email
                             </button>
                        
-                        {!isTelecaller && (
-                            <>
-                                <div className="w-40">
+                        {!isTelecaller && (() => {
+                            const rawOwnerName =
+                                state.assignedOwnerName ||
+                                (data.owner && data.owner !== '-' ? data.owner : '') ||
+                                (data.assignedOwner && data.assignedOwner !== '-'
+                                    ? data.assignedOwner
+                                    : '');
+                            const hasAssignedOwner =
+                                Boolean(rawOwnerName) &&
+                                rawOwnerName.trim().toLowerCase() !== 'unassigned';
+                            const ownerValue =
+                                (state.assignedOwnerId != null
+                                    ? state.telecallerOptions.find(
+                                          (o) => String(o.value) === String(state.assignedOwnerId)
+                                      )
+                                    : null) ||
+                                (hasAssignedOwner
+                                    ? state.telecallerOptions.find(
+                                          (o) =>
+                                              o.label.trim().toLowerCase() ===
+                                              rawOwnerName.trim().toLowerCase()
+                                      ) || {
+                                          value:
+                                              (data as any)?.assignedToId ??
+                                              (data as any)?.ownerId ??
+                                              'owner',
+                                          label: rawOwnerName,
+                                      }
+                                    : null);
+
+                            return (
+                                <div className="w-44">
                                     <CustomSelect
-                                        options={[
-                                            {
-                                                value: 'owner',
-                                                label: data.owner && data.owner !== '-' ? data.owner : 'Unassigned',
-                                            },
-                                        ]}
-                                        value={{
-                                            value: 'owner',
-                                            label: data.owner && data.owner !== '-' ? data.owner : 'Unassigned',
+                                        options={state.telecallerOptions}
+                                        value={ownerValue}
+                                        onChange={(opt) => {
+                                            if (opt?.value != null) {
+                                                requestAssignTelecaller(
+                                                    opt.value,
+                                                    String(opt.label || '')
+                                                );
+                                            }
                                         }}
-                                        onChange={() => {}}
+                                        placeholder="Unassigned"
                                         isClearable={false}
                                         isSearchable={false}
+                                        loading={state.telecallerLoading}
+                                        disabled={state.isAssigningOwner}
+                                        loadMore={loadMoreTelecallerList}
                                     />
                                 </div>
-                                <button type="button" className="btn-soft-green" onClick={() => setState({ showVerifyAdmission: !state.showVerifyAdmission })}>
-                                    <ShieldCheck className="h-3.5 w-3.5" />
-                                    {state.currentStage.toLowerCase() === 'admitted' ? 'Admission Verified' : 'Verify Admission'}
-                                </button>
-                            </>
-                        )}
+                            );
+                        })()}
                          </div>
                     </div>
-
-                    {!isTelecaller && state.showVerifyAdmission && (
-                        <div className="mt-3 space-y-3 rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
-                            <p className="text-[13px] font-semibold text-gray-900 dark:text-white">
-                                Authorized Admission Verification
-                                <span className="font-normal text-gray-500">
-                                    {' '}
-                                    (moves stage to Admitted only after receipt &amp; document check)
-                                </span>
-                            </p>
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                <div className="min-w-0 flex-1">
-                                    <TextInput
-                                        value={state.verifyReceiptId}
-                                        onChange={(v) => setState({ verifyReceiptId: v })}
-                                        placeholder="Fee Receipt / Verification ID (e.g. KAHE-2026-9041)"
-                                        className="!bg-white dark:!bg-gray-800"
-                                    />
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn-modal-solid shrink-0"
-                                    disabled={state.isVerifyingAdmission}
-                                    onClick={handleVerifyAdmission}
-                                >
-                                    {state.isVerifyingAdmission ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : state.currentStage.toLowerCase() === 'admitted' ? (
-                                        'Update Verification'
-                                    ) : (
-                                        'Confirm Admitted'
-                                    )}
-                                </button>
-                                <button
-                                    type="button"
-                                    className="shrink-0 text-[13px] font-semibold text-gray-500 hover:text-gray-800"
-                                    disabled={state.isVerifyingAdmission}
-                                    onClick={() => {
-                                        setState({ showVerifyAdmission: false });
-                                    }}
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    )}
                 </div>
 
                 {/* Tabs — white background */}
@@ -5385,7 +5648,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         <div className="space-y-5">
                             {/* Assignment record strip */}
                             <div className="detail-strip grid grid-cols-2 gap-4 rounded-md border border-gray-200 p-4 sm:grid-cols-4 dark:border-gray-700">
-                                <FieldView label="Assigned Owner" value={data.assignedOwner || '-'} />
+                                <FieldView
+                                    label="Assigned Owner"
+                                    value={state.assignedOwnerName || data.assignedOwner || '-'}
+                                />
                                 <FieldView label="Follow-up Owner" value={data.followUpOwner || '-'} />
                                 <FieldView
                                     label="Assigned Date"
@@ -5418,7 +5684,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 <FieldView label="Gender" value={data.gender || '-'} />
                                             </div>
                                             <div className="space-y-5">
-                                                <FieldView label="City / District" value={data.city || '-'} />
                                                 <FieldView
                                                     label="Parent / Guardian"
                                                     value={
@@ -5431,11 +5696,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                             : '-'
                                                     }
                                                 />
+                                                <FieldView label="Parent Mobile" value={data.parentMobile || '-'} />
                                             </div>
                                         </div>
                                         <div className="detail-strip border-t border-gray-100 px-5 py-4 dark:border-gray-800">
-                                            <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
-                                                <FieldView label="Parent Mobile" value={data.parentMobile || '-'} />
+                                            <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-4">
+                                                <FieldView label="Country" value={data.country || '-'} />
+                                                <FieldView label="State" value={data.state || '-'} />
+                                                <FieldView label="District" value={data.district || '-'} />
+                                                <FieldView label="City" value={data.city || '-'} />
+                                            </div>
+                                            <div className="mt-4">
                                                 <FieldView label="Residential Address" value={data.address || '-'} />
                                             </div>
                                         </div>
@@ -5454,13 +5725,89 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 dateFormat="dd/MM/yyyy"
                                             />
                                             <CustomSelect title="Gender" options={GENDER_OPTIONS} value={state.personalForm.gender} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, gender: o }) })} isClearable />
-                                            <TextInput title="Email Address" value={state.personalForm.email} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, email: v }) })} />
+                                            <div className="sm:col-span-2">
+                                                <TextInput title="Email Address" value={state.personalForm.email} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, email: v }) })} />
+                                            </div>
                                             <CustomSelect
-                                                title="City / District"
+                                                title="Country"
+                                                options={state.countryOptions}
+                                                value={state.personalForm.country}
+                                                onChange={(o) => {
+                                                    setState({
+                                                        personalForm: {
+                                                            ...state.personalForm,
+                                                            country: o,
+                                                            state: null,
+                                                            district: null,
+                                                            city: null,
+                                                        },
+                                                    });
+                                                    const cid = o?.value ?? null;
+                                                    loadStateList(cid);
+                                                    loadDistrictList(null, cid);
+                                                    loadCityList(null, null, cid);
+                                                }}
+                                                isClearable
+                                                isSearchable
+                                                loading={state.countryLoading}
+                                                loadMore={loadMoreCountryList}
+                                                placeholder="Select country"
+                                            />
+                                            <CustomSelect
+                                                title="State"
+                                                options={state.stateOptions}
+                                                value={state.personalForm.state}
+                                                onChange={(o) => {
+                                                    setState({
+                                                        personalForm: {
+                                                            ...state.personalForm,
+                                                            state: o,
+                                                            district: null,
+                                                            city: null,
+                                                        },
+                                                    });
+                                                    const sid = o?.value ?? null;
+                                                    const cid = state.personalForm.country?.value ?? null;
+                                                    loadDistrictList(sid, cid);
+                                                    loadCityList(null, sid, cid);
+                                                }}
+                                                isClearable
+                                                isSearchable
+                                                loading={state.stateLoading}
+                                                loadMore={loadMoreStateList}
+                                                placeholder="Select state"
+                                            />
+                                            <CustomSelect
+                                                title="District"
+                                                options={state.districtOptions}
+                                                value={state.personalForm.district}
+                                                onChange={(o) => {
+                                                    setState({
+                                                        personalForm: {
+                                                            ...state.personalForm,
+                                                            district: o,
+                                                            city: null,
+                                                        },
+                                                    });
+                                                    loadCityList(
+                                                        o?.value ?? null,
+                                                        state.personalForm.state?.value ?? null,
+                                                        state.personalForm.country?.value ?? null
+                                                    );
+                                                }}
+                                                isClearable
+                                                isSearchable
+                                                loading={state.districtLoading}
+                                                loadMore={loadMoreDistrictList}
+                                                placeholder="Select district"
+                                            />
+                                            <CustomSelect
+                                                title="City"
                                                 options={state.cityOptions}
                                                 value={state.personalForm.city}
                                                 onChange={(o) => setState({ personalForm: { ...state.personalForm, city: o } })}
                                                 isClearable
+                                                isSearchable
                                                 loading={state.cityLoading}
                                                 loadMore={loadMoreCityList}
                                                 placeholder="Select or type city"

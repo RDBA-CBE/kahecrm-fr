@@ -8,8 +8,8 @@ interface Option {
 
 interface SelectProps {
     options: Option[];
-    value: Option | null;
-    onChange: (selectedOption: Option | null) => void;
+    value: Option | readonly Option[] | null;
+    onChange: (selectedOption: any) => void;
     placeholder?: string;
     title?: string;
     isSearchable?: boolean;
