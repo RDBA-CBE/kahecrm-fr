@@ -987,20 +987,20 @@ const CounsellorQueuePage = () => {
                 const queueItem = findOrBuildItemFromAppointment(row);
                 return (
                     <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                        <button
+                        {/* <button
                             type="button"
                             className="btn-sm-green"
                             onClick={() => openCallUpdate(queueItem)}
                         >
                             <PhoneCall />
                             <span>Call &amp; Update</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             className="btn-sm-outline"
                             onClick={() => openViewDetails(queueItem)}
                         >
-                            <span>View</span>
+                            <span>View Details</span>
                         </button>
                     </div>
                 );
@@ -1089,7 +1089,7 @@ const CounsellorQueuePage = () => {
                         >
                             {row.last_outcome || '—'}
                         </span>
-                        <span className="body-sub-text font-medium text-muted">({row.call_count})</span>
+                        {/* <span className="body-sub-text font-medium text-muted">({row.call_count})</span> */}
                     </div>
                     {(row.last_call_when || row.last_call_by) && (
                         <span className="body-sub-text mt-0.5 line-clamp-2 max-w-[195px] text-secondary">
@@ -1166,7 +1166,7 @@ const CounsellorQueuePage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
-            width: 465,
+            // width: 200,
             render: (row: QueueItem) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
@@ -1174,14 +1174,14 @@ const CounsellorQueuePage = () => {
                         className="relative flex items-center justify-end gap-2 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
+                        {/* <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
                             <PhoneCall />
                             <span>Call &amp; Update</span>
-                        </button>
-                        <button type="button" className="btn-sm-outline" onClick={() => openScheduleModal(row)}>
+                        </button> */}
+                        {/* <button type="button" className="btn-sm-outline" onClick={() => openScheduleModal(row)}>
                             <CalendarClock className="text-dgreen" />
                             <span>Schedule Follow-up</span>
-                        </button>
+                        </button> */}
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
                             <span>View Details</span>
                         </button>

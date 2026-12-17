@@ -1693,7 +1693,7 @@ const CounsellorContactsPage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right',
-            width: 320,
+            width: 250,
             render: (row: any) => {
                 const rowId = String(row.id || row.enquiry_id);
                 const menuOpen = state.openRowMenuId === rowId;
@@ -1702,14 +1702,14 @@ const CounsellorContactsPage = () => {
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button
+                        {/* <button
                             type="button"
                             onClick={() => handleOpenLogCall(row)}
                             className="btn-sm-green"
                         >
                             <Phone className="h-3.5 w-3.5" />
                             <span>Call &amp; Update</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             onClick={() => handleViewContact(row)}
