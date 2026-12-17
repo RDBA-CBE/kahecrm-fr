@@ -24,7 +24,7 @@ import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
 import * as Yup from 'yup';
 import Models from '@/imports/models.import';
-import { Validation } from '@/utils/imports.utils';
+import { PrivateRouter, Validation } from '@/utils/imports.utils';
 import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import {
     capitalizeFLetter,
@@ -1737,4 +1737,4 @@ const FollowUpsPage = () => {
     );
 };
 
-export default FollowUpsPage;
+export default PrivateRouter(FollowUpsPage);

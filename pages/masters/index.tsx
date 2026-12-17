@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
@@ -3891,4 +3892,4 @@ const MastersPage = () => {
     );
 };
 
-export default MastersPage;
+export default PrivateRouter(MastersPage);

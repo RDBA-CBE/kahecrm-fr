@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
@@ -316,7 +317,7 @@ const toSidebar = (row: DeskContact): ContactDetailData => ({
     academicYear: 'AY 2026–27',
 });
 
-export default function TelecallerDashboard() {
+function TelecallerDashboard() {
     const router = useRouter();
     const [datePeriod, setDatePeriod] = useState<PeriodOption>('All');
     const [telecallerView, setTelecallerView] = useState<'chart' | 'table'>('chart');
@@ -1018,3 +1019,5 @@ export default function TelecallerDashboard() {
         </div>
     );
 }
+
+export default PrivateRouter(TelecallerDashboard);

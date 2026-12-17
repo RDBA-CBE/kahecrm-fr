@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
@@ -1441,4 +1442,4 @@ const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => vo
     </div>
 );
 
-export default AssignContactPage;
+export default PrivateRouter(AssignContactPage);
