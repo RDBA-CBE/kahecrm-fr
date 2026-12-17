@@ -53,8 +53,8 @@ const contacts = {
             if (body?.stage) {
                 url += `&stage=${encodeURIComponent(body.stage)}`;
             }
-            if (body?.stage_id) {
-                url += `&stage_id=${encodeURIComponent(body.stage_id)}`;
+            if (body?.admission_stage_id) {
+                url += `&admission_stage_id=${encodeURIComponent(body.admission_stage_id)}`;
             }
             if (body?.assigned_to_id) {
                 url += `&assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`;
@@ -165,7 +165,6 @@ const contacts = {
             if (body?.stage) params.push(`stage=${encodeURIComponent(body.stage)}`);
             if (body?.admission_stage_id) params.push(`admission_stage_id=${encodeURIComponent(body.admission_stage_id)}`);
             if (body?.counsellor_id) params.push(`counsellor_id=${encodeURIComponent(body.counsellor_id)}`);
-            if (body?.stage_id) params.push(`stage_id=${encodeURIComponent(body.stage_id)}`);
             if (body?.assigned_to_id) params.push(`assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`);
             if (body?.own) params.push(`own=${encodeURIComponent(body.own)}`);
             if (body?.team) params.push(`team=${encodeURIComponent(body.team)}`);
