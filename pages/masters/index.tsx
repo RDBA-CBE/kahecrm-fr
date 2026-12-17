@@ -120,6 +120,7 @@ interface MasterRecord {
     institutionIds?: string[];
     institutionNames?: string[];
     streamId?: string;
+    streamIds?: string[];
     streamName?: string;
     degreeLevelId?: string;
     degreeLevelName?: string;
@@ -223,11 +224,26 @@ const mapApiStream = (item: any): MasterRecord => {
 const mapApiDegreeLevel = (item: any): MasterRecord => {
     const name = String(item?.name || item?.degreeLevelName || item?.degree_level_name || '').trim();
     const streamObj = typeof item?.stream === 'object' && item?.stream ? item.stream : null;
-    const streamId = String(item?.streamId ?? item?.stream_id ?? streamObj?.id ?? '').trim();
+    const rawStreams = Array.isArray(item?.streams) ? item.streams : [];
+    const streamIdsFromArray = Array.isArray(item?.streamIds)
+        ? item.streamIds.map((id: any) => String(id).trim()).filter(Boolean)
+        : rawStreams
+              .map((s: any) => String(s?.id ?? s ?? '').trim())
+              .filter(Boolean);
+    const streamId = String(
+        item?.streamId ?? item?.stream_id ?? streamObj?.id ?? streamIdsFromArray[0] ?? ''
+    ).trim();
+    const streamIds = Array.from(
+        new Set([...(streamId ? [streamId] : []), ...streamIdsFromArray])
+    );
     const streamName = String(
         item?.streamName ||
             item?.stream_name ||
             streamObj?.name ||
+            rawStreams
+                .map((s: any) => String(s?.name || '').trim())
+                .filter(Boolean)
+                .join(', ') ||
             (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
             ''
     ).trim();
@@ -237,6 +253,7 @@ const mapApiDegreeLevel = (item: any): MasterRecord => {
         code: String(item?.code || name).trim(),
         name,
         streamId: streamId || undefined,
+        streamIds: streamIds.length ? streamIds : undefined,
         streamName: streamName || undefined,
         degreeLevelName: name,
         col3: streamName || streamId || '—',
@@ -1748,8 +1765,12 @@ const MastersPage = () => {
                 ? String(state.streamFilter)
                 : '';
         const list = sid
-            ? degreeLevelRecords.filter((d) => String(d.streamId || '') === sid)
-            : degreeLevelRecords;
+            ? degreeLevelRecords.filter(
+                  (d) =>
+                      String(d.streamId || '') === sid ||
+                      Boolean(d.streamIds?.includes(sid))
+              )
+            : [];
         return [
             { value: 'All Degree Levels', label: 'All Degree Levels' },
             ...list.map((d) => ({
@@ -1771,7 +1792,10 @@ const MastersPage = () => {
         const sid = String(streamId || '').trim();
         if (!sid) return [] as { value: string; label: string }[];
         return degreeLevelRecords
-            .filter((d) => String(d.streamId || '') === sid)
+            .filter(
+                (d) =>
+                    String(d.streamId || '') === sid || Boolean(d.streamIds?.includes(sid))
+            )
             .map((d) => ({ value: d.id, label: d.name }));
     };
 
@@ -4476,7 +4500,12 @@ const MastersPage = () => {
                                                 currentPage: 1,
                                             })
                                         }
-                                        placeholder="All Degree Levels"
+                                        placeholder={
+                                            !state.streamFilter || state.streamFilter === 'All Streams'
+                                                ? 'Select stream first'
+                                                : 'All Degree Levels'
+                                        }
+                                        disabled={!state.streamFilter || state.streamFilter === 'All Streams'}
                                         isClearable={false}
                                         isSearchable
                                         bgColor="#f7f9f7"
