@@ -1,19 +1,29 @@
 import instance from '@/utils/axios.utils';
 
 const report = {
-    adminCardData: (body) => {
+    reports: (body?: Record<string, any>) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `leads/target-analytics/analytics/`;
-            let hasParams = false;
+            let url = `reports/dashboard`;
+            const params: string[] = [];
 
-            if (body?.user_id) {
-                url += `?user_id=${encodeURIComponent(body?.user_id)}`;
-                hasParams = true;
-            }
+            if (body?.user_id) params.push(`user_id=${encodeURIComponent(body.user_id)}`);
+            if (body?.team == "Yes") params.push(`team=${encodeURIComponent(true)}`);
+            if (body?.date_preset) params.push(`date_preset=${encodeURIComponent(body.date_preset)}`);
+            if (body?.date_from) params.push(`date_from=${encodeURIComponent(body.date_from)}`);
+            if (body?.date_to) params.push(`date_to=${encodeURIComponent(body.date_to)}`);
+            if (body?.academic_year_id) params.push(`academic_year_id=${encodeURIComponent(body.academic_year_id)}`);
+            if (body?.academic_year) params.push(`academic_year=${encodeURIComponent(body.academic_year)}`);
+            if (body?.institution_id) params.push(`institution_id=${encodeURIComponent(body.institution_id)}`);
+            if (body?.institution) params.push(`institution=${encodeURIComponent(body.institution)}`);
+            if (body?.city_id) params.push(`city_id=${encodeURIComponent(body.city_id)}`);
+            if (body?.city) params.push(`city=${encodeURIComponent(body.city)}`);
+            if (body?.course_id) params.push(`course_id=${encodeURIComponent(body.course_id)}`);
+            if (body?.stage_id) params.push(`stage_id=${encodeURIComponent(body.stage_id)}`);
+            if (body?.source_id) params.push(`source_id=${encodeURIComponent(body.source_id)}`);
+            if (body?.staff_id) params.push(`staff_id=${encodeURIComponent(body.staff_id)}`);
 
-            if (body?.team == "Yes") {
-                url += `${hasParams ? '&' : '?'}team=${encodeURIComponent(true)}`;
-                hasParams = true;
+            if (params.length > 0) {
+                url += `?${params.join('&')}`;
             }
             instance()
                 .get(url)
@@ -31,121 +41,7 @@ const report = {
         return promise;
     },
 
-    funnelCount: (data) => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `countdetails/`;
-            instance()
-                .post(url, data)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.message);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
 
-    reportLead: (data) => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `report_lead/`;
-            instance()
-                .post(url, data)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.message);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
-
-    reportStage: () => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `report_stage/`;
-            instance()
-                .post(url)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.message);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
-
-    reportOpportunity: (data) => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `opportunity/chart/`;
-            instance()
-                .post(url, data)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.message);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
-
-    targetTeamCard: (body) => {
-        let promise = new Promise((resolve, reject) => {
-            let url = `leads/annual-target-analytics/annual-analytics/?year_type=${body?.year_type}`;
-
-            if (body?.user_id) {
-                url += `&user_id=${encodeURIComponent(body?.user_id)}`;
-            }
-
-            if (body?.summary == 'Yes') {
-                url += `&summary=${encodeURIComponent(true)}`;
-            }
-
-            if (body?.summary == 'No') {
-                url += `&summary=${encodeURIComponent(false)}`;
-            }
-
-            if (body?.period) {
-                url += `&period=${encodeURIComponent(body?.period)}`;
-            }
-
-            if( body?.team == "Yes"){
-                url += `&team=${encodeURIComponent(true)}`;
-            }
-
-            instance()
-                .get(url)
-                .then((res) => {
-                    resolve(res.data);
-                })
-                .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.message);
-                    } else {
-                        reject(error);
-                    }
-                });
-        });
-        return promise;
-    },
 };
 
 export default report;

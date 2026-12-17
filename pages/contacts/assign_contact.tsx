@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
@@ -22,6 +23,7 @@ import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
@@ -71,6 +73,9 @@ export interface AssignmentContact {
     assigned_to: string;
     assigned_to_id?: string | number | null;
     assigned_by: string;
+    assigned_by_role?: string;
+    created_by_id?: string | number | null;
+    assigned_role?: string;
     assignment_date: string;
     stage: string;
     newly_imported?: boolean;
@@ -135,9 +140,9 @@ const mapStage = (status: string): string => {
 const formatStaffLabel = (item: any) =>
     capitalizeFLetter(
         item?.name ||
-            `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-            item?.username ||
-            (item?.id != null ? `Staff #${item.id}` : '')
+        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+        item?.username ||
+        (item?.id != null ? `Staff #${item.id}` : '')
     );
 
 const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailData | null => {
@@ -291,7 +296,7 @@ const AssignContactPage = () => {
         }
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {  role: "telecaller"  });
+            const res: any = await Models.user.userList(1, { role: "telecaller" });
             const list = res?.data ?? res?.results ?? [];
             const opts = [
                 { value: 'All Staff', label: 'All Staff' },
@@ -386,11 +391,11 @@ const AssignContactPage = () => {
                 item?.assignedToName ||
                 (typeof item?.assigned_to === 'object' && item?.assigned_to
                     ? (
-                          capitalizeFLetter(item.assigned_to.first_name) +
-                          ' ' +
-                          capitalizeFLetter(item.assigned_to.last_name)
-                      ).trim() ||
-                      capitalizeFLetter(item.assigned_to.username)
+                        capitalizeFLetter(item.assigned_to.first_name) +
+                        ' ' +
+                        capitalizeFLetter(item.assigned_to.last_name)
+                    ).trim() ||
+                    capitalizeFLetter(item.assigned_to.username)
                     : item?.assigned_to) ||
                 '';
             const assignedToId = item?.assignedToId ?? item?.assigned_to_id ?? null;
@@ -429,17 +434,20 @@ const AssignContactPage = () => {
                     item?.assignedByName ||
                     item?.assigned_by ||
                     item?.assignedBy ||
-                    '—',
+                    '',
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                assigned_role: item?.assignedToRole || item?.assigned_role || '',
+                created_by_id: item?.createdById ?? item?.created_by_id ?? item?.created_by?.id ?? null,
                 assignedDateTime: item?.assignedDateTime || '',
                 assignment_date: item?.assignedDateTime
                     ? moment(item.assignedDateTime).format('DD/MM/YYYY')
                     : '—',
                 stage: mapStage(
                     item?.admissionStage ||
-                        item?.status?.status ||
-                        item?.status ||
-                        item?.stage ||
-                        ''
+                    item?.status?.status ||
+                    item?.status ||
+                    item?.stage ||
+                    ''
                 ),
                 newly_imported: Boolean(item?.newlyImported || item?.newly_imported),
                 assigned_today: Boolean(item?.assignedToday || item?.assigned_today),
@@ -512,9 +520,8 @@ const AssignContactPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
-              }`
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
+            }`
             : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
@@ -676,14 +683,13 @@ const AssignContactPage = () => {
     };
 
     const requestReassign = (row: AssignmentContact, staffId: string | number, staffName: string) => {
+        console.log("row", row)
         const currentId = state.reassignByRow[row.id] ?? row.assigned_to_id;
         if (currentId != null && String(currentId) === String(staffId)) return;
 
-        const fromLabel =
-            row.assigned_to && row.assigned_to !== '—' ? row.assigned_to : 'Unassigned';
         confirmAction({
             title: 'Confirm reassignment?',
-            text: `Assign ${row.student_name} from ${fromLabel} to ${staffName}?`,
+            text: `Are you sure to assign ${staffName}?`,
             confirmButtonText: 'Yes, assign',
             cancelButtonText: 'Cancel',
             onConfirm: () => handleReassign(row.id, staffId, staffName),
@@ -814,9 +820,8 @@ const AssignContactPage = () => {
                             {row.city} · {row.institution}
                         </span>
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${
-                                isPending ? 'italic text-secondary' : 'font-normal text-secondary'
-                            }`}
+                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
+                                }`}
                         >
                             {course}
                         </span>
@@ -844,17 +849,13 @@ const AssignContactPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             render: (row: AssignmentContact) => {
-                const isUnassigned = !row.assigned_to || row.assigned_to === '—';
-                return (
-                    <span
-                        className={`body-text font-semibold ${
-                            isUnassigned ? 'detail-field-value--warning' : 'text-primary'
-                        }`}
-                    >
-                        {isUnassigned ? 'Unassigned' : row.assigned_to}
-                    </span>
-                );
+                return <AssignedToCell value={row.assigned_to} role={row.assigned_role} />;
             },
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: AssignmentContact) => <AssignedByCell row={row} />,
         },
         {
             accessor: 'assignment_date',
@@ -896,11 +897,11 @@ const AssignContactPage = () => {
                         : '';
                 const reassignValue = pendingStaffId != null
                     ? reassignOptions.find((o) => String(o.value) === String(pendingStaffId)) || {
-                          value: pendingStaffId,
-                          label: assignedLabel || 'Selected',
-                      }
+                        value: pendingStaffId,
+                        label: assignedLabel || 'Selected',
+                    }
                     : !isUnassigned
-                      ? reassignOptions.find(
+                        ? reassignOptions.find(
                             (o) =>
                                 row.assigned_to_id != null &&
                                 String(o.value) === String(row.assigned_to_id)
@@ -909,7 +910,7 @@ const AssignContactPage = () => {
                         (assignedLabel
                             ? { value: row.assigned_to_id ?? assignedLabel, label: assignedLabel }
                             : null)
-                      : null;
+                        : null;
 
                 return (
                     <div
@@ -963,8 +964,8 @@ const AssignContactPage = () => {
 
     const menuRow = state.openRowMenuId
         ? pageRecords.find((r) => String(r.id) === state.openRowMenuId) ||
-          state.assignments.find((r) => String(r.id) === state.openRowMenuId) ||
-          null
+        state.assignments.find((r) => String(r.id) === state.openRowMenuId) ||
+        null
         : null;
 
     const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
@@ -1050,9 +1051,8 @@ const AssignContactPage = () => {
                     <button
                         key={tab.key}
                         type="button"
-                        className={`contacts-category-tab ${
-                            state.activeCategory === tab.key ? 'is-active' : ''
-                        }`}
+                        className={`contacts-category-tab ${state.activeCategory === tab.key ? 'is-active' : ''
+                            }`}
                         onClick={() => setState({ activeCategory: tab.key, currentPage: 1 })}
                     >
                         <span>{tab.label}</span>
@@ -1126,9 +1126,8 @@ const AssignContactPage = () => {
                                     key={period}
                                     type="button"
                                     onClick={() => handlePeriodChange(period)}
-                                    className={`contacts-period__btn ${
-                                        state.datePeriod === period ? 'is-active' : ''
-                                    }`}
+                                    className={`contacts-period__btn ${state.datePeriod === period ? 'is-active' : ''
+                                        }`}
                                     style={
                                         state.datePeriod === period
                                             ? { backgroundColor: '#ffffff' }
@@ -1150,8 +1149,8 @@ const AssignContactPage = () => {
                                             from_date: date,
                                             to_date:
                                                 state.to_date &&
-                                                date &&
-                                                moment(state.to_date).isBefore(date)
+                                                    date &&
+                                                    moment(state.to_date).isBefore(date)
                                                     ? date
                                                     : state.to_date,
                                             currentPage: 1,
@@ -1206,97 +1205,97 @@ const AssignContactPage = () => {
                     (state.staffFilter && String(state.staffFilter.value) !== 'All Staff') ||
                     state.datePeriod !== 'All' ||
                     state.activeCategory !== 'all') && (
-                    <div className="contacts-filters__active">
-                        <span className="contacts-filters__active-label">Active filters:</span>
-                        {state.activeCategory !== 'all' && (
-                            <span className="filter-chip">
-                                View:{' '}
-                                {CATEGORY_TABS.find((t) => t.key === state.activeCategory)?.label ||
-                                    state.activeCategory}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ activeCategory: 'all', currentPage: 1 })}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.search.trim() && (
-                            <span className="filter-chip">
-                                Search: &ldquo;{state.search.trim()}&rdquo;
-                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value && (
-                            <span className="filter-chip">
-                                Role: {state.roleFilter.label}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setState({
-                                            roleFilter: ROLE_OPTIONS[0],
-                                            staffFilter: null,
-                                            selectedStaffCardId: null,
-                                            bulkAssignStaff: null,
-                                            currentPage: 1,
-                                        });
-                                        loadTelecallerList(ROLE_OPTIONS[0].value);
-                                    }}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.staffFilter && String(state.staffFilter.value) !== 'All Staff' && (
-                            <span className="filter-chip">
-                                Staff: {state.staffFilter.label}
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setState({
-                                            staffFilter: null,
-                                            selectedStaffCardId: null,
-                                            currentPage: 1,
-                                        })
-                                    }
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.datePeriod !== 'All' && (
-                            <span className="filter-chip">
-                                {periodChipLabel}
-                                <button type="button" onClick={clearCustomDates}>
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            className="contacts-filters__clear"
-                            onClick={() => {
-                                setState({
-                                    activeCategory: 'all',
-                                    search: '',
-                                    roleFilter: ROLE_OPTIONS[0],
-                                    staffFilter: null,
-                                    selectedStaffCardId: null,
-                                    bulkAssignStaff: null,
-                                    datePeriod: 'All',
-                                    from_date: null,
-                                    to_date: null,
-                                    currentPage: 1,
-                                });
-                                loadTelecallerList(ROLE_OPTIONS[0].value);
-                            }}
-                        >
-                            Clear all
-                        </button>
-                    </div>
-                )}
+                        <div className="contacts-filters__active">
+                            <span className="contacts-filters__active-label">Active filters:</span>
+                            {state.activeCategory !== 'all' && (
+                                <span className="filter-chip">
+                                    View:{' '}
+                                    {CATEGORY_TABS.find((t) => t.key === state.activeCategory)?.label ||
+                                        state.activeCategory}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ activeCategory: 'all', currentPage: 1 })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.search.trim() && (
+                                <span className="filter-chip">
+                                    Search: &ldquo;{state.search.trim()}&rdquo;
+                                    <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value && (
+                                <span className="filter-chip">
+                                    Role: {state.roleFilter.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setState({
+                                                roleFilter: ROLE_OPTIONS[0],
+                                                staffFilter: null,
+                                                selectedStaffCardId: null,
+                                                bulkAssignStaff: null,
+                                                currentPage: 1,
+                                            });
+                                            loadTelecallerList(ROLE_OPTIONS[0].value);
+                                        }}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.staffFilter && String(state.staffFilter.value) !== 'All Staff' && (
+                                <span className="filter-chip">
+                                    Staff: {state.staffFilter.label}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                staffFilter: null,
+                                                selectedStaffCardId: null,
+                                                currentPage: 1,
+                                            })
+                                        }
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.datePeriod !== 'All' && (
+                                <span className="filter-chip">
+                                    {periodChipLabel}
+                                    <button type="button" onClick={clearCustomDates}>
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            <button
+                                type="button"
+                                className="contacts-filters__clear"
+                                onClick={() => {
+                                    setState({
+                                        activeCategory: 'all',
+                                        search: '',
+                                        roleFilter: ROLE_OPTIONS[0],
+                                        staffFilter: null,
+                                        selectedStaffCardId: null,
+                                        bulkAssignStaff: null,
+                                        datePeriod: 'All',
+                                        from_date: null,
+                                        to_date: null,
+                                        currentPage: 1,
+                                    });
+                                    loadTelecallerList(ROLE_OPTIONS[0].value);
+                                }}
+                            >
+                                Clear all
+                            </button>
+                        </div>
+                    )}
             </div>
 
             {/* Multi-select assign bar — above table */}
@@ -1403,6 +1402,7 @@ const AssignContactPage = () => {
                 onSave={async (payload) => {
                     await handleCreateContact(payload);
                 }}
+                 mode="admin"
             />
 
             <AssignContactsModal
@@ -1447,4 +1447,4 @@ const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => vo
     </div>
 );
 
-export default AssignContactPage;
+export default PrivateRouter(AssignContactPage);

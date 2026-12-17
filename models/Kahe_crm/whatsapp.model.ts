@@ -59,9 +59,17 @@ const whatsapp = {
         return promise;
     },
 
-    template_list: (page?: any) => {
+    template_list: (page?: any, search?: string, attachmentType?: string) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `whatsapp-templates?pagination=false&sync=true`;
+            const params = new URLSearchParams();
+            params.append('pagination', 'false');
+            params.append('sync', 'true');
+            if (page) params.append('page', String(page));
+            if (search && String(search).trim()) params.append('search', String(search).trim());
+            if (attachmentType && String(attachmentType).trim()) {
+                params.append('attachment_type', String(attachmentType).trim());
+            }
+            let url = `whatsapp-templates?${params.toString()}`;
             instance()
                 .get(url)
                 .then((res) => {
@@ -81,8 +89,19 @@ const whatsapp = {
     send_msg: (data: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = `whatsapp/messages/send`;
+            let payload = data;
+            if (typeof FormData !== 'undefined' && data instanceof FormData) {
+                if (!data.has('isBot')) data.append('isBot', 'false');
+                if (!data.has('assigneeEmail')) data.append('assigneeEmail', 'subbu@karpagam.com');
+            } else if (data && typeof data === 'object') {
+                payload = {
+                    isBot: false,
+                    assigneeEmail: 'subbu@karpagam.com',
+                    ...data,
+                };
+            }
             instance()
-                .post(url, data)
+                .post(url, payload)
                 .then((res) => {
                     resolve(res.data);
                 })

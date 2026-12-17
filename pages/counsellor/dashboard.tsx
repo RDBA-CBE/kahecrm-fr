@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -37,7 +38,14 @@ import ContactDetailSidebar, {
 } from '@/components/KAHE/ContactDetailSidebar';
 import { CONTACT_STAFF_OPTIONS } from '@/components/KAHE/ContactsFilterData';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Failure, formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    Failure,
+    formatDisplayDate,
+    getStageBadgeClass,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
 
 // =============================================================================
 // TYPES & CONSTANTS
@@ -104,12 +112,6 @@ const TODAY_STR = moment().format('YYYY-MM-DD');
 const FOLLOWUP_STAFF_OPTIONS = CONTACT_STAFF_OPTIONS.filter(
     (o) => o.value !== 'All Telecallers' && o.value !== 'Unassigned'
 ).map((o) => ({ value: o.value, label: o.value }));
-
-const COUNSELLING_BADGE_CLASS: Record<CounsellingStatus, string> = {
-    Pending: 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]',
-    'In Progress': 'border-[#cfe0fc] bg-[#eff6ff] text-[#1d4ed8]',
-    Completed: 'border-[#cce5d5] bg-[#eaf5ed] text-dgreen',
-};
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
     const today = moment().endOf('day');
@@ -373,7 +375,7 @@ const SAMPLE_APPOINTMENTS: AppointmentRow[] = [
 // PAGE COMPONENT
 // =============================================================================
 
-export default function CounsellorDashboard() {
+function CounsellorDashboard() {
     const router = useRouter();
     const [counsellorActivityView, setCounsellorActivityView] = React.useState<'chart' | 'table'>('chart');
 
@@ -706,9 +708,9 @@ export default function CounsellorDashboard() {
             width: 145,
             render: (row: QueueRow) => (
                 <span
-                    className={`inline-flex items-center whitespace-nowrap rounded-md border px-2.5 py-0.5 text-[12px] font-semibold ${
-                        COUNSELLING_BADGE_CLASS[row.counselling_status]
-                    }`}
+                    className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
+                        row.counselling_status
+                    )}`}
                 >
                     {row.counselling_status}
                 </span>
@@ -719,7 +721,11 @@ export default function CounsellorDashboard() {
             title: 'Admission Stage',
             width: 135,
             render: (row: QueueRow) => (
-                <span className="inline-flex items-center whitespace-nowrap rounded-md border border-[#f3d9a4] bg-[#fef7e6] px-2.5 py-0.5 text-[12px] font-semibold text-[#b45309]">
+                <span
+                    className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
+                        row.admission_stage
+                    )}`}
+                >
                     {row.admission_stage}
                 </span>
             ),
@@ -1600,3 +1606,5 @@ export default function CounsellorDashboard() {
         </div>
     );
 }
+
+export default PrivateRouter(CounsellorDashboard);

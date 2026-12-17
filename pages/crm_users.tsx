@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import {
     Bell,
@@ -1347,4 +1348,4 @@ const CRMUsersPage = () => {
     );
 };
 
-export default CRMUsersPage;
+export default PrivateRouter(CRMUsersPage);

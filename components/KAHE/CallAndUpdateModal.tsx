@@ -62,10 +62,29 @@ const outcomeHint = (item: CallOutcomeRow | undefined) =>
 const nextActionForOutcome = (outcomeId: string | number | undefined, rows: CallOutcomeRow[]): NextActionId => {
     if (outcomeId == null || !rows?.length) return 'complete';
     const item = rows.find((r) => String(r.id) === String(outcomeId));
-    if (item?.requires_callback) return 'schedule';
+    const outcomeName = String(item?.name || item?.outcome_name || '').toLowerCase();
     const action = String(item?.suggested_next_action || '').toLowerCase();
-    if (action.includes('refer') || action.includes('counsellor')) return 'refer';
-    if (action.includes('schedule') || action.includes('callback') || action.includes('follow')) return 'schedule';
+    if (
+        outcomeName.includes('counselling') ||
+        outcomeName.includes('counseling') ||
+        outcomeName.includes('refer') ||
+        action.includes('refer') ||
+        action.includes('counsellor') ||
+        action.includes('counselor')
+    ) {
+        return 'refer';
+    }
+    if (item?.requires_callback) return 'schedule';
+    if (
+        outcomeName.includes('call back') ||
+        outcomeName.includes('callback') ||
+        action.includes('schedule') ||
+        action.includes('callback') ||
+        action.includes('call back') ||
+        action.includes('follow')
+    ) {
+        return 'schedule';
+    }
     return 'complete';
 };
 
@@ -166,8 +185,6 @@ export interface CallAndUpdateModalProps {
     city?: string;
     institutionId?: string | number | null;
     courseId?: string | number | null;
-    specializationId?: string | number | null;
-    specialization?: string;
     leadSourceId?: string | number | null;
     dob?: string | Date | null;
     gender?: string;
@@ -215,8 +232,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     city = '',
     institutionId,
     courseId,
-    specializationId,
-    specialization = '',
     leadSourceId,
     dob,
     gender,
@@ -253,10 +268,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         coursePage: 1,
         courseHasNext: null as string | null,
         courseLoading: false,
-        specializationOptions: [] as Option[],
-        specializationPage: 1,
-        specializationHasNext: null as string | null,
-        specializationLoading: false,
         referenceOptions: [] as Option[],
         referencePage: 1,
         referenceHasNext: null as string | null,
@@ -281,7 +292,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         counsellor?: string;
         referralReason?: string;
     }>({});
-    const [nextAction, setNextAction] = useState<NextActionId>('complete');
+    const [nextAction, setNextAction] = useState<NextActionId | null>(null);
     const [academicTrack, setAcademicTrack] = useState<(typeof ACADEMIC_TRACKS)[number]>('12th Completed / UG Admission');
     const [resultPending, setResultPending] = useState(Boolean(resultPendingProp));
     const [entryType, setEntryType] = useState<'regular' | 'lateral'>('regular');
@@ -316,7 +327,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         year: batch || '',
         institution: toInitialOption(institutionId, institutionShort) as Option | null,
         course: toInitialOption(courseId, course) as Option | null,
-        specialization: toInitialOption(specializationId, specialization) as Option | null,
         reference: toInitialOption(leadSourceId, '') as Option | null,
         schoolDesk: '',
         contactNotes: '',
@@ -501,46 +511,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         }
     };
 
-    const loadSpecializationList = async () => {
-        try {
-            setListState({ specializationLoading: true });
-            const res: any = await Models.masters.specialization_list(1);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setListState({
-                specializationOptions: opts,
-                specializationPage: 1,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setListState({ specializationLoading: false });
-            console.error('loadSpecializationList error:', error);
-        }
-    };
-
-    const loadMoreSpecializationList = async () => {
-        if (!listState.specializationHasNext || listState.specializationLoading) return;
-        try {
-            setListState({ specializationLoading: true });
-            const nextPage = (listState.specializationPage || 1) + 1;
-            const res: any = await Models.masters.specialization_list(nextPage);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setListState({
-                specializationOptions: [...listState.specializationOptions, ...opts],
-                specializationPage: nextPage,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setListState({ specializationLoading: false });
-            console.error('loadMoreSpecializationList error:', error);
-        }
-    };
-
     const loadReferenceList = async () => {
         try {
             setListState({ referenceLoading: true });
@@ -623,7 +593,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
 
     const loadAdmissionDropdowns = (instId?: string | number | null) => {
         loadInstitutionList();
-        loadSpecializationList();
         loadReferenceList();
         loadQualificationList();
         if (instId) loadCourseList(instId);
@@ -661,7 +630,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             passingYear: form.year?.trim() || '',
             interestedInstitution: form.institution?.value ?? null,
             interestedCourse: form.course?.value ?? null,
-            interestedSpecialization: form.specialization?.value ?? null,
             refSourceType: form.reference?.value ?? null,
         };
     };
@@ -708,7 +676,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         }
 
         const validationAction =
-            nextAction === 'refer' ? 'refer_counsellor' : nextAction;
+            nextAction === 'refer' ? 'refer_counsellor' : (nextAction ?? 'complete');
         try {
             await Validation.callLogValidation(validationAction).validate(
                 {
@@ -777,7 +745,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                 appointmentTime,
                 appointmentMode: sessionMode?.label || sessionMode?.value || undefined,
             };
-        } else {
+        } else if (nextAction === 'complete') {
             body = {
                 ...body,
                 nextActionType: 'Complete Follow-Up',
@@ -810,7 +778,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                 outcome: String(outcomeId),
                 outcomeLabel: selectedOutcome?.label || '',
                 remarks: remarks.trim(),
-                nextAction,
+                nextAction: nextAction ?? 'complete',
                 followUpDate,
                 followUpTime: to12HourTime(followUpTime),
                 countsConnected: false,
@@ -869,9 +837,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         setAcademicTrack('12th Completed / UG Admission');
         setResultPending(resultPendingProp != null ? Boolean(resultPendingProp) : true);
         setEntryType('regular');
-        setFollowUpDate(parsed.date);
+        setFollowUpDate(null);
         setFollowUpTime(parsed.time);
-        setApptDate(parsed.date);
+        setApptDate(null);
         setApptTime('');
         setReferralReason('');
         setSessionMode(SESSION_OPTIONS[0]);
@@ -898,7 +866,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             year: batch || '',
             institution: toInitialOption(institutionId, institutionShort),
             course: toInitialOption(courseId, course),
-            specialization: toInitialOption(specializationId, specialization),
             reference: toInitialOption(leadSourceId, ''),
             schoolDesk: '',
             contactNotes: '',
@@ -917,8 +884,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         scheduledAt,
         institutionId,
         courseId,
-        specializationId,
-        specialization,
         institutionShort,
         course,
         leadSourceId,
@@ -947,7 +912,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         const firstOutcome = listState.outcomeOptions[0];
         if (firstOutcome) {
             setSelectedOutcome(firstOutcome);
-            setNextAction(nextActionForOutcome(firstOutcome.value, listState.outcomeRows));
+            setNextAction(null);
         }
     }, [open, listState.outcomeOptions, listState.outcomeRows]);
 
@@ -962,13 +927,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
               ? 'UG Result Pending'
               : 'Diploma Result Pending';
 
-    const institutionOpts =
-        listState.institutionOptions.length > 0 ? listState.institutionOptions : [];
+    const institutionOpts = listState.institutionOptions.length > 0 ? listState.institutionOptions : [];
     const courseOpts = listState.courseOptions.length > 0 ? listState.courseOptions : [];
-    const specializationOpts =
-        listState.specializationOptions.length > 0 ? listState.specializationOptions : [];
-    const referenceOpts =
-        listState.referenceOptions.length > 0 ? listState.referenceOptions : REFERENCE_OPTIONS;
+    const referenceOpts = listState.referenceOptions.length > 0 ? listState.referenceOptions : REFERENCE_OPTIONS;
 
     return (
         <Modal
@@ -1208,14 +1169,6 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             />
                                         </div>
                                         <CustomSelect
-                                            title="Specialization"
-                                            options={specializationOpts}
-                                            value={form.specialization}
-                                            onChange={(o) => setForm((p) => ({ ...p, specialization: o }))}
-                                            loadMore={loadMoreSpecializationList}
-                                            isClearable
-                                        />
-                                        <CustomSelect
                                             title="Reference Source"
                                             options={referenceOpts}
                                             value={form.reference}
@@ -1319,35 +1272,37 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                     />
 
                     <div>
-                        <label className="field-label">
-                            Next Action <span className="text-red-500">*</span>
-                        </label>
+                        <label className="field-label">Next Action</label>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                             {NEXT_ACTIONS.map((action) => {
                                 const active = nextAction === action.id;
                                 return (
-                                    <button
+                                    <label
                                         key={action.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setNextAction(action.id);
-                                            setErrors((prev) => ({
-                                                ...prev,
-                                                nextAction: undefined,
-                                                followUpDate: undefined,
-                                                followUpTime: undefined,
-                                                counsellor: undefined,
-                                                referralReason: undefined,
-                                            }));
-                                        }}
-                                        className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                        className={`flex cursor-pointer select-none items-center gap-2 rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                             active
-                                                ? 'border-[#246B45] bg-green text-white'
+                                                ? 'border-[#246B45] bg-[#e8f3ee] text-dgreen'
                                                 : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                                         }`}
                                     >
+                                        <input
+                                            type="checkbox"
+                                            checked={active}
+                                            onChange={() => {
+                                                setNextAction(active ? null : action.id);
+                                                setErrors((prev) => ({
+                                                    ...prev,
+                                                    nextAction: undefined,
+                                                    followUpDate: undefined,
+                                                    followUpTime: undefined,
+                                                    counsellor: undefined,
+                                                    referralReason: undefined,
+                                                }));
+                                            }}
+                                            className="h-4 w-4 rounded border-gray-300 accent-[#39854a]"
+                                        />
                                         {action.label}
-                                    </button>
+                                    </label>
                                 );
                             })}
                         </div>

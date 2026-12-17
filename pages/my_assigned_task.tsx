@@ -5,6 +5,7 @@ import IconSearch from '@/components/Icon/IconSearch';
 import CustomSelect from '@/components/Select';
 import CustomeDatePicker from '@/common_component/datePicker';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import CommonLoader from './elements/commonLoader';
 import IconArrowBackward from '@/components/Icon/IconArrowBackward';
 import IconArrowForward from '@/components/Icon/IconArrowForward';
@@ -165,7 +166,9 @@ const Calendar = () => {
         const data = res?.results?.map((item) => {
             return {
                 ...item,
+                allData: item,
                 assignData: item?.assigned_to,
+                assigned_to_id: item?.assigned_to?.[0]?.id ?? item?.created_by?.id ?? null,
                 leadData: { value: item.contact?.id, label: item?.contact?.student_name },
                 contactData: { value: item.contact?.id, label: item.contact?.name },
                 leadName: item.contact?.lead?.name,
@@ -556,7 +559,29 @@ const Calendar = () => {
                                     },
                                 },
                                 { accessor: 'date', title: 'Task Date', sortable: true },
-                                { accessor: 'assigned_to', title: 'Assign To', sortable: true },
+                                {
+                                    accessor: 'assigned_to',
+                                    title: 'Assign To',
+                                    sortable: true,
+                                    render: (row: any) => (
+                                        <AssignedToCell
+                                            value={row.assigned_to}
+                                            role={
+                                                Array.isArray(row.allData?.assigned_to)
+                                                    ? row.allData.assigned_to
+                                                          .map((user: any) => user?.role || user?.staff_role)
+                                                          .filter(Boolean)
+                                                          .join(', ')
+                                                    : ''
+                                            }
+                                        />
+                                    ),
+                                },
+                                {
+                                    accessor: 'assigned_by',
+                                    title: 'Assigned By',
+                                    render: (row: any) => <AssignedByCell row={row} />,
+                                },
                                 { accessor: 'created_at', title: 'Created Date', sortable: true },
 
                                 {

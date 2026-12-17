@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
@@ -2186,4 +2187,4 @@ const EmailPage = () => {
     );
 };
 
-export default EmailPage;
+export default PrivateRouter(EmailPage);

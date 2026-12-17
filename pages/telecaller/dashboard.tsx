@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
@@ -14,7 +15,12 @@ import {
     ComboActivityChart,
     TelecallerDashboardCharts,
 } from '@/components/KAHE/DashboardCharts';
-import { formatDisplayDate, useSetState } from '@/utils/functions.utils';
+import {
+    formatDisplayDate,
+    getFollowUpBadgeClass,
+    getStageBadgeClass,
+    useSetState,
+} from '@/utils/functions.utils';
 
 const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
 type PeriodOption = (typeof PERIOD_OPTIONS)[number];
@@ -277,29 +283,6 @@ const RangeDateButton = React.forwardRef<
 ));
 RangeDateButton.displayName = 'RangeDateButton';
 
-const outreachBadgeClass = (status: string) => {
-    const key = status.toLowerCase();
-    if (key === 'contacted' || key === 'interested' || key === 'applied') return 'badge-soft-green';
-    if (key === 'not contacted') return 'badge-soft-warning';
-    return 'lead-source-badge';
-};
-
-const followUpBadgeClass = (status?: string) => {
-    const key = String(status || '').toLowerCase();
-    if (key === 'overdue') return 'badge-soft-danger';
-    if (key === 'due today') return 'badge-soft-warning';
-    if (key === 'completed') return 'badge-soft-green';
-    if (key === 'upcoming') return 'badge-stage-warning badge-stage-warning--compact';
-    return 'bg-gray-100 text-secondary';
-};
-
-const stageBadgeClass = (stage?: string) => {
-    const key = String(stage || '').toLowerCase();
-    if (key === 'interested' || key === 'applied' || key === 'admitted') return 'badge-soft-green';
-    if (key === 'counselling') return 'badge-stage-warning badge-stage-warning--compact';
-    return 'lead-source-badge';
-};
-
 const toSidebar = (row: DeskContact): ContactDetailData => ({
     id: row.id,
     studentName: row.studentName,
@@ -316,7 +299,7 @@ const toSidebar = (row: DeskContact): ContactDetailData => ({
     academicYear: 'AY 2026–27',
 });
 
-export default function TelecallerDashboard() {
+function TelecallerDashboard() {
     const router = useRouter();
     const [datePeriod, setDatePeriod] = useState<PeriodOption>('All');
     const [telecallerView, setTelecallerView] = useState<'chart' | 'table'>('chart');
@@ -785,7 +768,7 @@ export default function TelecallerDashboard() {
                                     <td className="body-text px-2 py-3 text-primary">{row.assignedTime}</td>
                                     <td className="px-2 py-3">
                                         <span
-                                            className={`${outreachBadgeClass(row.status)} !py-0.5 !text-[11px] font-semibold`}
+                                            className={`${getStageBadgeClass(row.status)} inline-flex rounded-md px-2.5 !py-0.5 !text-[11px] font-semibold`}
                                         >
                                             {row.status}
                                         </span>
@@ -854,7 +837,7 @@ export default function TelecallerDashboard() {
                                     </td>
                                     <td className="px-2 py-3">
                                         <span
-                                            className={`${followUpBadgeClass(row.followUpStatus)} !py-0.5 !text-[11px] font-semibold`}
+                                            className={`${getFollowUpBadgeClass(row.followUpStatus || '')} inline-flex rounded-md px-2.5 !py-0.5 !text-[11px] font-semibold`}
                                         >
                                             {row.followUpStatus}
                                         </span>
@@ -893,7 +876,7 @@ export default function TelecallerDashboard() {
                                             {row.studentName}
                                         </span>
                                         <span
-                                            className={`${stageBadgeClass(row.stage)} !py-0.5 !text-[11px] font-semibold`}
+                                            className={`${getStageBadgeClass(row.stage || '')} inline-flex rounded-md px-2.5 !py-0.5 !text-[11px] font-semibold`}
                                         >
                                             {row.stage}
                                         </span>
@@ -1018,3 +1001,5 @@ export default function TelecallerDashboard() {
         </div>
     );
 }
+
+export default PrivateRouter(TelecallerDashboard);

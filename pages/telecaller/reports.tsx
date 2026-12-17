@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import { Calendar, Download, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
@@ -640,4 +641,4 @@ const ReportsPage = () => {
     );
 };
 
-export default ReportsPage;
+export default PrivateRouter(ReportsPage);

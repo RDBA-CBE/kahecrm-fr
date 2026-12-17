@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import { useRouter } from 'next/router';
+import React, { useEffect, useRef } from 'react';
 import * as Yup from 'yup';
 import { ChevronDown, ChevronUp, Pencil, Plus, Upload, UserPlus } from 'lucide-react';
 import Modal from '@/common_component/modal';
@@ -50,8 +51,8 @@ interface AddStudentContactModalProps {
     onSave?: (payload: Record<string, any>) => void | Promise<void>;
     /** When set, modal prefills and updates this contact instead of creating. */
     editContact?: Record<string, any> | null;
-    /** Admin keeps assignment controls; telecaller saves into My Contacts. */
-    mode?: 'admin' | 'telecaller';
+    /** Admin keeps assignment controls; telecaller/counsellor saves into My Contacts. */
+    mode?: 'admin' | 'telecaller' | 'counsellor';
 }
 
 const CollapsibleSection: React.FC<{
@@ -82,6 +83,9 @@ const emptyForm = () => ({
     mobile: '',
     leadSource: null as Option | null,
     email: '',
+    country: null as Option | null,
+    state: null as Option | null,
+    district: null as Option | null,
     city: null as Option | null,
     parentName: '',
     relation: null as Option | null,
@@ -101,7 +105,6 @@ const emptyForm = () => ({
     passingYear: '',
     institution: null as Option | null,
     course: null as Option | null,
-    specialization: null as Option | null,
     reference: null as Option | null,
     documentType: null as Option | null,
     documentFile: null as File | null,
@@ -130,10 +133,63 @@ const educationLevelToTrack = (level: any): (typeof ACADEMIC_TRACKS)[number] | n
 const formFromContact = (contact: Record<string, any> | null | undefined) => {
     if (!contact) return emptyForm();
 
+    const countryObj = typeof contact.country === 'object' && contact.country ? contact.country : null;
+    const countryName =
+        countryObj?.name ||
+        contact.countryName ||
+        contact.country_name ||
+        (typeof contact.country === 'string' && !/^\d+$/.test(contact.country) ? contact.country : '');
+    const countryId =
+        contact.countryId ??
+        contact.country_id ??
+        countryObj?.id ??
+        (typeof contact.country === 'number' || (typeof contact.country === 'string' && /^\d+$/.test(contact.country))
+            ? contact.country
+            : null);
+
+    const stateObj = typeof contact.state === 'object' && contact.state ? contact.state : null;
+    const stateName =
+        stateObj?.name ||
+        contact.stateName ||
+        contact.state_name ||
+        (typeof contact.state === 'string' && !/^\d+$/.test(contact.state) ? contact.state : '');
+    const stateId =
+        contact.stateId ??
+        contact.state_id ??
+        stateObj?.id ??
+        (typeof contact.state === 'number' || (typeof contact.state === 'string' && /^\d+$/.test(contact.state))
+            ? contact.state
+            : null);
+
+    const districtObj = typeof contact.district === 'object' && contact.district ? contact.district : null;
+    const districtName =
+        districtObj?.name ||
+        contact.districtName ||
+        contact.district_name ||
+        (typeof contact.district === 'string' && !/^\d+$/.test(contact.district) ? contact.district : '');
+    const districtId =
+        contact.districtId ??
+        contact.district_id ??
+        districtObj?.id ??
+        (typeof contact.district === 'number' ||
+        (typeof contact.district === 'string' && /^\d+$/.test(contact.district))
+            ? contact.district
+            : null);
+
     const cityObj = typeof contact.city === 'object' && contact.city ? contact.city : null;
     const cityName =
-        cityObj?.name || cityObj?.city_name || (typeof contact.city === 'string' ? contact.city : '');
-    const cityId = contact.cityId ?? cityObj?.id ?? null;
+        cityObj?.name ||
+        cityObj?.city_name ||
+        contact.cityName ||
+        contact.city_name ||
+        (typeof contact.city === 'string' && !/^\d+$/.test(contact.city) ? contact.city : '');
+    const cityId =
+        contact.cityId ??
+        contact.city_id ??
+        cityObj?.id ??
+        (typeof contact.city === 'number' || (typeof contact.city === 'string' && /^\d+$/.test(contact.city))
+            ? contact.city
+            : null);
     const relationRaw = contact.parentRelation || contact.parent_relation || '';
     const relation =
         RELATION_OPTIONS.find((o : any) => o.value.toLowerCase() === String(relationRaw).toLowerCase()) ||
@@ -143,9 +199,6 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
     const institutionLabel = contact.interestedInstitution || contact.institution || '';
     const courseId = contact.interestedCourseId ?? contact.interested_course_id ?? null;
     const courseLabel = contact.interestedCourse || contact.target_course || '';
-    const specializationId =
-        contact.interestedSpecializationId ?? contact.interested_specialization_id ?? null;
-    const specializationLabel = contact.interestedSpecialization || contact.specialization || '';
     const sourceId = contact.enquirySourceId ?? contact.enquiry_source_id ?? null;
     const sourceLabel = contact.enquirySource || contact.lead_source || '';
     const refRaw = contact.refSourceType || contact.referenceType || '';
@@ -176,6 +229,13 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
             .slice(0, 10),
         leadSource: toOption(sourceId, sourceLabel),
         email: contact.email || '',
+        country: countryId ? toOption(countryId, countryName) : countryName ? toOption(countryName, countryName) : null,
+        state: stateId ? toOption(stateId, stateName) : stateName ? toOption(stateName, stateName) : null,
+        district: districtId
+            ? toOption(districtId, districtName)
+            : districtName
+              ? toOption(districtName, districtName)
+              : null,
         city: cityId ? toOption(cityId, cityName) : cityName ? toOption(cityName, cityName) : null,
         parentName: contact.parentName || contact.parent_name || '',
         relation,
@@ -216,11 +276,6 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
             : courseLabel
               ? toOption(courseLabel, courseLabel)
               : null,
-        specialization: specializationId
-            ? toOption(specializationId, specializationLabel)
-            : specializationLabel
-              ? toOption(specializationLabel, specializationLabel)
-              : null,
         reference: refRaw ? toOption(refRaw, refRaw) : null,
         notes: contact.notes || contact.admissionNotes || '',
         assignment: assignedToId ? ('telecaller' as const) : ('unassigned' as const),
@@ -237,12 +292,25 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     editContact = null,
     mode = 'admin',
 }) => {
-    const isTelecaller = mode === 'telecaller';
+    const isTelecaller = mode === 'telecaller' || mode === 'counsellor';
     const isEdit = Boolean(editContact?.id);
+    const router = useRouter();
     const [state, setState] = useSetState({
         form: emptyForm(),
         activeAcademicYearLabel: getActiveAcademicYearLabel(),
         activeAcademicYearId: getActiveAcademicYearId(),
+        countryOptions: [] as Option[],
+        countryPage: 1,
+        countryHasNext: null as any,
+        countryLoading: false,
+        stateOptions: [] as Option[],
+        statePage: 1,
+        stateHasNext: null as any,
+        stateLoading: false,
+        districtOptions: [] as Option[],
+        districtPage: 1,
+        districtHasNext: null as any,
+        districtLoading: false,
         cityOptions: [] as Option[],
         cityPage: 1,
         cityHasNext: null as any,
@@ -255,10 +323,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         coursePage: 1,
         courseHasNext: null as any,
         courseLoading: false,
-        specializationOptions: [] as Option[],
-        specializationPage: 1,
-        specializationHasNext: null as any,
-        specializationLoading: false,
         leadSourceOptions: [] as Option[],
         leadSourcePage: 1,
         leadSourceHasNext: null as any,
@@ -290,16 +354,179 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
     const form = state.form;
     const sections = state.sections;
+    const formRef = useRef(state.form);
+    formRef.current = state.form;
+    const isOpenRef = useRef(open);
+    isOpenRef.current = open;
 
-    const setField = (patch: Partial<ReturnType<typeof emptyForm>>) => {
-        setState({ form: { ...state.form, ...patch } });
+    const setFormState = (nextForm: ReturnType<typeof emptyForm>) => {
+        formRef.current = nextForm;
+        setState({ form: nextForm });
     };
 
-    const loadCityList = async () => {
+    const setField = (patch: Partial<ReturnType<typeof emptyForm>>) => {
+        setFormState({ ...formRef.current, ...patch });
+    };
+
+    const loadCountryList = async (): Promise<Option[]> => {
+        try {
+            setState({ countryLoading: true });
+            const res: any = await Models.masters.country_list(null, { pagination: false });
+            const list = res?.data ?? res?.results ?? [];
+            const opts: Option[] = Dropdown(list, 'name') || [];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                countryOptions: opts,
+                countryPage: 1,
+                countryHasNext: hasNext,
+                countryLoading: false,
+            });
+            return opts;
+        } catch (error) {
+            setState({ countryLoading: false });
+            console.error('loadCountryList error:', error);
+            return [];
+        }
+    };
+
+    const loadMoreCountryList = async () => {
+        if (!state.countryHasNext || state.countryLoading) return;
+        try {
+            setState({ countryLoading: true });
+            const nextPage = (state.countryPage || 1) + 1;
+            const res: any = await Models.masters.country_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                countryOptions: [...state.countryOptions, ...opts],
+                countryPage: nextPage,
+                countryHasNext: hasNext,
+                countryLoading: false,
+            });
+        } catch (error) {
+            setState({ countryLoading: false });
+            console.error('loadMoreCountryList error:', error);
+        }
+    };
+
+    const loadStateList = async (countryId?: string | number | null): Promise<Option[]> => {
+        try {
+            setState({ stateLoading: true });
+            const body: Record<string, any> = { pagination: false };
+            if (countryId) body.countryId = countryId;
+            const res: any = await Models.masters.state_list(null, body);
+            const list = res?.data ?? res?.results ?? [];
+            const opts: Option[] = Dropdown(list, 'name') || [];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stateOptions: opts,
+                statePage: 1,
+                stateHasNext: hasNext,
+                stateLoading: false,
+            });
+            return opts;
+        } catch (error) {
+            setState({ stateLoading: false });
+            console.error('loadStateList error:', error);
+            return [];
+        }
+    };
+
+    const loadMoreStateList = async () => {
+        if (!state.stateHasNext || state.stateLoading) return;
+        try {
+            setState({ stateLoading: true });
+            const nextPage = (state.statePage || 1) + 1;
+            const countryId = form.country?.value ?? null;
+            const body = countryId ? { countryId } : undefined;
+            const res: any = await Models.masters.state_list(nextPage, body);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stateOptions: [...state.stateOptions, ...opts],
+                statePage: nextPage,
+                stateHasNext: hasNext,
+                stateLoading: false,
+            });
+        } catch (error) {
+            setState({ stateLoading: false });
+            console.error('loadMoreStateList error:', error);
+        }
+    };
+
+    const loadDistrictList = async (
+        stateId?: string | number | null,
+        countryId?: string | number | null
+    ) => {
+        try {
+            setState({ districtLoading: true });
+            const body: Record<string, any> = {};
+            if (countryId) body.countryId = countryId;
+            if (stateId) body.stateId = stateId;
+            const res: any = await Models.masters.district_list(
+                1,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                districtOptions: opts,
+                districtPage: 1,
+                districtHasNext: hasNext,
+                districtLoading: false,
+            });
+        } catch (error) {
+            setState({ districtLoading: false });
+            console.error('loadDistrictList error:', error);
+        }
+    };
+
+    const loadMoreDistrictList = async () => {
+        if (!state.districtHasNext || state.districtLoading) return;
+        try {
+            setState({ districtLoading: true });
+            const nextPage = (state.districtPage || 1) + 1;
+            const body: Record<string, any> = {};
+            if (form.country?.value) body.countryId = form.country.value;
+            if (form.state?.value) body.stateId = form.state.value;
+            const res: any = await Models.masters.district_list(
+                nextPage,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                districtOptions: [...state.districtOptions, ...opts],
+                districtPage: nextPage,
+                districtHasNext: hasNext,
+                districtLoading: false,
+            });
+        } catch (error) {
+            setState({ districtLoading: false });
+            console.error('loadMoreDistrictList error:', error);
+        }
+    };
+
+    const loadCityList = async (
+        districtId?: string | number | null,
+        stateId?: string | number | null,
+        countryId?: string | number | null
+    ) => {
         try {
             setState({ cityLoading: true });
-            const res: any = await Models.masters.city_list(1);
-            const list = res?.data ?? [];
+            const body: Record<string, any> = {};
+            if (countryId) body.countryId = countryId;
+            if (stateId) body.stateId = stateId;
+            if (districtId) body.districtId = districtId;
+            const res: any = await Models.masters.city_list(
+                1,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
@@ -314,8 +541,15 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         try {
             setState({ cityLoading: true });
             const nextPage = (state.cityPage || 1) + 1;
-            const res: any = await Models.masters.city_list(nextPage);
-            const list = res?.data ?? [];
+            const body: Record<string, any> = {};
+            if (form.country?.value) body.countryId = form.country.value;
+            if (form.state?.value) body.stateId = form.state.value;
+            if (form.district?.value) body.districtId = form.district.value;
+            const res: any = await Models.masters.city_list(
+                nextPage,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
@@ -408,46 +642,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         } catch (error) {
             setState({ courseLoading: false });
             console.error('loadMoreCourseList error:', error);
-        }
-    };
-
-    const loadSpecializationList = async () => {
-        try {
-            setState({ specializationLoading: true });
-            const res: any = await Models.masters.specialization_list(1);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setState({
-                specializationOptions: opts,
-                specializationPage: 1,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setState({ specializationLoading: false });
-            console.error('loadSpecializationList error:', error);
-        }
-    };
-
-    const loadMoreSpecializationList = async () => {
-        if (!state.specializationHasNext || state.specializationLoading) return;
-        try {
-            setState({ specializationLoading: true });
-            const nextPage = (state.specializationPage || 1) + 1;
-            const res: any = await Models.masters.specialization_list(nextPage);
-            const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
-            const hasNext = res?.meta?.next ? res?.meta?.next : null;
-            setState({
-                specializationOptions: [...state.specializationOptions, ...opts],
-                specializationPage: nextPage,
-                specializationHasNext: hasNext,
-                specializationLoading: false,
-            });
-        } catch (error) {
-            setState({ specializationLoading: false });
-            console.error('loadMoreSpecializationList error:', error);
         }
     };
 
@@ -594,7 +788,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         if (!open) return;
 
         const nextForm = isEdit ? formFromContact(editContact) : emptyForm();
-        const hasEmailCity = Boolean(nextForm.email || nextForm.city);
+        const hasEmailCity = Boolean(
+            nextForm.email || nextForm.country || nextForm.state || nextForm.district || nextForm.city
+        );
         const hasParent = Boolean(nextForm.parentName || nextForm.parentMobile || nextForm.relation);
         const hasAcademic = Boolean(
             nextForm.academicTrack ||
@@ -605,9 +801,10 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 nextForm.tenthMarks ||
                 nextForm.passingYear
         );
-        const hasInterest = Boolean(nextForm.institution || nextForm.course || nextForm.specialization);
+        const hasInterest = Boolean(nextForm.institution || nextForm.course);
         const hasReference = Boolean(nextForm.reference);
 
+        formRef.current = nextForm;
         setState({
             form: nextForm,
             activeAcademicYearLabel: getActiveAcademicYearLabel(),
@@ -628,9 +825,50 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             newLeadSourceError: '',
         });
 
-        loadCityList();
+        const initCreateLocations = async () => {
+            const countries = await loadCountryList();
+            if (!isOpenRef.current) return;
+
+            const indiaOpt =
+                countries.find(
+                    (o) => String(o.label || '').trim().toLowerCase() === 'india'
+                ) || null;
+            if (indiaOpt && !formRef.current.country) {
+                setFormState({ ...formRef.current, country: indiaOpt });
+            }
+
+            const targetCountryId = (formRef.current.country?.value ?? indiaOpt?.value) ?? null;
+            const states = await loadStateList(targetCountryId);
+            if (!isOpenRef.current) return;
+
+            const tnOpt =
+                states.find(
+                    (o) => String(o.label || '').trim().toLowerCase() === 'tamil nadu'
+                ) || null;
+            if (tnOpt && !formRef.current.state) {
+                setFormState({ ...formRef.current, state: tnOpt });
+            }
+
+            const targetStateId = (formRef.current.state?.value ?? tnOpt?.value) ?? null;
+            await Promise.all([
+                loadDistrictList(targetStateId, targetCountryId),
+                loadCityList(null, targetStateId, targetCountryId),
+            ]);
+        };
+
+        if (isEdit) {
+            loadCountryList();
+            loadStateList(nextForm.country?.value ?? null);
+            loadDistrictList(nextForm.state?.value ?? null, nextForm.country?.value ?? null);
+            loadCityList(
+                nextForm.district?.value ?? null,
+                nextForm.state?.value ?? null,
+                nextForm.country?.value ?? null
+            );
+        } else {
+            initCreateLocations();
+        }
         loadInstitutionList();
-        loadSpecializationList();
         loadLeadSourceList();
         loadQualificationList();
         loadTelecallerList();
@@ -658,6 +896,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
     useEffect(() => {
         if (!open || !isEdit) return;
+        const nextCountry = rematchOption(state.form.country, state.countryOptions);
+        const nextState = rematchOption(state.form.state, state.stateOptions);
+        const nextDistrict = rematchOption(state.form.district, state.districtOptions);
         const nextCity = rematchOption(state.form.city, state.cityOptions);
         const nextLead = rematchOption(state.form.leadSource, state.leadSourceOptions);
         const nextQualification = resolveQualificationSelection(
@@ -667,17 +908,18 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         );
         const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
         const nextCourse = rematchOption(state.form.course, state.courseOptions);
-        const nextSpec = rematchOption(state.form.specialization, state.specializationOptions);
         const nextRef = rematchOption(state.form.reference, state.referenceOptions);
         const nextTelecaller = rematchOption(state.form.telecaller, state.telecallerOptions);
 
         const changed =
+            optionChanged(state.form.country, nextCountry) ||
+            optionChanged(state.form.state, nextState) ||
+            optionChanged(state.form.district, nextDistrict) ||
             optionChanged(state.form.city, nextCity) ||
             optionChanged(state.form.leadSource, nextLead) ||
             optionChanged(state.form.qualifyingBoard, nextQualification) ||
             optionChanged(state.form.institution, nextInstitution) ||
             optionChanged(state.form.course, nextCourse) ||
-            optionChanged(state.form.specialization, nextSpec) ||
             optionChanged(state.form.reference, nextRef) ||
             optionChanged(state.form.telecaller, nextTelecaller);
 
@@ -685,12 +927,14 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         setState({
             form: {
                 ...state.form,
+                country: nextCountry,
+                state: nextState,
+                district: nextDistrict,
                 city: nextCity,
                 leadSource: nextLead,
                 qualifyingBoard: nextQualification,
                 institution: nextInstitution,
                 course: nextCourse,
-                specialization: nextSpec,
                 reference: nextRef,
                 telecaller: nextTelecaller,
             },
@@ -699,12 +943,14 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     }, [
         open,
         isEdit,
+        state.countryOptions,
+        state.stateOptions,
+        state.districtOptions,
         state.cityOptions,
         state.leadSourceOptions,
         state.qualificationOptions,
         state.institutionOptions,
         state.courseOptions,
-        state.specializationOptions,
         state.referenceOptions,
         state.telecallerOptions,
     ]);
@@ -730,6 +976,28 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             qualifyingBoard = null;
         }
         setField({ academicTrack: track, qualifyingBoard });
+    };
+
+    const handleCountryChange = (opt: Option | null) => {
+        setField({ country: opt, state: null, district: null, city: null });
+        const countryId = opt?.value ?? null;
+        loadStateList(countryId);
+        loadDistrictList(null, countryId);
+        loadCityList(null, null, countryId);
+    };
+
+    const handleStateChange = (opt: Option | null) => {
+        setField({ state: opt, district: null, city: null });
+        const stateId = opt?.value ?? null;
+        const countryId = form.country?.value ?? null;
+        loadDistrictList(stateId, countryId);
+        loadCityList(null, stateId, countryId);
+    };
+
+    const handleDistrictChange = (opt: Option | null) => {
+        setField({ district: opt, city: null });
+        const districtId = opt?.value ?? null;
+        loadCityList(districtId, form.state?.value ?? null, form.country?.value ?? null);
     };
 
     const handleInstitutionChange = (opt: Option | null) => {
@@ -821,16 +1089,48 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 academicYear: academicYear || null,
             };
             const payload = isTelecaller
-                ? {
-                      ...basePayload,
-                      assignment: 'telecaller' as const,
-                      assignToSelf: true,
-                      saveTo: 'my_contacts',
-                  }
+                ? (() => {
+                      let selfId: string | number | null = null;
+                      try {
+                          const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+                          selfId = u?.id ?? null;
+                      } catch {
+                          selfId = null;
+                      }
+                      return {
+                          ...basePayload,
+                          assignment: 'telecaller' as const,
+                          assignToSelf: true,
+                          saveTo: 'my_contacts',
+                          ...(selfId != null ? { assignedToId: selfId, telecaller: { value: selfId, label: 'Self' } } : {}),
+                      };
+                  })()
                 : basePayload;
 
             await Promise.resolve(onSave?.(payload));
             resetAndClose();
+            if (!isEdit) {
+                try {
+                    const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+                    const role = (
+                        localStorage.getItem('role') ||
+                        localStorage.getItem('crmRole') ||
+                        u?.role_name ||
+                        u?.role ||
+                        u?.group ||
+                        'admin'
+                    ).toLowerCase();
+                    if (role === 'telecaller') {
+                        router.push('/telecaller/contacts');
+                    } else if (role === 'counsellor') {
+                        router.push('/counsellor/contact');
+                    } else {
+                        router.push('/contacts/all_contacts');
+                    }
+                } catch {
+                    router.push('/contacts/all_contacts');
+                }
+            }
         } catch (error) {
             if (error instanceof Yup.ValidationError) {
                 const validationErrors: Record<string, string> = {};
@@ -926,22 +1226,58 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
                     <CollapsibleSection title="Email & City / District" open={sections.emailCity} onToggle={() => toggleSection('emailCity')}>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <TextInput
-                                title="Email Address"
-                                value={form.email}
-                                onChange={(v: string) =>
-                                    setField({ email: v, errors: { ...form.errors, email: '' } })
-                                }
-                                placeholder="student@email.com"
-                                error={form.errors.email}
+                            <div className="sm:col-span-2">
+                                <TextInput
+                                    title="Email Address"
+                                    value={form.email}
+                                    onChange={(v: string) =>
+                                        setField({ email: v, errors: { ...form.errors, email: '' } })
+                                    }
+                                    placeholder="student@email.com"
+                                    error={form.errors.email}
+                                />
+                            </div>
+                            <CustomSelect
+                                title="Country"
+                                options={state.countryOptions}
+                                value={form.country}
+                                onChange={handleCountryChange}
+                                placeholder="Select country"
+                                isClearable
+                                isSearchable
+                                loadMore={loadMoreCountryList}
+                                loading={state.countryLoading}
                             />
                             <CustomSelect
-                                title="City / District"
+                                title="State"
+                                options={state.stateOptions}
+                                value={form.state}
+                                onChange={handleStateChange}
+                                placeholder="Select state"
+                                isClearable
+                                isSearchable
+                                loadMore={loadMoreStateList}
+                                loading={state.stateLoading}
+                            />
+                            <CustomSelect
+                                title="District"
+                                options={state.districtOptions}
+                                value={form.district}
+                                onChange={handleDistrictChange}
+                                placeholder="Select district"
+                                isClearable
+                                isSearchable
+                                loadMore={loadMoreDistrictList}
+                                loading={state.districtLoading}
+                            />
+                            <CustomSelect
+                                title="City"
                                 options={state.cityOptions}
                                 value={form.city}
                                 onChange={(opt) => setField({ city: opt })}
                                 placeholder="Select or type city"
                                 isClearable
+                                isSearchable
                                 loadMore={loadMoreCityList}
                                 loading={state.cityLoading}
                             />
@@ -1226,14 +1562,6 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 loading={state.courseLoading}
                             />
                         </div>
-                        <CustomSelect
-                            title="Specialization"
-                            options={state.specializationOptions}
-                            value={form.specialization}
-                            onChange={(opt) => setField({ specialization: opt })}
-                            loadMore={loadMoreSpecializationList}
-                            loading={state.specializationLoading}
-                        />
                     </CollapsibleSection>
 
 

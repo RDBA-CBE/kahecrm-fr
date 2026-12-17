@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
 import moment from 'moment';
 import {
@@ -518,4 +519,4 @@ const ActivityLogPage = () => {
     );
 };
 
-export default ActivityLogPage;
+export default PrivateRouter(ActivityLogPage);

@@ -539,7 +539,7 @@ const Sidebar = () => {
                                                 <NavItem href="/contacts/all_contacts" label={t('Student Contacts')} icon={<IconUser />} />
                                                 <NavItem href="/contacts/bulk_import" label={t('Import Contacts')} icon={<IconFile />} />
                                                 <NavItem href="/contacts/assign_contact" label={t('Contact Assignments')} icon={<IconUserPlus />} badge={5} />
-                                                <NavItem href="/admin/telecaller/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={8} />
+                                                <NavItem href="/admin/telecaller/follow_ups" label={t('Scheduled Follow-ups')} icon={<IconClock />} badge={8} />
                                                 <NavItem href="/admin/counsellor/queue" label={t('Counselling')} icon={<IconNotes />} badge={5} />
                                             </ul>
                                         </AnimateHeight>

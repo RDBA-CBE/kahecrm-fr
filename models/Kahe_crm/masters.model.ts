@@ -120,6 +120,14 @@ const masters = {
             if (institutionId !== undefined && institutionId !== null && institutionId !== '') {
                 params.append('institution_id', String(institutionId));
             }
+            const streamId = body?.streamId ?? body?.stream_id;
+            if (streamId !== undefined && streamId !== null && streamId !== '') {
+                params.append('stream_id', String(streamId));
+            }
+            const degreeLevelId = body?.degreeLevelId ?? body?.degree_level_id;
+            if (degreeLevelId !== undefined && degreeLevelId !== null && degreeLevelId !== '') {
+                params.append('degree_level_id', String(degreeLevelId));
+            }
             if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
                 params.append('active', String(body.active));
             }
@@ -237,6 +245,264 @@ const masters = {
     },
 
     // =========================================================================
+    // STREAMS
+    // =========================================================================
+    stream_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const institutionId = body?.institutionId ?? body?.institution_id;
+            if (institutionId !== undefined && institutionId !== null && institutionId !== '') {
+                params.append('institution_id', String(institutionId));
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/streams?${query}` : `masters/streams`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stream_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/streams`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stream_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/streams/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stream_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/streams/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stream_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/streams/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stream_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/streams/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // =========================================================================
+    // DEGREE LEVELS
+    // =========================================================================
+    degree_level_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const streamId = body?.streamId ?? body?.stream_id;
+            if (streamId !== undefined && streamId !== null && streamId !== '') {
+                params.append('stream_id', String(streamId));
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/degree-levels?${query}` : `masters/degree-levels`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    degree_level_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/degree-levels`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    degree_level_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/degree-levels/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    degree_level_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/degree-levels/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    degree_level_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/degree-levels/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    degree_level_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/degree-levels/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // =========================================================================
     // SPECIALIZATIONS
     // =========================================================================
     specialization_list: (page?: any, body?: any) => {
@@ -248,6 +514,14 @@ const masters = {
             const institutionId = body?.institutionId ?? body?.institution_id;
             if (institutionId !== undefined && institutionId !== null && institutionId !== '') {
                 params.append('institution_id', String(institutionId));
+            }
+            const streamId = body?.streamId ?? body?.stream_id;
+            if (streamId !== undefined && streamId !== null && streamId !== '') {
+                params.append('stream_id', String(streamId));
+            }
+            const degreeLevelId = body?.degreeLevelId ?? body?.degree_level_id;
+            if (degreeLevelId !== undefined && degreeLevelId !== null && degreeLevelId !== '') {
+                params.append('degree_level_id', String(degreeLevelId));
             }
             const courseId = body?.courseId ?? body?.course_id;
             if (courseId !== undefined && courseId !== null && courseId !== '') {
@@ -629,6 +903,393 @@ const masters = {
     },
 
     // =========================================================================
+    // COUNTRIES
+    // =========================================================================
+    country_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/countries?${query}` : `masters/countries`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    country_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/countries`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    country_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/countries/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    country_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/countries/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    country_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/countries/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    country_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/countries/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // =========================================================================
+    // STATES
+    // =========================================================================
+    state_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const countryId = body?.countryId ?? body?.country_id;
+            if (countryId !== undefined && countryId !== null && countryId !== '') {
+                params.append('country_id', String(countryId));
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/states?${query}` : `masters/states`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    state_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/states`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    state_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/states/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    state_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/states/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    state_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/states/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    state_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/states/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // =========================================================================
+    // DISTRICTS
+    // =========================================================================
+    district_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const countryId = body?.countryId ?? body?.country_id;
+            if (countryId !== undefined && countryId !== null && countryId !== '') {
+                params.append('country_id', String(countryId));
+            }
+            const stateId = body?.stateId ?? body?.state_id;
+            if (stateId !== undefined && stateId !== null && stateId !== '') {
+                params.append('state_id', String(stateId));
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/districts?${query}` : `masters/districts`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    district_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/districts`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    district_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/districts/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    district_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/districts/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    district_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/districts/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    district_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/districts/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // =========================================================================
     // CITIES
     // =========================================================================
     city_list: (page?: any, body?: any) => {
@@ -637,6 +1298,18 @@ const masters = {
             if (page) params.append('page', String(page));
             if (body?.pagination === false) params.append('pagination', 'false');
             if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const countryId = body?.countryId ?? body?.country_id;
+            if (countryId !== undefined && countryId !== null && countryId !== '') {
+                params.append('country_id', String(countryId));
+            }
+            const stateId = body?.stateId ?? body?.state_id;
+            if (stateId !== undefined && stateId !== null && stateId !== '') {
+                params.append('state_id', String(stateId));
+            }
+            const districtId = body?.districtId ?? body?.district_id;
+            if (districtId !== undefined && districtId !== null && districtId !== '') {
+                params.append('district_id', String(districtId));
+            }
             if (body?.state) params.append('state', String(body.state));
             if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
                 params.append('active', String(body.active));
@@ -1114,6 +1787,135 @@ const masters = {
     call_outcome_toggle_active: (id: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = `masters/call-outcomes/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // =========================================================================
+    // STAGE STATUSES (Call Status mapped by Admission Stage)
+    // =========================================================================
+    stage_status_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            const stageId = body?.stageId ?? body?.stage_id;
+            if (stageId !== undefined && stageId !== null && stageId !== '') {
+                params.append('stage_id', String(stageId));
+            }
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/stage-statuses?${query}` : `masters/stage-statuses`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stage_status_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/stage-statuses`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stage_status_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/stage-statuses/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stage_status_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/stage-statuses/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stage_status_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/stage-statuses/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    stage_status_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/stage-statuses/${id}/toggle-active`;
             instance()
                 .patch(url)
                 .then((res) => {

@@ -1,59 +1,119 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
-import { Calendar, Download, Info, X } from 'lucide-react';
+import moment from 'moment';
+import { Calendar, Download, Loader2, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
 import {
+    AreaTrendPoint,
+    DonutSliceItem,
+    GroupedBarGroup,
+    HorizontalBarItem,
     ReportAreaTrendChart,
     ReportDonutChart,
     ReportGroupedBarChart,
     ReportHorizontalBars,
 } from '@/components/KAHE/ReportCharts';
+import { REPORT_TABS, ReportTabId } from '@/components/KAHE/ReportsAnalyticsData';
 import {
-    ASSIGNMENT_CHART_GROUPS,
-    COUNSELLOR_BREAKDOWN_ROWS,
-    COUNSELLOR_CALL_GROUPS,
-    COUNSELLOR_CALL_LOG_ROWS,
-    COUNSELLOR_OUTCOME_ITEMS,
-    DATE_WISE_ASSIGNMENT_ROWS,
-    ENQUIRY_SOURCES_SLICES,
-    FOLLOWUP_STATUS_SLICES,
-    FOLLOWUP_TREND_POINTS,
-    INSTITUTION_BAR_GROUPS,
-    INSTITUTION_SUMMARY_ROWS,
-    PIPELINE_FUNNEL_ITEMS,
-    PIPELINE_SNAPSHOT_ROWS,
-    REPORT_ACADEMIC_YEARS,
-    REPORT_CITIES,
-    REPORT_INSTITUTIONS,
-    REPORT_STAFF,
-    REPORT_TABS,
-    ReportPeriodKey,
-    ReportTabId,
-    STAFF_ASSIGNMENT_COVERAGE_ROWS,
-    STAFF_COMPLIANCE_ROWS,
-    TELECALLER_BREAKDOWN_ROWS,
-    TELECALLER_CALL_GROUPS,
-    TELECALLER_OUTCOME_ITEMS,
-    TOP_COURSE_ITEMS,
-    WHATSAPP_CAMPAIGN_BAR_GROUPS,
-    WHATSAPP_MIX_SLICES,
-    WHATSAPP_REPORT_ROWS,
-} from '@/components/KAHE/ReportsAnalyticsData';
-import { Success, useSetState } from '@/utils/functions.utils';
+    capitalizeFLetter,
+    Dropdown,
+    Failure,
+    formatDisplayDate,
+    getActiveAcademicYearLabel,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
 
-const PERIOD_META: Record<ReportPeriodKey, { label: string; range: string; multiplier: number }> = {
-    today: { label: 'Today (07/12/2026)', range: '07/12/2026 – 07/12/2026', multiplier: 0.25 },
-    week: { label: 'This Week', range: '01/12/2026 – 07/12/2026', multiplier: 0.55 },
-    month: { label: 'This Month (Dec 2026)', range: '01/12/2026 – 31/12/2026', multiplier: 0.8 },
-    year: { label: 'This Year (2026)', range: '01/01/2026 – 31/12/2026', multiplier: 1 },
-    custom: { label: 'Custom Range', range: 'Custom selection', multiplier: 1 },
+type PeriodFilterKey = 'all' | 'today' | 'week' | 'month' | 'year' | 'custom';
+type SelectOption = { value: string | number; label: string };
+
+const toOpt = (label: string, value?: string | number): SelectOption => ({
+    value: value ?? label,
+    label,
+});
+
+const ALL_YEARS_OPT = toOpt('All Academic Years', 'All Academic Years');
+const ALL_INSTITUTIONS_OPT = toOpt('All Institutions', 'All Institutions');
+const ALL_CITIES_OPT = toOpt('All Cities / Districts', 'All Cities');
+const ALL_COURSES_OPT = toOpt('All Courses', 'All Courses');
+const ALL_STAGES_OPT = toOpt('All Admission Stages', 'All Stages');
+const ALL_SOURCES_OPT = toOpt('All Lead Sources', 'All Sources');
+const ALL_STAFF_OPT = toOpt('All Staff', 'All Staff');
+
+type TabFilterVisibility = {
+    institution: boolean;
+    city: boolean;
+    course: boolean;
+    stage: boolean;
+    source: boolean;
+    staff: boolean;
+};
+
+const TAB_FILTER_CONFIG: Record<ReportTabId, TabFilterVisibility> = {
+    pipeline: { institution: true, city: true, course: true, stage: true, source: true, staff: true },
+    assignments: { institution: false, city: true, course: false, stage: false, source: true, staff: true },
+    telecaller: { institution: true, city: false, course: false, stage: true, source: false, staff: true },
+    counsellor: { institution: true, city: false, course: false, stage: true, source: false, staff: true },
+    followup: { institution: true, city: false, course: false, stage: true, source: false, staff: true },
+    institution: { institution: true, city: true, course: true, stage: true, source: false, staff: false },
+    whatsapp: { institution: true, city: true, course: true, stage: true, source: false, staff: false },
+};
+
+const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'today', label: 'Today', preset: 'today' },
+    { id: 'week', label: 'This Week', preset: 'this_week' },
+    { id: 'month', label: 'This Month', preset: 'this_month' },
+    { id: 'year', label: 'This Year', preset: 'this_year' },
+];
+
+const CHART_PALETTE = [
+    '#246b45',
+    '#2f7a51',
+    '#408f65',
+    '#3b5998',
+    '#b45309',
+    '#0f766e',
+    '#64748b',
+    '#b91c1c',
+    '#15803d',
+    '#475569',
+];
+
+const FUNNEL_STAGE_COLORS: Record<string, string> = {
+    all: '#246b45',
+    contacted: '#246b45',
+    interested: '#2f7a51',
+    counselling: '#408f65',
+    applied: '#63a983',
+    admitted: '#14532d',
+};
+
+const OUTCOME_BAR_COLORS: Record<string, string> = {
+    interested: '#246b45',
+    callback: '#2b547e',
+    'call back': '#2b547e',
+    'counselling needed': '#0f766e',
+    busy: '#6b7280',
+    'no answer': '#64748b',
+    'not interested': '#b91c1c',
+    'wrong number': '#b45309',
+};
+
+const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
+    'due today': '#b45309',
+    upcoming: '#2b547e',
+    overdue: '#dc2626',
+    completed: '#246b45',
 };
 
 const stagePillClass = (stage: string) => {
-    const normalized = stage.toLowerCase();
+    const normalized = String(stage || '').toLowerCase();
     if (normalized === 'admitted') return 'btn-sm-solid !py-0.5 !px-2.5 !text-[12px] cursor-default';
     if (normalized === 'interested' || normalized === 'applied') return 'badge-soft-green';
     if (normalized === 'counselling') return 'badge-stage-warning badge-stage-warning--compact';
@@ -61,15 +121,20 @@ const stagePillClass = (stage: string) => {
 };
 
 const outcomeBadgeClass = (outcome: string) => {
-    const lower = outcome.toLowerCase();
-    if (lower === 'interested') return 'badge-soft-green';
-    if (lower === 'callback') return 'badge-stage-warning badge-stage-warning--compact';
+    const lower = String(outcome || '').toLowerCase();
+    if (lower === 'interested' || lower.includes('counselling')) return 'badge-soft-green';
+    if (lower.includes('callback') || lower.includes('call back')) {
+        return 'badge-stage-warning badge-stage-warning--compact';
+    }
     return 'lead-source-badge';
 };
 
 const waStatusBadgeClass = (status: string) => {
-    if (status.startsWith('Sent')) return 'badge-soft-green';
-    if (status.startsWith('Scheduled')) return 'badge-stage-warning badge-stage-warning--compact';
+    const lower = String(status || '').toLowerCase();
+    if (lower.startsWith('sent') || lower === 'completed' || lower === 'active') return 'badge-soft-green';
+    if (lower.startsWith('scheduled') || lower === 'pending') {
+        return 'badge-stage-warning badge-stage-warning--compact';
+    }
     return 'lead-source-badge';
 };
 
@@ -80,87 +145,1059 @@ const formatDateShort = (date: Date | null, fallback: string) => {
     return `${day}/${month}/${date.getFullYear()}`;
 };
 
+const shortBarName = (name: string) => {
+    const clean = String(name || '').trim();
+    if (!clean) return '—';
+    return clean.length > 16 ? `${clean.slice(0, 15)}…` : clean;
+};
+
+interface StageSnapshotRow {
+    id: string;
+    stage: string;
+    students: number;
+    share: string;
+    topCity: string;
+}
+
+interface DateAssignmentRow {
+    id: string;
+    date: string;
+    total: number;
+    initial: number;
+    reassigned: number;
+}
+
+interface StaffCoverageRow {
+    id: string;
+    staffId: string;
+    telecaller: string;
+    role: string;
+    assignedPeriod: number;
+    totalWorkload: number;
+    notYetContacted: number;
+    contacted: number;
+    coverage: string;
+}
+
+interface TelecallerBreakdownRow {
+    id: string;
+    staffId: string;
+    telecaller: string;
+    role: string;
+    assignedEnquiries: number;
+    callAttempts: number;
+    successfulContacts: number;
+    uniqueStudents: number;
+    connectRate: string;
+    counsellingReferrals: number;
+}
+
+interface CounsellorBreakdownRow {
+    id: string;
+    staffId: string;
+    counsellor: string;
+    callsMade: number;
+    studentsContacted: number;
+    connectRate: string;
+    pendingFollowups: number;
+    counsellingCompleted: number;
+}
+
+interface CounsellorCallLogRow {
+    id: string;
+    recordNumber: string;
+    student: string;
+    counsellor: string;
+    dateTime: string;
+    outcome: string;
+    remarks: string;
+}
+
+interface StaffComplianceRow {
+    id: string;
+    staffId: string;
+    staff: string;
+    roleTag: string;
+    totalTasks: number;
+    completed: number;
+    dueScheduled: number;
+    overdue: number;
+}
+
+interface InstitutionSummaryRow {
+    id: string;
+    institution: string;
+    code: string;
+    enquiries: number;
+    counselling: number;
+    applied: number;
+    appliedPlus: number;
+    admitted: number;
+    conversion: string;
+}
+
+interface WhatsAppCampaignRow {
+    id: string;
+    campaignId: number | string;
+    name: string;
+    status: string;
+    totalMatching: number;
+    eligibleCount: number;
+    selectedRecipients: number;
+    excludedCount: number;
+    sentCount: number;
+    deliveredCount: number;
+    readCount: number;
+    responsesCount: number;
+}
+
 const ReportsPage = () => {
     const [state, setState] = useSetState({
         activeTab: 'pipeline' as ReportTabId,
-        period: 'year' as ReportPeriodKey,
-        customFrom: new Date(2026, 0, 1) as Date | null,
-        customTo: new Date(2026, 11, 31) as Date | null,
-        academicYear: REPORT_ACADEMIC_YEARS[0],
-        institution: REPORT_INSTITUTIONS[0],
-        city: REPORT_CITIES[0],
-        staff: REPORT_STAFF[0],
+        period: 'all' as PeriodFilterKey,
+        customFrom: moment().startOf('year').toDate() as Date | null,
+        customTo: moment().endOf('year').toDate() as Date | null,
+
+        academicYear: ALL_YEARS_OPT as SelectOption | null,
+        institution: ALL_INSTITUTIONS_OPT as SelectOption | null,
+        city: ALL_CITIES_OPT as SelectOption | null,
+        course: ALL_COURSES_OPT as SelectOption | null,
+        stage: ALL_STAGES_OPT as SelectOption | null,
+        source: ALL_SOURCES_OPT as SelectOption | null,
+        staff: ALL_STAFF_OPT as SelectOption | null,
+
+        academicYearOptions: [ALL_YEARS_OPT] as SelectOption[],
+        institutionOptions: [ALL_INSTITUTIONS_OPT] as SelectOption[],
+        institutionPage: 1,
+        institutionHasNext: null as any,
+        institutionLoading: false,
+
+        cityOptions: [ALL_CITIES_OPT] as SelectOption[],
+        cityPage: 1,
+        cityHasNext: null as any,
+        cityLoading: false,
+
+        courseOptions: [ALL_COURSES_OPT] as SelectOption[],
+        coursePage: 1,
+        courseHasNext: null as any,
+        courseLoading: false,
+
+        stageOptions: [ALL_STAGES_OPT] as SelectOption[],
+        stagePage: 1,
+        stageHasNext: null as any,
+        stageLoading: false,
+
+        sourceOptions: [ALL_SOURCES_OPT] as SelectOption[],
+        sourcePage: 1,
+        sourceHasNext: null as any,
+        sourceLoading: false,
+
+        staffOptions: [ALL_STAFF_OPT] as SelectOption[],
+        staffPage: 1,
+        staffHasNext: null as any,
+        staffLoading: false,
+
+        reportData: null as any,
+        isLoading: false,
 
         assignmentDatePage: 1,
         counsellorLogPage: 1,
         waPage: 1,
     });
 
-    const periodInfo = PERIOD_META[state.period as ReportPeriodKey] || PERIOD_META.year;
-    const rangeLabel =
-        state.period === 'custom'
-            ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
-                  state.customTo,
-                  '31/12/2026'
-              )}`
-            : periodInfo.range;
+    const isInitialLoad = useRef(true);
+    const prevDeps = useRef<string | null>(null);
 
-    const scaleValue = (base: number) =>
-        periodInfo.multiplier === 1 ? base : Math.max(1, Math.round(base * periodInfo.multiplier));
+    const activeFilterConfig = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.pipeline;
 
-    // Filtered & Paginated Data Slices
-    const filteredAssignmentStaff = useMemo(() => {
-        if (!state.staff?.value || state.staff.value === 'All Staff') return STAFF_ASSIGNMENT_COVERAGE_ROWS;
-        return STAFF_ASSIGNMENT_COVERAGE_ROWS.filter((r) => r.telecaller === state.staff.value);
-    }, [state.staff]);
+    const filterDeps = useMemo(
+        () => ({
+            activeTab: state.activeTab,
+            period: state.period,
+            customFrom: state.customFrom ? moment(state.customFrom).format('YYYY-MM-DD') : null,
+            customTo: state.customTo ? moment(state.customTo).format('YYYY-MM-DD') : null,
+            academicYear: state.academicYear?.value ?? null,
+            institution: activeFilterConfig.institution ? state.institution?.value ?? null : null,
+            city: activeFilterConfig.city ? state.city?.value ?? null : null,
+            course: activeFilterConfig.course ? state.course?.value ?? null : null,
+            stage: activeFilterConfig.stage ? state.stage?.value ?? null : null,
+            source: activeFilterConfig.source ? state.source?.value ?? null : null,
+            staff: activeFilterConfig.staff ? state.staff?.value ?? null : null,
+        }),
+        [
+            state.activeTab,
+            state.period,
+            state.customFrom,
+            state.customTo,
+            state.academicYear,
+            state.institution,
+            state.city,
+            state.course,
+            state.stage,
+            state.source,
+            state.staff,
+            activeFilterConfig.institution,
+            activeFilterConfig.city,
+            activeFilterConfig.course,
+            activeFilterConfig.stage,
+            activeFilterConfig.source,
+            activeFilterConfig.staff,
+        ]
+    );
 
-    const filteredTelecallers = useMemo(() => {
-        if (!state.staff?.value || state.staff.value === 'All Staff') return TELECALLER_BREAKDOWN_ROWS;
-        return TELECALLER_BREAKDOWN_ROWS.filter((r) => r.telecaller === state.staff.value);
-    }, [state.staff]);
+    const buildReportParams = () => {
+        const body: Record<string, any> = {};
+        const cfg = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.pipeline;
 
-    const filteredCounsellors = useMemo(() => {
-        if (!state.staff?.value || state.staff.value === 'All Staff') return COUNSELLOR_BREAKDOWN_ROWS;
-        return COUNSELLOR_BREAKDOWN_ROWS.filter((r) => r.counsellor === state.staff.value);
-    }, [state.staff]);
-
-    const filteredCounsellorLogs = useMemo(() => {
-        if (!state.staff?.value || state.staff.value === 'All Staff') return COUNSELLOR_CALL_LOG_ROWS;
-        return COUNSELLOR_CALL_LOG_ROWS.filter((r) => r.counsellor === state.staff.value);
-    }, [state.staff]);
-
-    const filteredCompliance = useMemo(() => {
-        if (!state.staff?.value || state.staff.value === 'All Staff') return STAFF_COMPLIANCE_ROWS;
-        return STAFF_COMPLIANCE_ROWS.filter((r) => r.staff === state.staff.value);
-    }, [state.staff]);
-
-    const filteredInstitutions = useMemo(() => {
-        if (!state.institution?.value || state.institution.value === 'All Institutions') {
-            return INSTITUTION_SUMMARY_ROWS;
+        if (state.period && state.period !== 'all') {
+            if (state.period === 'custom') {
+                body.date_preset = 'custom';
+                if (state.customFrom) body.date_from = moment(state.customFrom).format('YYYY-MM-DD');
+                if (state.customTo) body.date_to = moment(state.customTo).format('YYYY-MM-DD');
+            } else {
+                const pill = PERIOD_PILLS.find((p) => p.id === state.period);
+                if (pill?.preset) body.date_preset = pill.preset;
+            }
         }
-        return INSTITUTION_SUMMARY_ROWS.filter((r) => r.code === state.institution.value);
-    }, [state.institution]);
 
-    const filteredWhatsAppRows = useMemo(() => {
-        if (!state.city?.value || state.city.value === 'All Cities / Districts') return WHATSAPP_REPORT_ROWS;
-        return WHATSAPP_REPORT_ROWS.filter((r) => r.location === state.city.value || r.location === 'All');
-    }, [state.city]);
+        if (state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value) {
+            body.academic_year_id = state.academicYear.value;
+            body.academic_year = state.academicYear.label;
+        }
+        if (cfg.institution && state.institution?.value && state.institution.value !== ALL_INSTITUTIONS_OPT.value) {
+            body.institution_id = state.institution.value;
+        }
+        if (cfg.city && state.city?.value && state.city.value !== ALL_CITIES_OPT.value) {
+            body.city_id = state.city.value;
+        }
+        if (cfg.course && state.course?.value && state.course.value !== ALL_COURSES_OPT.value) {
+            body.course_id = state.course.value;
+        }
+        if (cfg.stage && state.stage?.value && state.stage.value !== ALL_STAGES_OPT.value) {
+            body.stage_id = state.stage.value;
+        }
+        if (cfg.source && state.source?.value && state.source.value !== ALL_SOURCES_OPT.value) {
+            body.source_id = state.source.value;
+        }
+        if (cfg.staff && state.staff?.value && state.staff.value !== ALL_STAFF_OPT.value) {
+            body.staff_id = state.staff.value;
+        }
+
+        return body;
+    };
+
+    const fetchReports = async () => {
+        try {
+            setState({ isLoading: true });
+            const res: any = await Models.report.reports(buildReportParams());
+            const payload = res?.data ?? res ?? {};
+            setState({
+                reportData: payload,
+                isLoading: false,
+                assignmentDatePage: 1,
+                counsellorLogPage: 1,
+                waPage: 1,
+            });
+        } catch (error) {
+            console.error('fetchReports error:', error);
+            Failure('Unable to load reports data.');
+            setState({ isLoading: false });
+        }
+    };
+
+    useEffect(() => {
+        const currentDeps = JSON.stringify(filterDeps);
+        if (isInitialLoad.current) {
+            isInitialLoad.current = false;
+            prevDeps.current = currentDeps;
+            fetchReports();
+            return;
+        }
+        if (prevDeps.current !== currentDeps) {
+            prevDeps.current = currentDeps;
+            fetchReports();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filterDeps]);
+
+    // Load filter dropdowns from Masters & Users APIs
+    useEffect(() => {
+        loadAcademicYearList();
+        loadInstitutionList();
+        loadCityList();
+        loadCourseList();
+        loadStageList();
+        loadSourceList();
+        loadStaffList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const loadAcademicYearList = async () => {
+        try {
+            const res: any = await Models.masters.academic_year_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts: SelectOption[] = [
+                ALL_YEARS_OPT,
+                ...(Array.isArray(list) ? list : [])
+                    .map((y: any) => ({
+                        value: y?.id ?? y?.label ?? y?.name ?? '',
+                        label: String(y?.label || y?.name || '').trim(),
+                    }))
+                    .filter((o) => Boolean(o.label)),
+            ];
+            setState({ academicYearOptions: opts });
+        } catch (error) {
+            console.error('loadAcademicYearList error:', error);
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            setState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [ALL_INSTITUTIONS_OPT, ...Dropdown(list, 'name')];
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: res?.meta?.next || null,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            setState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                institutionOptions: [...state.institutionOptions, ...Dropdown(list, 'name')],
+                institutionPage: nextPage,
+                institutionHasNext: res?.meta?.next || null,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadCityList = async () => {
+        try {
+            setState({ cityLoading: true });
+            const res: any = await Models.masters.city_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [ALL_CITIES_OPT, ...Dropdown(list, 'name')];
+            setState({
+                cityOptions: opts,
+                cityPage: 1,
+                cityHasNext: res?.meta?.next || null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadCityList error:', error);
+        }
+    };
+
+    const loadMoreCityList = async () => {
+        if (!state.cityHasNext || state.cityLoading) return;
+        try {
+            setState({ cityLoading: true });
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                cityOptions: [...state.cityOptions, ...Dropdown(list, 'name')],
+                cityPage: nextPage,
+                cityHasNext: res?.meta?.next || null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.error('loadMoreCityList error:', error);
+        }
+    };
+
+    const loadCourseList = async () => {
+        try {
+            setState({ courseLoading: true });
+            const res: any = await Models.masters.course_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'name')],
+                coursePage: 1,
+                courseHasNext: res?.meta?.next || null,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.error('loadCourseList error:', error);
+        }
+    };
+
+    const loadMoreCourseList = async () => {
+        if (!state.courseHasNext || state.courseLoading) return;
+        try {
+            setState({ courseLoading: true });
+            const nextPage = (state.coursePage || 1) + 1;
+            const res: any = await Models.masters.course_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                courseOptions: [...state.courseOptions, ...Dropdown(list, 'name')],
+                coursePage: nextPage,
+                courseHasNext: res?.meta?.next || null,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.error('loadMoreCourseList error:', error);
+        }
+    };
+
+    const loadStageList = async () => {
+        try {
+            setState({ stageLoading: true });
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                stageOptions: [ALL_STAGES_OPT, ...Dropdown(list, 'name')],
+                stagePage: 1,
+                stageHasNext: res?.meta?.next || null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadStageList error:', error);
+        }
+    };
+
+    const loadMoreStageList = async () => {
+        if (!state.stageHasNext || state.stageLoading) return;
+        try {
+            setState({ stageLoading: true });
+            const nextPage = (state.stagePage || 1) + 1;
+            const res: any = await Models.masters.stage_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                stageOptions: [...state.stageOptions, ...Dropdown(list, 'name')],
+                stagePage: nextPage,
+                stageHasNext: res?.meta?.next || null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.error('loadMoreStageList error:', error);
+        }
+    };
+
+    const loadSourceList = async () => {
+        try {
+            setState({ sourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                sourceOptions: [ALL_SOURCES_OPT, ...Dropdown(list, 'name')],
+                sourcePage: 1,
+                sourceHasNext: res?.meta?.next || null,
+                sourceLoading: false,
+            });
+        } catch (error) {
+            setState({ sourceLoading: false });
+            console.error('loadSourceList error:', error);
+        }
+    };
+
+    const loadMoreSourceList = async () => {
+        if (!state.sourceHasNext || state.sourceLoading) return;
+        try {
+            setState({ sourceLoading: true });
+            const nextPage = (state.sourcePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                sourceOptions: [...state.sourceOptions, ...Dropdown(list, 'name')],
+                sourcePage: nextPage,
+                sourceHasNext: res?.meta?.next || null,
+                sourceLoading: false,
+            });
+        } catch (error) {
+            setState({ sourceLoading: false });
+            console.error('loadMoreSourceList error:', error);
+        }
+    };
+
+    const loadStaffList = async () => {
+        try {
+            setState({ staffLoading: true });
+            const res: any = await Models.user.userList(1, { role: 'all' });
+            const list = res?.data ?? res?.results ?? [];
+            const mapped = Dropdown(
+                (Array.isArray(list) ? list : []).map((u: any) => ({
+                    ...u,
+                    name:
+                        u?.name ||
+                        [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
+                        u?.username ||
+                        `Staff #${u?.id}`,
+                })),
+                'name'
+            );
+            setState({
+                staffOptions: [ALL_STAFF_OPT, ...mapped],
+                staffPage: 1,
+                staffHasNext: res?.meta?.next || null,
+                staffLoading: false,
+            });
+        } catch (error) {
+            setState({ staffLoading: false });
+            console.error('loadStaffList error:', error);
+        }
+    };
+
+    const loadMoreStaffList = async () => {
+        if (!state.staffHasNext || state.staffLoading) return;
+        try {
+            setState({ staffLoading: true });
+            const nextPage = (state.staffPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: 'all' });
+            const list = res?.data ?? res?.results ?? [];
+            const mapped = Dropdown(
+                (Array.isArray(list) ? list : []).map((u: any) => ({
+                    ...u,
+                    name:
+                        u?.name ||
+                        [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
+                        u?.username ||
+                        `Staff #${u?.id}`,
+                })),
+                'name'
+            );
+            setState({
+                staffOptions: [...state.staffOptions, ...mapped],
+                staffPage: nextPage,
+                staffHasNext: res?.meta?.next || null,
+                staffLoading: false,
+            });
+        } catch (error) {
+            setState({ staffLoading: false });
+            console.error('loadMoreStaffList error:', error);
+        }
+    };
+
+    const report = state.reportData || {};
+    const activeAcademicLabel =
+        state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value
+            ? state.academicYear.label
+            : getActiveAcademicYearLabel() || 'AY 2026–27';
+
+    const periodLabelMap: Record<PeriodFilterKey, string> = {
+        all: 'All Time',
+        today: `Today (${moment().format('DD/MM/YYYY')})`,
+        week: 'This Week',
+        month: `This Month (${moment().format('MMM YYYY')})`,
+        year: `This Year (${moment().format('YYYY')})`,
+        custom: 'Custom Range',
+    };
+
+    const rangeLabel = useMemo(() => {
+        if (state.period === 'today') {
+            const d = moment().format('DD/MM/YYYY');
+            return `${d} – ${d}`;
+        }
+        if (state.period === 'week') {
+            return `${moment().startOf('week').format('DD/MM/YYYY')} – ${moment().endOf('week').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'month') {
+            return `${moment().startOf('month').format('DD/MM/YYYY')} – ${moment().endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'year') {
+            return `${moment().startOf('year').format('DD/MM/YYYY')} – ${moment().endOf('year').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'custom') {
+            return `${formatDateShort(state.customFrom, 'DD/MM/YYYY')} – ${formatDateShort(
+                state.customTo,
+                'DD/MM/YYYY'
+            )}`;
+        }
+        return 'Complete Dataset';
+    }, [state.period, state.customFrom, state.customTo]);
+
+    const periodLabel = periodLabelMap[state.period as PeriodFilterKey] || 'All Time';
+
+    // =========================================================================
+    // 1. TAB 1: ADMISSION PIPELINE (from report.admissionPipeline)
+    // =========================================================================
+    const admissionPipeline = report.admissionPipeline || {};
+    const totalEnquiries = Number(admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0);
+    const contactedAndProgressed = Number(admissionPipeline.contactedAndProgressed ?? 0);
+    const outreachReachPercent = Number(admissionPipeline.outreachReachPercent ?? 0);
+    const applicationsSubmitted = Number(admissionPipeline.applicationsSubmitted ?? 0);
+    const verifiedAdmitted = Number(
+        admissionPipeline.verifiedAdmitted ?? report.admittedCount ?? 0
+    );
+    const enquiryToAdmissionPercent = Number(admissionPipeline.enquiryToAdmissionPercent ?? 0);
+
+    const pipelineFunnelItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(admissionPipeline.conversionFunnel)
+            ? admissionPipeline.conversionFunnel
+            : [];
+        return list.map((item: any, idx: number) => {
+            const stageKey = String(item?.stage || '').toLowerCase();
+            const showStep = stageKey && stageKey !== 'all';
+            return {
+                id: `${stageKey || 'stage'}-${idx}`,
+                label: String(item?.label || item?.stage || 'Stage'),
+                subLabel: stageKey === 'admitted' ? 'Admin verified' : undefined,
+                value: Number(item?.count ?? 0),
+                pct: Number(item?.percentOfTotal ?? 0),
+                stepLabel: showStep
+                    ? `step ${Number(item?.stepConversionPercent ?? 0)}%`
+                    : undefined,
+                color: FUNNEL_STAGE_COLORS[stageKey] || CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [admissionPipeline.conversionFunnel]);
+
+    const enquirySourcesSlices: DonutSliceItem[] = useMemo(() => {
+        const list = Array.isArray(admissionPipeline.enquirySources)
+            ? admissionPipeline.enquirySources
+            : [];
+        return list.map((s: any, idx: number) => ({
+            id: `${String(s?.source || 'source')}-${idx}`,
+            label: String(s?.source || 'Unknown'),
+            value: Number(s?.count ?? 0),
+            pct: Number(s?.percent ?? 0),
+            color: CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
+    }, [admissionPipeline.enquirySources]);
+
+    const pipelineSnapshotRows: StageSnapshotRow[] = useMemo(() => {
+        const list = Array.isArray(admissionPipeline.currentStageSnapshot)
+            ? admissionPipeline.currentStageSnapshot
+            : [];
+        return list.map((row: any, idx: number) => ({
+            id: `snap-${String(row?.stage || idx)}`,
+            stage: String(row?.stage || '—'),
+            students: Number(row?.students ?? 0),
+            share: `${Number(row?.sharePercent ?? 0)}%`,
+            topCity: String(row?.topCity || '—'),
+        }));
+    }, [admissionPipeline.currentStageSnapshot]);
+
+    // =========================================================================
+    // 2. TAB 2: ASSIGNMENTS & IMPORTS (from report.assignmentsAndImports)
+    // =========================================================================
+    const assignmentsAndImports = report.assignmentsAndImports || {};
+    const contactsImported = Number(assignmentsAndImports.contactsImported ?? 0);
+    const importBatchesCount = Number(assignmentsAndImports.importBatchesCount ?? 0);
+    const bulkImportContacts = Number(assignmentsAndImports.bulkImportContacts ?? 0);
+    const newlyAssigned = Number(assignmentsAndImports.newlyAssigned ?? 0);
+    const reassignedCount = Number(assignmentsAndImports.reassignedCount ?? 0);
+    const newlyAssignedContacted = Number(assignmentsAndImports.newlyAssignedContacted ?? 0);
+    const unassignedContacts = Number(
+        assignmentsAndImports.unassignedContacts ?? report.unassignedContacts ?? 0
+    );
+    const activeTelecallers = Number(assignmentsAndImports.activeTelecallers ?? 0);
+
+    const assignmentStaffRows: StaffCoverageRow[] = useMemo(() => {
+        const list = Array.isArray(assignmentsAndImports.staffAssignmentOutreach)
+            ? assignmentsAndImports.staffAssignmentOutreach
+            : [];
+        return list.map((s: any, idx: number) => ({
+            id: `assign-staff-${s?.staffId ?? idx}`,
+            staffId: String(s?.staffId ?? ''),
+            telecaller: String(s?.name || 'Staff'),
+            role: capitalizeFLetter(s?.role) || 'Telecaller',
+            assignedPeriod: Number(s?.assignedInPeriod ?? 0),
+            totalWorkload: Number(s?.totalWorkload ?? 0),
+            notYetContacted: Number(s?.notContacted ?? 0),
+            contacted: Number(s?.contacted ?? 0),
+            coverage: `${Number(s?.contactCoveragePercent ?? 0)}%`,
+        }));
+    }, [assignmentsAndImports.staffAssignmentOutreach]);
+
+    const assignmentChartGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            assignmentStaffRows.map((s) => ({
+                label: shortBarName(s.telecaller),
+                values: {
+                    contacted: s.contacted,
+                    notContacted: s.notYetContacted,
+                },
+            })),
+        [assignmentStaffRows]
+    );
+
+    const dateWiseAssignmentRows: DateAssignmentRow[] = useMemo(() => {
+        const list = Array.isArray(assignmentsAndImports.dateWiseAssignments)
+            ? assignmentsAndImports.dateWiseAssignments
+            : [];
+        return list.map((d: any, idx: number) => ({
+            id: `date-assign-${d?.date ?? idx}`,
+            date: d?.date ? formatDisplayDate(d.date) : '—',
+            total: Number(d?.totalAssigned ?? 0),
+            initial: Number(d?.initial ?? 0),
+            reassigned: Number(d?.reassigned ?? 0),
+        }));
+    }, [assignmentsAndImports.dateWiseAssignments]);
 
     const assignmentDatePageSize = 5;
     const paginatedDateRows = useMemo(() => {
         const start = (state.assignmentDatePage - 1) * assignmentDatePageSize;
-        return DATE_WISE_ASSIGNMENT_ROWS.slice(start, start + assignmentDatePageSize);
-    }, [state.assignmentDatePage]);
+        return dateWiseAssignmentRows.slice(start, start + assignmentDatePageSize);
+    }, [dateWiseAssignmentRows, state.assignmentDatePage]);
+
+    // =========================================================================
+    // 3. TAB 3: TELECALLER PERFORMANCE (from report.telecallerPerformance)
+    // =========================================================================
+    const telecallerPerformance = report.telecallerPerformance || {};
+    const totalCallAttempts = Number(telecallerPerformance.totalCallAttempts ?? 0);
+    const successfulContacts = Number(telecallerPerformance.successfulContacts ?? 0);
+    const telecallerConnectRate = Number(telecallerPerformance.connectRatePercent ?? 0);
+    const counsellingReferrals = Number(telecallerPerformance.counsellingReferrals ?? 0);
+
+    const telecallerBreakdownRows: TelecallerBreakdownRow[] = useMemo(() => {
+        const list = Array.isArray(telecallerPerformance.telecallerBreakdown)
+            ? telecallerPerformance.telecallerBreakdown
+            : [];
+        return list.map((t: any, idx: number) => ({
+            id: `tc-brk-${t?.staffId ?? idx}`,
+            staffId: String(t?.staffId ?? ''),
+            telecaller: String(t?.name || 'Staff'),
+            role: capitalizeFLetter(t?.role) || 'Telecaller',
+            assignedEnquiries: Number(t?.assignedEnquiries ?? 0),
+            callAttempts: Number(t?.callAttempts ?? 0),
+            successfulContacts: Number(t?.successfulContacts ?? 0),
+            uniqueStudents: Number(t?.uniqueStudents ?? 0),
+            connectRate: `${Number(t?.connectRatePercent ?? 0)}%`,
+            counsellingReferrals: Number(t?.counsellingReferrals ?? 0),
+        }));
+    }, [telecallerPerformance.telecallerBreakdown]);
+
+    const telecallerCallGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            telecallerBreakdownRows.map((t) => ({
+                label: shortBarName(t.telecaller),
+                values: {
+                    attempts: t.callAttempts,
+                    connected: t.successfulContacts,
+                },
+            })),
+        [telecallerBreakdownRows]
+    );
+
+    const telecallerOutcomeItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(telecallerPerformance.callStatusDistribution)
+            ? telecallerPerformance.callStatusDistribution
+            : [];
+        return list.map((item: any, idx: number) => {
+            const label = String(item?.outcome || 'Other');
+            return {
+                id: `tc-outcome-${label}-${idx}`,
+                label,
+                value: Number(item?.count ?? 0),
+                pct: Number(item?.percent ?? 0),
+                color:
+                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [telecallerPerformance.callStatusDistribution]);
+
+    // =========================================================================
+    // 4. TAB 4: COUNSELLOR CALLING & ACTIVITY (from report.counsellorActivity)
+    // =========================================================================
+    const counsellorActivity = report.counsellorActivity || {};
+    const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
+    const counsellorStudentsContacted = Number(counsellorActivity.studentsContacted ?? 0);
+    const counsellorConnectRate = Number(counsellorActivity.connectRatePercent ?? 0);
+    const counsellorPendingFollowUps = Number(
+        counsellorActivity.pendingFollowUps ?? report.counsellingActive ?? 0
+    );
+    const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
+
+    const counsellorBreakdownRows: CounsellorBreakdownRow[] = useMemo(() => {
+        const list = Array.isArray(counsellorActivity.counsellorBreakdown)
+            ? counsellorActivity.counsellorBreakdown
+            : [];
+        return list.map((c: any, idx: number) => ({
+            id: `cns-brk-${c?.staffId ?? idx}`,
+            staffId: String(c?.staffId ?? ''),
+            counsellor: String(c?.name || 'Counsellor'),
+            callsMade: Number(c?.callsMade ?? 0),
+            studentsContacted: Number(c?.studentsContacted ?? 0),
+            connectRate: `${Number(c?.connectRatePercent ?? 0)}%`,
+            pendingFollowups: Number(c?.pendingFollowUps ?? 0),
+            counsellingCompleted: Number(c?.counsellingCompleted ?? 0),
+        }));
+    }, [counsellorActivity.counsellorBreakdown]);
+
+    const counsellorCallGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            counsellorBreakdownRows.map((c) => ({
+                label: shortBarName(c.counsellor),
+                values: {
+                    callsMade: c.callsMade,
+                    studentsContacted: c.studentsContacted,
+                },
+            })),
+        [counsellorBreakdownRows]
+    );
+
+    const counsellorOutcomeItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(counsellorActivity.callStatusDistribution)
+            ? counsellorActivity.callStatusDistribution
+            : [];
+        return list.map((item: any, idx: number) => {
+            const label = String(item?.outcome || item?.status || 'Other');
+            return {
+                id: `cns-outcome-${label}-${idx}`,
+                label,
+                value: Number(item?.count ?? 0),
+                pct: Number(item?.percent ?? 0),
+                color:
+                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [counsellorActivity.callStatusDistribution]);
+
+    const counsellorLogRows: CounsellorCallLogRow[] = useMemo(() => {
+        const list = Array.isArray(counsellorActivity.callLog) ? counsellorActivity.callLog : [];
+        return list.map((item: any, idx: number) => ({
+            id: `cns-log-${item?.id ?? idx}`,
+            recordNumber: String(item?.recordNumber || item?.enquiryId || '—'),
+            student: capitalizeFLetter(item?.student || item?.studentName) || '—',
+            counsellor: String(item?.counsellor || item?.staffName || 'Counsellor'),
+            dateTime: item?.dateTime
+                ? String(item.dateTime)
+                : item?.calledAt || item?.createdAt
+                    ? moment(item.calledAt || item.createdAt).format('DD/MM/YYYY · hh:mm A')
+                    : '—',
+            outcome: capitalizeFLetter(item?.outcome || item?.callOutcome) || '—',
+            remarks: String(item?.remarks || item?.notes || '—'),
+        }));
+    }, [counsellorActivity.callLog]);
+
+    const counsellorLogPageSize = 10;
+    const paginatedCounsellorLogs = useMemo(() => {
+        const start = (state.counsellorLogPage - 1) * counsellorLogPageSize;
+        return counsellorLogRows.slice(start, start + counsellorLogPageSize);
+    }, [counsellorLogRows, state.counsellorLogPage]);
+
+    // =========================================================================
+    // 5. TAB 5: FOLLOW-UP ANALYTICS (from report.followUpAnalytics)
+    // =========================================================================
+    const followUpAnalytics = report.followUpAnalytics || {};
+    const totalFollowUpTasks = Number(followUpAnalytics.totalFollowUpTasks ?? 0);
+    const completedFollowUps = Number(followUpAnalytics.completed ?? 0);
+    const completionRatePercent = Number(followUpAnalytics.completionRatePercent ?? 0);
+    const dueAndScheduledFollowUps = Number(followUpAnalytics.dueAndScheduled ?? 0);
+    const overdueFollowUps = Number(
+        followUpAnalytics.overdueFollowUps ?? report.overdueFollowUps ?? 0
+    );
+
+    const followUpStatusSlices: DonutSliceItem[] = useMemo(() => {
+        const list = Array.isArray(followUpAnalytics.statusDistribution)
+            ? followUpAnalytics.statusDistribution
+            : [];
+        return list.map((s: any, idx: number) => {
+            const label = String(s?.status || 'Other');
+            return {
+                id: `flw-st-${label}-${idx}`,
+                label,
+                value: Number(s?.count ?? 0),
+                pct: Number(s?.percent ?? 0),
+                color:
+                    FOLLOWUP_STATUS_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [followUpAnalytics.statusDistribution]);
+
+    const followUpTrendPoints: AreaTrendPoint[] = useMemo(() => {
+        const list = Array.isArray(followUpAnalytics.completionRateTrend)
+            ? followUpAnalytics.completionRateTrend
+            : [];
+        return list.map((pt: any) => ({
+            label: String(pt?.label || ''),
+            value: Number(pt?.completionRatePercent ?? 0),
+        }));
+    }, [followUpAnalytics.completionRateTrend]);
+
+    const staffComplianceRows: StaffComplianceRow[] = useMemo(() => {
+        const list = Array.isArray(followUpAnalytics.staffCompliance)
+            ? followUpAnalytics.staffCompliance
+            : [];
+        return list.map((s: any, idx: number) => ({
+            id: `comp-${s?.staffId ?? idx}`,
+            staffId: String(s?.staffId ?? ''),
+            staff: String(s?.name || 'Staff'),
+            roleTag: capitalizeFLetter(s?.role) || 'Staff',
+            totalTasks: Number(s?.totalTasks ?? 0),
+            completed: Number(s?.completed ?? 0),
+            dueScheduled: Number(s?.dueOrScheduled ?? 0),
+            overdue: Number(s?.overdue ?? 0),
+        }));
+    }, [followUpAnalytics.staffCompliance]);
+
+    // =========================================================================
+    // 6. TAB 6: INSTITUTION-WISE ADMISSIONS (from report.institutionAdmissions)
+    // =========================================================================
+    const institutionAdmissions = report.institutionAdmissions || {};
+    const institutionsWithDemand = Number(institutionAdmissions.institutionsWithDemand ?? 0);
+    const totalConfiguredInstitutions = Number(
+        institutionAdmissions.totalConfiguredInstitutions ?? 0
+    );
+    const highestEnquiryInstitution = String(
+        institutionAdmissions.highestEnquiryInstitution || '—'
+    );
+    const institutionTotalApplied = Number(institutionAdmissions.totalApplied ?? 0);
+    const institutionVerifiedAdmitted = Number(
+        institutionAdmissions.verifiedAdmitted ?? report.admittedCount ?? 0
+    );
+
+    const institutionSummaryRows: InstitutionSummaryRow[] = useMemo(() => {
+        const raw =
+            institutionAdmissions.institutionSummary ?? report.institutionStats ?? [];
+        const list = Array.isArray(raw) ? raw : [];
+        return list.map((item: any, idx: number) => ({
+            id: `inst-${String(item?.code || item?.institution || idx)}`,
+            institution: String(item?.fullName || item?.institution || '—'),
+            code: String(item?.code || item?.institution || '—'),
+            enquiries: Number(item?.enquiries ?? 0),
+            counselling: Number(item?.counselling ?? 0),
+            applied: Number(item?.applied ?? 0),
+            appliedPlus: Number(item?.appliedPlus ?? item?.applied ?? 0),
+            admitted: Number(item?.admitted ?? 0),
+            conversion: `${Number(item?.conversionRate ?? 0)}%`,
+        }));
+    }, [institutionAdmissions.institutionSummary, report.institutionStats]);
+
+    const institutionBarGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            institutionSummaryRows.map((inst) => ({
+                label: shortBarName(inst.code || inst.institution),
+                values: {
+                    enquiries: inst.enquiries,
+                    applied: inst.appliedPlus,
+                    admitted: inst.admitted,
+                },
+            })),
+        [institutionSummaryRows]
+    );
+
+    const topRequestedCourseItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(institutionAdmissions.topRequestedCourses)
+            ? institutionAdmissions.topRequestedCourses
+            : [];
+        return list.map((c: any, idx: number) => ({
+            id: `course-${String(c?.course || idx)}`,
+            label: String(c?.course || '—'),
+            value: Number(c?.count ?? 0),
+            pct: Number(c?.percent ?? 0),
+            color: CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
+    }, [institutionAdmissions.topRequestedCourses]);
+
+    // =========================================================================
+    // 7. TAB 7: WHATSAPP OUTREACH (from report.whatsappOutreach)
+    // =========================================================================
+    const whatsappOutreach = report.whatsappOutreach || {};
+    const waCampaignsCreated = Number(
+        whatsappOutreach.campaignsCreated ?? report.broadcastCampaigns ?? 0
+    );
+    const waSelectedRecipients = Number(whatsappOutreach.selectedRecipients ?? 0);
+    const waOptedInPool = Number(whatsappOutreach.optedInPool ?? 0);
+    const waExcludedCount = Number(whatsappOutreach.excludedCount ?? 0);
+    const waSentCount = Number(whatsappOutreach.sentCount ?? 0);
+    const waDeliveredCount = Number(whatsappOutreach.deliveredCount ?? 0);
+    const waReadCount = Number(whatsappOutreach.readCount ?? 0);
+    const waFailedCount = Number(whatsappOutreach.failedCount ?? 0);
+    const waResponsesCount = Number(whatsappOutreach.responsesCount ?? 0);
+    const waOneToOneReplies = Number(whatsappOutreach.oneToOneStudentReplies ?? 0);
+    const waOneToOneStaffSent = Number(whatsappOutreach.oneToOneStaffSent ?? 0);
+    const waTotalMessages = Number(
+        whatsappOutreach.totalMessages ?? report.whatsappMessages ?? 0
+    );
+
+    const whatsappRows: WhatsAppCampaignRow[] = useMemo(() => {
+        const list = Array.isArray(whatsappOutreach.campaignReach)
+            ? whatsappOutreach.campaignReach
+            : [];
+        return list.map((c: any, idx: number) => ({
+            id: `wa-camp-${c?.campaignId ?? idx}`,
+            campaignId: c?.campaignId ?? idx + 1,
+            name: String(c?.name || `Campaign #${c?.campaignId ?? idx + 1}`),
+            status: capitalizeFLetter(c?.status) || 'Completed',
+            totalMatching: Number(c?.totalMatching ?? 0),
+            eligibleCount: Number(c?.eligibleCount ?? 0),
+            selectedRecipients: Number(c?.selectedRecipients ?? 0),
+            excludedCount: Number(c?.excludedCount ?? 0),
+            sentCount: Number(c?.sentCount ?? 0),
+            deliveredCount: Number(c?.deliveredCount ?? 0),
+            readCount: Number(c?.readCount ?? 0),
+            responsesCount: Number(c?.responsesCount ?? 0),
+        }));
+    }, [whatsappOutreach.campaignReach]);
+
+    const waPageSize = 10;
+    const paginatedWhatsAppRows = useMemo(() => {
+        const start = (state.waPage - 1) * waPageSize;
+        return whatsappRows.slice(start, start + waPageSize);
+    }, [whatsappRows, state.waPage]);
+
+    const waCampaignBarGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            whatsappRows.slice(0, 6).map((c) => ({
+                label: shortBarName(c.name),
+                values: {
+                    selected: c.selectedRecipients,
+                    excluded: c.excludedCount,
+                },
+            })),
+        [whatsappRows]
+    );
+
+    const waMixSlices: DonutSliceItem[] = useMemo(() => {
+        const list = Array.isArray(whatsappOutreach.chatActivityMix)
+            ? whatsappOutreach.chatActivityMix
+            : [];
+        return list.map((m: any, idx: number) => ({
+            id: `wa-mix-${String(m?.label || idx)}`,
+            label: String(m?.label || 'Messages'),
+            value: Number(m?.count ?? 0),
+            pct: Number(m?.percent ?? 0),
+            color: CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
+    }, [whatsappOutreach.chatActivityMix]);
 
     const handleExportSummary = () => {
         const activeMeta = REPORT_TABS.find((t) => t.id === state.activeTab);
         const csvLines = [
             `Report,${activeMeta?.label || 'Admission Pipeline'}`,
-            `Academic Year,${state.academicYear?.value || 'AY 2026-27'}`,
-            `Reporting Period,${periodInfo.label} (${rangeLabel})`,
-            `Scope,${state.institution?.value || 'All Institutions'}`,
-            `City Filter,${state.city?.value || 'All Cities / Districts'}`,
-            `Staff Filter,${state.staff?.value || 'All Staff'}`,
+            `Academic Year,${activeAcademicLabel}`,
+            `Reporting Period,${periodLabel} (${rangeLabel})`,
+            `Scope,${state.institution?.label || 'All Institutions'}`,
+            `City Filter,${state.city?.label || 'All Cities / Districts'}`,
+            `Staff Filter,${state.staff?.label || 'All Staff'}`,
+            `Total Enquiries,${totalEnquiries}`,
+            `Contacted & Progressed,${contactedAndProgressed}`,
+            `Applications Submitted,${applicationsSubmitted}`,
+            `Verified Admitted,${verifiedAdmitted}`,
+            `Total Call Attempts,${totalCallAttempts}`,
+            `Successful Contacts,${successfulContacts}`,
+            `Total Follow-up Tasks,${totalFollowUpTasks}`,
+            `Overdue Follow-ups,${overdueFollowUps}`,
+            `WhatsApp Campaigns,${waCampaignsCreated}`,
+            `WhatsApp Messages,${waTotalMessages}`,
         ].join('\n');
 
         if (typeof window !== 'undefined') {
@@ -176,7 +1213,7 @@ const ReportsPage = () => {
     };
 
     // Table Columns
-    const snapshotColumns: DataTableColumn<(typeof PIPELINE_SNAPSHOT_ROWS)[number]>[] = [
+    const snapshotColumns: DataTableColumn<StageSnapshotRow>[] = [
         {
             accessor: 'stage',
             title: 'Admission Stage',
@@ -188,9 +1225,7 @@ const ReportsPage = () => {
             title: 'Students',
             textAlignment: 'right',
             width: 140,
-            render: (row) => (
-                <span className="body-text font-bold text-primary">{scaleValue(row.students)}</span>
-            ),
+            render: (row) => <span className="body-text font-bold text-primary">{row.students}</span>,
         },
         {
             accessor: 'share',
@@ -206,7 +1241,7 @@ const ReportsPage = () => {
         },
     ];
 
-    const dateAssignmentColumns: DataTableColumn<(typeof DATE_WISE_ASSIGNMENT_ROWS)[number]>[] = [
+    const dateAssignmentColumns: DataTableColumn<DateAssignmentRow>[] = [
         {
             accessor: 'date',
             title: 'Assignment Date',
@@ -232,11 +1267,16 @@ const ReportsPage = () => {
         },
     ];
 
-    const staffCoverageColumns: DataTableColumn<(typeof STAFF_ASSIGNMENT_COVERAGE_ROWS)[number]>[] = [
+    const staffCoverageColumns: DataTableColumn<StaffCoverageRow>[] = [
         {
             accessor: 'telecaller',
-            title: 'Telecaller',
-            render: (row) => <span className="body-text font-semibold text-primary">{row.telecaller}</span>,
+            title: 'Staff Member',
+            render: (row) => (
+                <span className="body-text font-semibold text-primary">
+                    {row.telecaller}{' '}
+                    <span className="font-normal body-sub-text text-secondary">({row.role})</span>
+                </span>
+            ),
         },
         {
             accessor: 'assignedPeriod',
@@ -272,11 +1312,16 @@ const ReportsPage = () => {
         },
     ];
 
-    const telecallerBreakdownColumns: DataTableColumn<(typeof TELECALLER_BREAKDOWN_ROWS)[number]>[] = [
+    const telecallerBreakdownColumns: DataTableColumn<TelecallerBreakdownRow>[] = [
         {
             accessor: 'telecaller',
-            title: 'Telecaller',
-            render: (row) => <span className="body-text font-semibold text-primary">{row.telecaller}</span>,
+            title: 'Staff Member',
+            render: (row) => (
+                <span className="body-text font-semibold text-primary">
+                    {row.telecaller}{' '}
+                    <span className="font-normal body-sub-text text-secondary">({row.role})</span>
+                </span>
+            ),
         },
         {
             accessor: 'assignedEnquiries',
@@ -294,7 +1339,9 @@ const ReportsPage = () => {
             accessor: 'successfulContacts',
             title: 'Successful Contacts',
             textAlignment: 'right',
-            render: (row) => <span className="body-text font-bold text-green">{row.successfulContacts}</span>,
+            render: (row) => (
+                <span className="body-text font-bold text-green">{row.successfulContacts}</span>
+            ),
         },
         {
             accessor: 'uniqueStudents',
@@ -316,7 +1363,7 @@ const ReportsPage = () => {
         },
     ];
 
-    const counsellorBreakdownColumns: DataTableColumn<(typeof COUNSELLOR_BREAKDOWN_ROWS)[number]>[] = [
+    const counsellorBreakdownColumns: DataTableColumn<CounsellorBreakdownRow>[] = [
         {
             accessor: 'counsellor',
             title: 'Counsellor Name',
@@ -332,7 +1379,9 @@ const ReportsPage = () => {
             accessor: 'studentsContacted',
             title: 'Students Contacted',
             textAlignment: 'right',
-            render: (row) => <span className="body-text font-bold text-green">{row.studentsContacted}</span>,
+            render: (row) => (
+                <span className="body-text font-bold text-green">{row.studentsContacted}</span>
+            ),
         },
         {
             accessor: 'connectRate',
@@ -352,11 +1401,13 @@ const ReportsPage = () => {
             accessor: 'counsellingCompleted',
             title: 'Counselling Completed',
             textAlignment: 'right',
-            render: (row) => <span className="body-text font-bold text-primary">{row.counsellingCompleted}</span>,
+            render: (row) => (
+                <span className="body-text font-bold text-primary">{row.counsellingCompleted}</span>
+            ),
         },
     ];
 
-    const counsellorLogColumns: DataTableColumn<(typeof COUNSELLOR_CALL_LOG_ROWS)[number]>[] = [
+    const counsellorLogColumns: DataTableColumn<CounsellorCallLogRow>[] = [
         {
             accessor: 'recordNumber',
             title: 'Record Number',
@@ -384,7 +1435,7 @@ const ReportsPage = () => {
         {
             accessor: 'outcome',
             title: 'Outcome',
-            width: 115,
+            width: 135,
             render: (row) => <span className={outcomeBadgeClass(row.outcome)}>{row.outcome}</span>,
         },
         {
@@ -394,7 +1445,7 @@ const ReportsPage = () => {
         },
     ];
 
-    const staffComplianceColumns: DataTableColumn<(typeof STAFF_COMPLIANCE_ROWS)[number]>[] = [
+    const staffComplianceColumns: DataTableColumn<StaffComplianceRow>[] = [
         {
             accessor: 'staff',
             title: 'Staff Member',
@@ -433,11 +1484,18 @@ const ReportsPage = () => {
         },
     ];
 
-    const institutionSummaryColumns: DataTableColumn<(typeof INSTITUTION_SUMMARY_ROWS)[number]>[] = [
+    const institutionSummaryColumns: DataTableColumn<InstitutionSummaryRow>[] = [
         {
             accessor: 'institution',
             title: 'Institution',
-            render: (row) => <span className="body-text font-semibold text-primary">{row.institution}</span>,
+            render: (row) => (
+                <div>
+                    <span className="body-text font-semibold text-primary">{row.institution}</span>
+                    {row.code && row.code !== row.institution ? (
+                        <span className="ml-2 body-sub-text text-secondary">({row.code})</span>
+                    ) : null}
+                </div>
+            ),
         },
         {
             accessor: 'enquiries',
@@ -471,65 +1529,87 @@ const ReportsPage = () => {
         },
     ];
 
-    const whatsappColumns: DataTableColumn<(typeof WHATSAPP_REPORT_ROWS)[number]>[] = [
+    const whatsappColumns: DataTableColumn<WhatsAppCampaignRow>[] = [
         {
-            accessor: 'campaignName',
-            title: 'Campaign Name',
-            width: 260,
+            accessor: 'name',
+            title: 'Campaign / Message',
+            width: 280,
             render: (row) => (
                 <div>
-                    <div className="body-text font-bold text-primary">{row.campaignName}</div>
-                    <div className="body-sub-text text-secondary mt-0.5">{row.subtitle}</div>
+                    <div className="body-text font-bold text-primary break-all">{row.name}</div>
+                    <div className="body-sub-text text-secondary mt-0.5">Campaign #{row.campaignId}</div>
                 </div>
             ),
         },
         {
-            accessor: 'location',
-            title: 'Location',
-            width: 110,
-            render: (row) => <span className="body-sub-text text-primary">{row.location}</span>,
-        },
-        {
-            accessor: 'template',
-            title: 'Template',
-            width: 210,
-            render: (row) => <span className="body-sub-text text-primary">{row.template}</span>,
-        },
-        {
             accessor: 'status',
             title: 'Status',
-            width: 135,
+            width: 120,
             render: (row) => <span className={waStatusBadgeClass(row.status)}>{row.status}</span>,
         },
         {
-            accessor: 'recipients',
+            accessor: 'eligibleCount',
+            title: 'Eligible',
+            textAlignment: 'right',
+            width: 95,
+            render: (row) => <span className="body-text text-primary">{row.eligibleCount}</span>,
+        },
+        {
+            accessor: 'selectedRecipients',
             title: 'Recipients',
             textAlignment: 'right',
             width: 100,
-            render: (row) => <span className="body-text font-bold text-primary">{row.recipients}</span>,
+            render: (row) => <span className="body-text font-bold text-primary">{row.selectedRecipients}</span>,
         },
         {
-            accessor: 'sentSim',
-            title: 'Sent (Sim.)',
+            accessor: 'sentCount',
+            title: 'Sent',
+            textAlignment: 'right',
+            width: 85,
+            render: (row) => <span className="body-sub-text text-primary">{row.sentCount}</span>,
+        },
+        {
+            accessor: 'deliveredCount',
+            title: 'Delivered',
+            textAlignment: 'right',
+            width: 95,
+            render: (row) => <span className="body-sub-text text-primary">{row.deliveredCount}</span>,
+        },
+        {
+            accessor: 'readCount',
+            title: 'Read',
+            textAlignment: 'right',
+            width: 85,
+            render: (row) => <span className="body-sub-text text-primary">{row.readCount}</span>,
+        },
+        {
+            accessor: 'responsesCount',
+            title: 'Responses',
             textAlignment: 'right',
             width: 100,
-            render: (row) => <span className="body-sub-text text-primary">{row.sentSim}</span>,
-        },
-        {
-            accessor: 'deliveredSim',
-            title: 'Delivered (Sim.)',
-            textAlignment: 'right',
-            width: 120,
-            render: (row) => <span className="body-sub-text text-primary">{row.deliveredSim}</span>,
-        },
-        {
-            accessor: 'responsesSim',
-            title: 'Responses (Sim.)',
-            textAlignment: 'right',
-            width: 125,
-            render: (row) => <span className="body-sub-text font-semibold text-primary">{row.responsesSim}</span>,
+            render: (row) => (
+                <span className="body-sub-text font-semibold text-primary">{row.responsesCount}</span>
+            ),
         },
     ];
+
+    const hasActiveFilters =
+        state.period !== 'all' ||
+        (state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value) ||
+        (activeFilterConfig.institution &&
+            state.institution?.value &&
+            state.institution.value !== ALL_INSTITUTIONS_OPT.value) ||
+        (activeFilterConfig.city && state.city?.value && state.city.value !== ALL_CITIES_OPT.value) ||
+        (activeFilterConfig.course &&
+            state.course?.value &&
+            state.course.value !== ALL_COURSES_OPT.value) ||
+        (activeFilterConfig.stage &&
+            state.stage?.value &&
+            state.stage.value !== ALL_STAGES_OPT.value) ||
+        (activeFilterConfig.source &&
+            state.source?.value &&
+            state.source.value !== ALL_SOURCES_OPT.value) ||
+        (activeFilterConfig.staff && state.staff?.value && state.staff.value !== ALL_STAFF_OPT.value);
 
     return (
         <div className="main-page space-y-5">
@@ -540,8 +1620,11 @@ const ReportsPage = () => {
             {/* ── Page Header ───────────────────────────────────────────────── */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="page-title m-0">Reports &amp; Analytics</h1>
-                    <p className="page-subtitle m-0">Academic Year {state.academicYear?.label}</p>
+                    <h1 className="page-title m-0 flex items-center gap-2">
+                        <span>Reports &amp; Analytics</span>
+                        {state.isLoading && <Loader2 className="h-4 w-4 animate-spin text-green" />}
+                    </h1>
+                    <p className="page-subtitle m-0">Academic Year {activeAcademicLabel}</p>
                 </div>
 
                 <button type="button" onClick={handleExportSummary} className="btn-modal-outline">
@@ -555,35 +1638,27 @@ const ReportsPage = () => {
                 <div className="flex flex-wrap items-center gap-2 body-sub-text text-secondary">
                     <Calendar className="w-4 h-4 text-green shrink-0" />
                     <span>Selected Reporting Period:</span>
-                    <span className="font-bold text-primary">{periodInfo.label}</span>
+                    <span className="font-bold text-primary">{periodLabel}</span>
                     <span>({rangeLabel})</span>
-                    <span>· {state.academicYear?.label}</span>
+                    <span>· {activeAcademicLabel}</span>
                 </div>
 
                 <span className="body-sub-text text-secondary whitespace-nowrap">
-                    Scope: {state.institution?.value || 'All Institutions'}
+                    Scope: {state.institution?.label || 'All Institutions'}
                 </span>
             </div>
 
-            {/* ── Filters Toolbar (Reusing contacts-filters + contacts-period) ─ */}
+            {/* ── Filters Toolbar ───────────────────────────────────────────── */}
             <div className="contacts-filters">
                 <div className="flex flex-wrap items-center gap-2.5">
                     <div className="contacts-period">
-                        {(
-                            [
-                                { id: 'today', label: 'Today' },
-                                { id: 'week', label: 'This Week' },
-                                { id: 'month', label: 'This Month' },
-                                { id: 'year', label: 'This Year' },
-                            ] as const
-                        ).map((item) => (
+                        {PERIOD_PILLS.map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
                                 onClick={() => setState({ period: item.id })}
-                                className={`contacts-period__btn ${
-                                    state.period === item.id ? 'is-active' : ''
-                                }`}
+                                className={`contacts-period__btn ${state.period === item.id ? 'is-active' : ''
+                                    }`}
                             >
                                 {item.label}
                             </button>
@@ -620,98 +1695,186 @@ const ReportsPage = () => {
                         </div>
                     )}
 
-                    <div className="w-36">
+                    <div className="w-40">
                         <CustomSelect
-                            options={REPORT_ACADEMIC_YEARS}
+                            options={state.academicYearOptions}
                             value={state.academicYear}
-                            onChange={(opt) => setState({ academicYear: opt })}
+                            onChange={(opt) => setState({ academicYear: opt || ALL_YEARS_OPT })}
                             isSearchable={false}
                             isClearable={false}
                         />
                     </div>
 
-                    <div className="w-44">
-                        <CustomSelect
-                            options={REPORT_INSTITUTIONS}
-                            value={state.institution}
-                            onChange={(opt) => setState({ institution: opt })}
-                            isSearchable={false}
-                            isClearable={false}
-                        />
-                    </div>
+                    {activeFilterConfig.institution && (
+                        <div className="w-48">
+                            <CustomSelect
+                                options={state.institutionOptions}
+                                value={state.institution}
+                                onChange={(opt) =>
+                                    setState({ institution: opt || ALL_INSTITUTIONS_OPT })
+                                }
+                                loadMore={loadMoreInstitutionList}
+                                loading={state.institutionLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
 
-                    <div className="w-44">
-                        <CustomSelect
-                            options={REPORT_CITIES}
-                            value={state.city}
-                            onChange={(opt) => setState({ city: opt })}
-                            isSearchable={false}
-                            isClearable={false}
-                        />
-                    </div>
+                    {activeFilterConfig.city && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.cityOptions}
+                                value={state.city}
+                                onChange={(opt) => setState({ city: opt || ALL_CITIES_OPT })}
+                                loadMore={loadMoreCityList}
+                                loading={state.cityLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
 
-                    <div className="w-44">
-                        <CustomSelect
-                            options={REPORT_STAFF}
-                            value={state.staff}
-                            onChange={(opt) => setState({ staff: opt })}
-                            isSearchable={false}
-                            isClearable={false}
-                        />
-                    </div>
+                    {activeFilterConfig.course && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.courseOptions}
+                                value={state.course}
+                                onChange={(opt) => setState({ course: opt || ALL_COURSES_OPT })}
+                                loadMore={loadMoreCourseList}
+                                loading={state.courseLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.stage && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.stageOptions}
+                                value={state.stage}
+                                onChange={(opt) => setState({ stage: opt || ALL_STAGES_OPT })}
+                                loadMore={loadMoreStageList}
+                                loading={state.stageLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.source && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.sourceOptions}
+                                value={state.source}
+                                onChange={(opt) => setState({ source: opt || ALL_SOURCES_OPT })}
+                                loadMore={loadMoreSourceList}
+                                loading={state.sourceLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.staff && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.staffOptions}
+                                value={state.staff}
+                                onChange={(opt) => setState({ staff: opt || ALL_STAFF_OPT })}
+                                loadMore={loadMoreStaffList}
+                                loading={state.staffLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
                 </div>
 
-                {(state.period !== 'year' ||
-                    state.institution?.value !== 'All Institutions' ||
-                    (state.city?.value && state.city.value !== 'All Cities / Districts') ||
-                    (state.staff?.value && state.staff.value !== 'All Staff') ||
-                    state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
+                {hasActiveFilters && (
                     <div className="contacts-filters__active">
                         <span className="contacts-filters__active-label">Active filters:</span>
-                        {state.period !== 'year' && (
+                        {state.period !== 'all' && (
                             <span className="filter-chip">
                                 {state.period === 'custom'
                                     ? `Custom: ${rangeLabel}`
-                                    : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
-                                <button type="button" onClick={() => setState({ period: 'year' })}>
+                                    : `Period: ${periodLabel}`}
+                                <button type="button" onClick={() => setState({ period: 'all' })}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
+                        {state.academicYear?.value !== ALL_YEARS_OPT.value && (
                             <span className="filter-chip">
                                 Year: {state.academicYear?.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
+                                    onClick={() => setState({ academicYear: ALL_YEARS_OPT })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.institution?.value !== 'All Institutions' && (
-                            <span className="filter-chip">
-                                Institution: {state.institution?.label}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ institution: REPORT_INSTITUTIONS[0] })}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.city?.value && state.city.value !== 'All Cities / Districts' && (
+                        {activeFilterConfig.institution &&
+                            state.institution?.value !== ALL_INSTITUTIONS_OPT.value && (
+                                <span className="filter-chip">
+                                    Institution: {state.institution?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ institution: ALL_INSTITUTIONS_OPT })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {activeFilterConfig.city && state.city?.value !== ALL_CITIES_OPT.value && (
                             <span className="filter-chip">
                                 City: {state.city?.label}
-                                <button type="button" onClick={() => setState({ city: REPORT_CITIES[0] })}>
+                                <button type="button" onClick={() => setState({ city: ALL_CITIES_OPT })}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.staff?.value && state.staff.value !== 'All Staff' && (
+                        {activeFilterConfig.course &&
+                            state.course?.value !== ALL_COURSES_OPT.value && (
+                                <span className="filter-chip">
+                                    Course: {state.course?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ course: ALL_COURSES_OPT })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {activeFilterConfig.stage && state.stage?.value !== ALL_STAGES_OPT.value && (
+                            <span className="filter-chip">
+                                Stage: {state.stage?.label}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ stage: ALL_STAGES_OPT })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {activeFilterConfig.source &&
+                            state.source?.value !== ALL_SOURCES_OPT.value && (
+                                <span className="filter-chip">
+                                    Source: {state.source?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ source: ALL_SOURCES_OPT })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {activeFilterConfig.staff && state.staff?.value !== ALL_STAFF_OPT.value && (
                             <span className="filter-chip">
                                 Staff: {state.staff?.label}
-                                <button type="button" onClick={() => setState({ staff: REPORT_STAFF[0] })}>
+                                <button type="button" onClick={() => setState({ staff: ALL_STAFF_OPT })}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
@@ -721,11 +1884,14 @@ const ReportsPage = () => {
                             className="contacts-filters__clear"
                             onClick={() =>
                                 setState({
-                                    period: 'year',
-                                    academicYear: REPORT_ACADEMIC_YEARS[0],
-                                    institution: REPORT_INSTITUTIONS[0],
-                                    city: REPORT_CITIES[0],
-                                    staff: REPORT_STAFF[0],
+                                    period: 'all',
+                                    academicYear: ALL_YEARS_OPT,
+                                    institution: ALL_INSTITUTIONS_OPT,
+                                    city: ALL_CITIES_OPT,
+                                    course: ALL_COURSES_OPT,
+                                    stage: ALL_STAGES_OPT,
+                                    source: ALL_SOURCES_OPT,
+                                    staff: ALL_STAFF_OPT,
                                 })
                             }
                         >
@@ -745,9 +1911,8 @@ const ReportsPage = () => {
                             role="tab"
                             aria-selected={state.activeTab === tab.id}
                             onClick={() => setState({ activeTab: tab.id })}
-                            className={`contacts-category-tab ${
-                                state.activeTab === tab.id ? 'is-active' : ''
-                            }`}
+                            className={`contacts-category-tab ${state.activeTab === tab.id ? 'is-active' : ''
+                                }`}
                         >
                             <span>{tab.label}</span>
                         </button>
@@ -761,23 +1926,25 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Total Enquiries (Period)</span>
-                            <div className="stat-card-value is-compact">{scaleValue(52)}</div>
+                            <div className="stat-card-value is-compact">{totalEnquiries}</div>
                             <p className="stat-card-subtitle m-0">Active or created in period</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Contacted &amp; Progressed</span>
-                            <div className="stat-card-value is-compact">{scaleValue(25)}</div>
-                            <p className="stat-card-subtitle m-0">48% outreach reach</p>
+                            <div className="stat-card-value is-compact">{contactedAndProgressed}</div>
+                            <p className="stat-card-subtitle m-0">{outreachReachPercent}% outreach reach</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Applications Submitted</span>
-                            <div className="stat-card-value is-compact">{scaleValue(8)}</div>
+                            <div className="stat-card-value is-compact">{applicationsSubmitted}</div>
                             <p className="stat-card-subtitle m-0">Applied + Verified Admitted</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Verified Admitted</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(4)}</div>
-                            <p className="stat-card-subtitle m-0">8% enquiry-to-admission</p>
+                            <div className="stat-card-value is-compact is-success">{verifiedAdmitted}</div>
+                            <p className="stat-card-subtitle m-0">
+                                {enquiryToAdmissionPercent}% enquiry-to-admission
+                            </p>
                         </div>
                     </div>
 
@@ -785,36 +1952,32 @@ const ReportsPage = () => {
                         <ReportHorizontalBars
                             title="Student Admission Conversion Funnel"
                             subtitle="Cumulative progression across verified admission stages"
-                            items={PIPELINE_FUNNEL_ITEMS.map((item) => ({
-                                ...item,
-                                value: scaleValue(item.value),
-                            }))}
+                            items={pipelineFunnelItems}
                         />
 
                         <ReportDonutChart
                             title="Enquiry Sources Breakdown"
                             subtitle="Distribution of student enquiries by intake channel"
-                            centerValue={scaleValue(52)}
+                            centerValue={totalEnquiries}
                             centerLabel="Enquiries"
-                            slices={ENQUIRY_SOURCES_SLICES.map((s) => ({
-                                ...s,
-                                value: scaleValue(s.value),
-                            }))}
+                            slices={enquirySourcesSlices}
                         />
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
                         <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
                             <h3 className="section-title m-0">
-                                Current Stage Snapshot ({periodInfo.label})
+                                Current Stage Snapshot ({periodLabel})
                             </h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={PIPELINE_SNAPSHOT_ROWS}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={pipelineSnapshotRows}
                             columns={snapshotColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No stage snapshot data available."
                         />
                     </div>
                 </div>
@@ -826,22 +1989,26 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Contacts Imported</span>
-                            <div className="stat-card-value is-compact">{scaleValue(25)}</div>
-                            <p className="stat-card-subtitle m-0">Bulk sheets imported in period</p>
+                            <div className="stat-card-value is-compact">{contactsImported}</div>
+                            <p className="stat-card-subtitle m-0">
+                                {importBatchesCount} import batches · {bulkImportContacts} bulk contacts
+                            </p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Newly Assigned</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(47)}</div>
-                            <p className="stat-card-subtitle m-0">25 contacted so far</p>
+                            <div className="stat-card-value is-compact is-success">{newlyAssigned}</div>
+                            <p className="stat-card-subtitle m-0">
+                                {newlyAssignedContacted} contacted · {reassignedCount} reassigned
+                            </p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Unassigned Contacts</span>
-                            <div className="stat-card-value is-compact is-danger">{scaleValue(5)}</div>
+                            <div className="stat-card-value is-compact is-danger">{unassignedContacts}</div>
                             <p className="stat-card-subtitle m-0">Awaiting telecaller allocation</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Active Telecallers</span>
-                            <div className="stat-card-value is-compact">3</div>
+                            <div className="stat-card-value is-compact">{activeTelecallers}</div>
                             <p className="stat-card-subtitle m-0">Receiving contact assignments</p>
                         </div>
                     </div>
@@ -854,29 +2021,30 @@ const ReportsPage = () => {
                                 { key: 'contacted', label: 'Contacted', color: '#246b45' },
                                 { key: 'notContacted', label: 'Not Contacted', color: '#b45309' },
                             ]}
-                            groups={ASSIGNMENT_CHART_GROUPS}
-                            yMaxOverride={12}
+                            groups={assignmentChartGroups}
                         />
 
                         <div className="overview-panel contacts-data-table-wrap flex flex-col justify-between">
                             <div>
                                 <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
                                     <h3 className="section-title m-0">
-                                        Date-wise Assignment Summary ({periodInfo.label})
+                                        Date-wise Assignment Summary ({periodLabel})
                                     </h3>
                                 </div>
                                 <DataTable
-                                    className="contacts-data-table table-responsive  no-rounded"
+                                    className="contacts-data-table table-responsive no-rounded"
                                     records={paginatedDateRows}
                                     columns={dateAssignmentColumns}
+                                    fetching={state.isLoading}
                                     withBorder={false}
                                     highlightOnHover
+                                    noRecordsText="No assignment records for this period."
                                 />
                             </div>
 
                             <div className="contacts-data-table-footer">
                                 <Pagination
-                                    totalPage={DATE_WISE_ASSIGNMENT_ROWS.length}
+                                    totalPage={dateWiseAssignmentRows.length}
                                     pageSize={assignmentDatePageSize}
                                     currentPages={state.assignmentDatePage}
                                     activeNumber={(page: number) => setState({ assignmentDatePage: page })}
@@ -894,11 +2062,13 @@ const ReportsPage = () => {
                             </h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={filteredAssignmentStaff}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={assignmentStaffRows}
                             columns={staffCoverageColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No staff assignment data available."
                         />
                     </div>
                 </div>
@@ -910,44 +2080,43 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Total Call Attempts</span>
-                            <div className="stat-card-value is-compact">{scaleValue(31)}</div>
+                            <div className="stat-card-value is-compact">{totalCallAttempts}</div>
                             <p className="stat-card-subtitle m-0">
                                 Includes No Answer, Busy &amp; Wrong Number
                             </p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Successful Contacts</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(24)}</div>
+                            <div className="stat-card-value is-compact is-success">{successfulContacts}</div>
                             <p className="stat-card-subtitle m-0">Two-way student/parent conversations</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Connect Rate</span>
-                            <div className="stat-card-value is-compact">77%</div>
+                            <div className="stat-card-value is-compact">{telecallerConnectRate}%</div>
                             <p className="stat-card-subtitle m-0">Successful contacts / dial attempts</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Counselling Referrals</span>
-                            <div className="stat-card-value is-compact">{scaleValue(10)}</div>
+                            <div className="stat-card-value is-compact">{counsellingReferrals}</div>
                             <p className="stat-card-subtitle m-0">Referred to Counsellors</p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <ReportGroupedBarChart
-                            title="Call Attempts vs Successful Contacts by Telecaller"
+                            title="Call Attempts vs Successful Contacts by Staff"
                             subtitle="Separate tracking of dial attempts and meaningful conversations"
                             series={[
                                 { key: 'attempts', label: 'Call Attempts', color: '#8fa399' },
                                 { key: 'connected', label: 'Successful Contacts', color: '#246b45' },
                             ]}
-                            groups={TELECALLER_CALL_GROUPS}
-                            yMaxOverride={16}
+                            groups={telecallerCallGroups}
                         />
 
                         <ReportHorizontalBars
                             title="Call Status Distribution"
                             subtitle="Logged Call Status during selected reporting period"
-                            items={TELECALLER_OUTCOME_ITEMS}
+                            items={telecallerOutcomeItems}
                             compact
                         />
                     </div>
@@ -957,11 +2126,13 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Telecaller Productivity Breakdown</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={filteredTelecallers}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={telecallerBreakdownRows}
                             columns={telecallerBreakdownColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No telecaller productivity data available."
                         />
                     </div>
                 </div>
@@ -973,22 +2144,24 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Counsellor Calls Made</span>
-                            <div className="stat-card-value is-compact">{scaleValue(6)}</div>
+                            <div className="stat-card-value is-compact">{counsellorCallsMade}</div>
                             <p className="stat-card-subtitle m-0">Logged call attempts by counsellors</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Students Contacted</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(6)}</div>
-                            <p className="stat-card-subtitle m-0">Unique students reached by counsellors</p>
+                            <div className="stat-card-value is-compact is-success">
+                                {counsellorStudentsContacted}
+                            </div>
+                            <p className="stat-card-subtitle m-0">{counsellorConnectRate}% connect rate</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Pending Follow-ups</span>
-                            <div className="stat-card-value is-compact">{scaleValue(4)}</div>
+                            <div className="stat-card-value is-compact">{counsellorPendingFollowUps}</div>
                             <p className="stat-card-subtitle m-0">Active counsellor follow-up tasks</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Counselling Completed</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(8)}</div>
+                            <div className="stat-card-value is-compact is-success">{counsellingCompleted}</div>
                             <p className="stat-card-subtitle m-0">Sessions completed in period</p>
                         </div>
                     </div>
@@ -1001,14 +2174,13 @@ const ReportsPage = () => {
                                 { key: 'callsMade', label: 'Calls Made', color: '#8fa399' },
                                 { key: 'studentsContacted', label: 'Students Contacted', color: '#246b45' },
                             ]}
-                            groups={COUNSELLOR_CALL_GROUPS}
-                            yMaxOverride={4}
+                            groups={counsellorCallGroups}
                         />
 
                         <ReportHorizontalBars
                             title="Counsellor Call Status Distribution"
                             subtitle="Outcomes logged during counsellor calls"
-                            items={COUNSELLOR_OUTCOME_ITEMS}
+                            items={counsellorOutcomeItems}
                             compact
                         />
                     </div>
@@ -1018,31 +2190,33 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Counsellor Calling &amp; Counselling Breakdown</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={filteredCounsellors}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={counsellorBreakdownRows}
                             columns={counsellorBreakdownColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No counsellor breakdown data available."
                         />
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
                         <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
-                            <h3 className="section-title m-0">
-                                Counsellor Call Log ({periodInfo.label})
-                            </h3>
+                            <h3 className="section-title m-0">Counsellor Call Log ({periodLabel})</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={filteredCounsellorLogs}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={paginatedCounsellorLogs}
                             columns={counsellorLogColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No counsellor call logs recorded in this period."
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination
-                                totalPage={filteredCounsellorLogs.length}
-                                pageSize={10}
+                                totalPage={counsellorLogRows.length}
+                                pageSize={counsellorLogPageSize}
                                 currentPages={state.counsellorLogPage}
                                 activeNumber={(page: number) => setState({ counsellorLogPage: page })}
                                 infoLabel="calls"
@@ -1059,22 +2233,22 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Total Follow-up Tasks</span>
-                            <div className="stat-card-value is-compact">{scaleValue(25)}</div>
+                            <div className="stat-card-value is-compact">{totalFollowUpTasks}</div>
                             <p className="stat-card-subtitle m-0">Active or completed in period</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Completed</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(11)}</div>
-                            <p className="stat-card-subtitle m-0">44% completion rate</p>
+                            <div className="stat-card-value is-compact is-success">{completedFollowUps}</div>
+                            <p className="stat-card-subtitle m-0">{completionRatePercent}% completion rate</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Due / Scheduled</span>
-                            <div className="stat-card-value is-compact">{scaleValue(11)}</div>
+                            <div className="stat-card-value is-compact">{dueAndScheduledFollowUps}</div>
                             <p className="stat-card-subtitle m-0">Active upcoming callbacks</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Overdue Follow-ups</span>
-                            <div className="stat-card-value is-compact is-danger">{scaleValue(3)}</div>
+                            <div className="stat-card-value is-compact is-danger">{overdueFollowUps}</div>
                             <p className="stat-card-subtitle m-0">Requires immediate telecaller retry</p>
                         </div>
                     </div>
@@ -1083,15 +2257,15 @@ const ReportsPage = () => {
                         <ReportDonutChart
                             title="Follow-up Status Distribution"
                             subtitle="Operational status split across period tasks"
-                            centerValue={scaleValue(25)}
+                            centerValue={totalFollowUpTasks}
                             centerLabel="Tasks"
-                            slices={FOLLOWUP_STATUS_SLICES}
+                            slices={followUpStatusSlices}
                         />
 
                         <ReportAreaTrendChart
                             title="Follow-up Completion Rate Trend"
                             subtitle="Percentage of follow-ups completed across period intervals"
-                            points={FOLLOWUP_TREND_POINTS}
+                            points={followUpTrendPoints}
                         />
                     </div>
 
@@ -1100,11 +2274,13 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Staff Follow-up Compliance</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={filteredCompliance}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={staffComplianceRows}
                             columns={staffComplianceColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No staff compliance data available."
                         />
                     </div>
                 </div>
@@ -1116,24 +2292,26 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Institutions with Demand</span>
-                            <div className="stat-card-value is-compact">{filteredInstitutions.length}</div>
-                            <p className="stat-card-subtitle m-0">Out of 5 configured colleges</p>
+                            <div className="stat-card-value is-compact">{institutionsWithDemand}</div>
+                            <p className="stat-card-subtitle m-0">
+                                Out of {totalConfiguredInstitutions} configured colleges
+                            </p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Highest Enquiry Institution</span>
-                            <div className="stat-card-value is-compact">
-                                {filteredInstitutions[0]?.code || 'KAHE'}
-                            </div>
+                            <div className="stat-card-value is-compact">{highestEnquiryInstitution}</div>
                             <p className="stat-card-subtitle m-0">Top student interest volume</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Total Applied</span>
-                            <div className="stat-card-value is-compact">{scaleValue(8)}</div>
+                            <div className="stat-card-value is-compact">{institutionTotalApplied}</div>
                             <p className="stat-card-subtitle m-0">Applied + Verified Admitted</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Verified Admitted</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(4)}</div>
+                            <div className="stat-card-value is-compact is-success">
+                                {institutionVerifiedAdmitted}
+                            </div>
                             <p className="stat-card-subtitle m-0">Authorized Admin verification only</p>
                         </div>
                     </div>
@@ -1147,14 +2325,13 @@ const ReportsPage = () => {
                                 { key: 'applied', label: 'Applied+', color: '#2b547e' },
                                 { key: 'admitted', label: 'Verified Admitted', color: '#246b45' },
                             ]}
-                            groups={INSTITUTION_BAR_GROUPS}
-                            yMaxOverride={16}
+                            groups={institutionBarGroups}
                         />
 
                         <ReportHorizontalBars
                             title="Top Requested Courses"
                             subtitle="Most requested degrees and courses in selected period"
-                            items={TOP_COURSE_ITEMS}
+                            items={topRequestedCourseItems}
                             compact
                         />
                     </div>
@@ -1164,11 +2341,13 @@ const ReportsPage = () => {
                             <h3 className="section-title m-0">Institution-wise Admission Summary</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={filteredInstitutions}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={institutionSummaryRows}
                             columns={institutionSummaryColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No institution admission summary available."
                         />
                     </div>
                 </div>
@@ -1177,79 +2356,77 @@ const ReportsPage = () => {
             {/* ── TAB 7: WHATSAPP OUTREACH ──────────────────────────────────── */}
             {state.activeTab === 'whatsapp' && (
                 <div className="space-y-5">
-                    <div className="notice-banner-amber flex items-start gap-2.5">
-                        <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span>
-                            <strong>Demo Outreach Metrics Disclaimer:</strong> All broadcast delivery, read,
-                            and reply statistics shown below reflect simulated demo logs recorded inside
-                            this CRM prototype, not live WhatsApp Business API delivery receipts.
-                        </span>
-                    </div>
-
                     <div className="stat-grid">
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Campaigns Created (Demo)</span>
-                            <div className="stat-card-value is-compact">{filteredWhatsAppRows.length}</div>
-                            <p className="stat-card-subtitle m-0">Draft, Scheduled &amp; Sent in period</p>
+                            <span className="stat-card-title is-muted">Campaigns Created</span>
+                            <div className="stat-card-value is-compact">{waCampaignsCreated}</div>
+                            <p className="stat-card-subtitle m-0">Total campaigns &amp; logs in period</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Selected Recipients</span>
-                            <div className="stat-card-value is-compact">125</div>
-                            <p className="stat-card-subtitle m-0">50 opted-in pool</p>
+                            <div className="stat-card-value is-compact">{waSelectedRecipients}</div>
+                            <p className="stat-card-subtitle m-0">
+                                {waOptedInPool} opted-in pool · {waExcludedCount} excluded
+                            </p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Sent / Delivered (Simulated)</span>
-                            <div className="stat-card-value is-compact is-success">117 / 114</div>
-                            <p className="stat-card-subtitle m-0">Simulated sample campaign metrics</p>
+                            <span className="stat-card-title is-muted">Sent / Delivered</span>
+                            <div className="stat-card-value is-compact is-success">
+                                {waSentCount} / {waDeliveredCount}
+                            </div>
+                            <p className="stat-card-subtitle m-0">
+                                {waReadCount} read · {waFailedCount} failed
+                            </p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Responses (Simulated)</span>
-                            <div className="stat-card-value is-compact">33</div>
-                            <p className="stat-card-subtitle m-0">+ 6 1-to-1 chat replies</p>
+                            <span className="stat-card-title is-muted">Responses</span>
+                            <div className="stat-card-value is-compact">{waResponsesCount}</div>
+                            <p className="stat-card-subtitle m-0">
+                                {waOneToOneReplies} student replies · {waOneToOneStaffSent} staff sent
+                            </p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <ReportGroupedBarChart
-                            title="Demo Broadcast Campaign Reach & Engagement"
-                            subtitle="Simulated sent recipients vs excluded contacts per campaign"
+                            title="Broadcast Campaign Reach & Engagement"
+                            subtitle="Selected recipients vs excluded contacts across recent campaigns"
                             series={[
                                 { key: 'selected', label: 'Selected Recipients', color: '#246b45' },
                                 { key: 'excluded', label: 'Excluded (Opt-out)', color: '#b45309' },
                             ]}
-                            groups={WHATSAPP_CAMPAIGN_BAR_GROUPS}
-                            yMaxOverride={52}
+                            groups={waCampaignBarGroups}
                         />
 
                         <ReportDonutChart
-                            title="1-to-1 Chat Activity Mix (Demo)"
+                            title="Chat &amp; Broadcast Activity Mix"
                             subtitle="Staff outreach vs student replies logged in period"
-                            centerValue={139}
+                            centerValue={waTotalMessages}
                             centerLabel="Messages"
-                            slices={WHATSAPP_MIX_SLICES}
+                            slices={waMixSlices}
                         />
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
                         <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
-                            <h3 className="section-title m-0">
-                                WhatsApp Broadcasts ({periodInfo.label})
-                            </h3>
+                            <h3 className="section-title m-0">WhatsApp Broadcasts ({periodLabel})</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded  no-rounded"
-                            records={filteredWhatsAppRows}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={paginatedWhatsAppRows}
                             columns={whatsappColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
+                            noRecordsText="No WhatsApp campaign records for this period."
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination
-                                totalPage={filteredWhatsAppRows.length}
-                                pageSize={10}
+                                totalPage={whatsappRows.length}
+                                pageSize={waPageSize}
                                 currentPages={state.waPage}
                                 activeNumber={(page: number) => setState({ waPage: page })}
-                                infoLabel="broadcasts"
+                                infoLabel="campaigns"
                                 showInfo
                             />
                         </div>
@@ -1260,4 +2437,4 @@ const ReportsPage = () => {
     );
 };
 
-export default ReportsPage;
+export default PrivateRouter(ReportsPage);

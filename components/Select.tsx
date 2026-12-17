@@ -8,8 +8,8 @@ interface Option {
 
 interface SelectProps {
     options: Option[];
-    value: Option | null;
-    onChange: (selectedOption: Option | null) => void;
+    value: Option | readonly Option[] | null;
+    onChange: (selectedOption: any) => void;
     placeholder?: string;
     title?: string;
     isSearchable?: boolean;
@@ -76,7 +76,9 @@ const CustomSelect = (props: SelectProps) => {
             borderRadius: radius,
             borderWidth: '1px',
             borderColor: error ? '#ef4444' : state.isFocused ? '#246B45' : '#e5e7eb',
-            backgroundColor: bgColor,
+            backgroundColor: state.isDisabled ? '#f3f4f6' : bgColor,
+            opacity: state.isDisabled ? 0.65 : 1,
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
             boxShadow: 'none',
             fontSize,
             fontWeight: isLg ? 600 : 500,
