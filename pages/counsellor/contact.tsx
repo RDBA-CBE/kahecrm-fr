@@ -848,6 +848,20 @@ const CounsellorContactsPage = () => {
             assignedOwner: dash(assigned),
             followUpOwner: dash(assigned),
             owner: dash(assigned),
+            createdByName:
+                contact.createdByName ||
+                contact.created_by_name ||
+                (typeof contact.createdBy === 'string'
+                    ? contact.createdBy
+                    : contact.createdBy?.name ||
+                      `${contact.createdBy?.first_name || ''} ${contact.createdBy?.last_name || ''}`.trim() ||
+                      contact.createdBy?.username) ||
+                (typeof contact.created_by === 'string'
+                    ? contact.created_by
+                    : contact.created_by?.name ||
+                      `${contact.created_by?.first_name || ''} ${contact.created_by?.last_name || ''}`.trim() ||
+                      contact.created_by?.username) ||
+                null,
             assignedDate: contact.assignedDateTime
                 ? moment(contact.assignedDateTime).format('DD/MM/YYYY')
                 : dash(contact.assignedDate),

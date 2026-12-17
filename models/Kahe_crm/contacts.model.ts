@@ -29,8 +29,17 @@ const contacts = {
             if (body?.followup_tab) {
                 url += `&followup_tab=${encodeURIComponent(body.followup_tab)}`;
             }
-            if (body?.city) {
-                url += `&city=${encodeURIComponent(body.city)}`;
+          
+            if (body?.state_id) {
+                url += `&state_id=${encodeURIComponent(body.state_id)}`;
+            }
+          
+            if (body?.district_id) {
+                url += `&district_id=${encodeURIComponent(body.district_id)}`;
+            }
+          
+            if (body?.city_id) {
+                url += `&city_id=${encodeURIComponent(body.city_id)}`;
             }
             if (body?.institution) {
                 url += `&institution=${encodeURIComponent(body.institution)}`;
@@ -44,8 +53,8 @@ const contacts = {
             if (body?.stage) {
                 url += `&stage=${encodeURIComponent(body.stage)}`;
             }
-            if (body?.admission_stage_id) {
-                url += `&admission_stage_id=${encodeURIComponent(body.admission_stage_id)}`;
+            if (body?.stage_id) {
+                url += `&stage_id=${encodeURIComponent(body.stage_id)}`;
             }
             if (body?.assigned_to_id) {
                 url += `&assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`;
@@ -73,6 +82,9 @@ const contacts = {
             }
             if (body?.call_outcome) {
                 url += `&call_outcome=${encodeURIComponent(body.call_outcome)}`;
+            }
+            if (body?.stage_status_id) {
+                url += `&stage_status_id=${encodeURIComponent(body.stage_status_id)}`;
             }
             if (body?.source) {
                 url += `&source=${encodeURIComponent(body.source)}`;
@@ -141,13 +153,19 @@ const contacts = {
             if (body?.outreach_filter) params.push(`outreach_filter=${encodeURIComponent(body.outreach_filter)}`);
             if (body?.assignment_bucket) params.push(`assignment_bucket=${encodeURIComponent(body.assignment_bucket)}`);
             if (body?.followup_tab) params.push(`followup_tab=${encodeURIComponent(body.followup_tab)}`);
+            if (body?.state) params.push(`state=${encodeURIComponent(body.state)}`);
+            if (body?.state_id) params.push(`state_id=${encodeURIComponent(body.state_id)}`);
+            if (body?.district) params.push(`district=${encodeURIComponent(body.district)}`);
+            if (body?.district_id) params.push(`district_id=${encodeURIComponent(body.district_id)}`);
             if (body?.city) params.push(`city=${encodeURIComponent(body.city)}`);
+            if (body?.city_id) params.push(`city_id=${encodeURIComponent(body.city_id)}`);
             if (body?.institution) params.push(`institution=${encodeURIComponent(body.institution)}`);
             if (body?.course) params.push(`course=${encodeURIComponent(body.course)}`);
             if (body?.qualification_level) params.push(`qualification_level=${encodeURIComponent(body.qualification_level)}`);
             if (body?.stage) params.push(`stage=${encodeURIComponent(body.stage)}`);
             if (body?.admission_stage_id) params.push(`admission_stage_id=${encodeURIComponent(body.admission_stage_id)}`);
             if (body?.counsellor_id) params.push(`counsellor_id=${encodeURIComponent(body.counsellor_id)}`);
+            if (body?.stage_id) params.push(`stage_id=${encodeURIComponent(body.stage_id)}`);
             if (body?.assigned_to_id) params.push(`assigned_to_id=${encodeURIComponent(body.assigned_to_id)}`);
             if (body?.own) params.push(`own=${encodeURIComponent(body.own)}`);
             if (body?.team) params.push(`team=${encodeURIComponent(body.team)}`);
@@ -157,6 +175,7 @@ const contacts = {
             if (body?.follow_up_status) params.push(`follow_up_status=${encodeURIComponent(body.follow_up_status)}`);
             if (body?.counselling_status) params.push(`counselling_status=${encodeURIComponent(body.counselling_status)}`);
             if (body?.call_outcome) params.push(`call_outcome=${encodeURIComponent(body.call_outcome)}`);
+            if (body?.stage_status_id) params.push(`stage_status_id=${encodeURIComponent(body.stage_status_id)}`);
             if (body?.source) params.push(`source=${encodeURIComponent(body.source)}`);
             if (body?.whatsapp_eligible) params.push(`whatsapp_eligible=${encodeURIComponent(body.whatsapp_eligible)}`);
             if (body?.date_preset) params.push(`date_preset=${encodeURIComponent(body.date_preset)}`);

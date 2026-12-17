@@ -5,11 +5,16 @@ import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import {
     Building2,
+    BookOpen,
+    Award,
     GraduationCap,
     GitBranch,
     Layers,
     Calendar,
     MapPin,
+    Globe,
+    Map as MapIcon,
+    Compass,
     Share2,
     ListOrdered,
     PhoneCall,
@@ -82,10 +87,15 @@ const isEmptyHtmlBody = (html?: string) => {
 
 type MasterCategoryKey =
     | 'institutions'
+    | 'streams'
+    | 'degree_levels'
     | 'courses'
     | 'specializations'
     | 'qualifications'
     | 'academic_years'
+    | 'countries'
+    | 'states'
+    | 'districts'
     | 'cities'
     | 'lead_sources'
     | 'admission_stages'
@@ -99,9 +109,23 @@ interface MasterRecord {
     code: string;
     name: string;
     fullName?: string;
+    countryId?: string;
+    countryName?: string;
+    stateId?: string;
+    stateName?: string;
+    districtId?: string;
+    districtName?: string;
     cityId?: string;
     institutionId?: string;
+    institutionIds?: string[];
+    institutionNames?: string[];
+    streamId?: string;
+    streamName?: string;
+    degreeLevelId?: string;
+    degreeLevelName?: string;
     courseId?: string;
+    stageId?: string;
+    stageName?: string;
     col3: string;
     col4?: string;
     degreePrefix?: string;
@@ -151,8 +175,79 @@ const mapApiInstitution = (item: any): MasterRecord => {
     };
 };
 
+const mapApiStream = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.streamName || item?.stream_name || '').trim();
+    const rawInsts = Array.isArray(item?.institutions) ? item.institutions : [];
+    const rawIds = Array.isArray(item?.institutionIds ?? item?.institution_ids)
+        ? item.institutionIds ?? item.institution_ids
+        : [];
+    const institutionIds: string[] = [];
+    const institutionNames: string[] = [];
+
+    rawInsts.forEach((inst: any) => {
+        if (inst && typeof inst === 'object') {
+            if (inst.id != null) institutionIds.push(String(inst.id));
+            const label = inst.code
+                ? `${inst.code}${inst.fullName || inst.name ? ` — ${inst.fullName || inst.name}` : ''}`
+                : inst.fullName || inst.name || '';
+            if (label) institutionNames.push(String(label).trim());
+        } else if (inst != null && String(inst).trim()) {
+            institutionIds.push(String(inst).trim());
+        }
+    });
+
+    rawIds.forEach((idVal: any) => {
+        const s = String(idVal ?? '').trim();
+        if (s && !institutionIds.includes(s)) {
+            institutionIds.push(s);
+        }
+    });
+
+    const singleInstId = String(item?.institutionId ?? item?.institution_id ?? '').trim();
+    if (singleInstId && !institutionIds.includes(singleInstId)) {
+        institutionIds.push(singleInstId);
+    }
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        streamName: name,
+        institutionIds,
+        institutionNames,
+        col3: institutionNames.length ? institutionNames.join(', ') : institutionIds.join(', ') || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiDegreeLevel = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.degreeLevelName || item?.degree_level_name || '').trim();
+    const streamObj = typeof item?.stream === 'object' && item?.stream ? item.stream : null;
+    const streamId = String(item?.streamId ?? item?.stream_id ?? streamObj?.id ?? '').trim();
+    const streamName = String(
+        item?.streamName ||
+            item?.stream_name ||
+            streamObj?.name ||
+            (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
+            ''
+    ).trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        streamId: streamId || undefined,
+        streamName: streamName || undefined,
+        degreeLevelName: name,
+        col3: streamName || streamId || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
 const mapApiCourse = (item: any): MasterRecord => {
     const institutionObj = typeof item?.institution === 'object' && item?.institution ? item.institution : null;
+    const streamObj = typeof item?.stream === 'object' && item?.stream ? item.stream : null;
+    const degreeLevelObj = typeof item?.degreeLevel === 'object' && item?.degreeLevel ? item.degreeLevel : null;
     const institutionId = String(
         item?.institutionId ?? item?.institution_id ?? institutionObj?.id ?? ''
     ).trim();
@@ -161,9 +256,30 @@ const mapApiCourse = (item: any): MasterRecord => {
             ? `${institutionObj.code}${institutionObj.fullName || institutionObj.name ? ` — ${institutionObj.fullName || institutionObj.name}` : ''}`
             : item?.institutionName || item?.institutionCode || institutionId || '—'
     ).trim();
+    const streamId = String(
+        item?.streamId ?? item?.stream_id ?? streamObj?.id ?? ''
+    ).trim();
+    const streamName = String(
+        item?.streamName ||
+            item?.stream_name ||
+            streamObj?.name ||
+            (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
+            ''
+    ).trim();
+    const degreeLevelId = String(
+        item?.degreeLevelId ?? item?.degree_level_id ?? degreeLevelObj?.id ?? ''
+    ).trim();
     const degreeName = String(item?.degreeName || item?.degree_name || item?.degreePrefix || '').trim();
     const courseName = String(item?.courseName || item?.course_name || item?.name || '').trim();
-    const degreeLevel = String(item?.degreeLevel || item?.degree_level || item?.level || 'UG').trim();
+    const degreeLevel = String(
+        degreeLevelObj?.name ||
+            item?.degreeLevelName ||
+            item?.degree_level_name ||
+            (typeof item?.degreeLevel === 'string' && !/^\d+$/.test(item.degreeLevel) ? item.degreeLevel : '') ||
+            item?.degree_level ||
+            item?.level ||
+            ''
+    ).trim();
 
     return {
         id: String(item?.id ?? ''),
@@ -172,8 +288,12 @@ const mapApiCourse = (item: any): MasterRecord => {
         degreePrefix: degreeName,
         duration: String(item?.duration || '').trim() || undefined,
         institutionId: institutionId || undefined,
+        streamId: streamId || undefined,
+        streamName: streamName || undefined,
+        degreeLevelId: degreeLevelId || undefined,
+        degreeLevelName: degreeLevel || undefined,
         col3: institutionLabel || institutionId || '—',
-        col4: degreeLevel || 'UG',
+        col4: degreeLevel || degreeLevelId || '—',
         status: isActiveFlag(item) ? 'Active' : 'Inactive',
     };
 };
@@ -255,15 +375,130 @@ const mapApiAcademicYear = (item: any): MasterRecord => {
     };
 };
 
-const mapApiCity = (item: any): MasterRecord => {
-    const name = String(item?.name || item?.cityName || item?.city_name || '').trim();
-    const stateName = String(item?.state || item?.stateName || item?.state_name || '').trim();
+const mapApiCountry = (item: any): MasterRecord => {
+    const name = String(item?.name || item?.countryName || item?.country_name || '').trim();
+    const code = String(item?.code || item?.countryCode || item?.country_code || '').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: code || '—',
+        name,
+        countryName: name,
+        col3: code || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiState = (item: any): MasterRecord => {
+    const countryObj = typeof item?.country === 'object' && item?.country ? item.country : null;
+    const countryId = String(item?.countryId ?? item?.country_id ?? countryObj?.id ?? '').trim();
+    const countryName = String(
+        countryObj?.name ||
+            item?.countryName ||
+            item?.country_name ||
+            (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
+            ''
+    ).trim();
+    const name = String(item?.name || item?.stateName || item?.state_name || '').trim();
 
     return {
         id: String(item?.id ?? ''),
         code: String(item?.code || name).trim(),
         name,
-        col3: stateName || '—',
+        countryId: countryId || undefined,
+        countryName: countryName || undefined,
+        stateName: name,
+        col3: countryName || countryId || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiDistrict = (item: any): MasterRecord => {
+    const countryObj = typeof item?.country === 'object' && item?.country ? item.country : null;
+    const stateObj = typeof item?.state === 'object' && item?.state ? item.state : null;
+    const countryId = String(
+        item?.countryId ?? item?.country_id ?? countryObj?.id ?? stateObj?.countryId ?? stateObj?.country_id ?? ''
+    ).trim();
+    const stateId = String(item?.stateId ?? item?.state_id ?? stateObj?.id ?? '').trim();
+    const countryName = String(
+        countryObj?.name ||
+            item?.countryName ||
+            item?.country_name ||
+            (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
+            ''
+    ).trim();
+    const stateName = String(
+        stateObj?.name ||
+            item?.stateName ||
+            item?.state_name ||
+            (typeof item?.state === 'string' && !/^\d+$/.test(item.state) ? item.state : '') ||
+            ''
+    ).trim();
+    const name = String(item?.name || item?.districtName || item?.district_name || '').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        countryId: countryId || undefined,
+        countryName: countryName || undefined,
+        stateId: stateId || undefined,
+        stateName: stateName || undefined,
+        districtName: name,
+        col3: stateName || stateId || '—',
+        col4: countryName || countryId || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiCity = (item: any): MasterRecord => {
+    const countryObj = typeof item?.country === 'object' && item?.country ? item.country : null;
+    const stateObj = typeof item?.state === 'object' && item?.state ? item.state : null;
+    const districtObj = typeof item?.district === 'object' && item?.district ? item.district : null;
+    const countryId = String(
+        item?.countryId ?? item?.country_id ?? countryObj?.id ?? ''
+    ).trim();
+    const stateId = String(
+        item?.stateId ?? item?.state_id ?? stateObj?.id ?? ''
+    ).trim();
+    const districtId = String(
+        item?.districtId ?? item?.district_id ?? districtObj?.id ?? ''
+    ).trim();
+    const countryName = String(
+        countryObj?.name ||
+            item?.countryName ||
+            item?.country_name ||
+            (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
+            ''
+    ).trim();
+    const stateName = String(
+        stateObj?.name ||
+            item?.stateName ||
+            item?.state_name ||
+            (typeof item?.state === 'string' && !/^\d+$/.test(item.state) ? item.state : '') ||
+            ''
+    ).trim();
+    const districtName = String(
+        districtObj?.name ||
+            item?.districtName ||
+            item?.district_name ||
+            (typeof item?.district === 'string' && !/^\d+$/.test(item.district) ? item.district : '') ||
+            ''
+    ).trim();
+    const name = String(item?.name || item?.cityName || item?.city_name || '').trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        countryId: countryId || undefined,
+        countryName: countryName || undefined,
+        stateId: stateId || undefined,
+        stateName: stateName || undefined,
+        districtId: districtId || undefined,
+        districtName: districtName || undefined,
+        col3: districtName || stateName || '—',
+        col4: stateName || '—',
         status: isActiveFlag(item) ? 'Active' : 'Inactive',
     };
 };
@@ -308,21 +543,32 @@ const mapApiStage = (item: any): MasterRecord => {
 };
 
 const mapApiCallOutcome = (item: any): MasterRecord => {
-    const name = String(item?.name || item?.outcomeName || item?.outcome_name || '').trim();
-    const countsAsSuccessfulContact = Boolean(
-        item?.countsAsSuccessfulContact ?? item?.counts_as_successful_contact
-    );
-    const requiresFollowUp = Boolean(item?.requiresFollowUp ?? item?.requires_follow_up);
+    const stageObj = typeof item?.stage === 'object' && item?.stage ? item.stage : null;
+    const stageId = String(item?.stageId ?? item?.stage_id ?? stageObj?.id ?? '').trim();
+    const stageName = String(
+        item?.stageName ||
+            item?.stage_name ||
+            stageObj?.name ||
+            stageObj?.stageName ||
+            stageObj?.stage_name ||
+            ''
+    ).trim();
+    const name = String(
+        item?.name ||
+            item?.statusName ||
+            item?.status_name ||
+            item?.outcomeName ||
+            item?.outcome_name ||
+            ''
+    ).trim();
 
     return {
         id: String(item?.id ?? ''),
         code: String(item?.code || name).trim(),
         name,
-        col3: countsAsSuccessfulContact
-            ? 'Yes (Successful Contact)'
-            : 'No (Call Attempt only)',
-        countsAsSuccessfulContact,
-        requiresFollowUp,
+        stageId: stageId || undefined,
+        stageName: stageName || undefined,
+        col3: stageName || '—',
         status: isActiveFlag(item) ? 'Active' : 'Inactive',
     };
 };
@@ -426,15 +672,37 @@ const CATEGORIES: CategoryConfig[] = [
         icon: Building2,
     },
     {
-        key: 'courses',
-        label: 'Degrees and Courses',
-        title: 'Degrees and Courses',
-        description: 'Programs linked directly to each Karpagam Institution.',
-        searchPlaceholder: 'Search degrees and courses...',
+        key: 'streams',
+        label: 'Streams',
+        title: 'Streams',
+        description: 'Academic streams linked to Karpagam constituent institutions.',
+        searchPlaceholder: 'Search streams...',
         codeLabel: 'Code',
+        nameLabel: 'Stream Name',
+        col3Label: 'Institutions',
+        icon: BookOpen,
+    },
+    {
+        key: 'degree_levels',
+        label: 'Degree Levels',
+        title: 'Degree Levels',
+        description: 'Degree levels (UG, PG, Diploma, etc.) linked to each academic stream.',
+        searchPlaceholder: 'Search degree levels...',
+        codeLabel: 'Code',
+        nameLabel: 'Degree Level',
+        col3Label: 'Stream',
+        icon: Award,
+    },
+    {
+        key: 'courses',
+        label: 'Courses',
+        title: 'Courses',
+        description: 'Programs linked directly to institution, stream, and degree level.',
+        searchPlaceholder: 'Search courses...',
+        codeLabel: 'Short Code',
         nameLabel: 'Course Name',
         col3Label: 'College',
-        col4Label: 'Degree',
+        col4Label: 'Degree Level',
         icon: GraduationCap,
     },
     // {
@@ -472,14 +740,48 @@ const CATEGORIES: CategoryConfig[] = [
         icon: Calendar,
     },
     {
-        key: 'cities',
-        label: 'Cities / Districts',
-        title: 'Cities / Districts',
-        description: 'Regional catchment cities and districts for student outreach.',
-        searchPlaceholder: 'Search cities / districts...',
+        key: 'countries',
+        label: 'Countries',
+        title: 'Countries',
+        description: 'Countries available for regional student outreach and location hierarchy.',
+        searchPlaceholder: 'Search countries...',
+        codeLabel: 'Country Code',
+        nameLabel: 'Country Name',
+        col3Label: 'Country Code',
+        icon: Globe,
+    },
+    {
+        key: 'states',
+        label: 'States',
+        title: 'States',
+        description: 'States and union territories linked to each country.',
+        searchPlaceholder: 'Search states...',
         codeLabel: 'Code',
-        nameLabel: 'City / District',
+        nameLabel: 'State Name',
+        col3Label: 'Country',
+        icon: MapIcon,
+    },
+    {
+        key: 'districts',
+        label: 'Districts',
+        title: 'Districts',
+        description: 'Districts linked to each country and state.',
+        searchPlaceholder: 'Search districts...',
+        codeLabel: 'Code',
+        nameLabel: 'District Name',
         col3Label: 'State',
+        col4Label: 'Country',
+        icon: Compass,
+    },
+    {
+        key: 'cities',
+        label: 'Cities',
+        title: 'Cities',
+        description: 'Regional catchment cities linked to country, state, and district.',
+        searchPlaceholder: 'Search cities...',
+        codeLabel: 'Code',
+        nameLabel: 'City',
+        col3Label: 'District',
         icon: MapPin,
     },
     {
@@ -542,10 +844,15 @@ const CATEGORIES: CategoryConfig[] = [
 
 const INITIAL_DATA: Record<MasterCategoryKey, MasterRecord[]> = {
     institutions: [],
+    streams: [],
+    degree_levels: [],
     courses: [],
     specializations: [],
     qualifications: [],
     academic_years: [],
+    countries: [],
+    states: [],
+    districts: [],
     cities: [],
     lead_sources: [],
     admission_stages: [],
@@ -605,14 +912,25 @@ const MastersPage = () => {
         recordsByCategory: INITIAL_DATA as Record<MasterCategoryKey, MasterRecord[]>,
         search: '',
         institutionFilter: 'All Institutions',
+        streamFilter: 'All Streams',
+        degreeLevelFilter: 'All Degree Levels',
+        countryFilter: 'All Countries',
+        stateFilter: 'All States',
+        districtFilter: 'All Districts',
+        stageFilter: 'All Stages',
         statusFilter: 'All Statuses',
         currentPage: 1,
         recordsPerPage: 20,
         isLoadingInstitutions: false,
+        isLoadingStreams: false,
+        isLoadingDegreeLevels: false,
         isLoadingCourses: false,
         isLoadingSpecializations: false,
         isLoadingQualifications: false,
         isLoadingAcademicYears: false,
+        isLoadingCountries: false,
+        isLoadingStates: false,
+        isLoadingDistricts: false,
         isLoadingCities: false,
         isLoadingLeadSources: false,
         isLoadingAdmissionStages: false,
@@ -633,6 +951,13 @@ const MastersPage = () => {
         editingRecord: null as MasterRecord | null,
         formCode: '',
         formName: '',
+        formStreamInstitutionIds: [] as string[],
+        formStreamId: '',
+        formDegreeLevelId: '',
+        formCountryId: '',
+        formStateId: '',
+        formDistrictId: '',
+        formStageId: '',
         formCol3: '',
         formCol4: 'UG',
         formDegreePrefix: '',
@@ -665,12 +990,60 @@ const MastersPage = () => {
     const getListQueryBody = (
         searchValue = effectiveSearch,
         statusValue = state.statusFilter,
-        category: MasterCategoryKey = state.activeCategory
+        category: MasterCategoryKey = state.activeCategory,
+        countryValue = state.countryFilter,
+        stateValue = state.stateFilter,
+        districtValue = state.districtFilter,
+        institutionValue = state.institutionFilter,
+        streamValue = state.streamFilter,
+        degreeLevelValue = state.degreeLevelFilter,
+        stageValue = state.stageFilter
     ) => {
         const body: Record<string, any> = { pagination: false };
         const trimmedSearch = String(searchValue || '').trim();
         if (trimmedSearch) {
             body.search = trimmedSearch;
+        }
+        if (
+            (category === 'streams' || category === 'courses') &&
+            institutionValue &&
+            institutionValue !== 'All Institutions'
+        ) {
+            body.institution_id = institutionValue;
+        }
+        if (
+            (category === 'degree_levels' || category === 'courses') &&
+            streamValue &&
+            streamValue !== 'All Streams'
+        ) {
+            body.stream_id = streamValue;
+        }
+        if (
+            category === 'courses' &&
+            degreeLevelValue &&
+            degreeLevelValue !== 'All Degree Levels'
+        ) {
+            body.degree_level_id = degreeLevelValue;
+        }
+        if (
+            (category === 'states' || category === 'districts' || category === 'cities') &&
+            countryValue &&
+            countryValue !== 'All Countries'
+        ) {
+            body.country_id = countryValue;
+        }
+        if (
+            (category === 'districts' || category === 'cities') &&
+            stateValue &&
+            stateValue !== 'All States'
+        ) {
+            body.state_id = stateValue;
+        }
+        if (category === 'cities' && districtValue && districtValue !== 'All Districts') {
+            body.district_id = districtValue;
+        }
+        if (category === 'call_outcomes' && stageValue && stageValue !== 'All Stages') {
+            body.stage_id = stageValue;
         }
         if (category === 'whatsapp_templates') {
             if (statusValue === 'APPROVED' || statusValue === 'PENDING') {
@@ -684,6 +1057,114 @@ const MastersPage = () => {
         return body;
     };
 
+    const loadCountries = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingCountries: true });
+        try {
+            const res: any = await Models.masters.country_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiCountry);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    countries: mapped,
+                },
+                isLoadingCountries: false,
+            });
+            return mapped;
+        } catch (error) {
+            console.error('country_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load countries.');
+            setState({ isLoadingCountries: false });
+            return [] as MasterRecord[];
+        }
+    };
+
+    const loadStates = async (
+        countryId?: string | number | null,
+        customBody?: Record<string, any>
+    ) => {
+        const filterCountry =
+            countryId !== undefined && countryId !== null && String(countryId).trim() !== '';
+        if (!filterCountry) setState({ isLoadingStates: true });
+        try {
+            const body: Record<string, any> = customBody ? { ...customBody } : { pagination: false };
+            if (filterCountry) body.countryId = countryId;
+            const res: any = await Models.masters.state_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiState);
+            if (filterCountry) {
+                const prev = recordsByCategoryRef.current.states || [];
+                const byId = new Map(prev.map((s) => [s.id, s]));
+                mapped.forEach((s) => byId.set(s.id, s));
+                setState({
+                    recordsByCategory: {
+                        ...recordsByCategoryRef.current,
+                        states: Array.from(byId.values()),
+                    },
+                });
+                return mapped;
+            }
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    states: mapped,
+                },
+                isLoadingStates: false,
+            });
+            return mapped;
+        } catch (error) {
+            console.error('state_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load states.');
+            setState({ isLoadingStates: false });
+            return [] as MasterRecord[];
+        }
+    };
+
+    const loadDistricts = async (
+        stateId?: string | number | null,
+        countryId?: string | number | null,
+        customBody?: Record<string, any>
+    ) => {
+        const filterState =
+            stateId !== undefined && stateId !== null && String(stateId).trim() !== '';
+        const filterCountry =
+            countryId !== undefined && countryId !== null && String(countryId).trim() !== '';
+        if (!filterState && !filterCountry) setState({ isLoadingDistricts: true });
+        try {
+            const body: Record<string, any> = customBody ? { ...customBody } : { pagination: false };
+            if (filterCountry) body.countryId = countryId;
+            if (filterState) body.stateId = stateId;
+            const res: any = await Models.masters.district_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiDistrict);
+            if (filterState || filterCountry) {
+                const prev = recordsByCategoryRef.current.districts || [];
+                const byId = new Map(prev.map((d) => [d.id, d]));
+                mapped.forEach((d) => byId.set(d.id, d));
+                setState({
+                    recordsByCategory: {
+                        ...recordsByCategoryRef.current,
+                        districts: Array.from(byId.values()),
+                    },
+                });
+                return mapped;
+            }
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    districts: mapped,
+                },
+                isLoadingDistricts: false,
+            });
+            return mapped;
+        } catch (error) {
+            console.error('district_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load districts.');
+            setState({ isLoadingDistricts: false });
+            return [] as MasterRecord[];
+        }
+    };
+
     const loadCities = async (body: Record<string, any> = { pagination: false }) => {
         setState({ isLoadingCities: true });
         try {
@@ -691,10 +1172,18 @@ const MastersPage = () => {
             const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
             const rawList = Array.isArray(list) ? list : [];
             const mapped = rawList.map(mapApiCity);
+            const hasCityFilter = Boolean(
+                body?.search ||
+                    body?.active !== undefined ||
+                    body?.country_id ||
+                    body?.countryId ||
+                    body?.state_id ||
+                    body?.stateId ||
+                    body?.district_id ||
+                    body?.districtId
+            );
             setState({
-                ...(body?.search || body?.active !== undefined
-                    ? {}
-                    : { cityOptions: Dropdown(rawList, 'name') || [] }),
+                ...(hasCityFilter ? {} : { cityOptions: Dropdown(rawList, 'name') || [] }),
                 recordsByCategory: {
                     ...recordsByCategoryRef.current,
                     cities: mapped,
@@ -725,6 +1214,107 @@ const MastersPage = () => {
             console.error('institute_list error:', error);
             Failure(typeof error === 'string' ? error : 'Unable to load institutions.');
             setState({ isLoadingInstitutions: false });
+        }
+    };
+
+    const loadStreams = async (
+        institutionId?: string | number | null,
+        customBody?: Record<string, any>
+    ) => {
+        const filterInstitution =
+            institutionId !== undefined && institutionId !== null && String(institutionId).trim() !== '';
+        if (!filterInstitution) setState({ isLoadingStreams: true });
+        try {
+            const body: Record<string, any> = customBody ? { ...customBody } : { pagination: false };
+            if (filterInstitution) body.institutionId = institutionId;
+            const res: any = await Models.masters.stream_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map((item: any) => {
+                const rec = mapApiStream(item);
+                if (filterInstitution) {
+                    const instStr = String(institutionId).trim();
+                    const ids = Array.isArray(rec.institutionIds) ? [...rec.institutionIds] : [];
+                    if (instStr && !ids.includes(instStr)) ids.push(instStr);
+                    return { ...rec, institutionIds: ids };
+                }
+                return rec;
+            });
+            if (filterInstitution) {
+                const prev = (recordsByCategoryRef.current.streams || []) as MasterRecord[];
+                const byId = new Map<string, MasterRecord>(prev.map((s) => [s.id, s]));
+                mapped.forEach((s) => {
+                    const existing = byId.get(s.id);
+                    if (existing) {
+                        const mergedIds = Array.from(
+                            new Set([...(existing.institutionIds || []), ...(s.institutionIds || [])])
+                        );
+                        byId.set(s.id, { ...s, institutionIds: mergedIds });
+                    } else {
+                        byId.set(s.id, s);
+                    }
+                });
+                setState({
+                    recordsByCategory: {
+                        ...recordsByCategoryRef.current,
+                        streams: Array.from(byId.values()),
+                    },
+                });
+                return mapped;
+            }
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    streams: mapped,
+                },
+                isLoadingStreams: false,
+            });
+            return mapped;
+        } catch (error) {
+            console.error('stream_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load streams.');
+            setState({ isLoadingStreams: false });
+            return [] as MasterRecord[];
+        }
+    };
+
+    const loadDegreeLevels = async (
+        streamId?: string | number | null,
+        customBody?: Record<string, any>
+    ) => {
+        const filterStream =
+            streamId !== undefined && streamId !== null && String(streamId).trim() !== '';
+        if (!filterStream) setState({ isLoadingDegreeLevels: true });
+        try {
+            const body: Record<string, any> = customBody ? { ...customBody } : { pagination: false };
+            if (filterStream) body.streamId = streamId;
+            const res: any = await Models.masters.degree_level_list(null, body);
+            const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const mapped = (Array.isArray(list) ? list : []).map(mapApiDegreeLevel);
+            if (filterStream) {
+                const prev = recordsByCategoryRef.current.degree_levels || [];
+                const byId = new Map(prev.map((d) => [d.id, d]));
+                mapped.forEach((d) => byId.set(d.id, d));
+                setState({
+                    recordsByCategory: {
+                        ...recordsByCategoryRef.current,
+                        degree_levels: Array.from(byId.values()),
+                    },
+                });
+                return mapped;
+            }
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    degree_levels: mapped,
+                },
+                isLoadingDegreeLevels: false,
+            });
+            return mapped;
+        } catch (error) {
+            console.error('degree_level_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load degree levels.');
+            setState({ isLoadingDegreeLevels: false });
+            return [] as MasterRecord[];
         }
     };
 
@@ -873,7 +1463,7 @@ const MastersPage = () => {
     const loadCallOutcomes = async (body: Record<string, any> = { pagination: false }) => {
         setState({ isLoadingCallOutcomes: true });
         try {
-            const res: any = await Models.masters.call_outcome_list(null, body);
+            const res: any = await Models.masters.stage_status_list(null, body);
             const list = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
             const mapped = (Array.isArray(list) ? list : []).map(mapApiCallOutcome);
             setState({
@@ -884,8 +1474,8 @@ const MastersPage = () => {
                 isLoadingCallOutcomes: false,
             });
         } catch (error) {
-            console.error('call_outcome_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load call outcomes.');
+            console.error('stage_status_list error:', error);
+            Failure(typeof error === 'string' ? error : 'Unable to load call status.');
             setState({ isLoadingCallOutcomes: false });
         }
     };
@@ -955,11 +1545,42 @@ const MastersPage = () => {
     const loadActiveCategoryData = async (
         category: MasterCategoryKey = state.activeCategory,
         searchValue: string = effectiveSearch,
-        statusValue: string = state.statusFilter
+        statusValue: string = state.statusFilter,
+        countryValue: string = state.countryFilter,
+        stateValue: string = state.stateFilter,
+        districtValue: string = state.districtFilter,
+        institutionValue: string = state.institutionFilter,
+        streamValue: string = state.streamFilter,
+        degreeLevelValue: string = state.degreeLevelFilter,
+        stageValue: string = state.stageFilter
     ) => {
-        const body = getListQueryBody(searchValue, statusValue, category);
+        const body = getListQueryBody(
+            searchValue,
+            statusValue,
+            category,
+            countryValue,
+            stateValue,
+            districtValue,
+            institutionValue,
+            streamValue,
+            degreeLevelValue,
+            stageValue
+        );
         if (category === 'institutions') return loadInstitutions(body);
-        if (category === 'courses') return loadCourses(null, body);
+        if (category === 'streams') {
+            if (!recordsByCategoryRef.current.institutions?.length) loadInstitutions();
+            return loadStreams(null, body);
+        }
+        if (category === 'degree_levels') {
+            if (!recordsByCategoryRef.current.streams?.length) loadStreams();
+            return loadDegreeLevels(null, body);
+        }
+        if (category === 'courses') {
+            if (!recordsByCategoryRef.current.institutions?.length) loadInstitutions();
+            if (!recordsByCategoryRef.current.streams?.length) loadStreams();
+            if (!recordsByCategoryRef.current.degree_levels?.length) loadDegreeLevels();
+            return loadCourses(null, body);
+        }
         if (category === 'specializations') {
             if (!recordsByCategoryRef.current.institutions?.length) loadInstitutions();
             if (!recordsByCategoryRef.current.courses?.length) loadCourses();
@@ -967,18 +1588,41 @@ const MastersPage = () => {
         }
         if (category === 'qualifications') return loadQualifications(body);
         if (category === 'academic_years') return loadAcademicYears(body);
-        if (category === 'cities') return loadCities(body);
+        if (category === 'countries') return loadCountries(body);
+        if (category === 'states') {
+            if (!recordsByCategoryRef.current.countries?.length) loadCountries();
+            return loadStates(null, body);
+        }
+        if (category === 'districts') {
+            if (!recordsByCategoryRef.current.countries?.length) loadCountries();
+            if (!recordsByCategoryRef.current.states?.length) loadStates();
+            return loadDistricts(null, null, body);
+        }
+        if (category === 'cities') {
+            if (!recordsByCategoryRef.current.countries?.length) loadCountries();
+            if (!recordsByCategoryRef.current.states?.length) loadStates();
+            if (!recordsByCategoryRef.current.districts?.length) loadDistricts();
+            return loadCities(body);
+        }
         if (category === 'lead_sources') return loadLeadSources(body);
         if (category === 'admission_stages') return loadAdmissionStages(body);
-        if (category === 'call_outcomes') return loadCallOutcomes(body);
+        if (category === 'call_outcomes') {
+            if (!recordsByCategoryRef.current.admission_stages?.length) loadAdmissionStages();
+            return loadCallOutcomes(body);
+        }
         if (category === 'staff_settings') return loadStaffSettings(body);
         if (category === 'whatsapp_templates') return loadWhatsappTemplates(body);
         if (category === 'email_templates') return loadEmailTemplates(body);
     };
 
     useEffect(() => {
+        loadCountries();
+        loadStates();
+        loadDistricts();
         loadCities();
         loadInstitutions();
+        loadStreams();
+        loadDegreeLevels();
         loadCourses();
         loadSpecializations();
         loadQualifications();
@@ -996,9 +1640,31 @@ const MastersPage = () => {
             hasInitializedRef.current = true;
             return;
         }
-        loadActiveCategoryData(state.activeCategory, effectiveSearch, state.statusFilter);
+        loadActiveCategoryData(
+            state.activeCategory,
+            effectiveSearch,
+            state.statusFilter,
+            state.countryFilter,
+            state.stateFilter,
+            state.districtFilter,
+            state.institutionFilter,
+            state.streamFilter,
+            state.degreeLevelFilter,
+            state.stageFilter
+        );
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.activeCategory, effectiveSearch, state.statusFilter]);
+    }, [
+        state.activeCategory,
+        effectiveSearch,
+        state.statusFilter,
+        state.countryFilter,
+        state.stateFilter,
+        state.districtFilter,
+        state.institutionFilter,
+        state.streamFilter,
+        state.degreeLevelFilter,
+        state.stageFilter,
+    ]);
 
     const activeConfig = useMemo(
         () => CATEGORIES.find((c) => c.key === state.activeCategory) || CATEGORIES[0],
@@ -1043,6 +1709,249 @@ const MastersPage = () => {
         return inst ? `${inst.code || inst.id} — ${inst.fullName || inst.name}` : key;
     };
 
+    const streamRecords = state.recordsByCategory.streams || [];
+    const degreeLevelRecords = state.recordsByCategory.degree_levels || [];
+
+    const streamSelectOptions = useMemo(
+        () =>
+            streamRecords.map((s) => ({
+                value: s.id,
+                label: s.name,
+            })),
+        [streamRecords]
+    );
+
+    const streamFilterOptions = useMemo(() => {
+        const instId =
+            state.activeCategory === 'courses' &&
+            state.institutionFilter &&
+            state.institutionFilter !== 'All Institutions'
+                ? String(state.institutionFilter)
+                : '';
+        const list = instId
+            ? streamRecords.filter(
+                  (s) => !s.institutionIds?.length || s.institutionIds.includes(instId)
+              )
+            : streamRecords;
+        return [
+            { value: 'All Streams', label: 'All Streams' },
+            ...list.map((s) => ({
+                value: s.id,
+                label: s.name,
+            })),
+        ];
+    }, [streamRecords, state.activeCategory, state.institutionFilter]);
+
+    const degreeLevelFilterOptions = useMemo(() => {
+        const sid =
+            state.streamFilter && state.streamFilter !== 'All Streams'
+                ? String(state.streamFilter)
+                : '';
+        const list = sid
+            ? degreeLevelRecords.filter((d) => String(d.streamId || '') === sid)
+            : degreeLevelRecords;
+        return [
+            { value: 'All Degree Levels', label: 'All Degree Levels' },
+            ...list.map((d) => ({
+                value: d.id,
+                label: d.name,
+            })),
+        ];
+    }, [degreeLevelRecords, state.streamFilter]);
+
+    const getCourseStreamOptions = (institutionId: string) => {
+        const instId = String(institutionId || '').trim();
+        if (!instId) return [] as { value: string; label: string }[];
+        return streamRecords
+            .filter((s) => !s.institutionIds?.length || s.institutionIds.includes(instId))
+            .map((s) => ({ value: s.id, label: s.name }));
+    };
+
+    const getCourseDegreeLevelOptions = (streamId: string) => {
+        const sid = String(streamId || '').trim();
+        if (!sid) return [] as { value: string; label: string }[];
+        return degreeLevelRecords
+            .filter((d) => String(d.streamId || '') === sid)
+            .map((d) => ({ value: d.id, label: d.name }));
+    };
+
+    const getStreamDisplay = (idOrName?: string) => {
+        const key = String(idOrName || '').trim();
+        if (!key) return '—';
+        const match = streamRecords.find(
+            (s) => s.id === key || s.name.toLowerCase() === key.toLowerCase()
+        );
+        return match ? match.name : key;
+    };
+
+    const getDegreeLevelDisplay = (idOrName?: string) => {
+        const key = String(idOrName || '').trim();
+        if (!key) return '—';
+        const match = degreeLevelRecords.find(
+            (d) => d.id === key || d.name.toLowerCase() === key.toLowerCase()
+        );
+        return match ? match.name : key;
+    };
+
+    const getStreamInstitutionsDisplay = (row: MasterRecord) => {
+        if (row.institutionIds?.length) {
+            return row.institutionIds
+                .map((id) => getInstitutionDisplay(id))
+                .filter(Boolean)
+                .join(', ');
+        }
+        if (row.institutionNames?.length) {
+            return row.institutionNames.join(', ');
+        }
+        return row.col3 || '—';
+    };
+
+    const countryRecords = state.recordsByCategory.countries || [];
+    const stateRecords = state.recordsByCategory.states || [];
+    const districtRecords = state.recordsByCategory.districts || [];
+
+    const countrySelectOptions = useMemo(
+        () =>
+            countryRecords.map((c) => ({
+                value: c.id,
+                label: c.name,
+            })),
+        [countryRecords]
+    );
+
+    const countryFilterOptions = useMemo(
+        () => [
+            { value: 'All Countries', label: 'All Countries' },
+            ...countryRecords.map((c) => ({
+                value: c.id,
+                label: c.name,
+            })),
+        ],
+        [countryRecords]
+    );
+
+    const stateFilterOptions = useMemo(() => {
+        const cid =
+            state.countryFilter && state.countryFilter !== 'All Countries'
+                ? String(state.countryFilter)
+                : '';
+        const list = cid
+            ? stateRecords.filter((s) => String(s.countryId || '') === cid)
+            : stateRecords;
+        return [
+            { value: 'All States', label: 'All States' },
+            ...list.map((s) => ({
+                value: s.id,
+                label: s.name,
+            })),
+        ];
+    }, [stateRecords, state.countryFilter]);
+
+    const districtFilterOptions = useMemo(() => {
+        const cid =
+            state.countryFilter && state.countryFilter !== 'All Countries'
+                ? String(state.countryFilter)
+                : '';
+        const sid =
+            state.stateFilter && state.stateFilter !== 'All States'
+                ? String(state.stateFilter)
+                : '';
+        const list = districtRecords.filter((d) => {
+            if (sid && String(d.stateId || '') !== sid) return false;
+            if (cid) {
+                const dCountryId =
+                    d.countryId ||
+                    (d.stateId ? stateRecords.find((s) => s.id === d.stateId)?.countryId : '') ||
+                    '';
+                if (dCountryId && String(dCountryId) !== cid) return false;
+            }
+            return true;
+        });
+        return [
+            { value: 'All Districts', label: 'All Districts' },
+            ...list.map((d) => ({
+                value: d.id,
+                label: d.name,
+            })),
+        ];
+    }, [districtRecords, stateRecords, state.countryFilter, state.stateFilter]);
+
+    const getStateSelectOptions = (countryId: string) => {
+        const cid = String(countryId || '').trim();
+        if (!cid) return [] as { value: string; label: string }[];
+        return stateRecords
+            .filter((s) => String(s.countryId || '') === cid)
+            .map((s) => ({ value: s.id, label: s.name }));
+    };
+
+    const getDistrictSelectOptions = (stateId: string, countryId?: string) => {
+        const sid = String(stateId || '').trim();
+        const cid = String(countryId || '').trim();
+        if (!sid) return [] as { value: string; label: string }[];
+        return districtRecords
+            .filter((d) => {
+                if (String(d.stateId || '') !== sid) return false;
+                if (cid && d.countryId && String(d.countryId) !== cid) return false;
+                return true;
+            })
+            .map((d) => ({ value: d.id, label: d.name }));
+    };
+
+    const getCountryDisplay = (idOrName?: string) => {
+        const key = String(idOrName || '').trim();
+        if (!key) return '—';
+        const match = countryRecords.find(
+            (c) => c.id === key || c.name.toLowerCase() === key.toLowerCase()
+        );
+        return match ? match.name : key;
+    };
+
+    const getStateDisplay = (idOrName?: string) => {
+        const key = String(idOrName || '').trim();
+        if (!key) return '—';
+        const match = stateRecords.find(
+            (s) => s.id === key || s.name.toLowerCase() === key.toLowerCase()
+        );
+        return match ? match.name : key;
+    };
+
+    const getDistrictDisplay = (idOrName?: string) => {
+        const key = String(idOrName || '').trim();
+        if (!key) return '—';
+        const match = districtRecords.find(
+            (d) => d.id === key || d.name.toLowerCase() === key.toLowerCase()
+        );
+        return match ? match.name : key;
+    };
+
+    const stageRecords = state.recordsByCategory.admission_stages || [];
+
+    const stageSelectOptions = useMemo(
+        () =>
+            stageRecords.map((s) => ({
+                value: s.id,
+                label: s.name,
+            })),
+        [stageRecords]
+    );
+
+    const stageFilterOptions = useMemo(
+        () => [
+            { value: 'All Stages', label: 'All Stages' },
+            ...stageSelectOptions,
+        ],
+        [stageSelectOptions]
+    );
+
+    const getStageDisplay = (idOrName?: string) => {
+        const key = String(idOrName || '').trim();
+        if (!key) return '—';
+        const match = stageRecords.find(
+            (s) => s.id === key || s.name.toLowerCase() === key.toLowerCase()
+        );
+        return match ? match.name : key;
+    };
+
     const categoryRows = state.recordsByCategory[state.activeCategory] || [];
 
     const filteredRows = useMemo(() => {
@@ -1059,16 +1968,91 @@ const MastersPage = () => {
             }
             if (state.institutionFilter !== 'All Institutions') {
                 const filterId = String(state.institutionFilter);
-                if (state.activeCategory === 'courses' && String(row.institutionId || '') !== filterId) {
+                if (
+                    state.activeCategory === 'streams' &&
+                    row.institutionIds?.length &&
+                    !row.institutionIds.includes(filterId)
+                ) {
+                    return false;
+                }
+                if (
+                    state.activeCategory === 'courses' &&
+                    row.institutionId &&
+                    String(row.institutionId) !== filterId
+                ) {
                     return false;
                 }
                 if (state.activeCategory === 'specializations' && String(row.institutionId || '') !== filterId) {
                     return false;
                 }
             }
+            if (
+                (state.activeCategory === 'degree_levels' || state.activeCategory === 'courses') &&
+                state.streamFilter !== 'All Streams'
+            ) {
+                const filterStreamId = String(state.streamFilter);
+                if (row.streamId && String(row.streamId) !== filterStreamId) return false;
+            }
+            if (state.activeCategory === 'courses' && state.degreeLevelFilter !== 'All Degree Levels') {
+                const filterDlId = String(state.degreeLevelFilter);
+                if (row.degreeLevelId && String(row.degreeLevelId) !== filterDlId) return false;
+            }
+            if (
+                (state.activeCategory === 'states' ||
+                    state.activeCategory === 'districts' ||
+                    state.activeCategory === 'cities') &&
+                state.countryFilter !== 'All Countries'
+            ) {
+                const filterCid = String(state.countryFilter);
+                const resolvedSid =
+                    row.stateId ||
+                    (row.districtId
+                        ? districtRecords.find((d) => d.id === row.districtId)?.stateId
+                        : '') ||
+                    '';
+                const rowCid =
+                    row.countryId ||
+                    (resolvedSid ? stateRecords.find((s) => s.id === resolvedSid)?.countryId : '') ||
+                    '';
+                if (rowCid && String(rowCid) !== filterCid) return false;
+            }
+            if (
+                (state.activeCategory === 'districts' || state.activeCategory === 'cities') &&
+                state.stateFilter !== 'All States'
+            ) {
+                const filterSid = String(state.stateFilter);
+                const rowSid =
+                    row.stateId ||
+                    (row.districtId
+                        ? districtRecords.find((d) => d.id === row.districtId)?.stateId
+                        : '') ||
+                    '';
+                if (rowSid && String(rowSid) !== filterSid) return false;
+            }
+            if (state.activeCategory === 'cities' && state.districtFilter !== 'All Districts') {
+                const filterDid = String(state.districtFilter);
+                if (row.districtId && String(row.districtId) !== filterDid) return false;
+            }
+            if (state.activeCategory === 'call_outcomes' && state.stageFilter !== 'All Stages') {
+                const filterStageId = String(state.stageFilter);
+                if (row.stageId && String(row.stageId) !== filterStageId) return false;
+            }
             return true;
         });
-    }, [categoryRows, state.statusFilter, state.activeCategory, state.institutionFilter]);
+    }, [
+        categoryRows,
+        state.statusFilter,
+        state.activeCategory,
+        state.institutionFilter,
+        state.streamFilter,
+        state.degreeLevelFilter,
+        state.countryFilter,
+        state.stateFilter,
+        state.districtFilter,
+        state.stageFilter,
+        stateRecords,
+        districtRecords,
+    ]);
 
     const paginatedRows = useMemo(() => {
         const start = (state.currentPage - 1) * state.recordsPerPage;
@@ -1080,6 +2064,12 @@ const MastersPage = () => {
             activeCategory: key,
             search: '',
             institutionFilter: 'All Institutions',
+            streamFilter: 'All Streams',
+            degreeLevelFilter: 'All Degree Levels',
+            countryFilter: 'All Countries',
+            stateFilter: 'All States',
+            districtFilter: 'All Districts',
+            stageFilter: 'All Stages',
             statusFilter: 'All Statuses',
             currentPage: 1,
             openMenuId: null,
@@ -1096,18 +2086,21 @@ const MastersPage = () => {
             formCode:
                 state.activeCategory === 'admission_stages' ? String(categoryRows.length + 1) : '',
             formName: '',
+            formStreamInstitutionIds: [] as string[],
+            formStreamId: '',
+            formDegreeLevelId: '',
+            formCountryId: '',
+            formStateId: '',
+            formDistrictId: '',
+            formStageId: '',
             formCol3:
-                state.activeCategory === 'institutions'
-                    ? defaultCityId
-                    : state.activeCategory === 'courses'
-                        ? defaultInstId
-                        : state.activeCategory === 'specializations'
-                            ? '' // course — enabled only after institution
-                            : state.activeCategory === 'cities'
-                                ? 'Tamil Nadu'
-                                : state.activeCategory === 'lead_sources'
-                                    ? 'Enquiry Source'
-                                    : '',
+                state.activeCategory === 'courses'
+                    ? defaultInstId
+                    : state.activeCategory === 'specializations'
+                        ? '' // course — enabled only after institution
+                        : state.activeCategory === 'lead_sources'
+                            ? 'Enquiry Source'
+                            : '',
             formCol4:
                 state.activeCategory === 'courses'
                     ? 'UG'
@@ -1149,10 +2142,15 @@ const MastersPage = () => {
 
     const openEditModal = async (row: MasterRecord) => {
         const isInstitution = state.activeCategory === 'institutions';
+        const isStream = state.activeCategory === 'streams';
+        const isDegreeLevel = state.activeCategory === 'degree_levels';
         const isCourse = state.activeCategory === 'courses';
         const isSpecialization = state.activeCategory === 'specializations';
         const isQualification = state.activeCategory === 'qualifications';
         const isAcademicYear = state.activeCategory === 'academic_years';
+        const isCountry = state.activeCategory === 'countries';
+        const isState = state.activeCategory === 'states';
+        const isDistrict = state.activeCategory === 'districts';
         const isCity = state.activeCategory === 'cities';
         const isLeadSource = state.activeCategory === 'lead_sources';
         const isAdmissionStage = state.activeCategory === 'admission_stages';
@@ -1160,11 +2158,27 @@ const MastersPage = () => {
         const isStaffSetting = state.activeCategory === 'staff_settings';
         const isWhatsappTemplate = state.activeCategory === 'whatsapp_templates';
         const isEmailTemplate = state.activeCategory === 'email_templates';
+        const resolvedStateId =
+            row.stateId ||
+            (row.districtId ? districtRecords.find((d) => d.id === row.districtId)?.stateId : '') ||
+            '';
+        const resolvedCountryId =
+            row.countryId ||
+            (resolvedStateId ? stateRecords.find((s) => s.id === resolvedStateId)?.countryId : '') ||
+            '';
         setState({
             isOpenFormModal: true,
             editingRecord: row,
-            formCode: isAdmissionStage && row.code === '—' ? '' : row.code,
+            formCode:
+                (isAdmissionStage || isCountry) && row.code === '—' ? '' : row.code,
             formName: isInstitution ? row.fullName || row.name : row.name,
+            formStreamInstitutionIds: row.institutionIds || [],
+            formStreamId: row.streamId || '',
+            formDegreeLevelId: row.degreeLevelId || '',
+            formCountryId: resolvedCountryId,
+            formStateId: resolvedStateId,
+            formDistrictId: row.districtId || '',
+            formStageId: row.stageId || '',
             formCol3: isInstitution
                 ? row.cityId || ''
                 : isCourse
@@ -1214,16 +2228,50 @@ const MastersPage = () => {
         // Institutions have no details API — edit uses list row data only
         if (isInstitution || !row.id) return;
         try {
+            if (isStream) {
+                const res: any = await Models.masters.stream_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiStream(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formStreamInstitutionIds: mapped.institutionIds || [],
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isDegreeLevel) {
+                const res: any = await Models.masters.degree_level_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiDegreeLevel(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formStreamId: mapped.streamId || '',
+                    formStatus: mapped.status,
+                });
+                return;
+            }
             if (isCourse) {
                 const res: any = await Models.masters.course_details(row.id);
                 const detail = res?.data ?? res;
                 if (!detail) return;
                 const mapped = mapApiCourse(detail);
+                if (mapped.institutionId) {
+                    await loadStreams(mapped.institutionId);
+                }
+                if (mapped.streamId) {
+                    await loadDegreeLevels(mapped.streamId);
+                }
                 setState({
                     editingRecord: mapped,
                     formName: mapped.name,
                     formCol3: mapped.institutionId || '',
-                    formCol4: mapped.col4 || 'UG',
+                    formStreamId: mapped.streamId || '',
+                    formDegreeLevelId: mapped.degreeLevelId || '',
+                    formCol4: mapped.col4 || '',
                     formDegreePrefix: mapped.degreePrefix || '',
                     formDuration: mapped.duration || '',
                     formStatus: mapped.status,
@@ -1277,15 +2325,81 @@ const MastersPage = () => {
                 });
                 return;
             }
+            if (isCountry) {
+                const res: any = await Models.masters.country_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiCountry(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCode: mapped.code === '—' ? '' : mapped.code,
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isState) {
+                const res: any = await Models.masters.state_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiState(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCountryId: mapped.countryId || '',
+                    formStatus: mapped.status,
+                });
+                return;
+            }
+            if (isDistrict) {
+                const res: any = await Models.masters.district_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiDistrict(detail);
+                const nextCountryId =
+                    mapped.countryId ||
+                    (mapped.stateId
+                        ? stateRecords.find((s) => s.id === mapped.stateId)?.countryId || ''
+                        : '');
+                if (nextCountryId) {
+                    await loadStates(nextCountryId);
+                }
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formCountryId: nextCountryId,
+                    formStateId: mapped.stateId || '',
+                    formStatus: mapped.status,
+                });
+                return;
+            }
             if (isCity) {
                 const res: any = await Models.masters.city_details(row.id);
                 const detail = res?.data ?? res;
                 if (!detail) return;
                 const mapped = mapApiCity(detail);
+                const nextStateId =
+                    mapped.stateId ||
+                    (mapped.districtId
+                        ? districtRecords.find((d) => d.id === mapped.districtId)?.stateId || ''
+                        : '');
+                const nextCountryId =
+                    mapped.countryId ||
+                    (nextStateId
+                        ? stateRecords.find((s) => s.id === nextStateId)?.countryId || ''
+                        : '');
+                if (nextCountryId) {
+                    await loadStates(nextCountryId);
+                }
+                if (nextStateId) {
+                    await loadDistricts(nextStateId, nextCountryId);
+                }
                 setState({
                     editingRecord: mapped,
                     formName: mapped.name,
-                    formCol3: mapped.col3 === '—' ? '' : mapped.col3,
+                    formCountryId: nextCountryId,
+                    formStateId: nextStateId,
+                    formDistrictId: mapped.districtId || '',
                     formStatus: mapped.status,
                 });
                 return;
@@ -1320,16 +2434,15 @@ const MastersPage = () => {
                 return;
             }
             if (isCallOutcome) {
-                const res: any = await Models.masters.call_outcome_details(row.id);
+                const res: any = await Models.masters.stage_status_details(row.id);
                 const detail = res?.data ?? res;
                 if (!detail) return;
                 const mapped = mapApiCallOutcome(detail);
                 setState({
                     editingRecord: mapped,
                     formName: mapped.name,
+                    formStageId: mapped.stageId || '',
                     formCol3: mapped.col3,
-                    formCountsAsSuccessfulContact: Boolean(mapped.countsAsSuccessfulContact),
-                    formRequiresFollowUp: Boolean(mapped.requiresFollowUp),
                     formStatus: mapped.status,
                 });
                 return;
@@ -1395,17 +2508,36 @@ const MastersPage = () => {
             code,
             name: code || fullName,
             fullName,
-            city: String(state.formCol3 || '').trim(),
+            active: state.formStatus === 'Active',
+        };
+    };
+
+    const buildStreamPayload = () => ({
+        name: state.formName.trim(),
+        institutionIds: (state.formStreamInstitutionIds || [])
+            .map((id: string) => Number(id))
+            .filter((n: number) => Number.isFinite(n)),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildDegreeLevelPayload = () => {
+        const selectedStream = streamSelectOptions.find(
+            (o) => String(o.value) === String(state.formStreamId)
+        );
+        return {
+            name: state.formName.trim(),
+            streamId: Number(state.formStreamId),
+            streamName: String(selectedStream?.label || '').trim(),
             active: state.formStatus === 'Active',
         };
     };
 
     const buildCoursePayload = () => ({
         institutionId: Number(state.formCol3),
-        degreeLevel: String(state.formCol4 || 'UG').trim(),
+        streamId: Number(state.formStreamId),
+        degreeLevelId: Number(state.formDegreeLevelId),
         degreeName: String(state.formDegreePrefix || '').trim(),
         courseName: state.formName.trim(),
-        // duration: String(state.formDuration || '').trim(),
         active: state.formStatus === 'Active',
     });
 
@@ -1430,9 +2562,36 @@ const MastersPage = () => {
         active: state.formStatus === 'Active',
     });
 
-    const buildCityPayload = () => ({
+    const buildCountryPayload = () => ({
         name: state.formName.trim(),
-        state: state.formCol3.trim(),
+        code: state.formCode.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildStatePayload = () => {
+        const selectedCountry = countrySelectOptions.find(
+            (o) => String(o.value) === String(state.formCountryId)
+        );
+        return {
+            countryId: Number(state.formCountryId),
+            country: String(selectedCountry?.label || '').trim(),
+            name: state.formName.trim(),
+            active: state.formStatus === 'Active',
+        };
+    };
+
+    const buildDistrictPayload = () => ({
+        countryId: Number(state.formCountryId),
+        stateId: Number(state.formStateId),
+        name: state.formName.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildCityPayload = () => ({
+        countryId: Number(state.formCountryId),
+        stateId: Number(state.formStateId),
+        districtId: Number(state.formDistrictId),
+        name: state.formName.trim(),
         active: state.formStatus === 'Active',
     });
 
@@ -1452,9 +2611,8 @@ const MastersPage = () => {
     });
 
     const buildCallOutcomePayload = () => ({
+        stageId: Number(state.formStageId),
         name: state.formName.trim(),
-        countsAsSuccessfulContact: Boolean(state.formCountsAsSuccessfulContact),
-        requiresFollowUp: Boolean(state.formRequiresFollowUp),
         active: state.formStatus === 'Active',
     });
 
@@ -1500,11 +2658,21 @@ const MastersPage = () => {
             case 'institutions':
                 if (!state.formCode.trim()) errors.formCode = 'Short Code is required';
                 if (!state.formName.trim()) errors.formName = 'Institution Name is required';
-                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Campus City is required';
+                break;
+            case 'streams':
+                if (!state.formName.trim()) errors.formName = 'Stream Name is required';
+                if (!state.formStreamInstitutionIds?.length) {
+                    errors.formStreamInstitutionIds = 'Select at least one Institution';
+                }
+                break;
+            case 'degree_levels':
+                if (!String(state.formStreamId || '').trim()) errors.formStreamId = 'Stream is required';
+                if (!state.formName.trim()) errors.formName = 'Degree Level is required';
                 break;
             case 'courses':
-                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'College is required';
-                if (!String(state.formCol4 || '').trim()) errors.formCol4 = 'Degree is required';
+                if (!String(state.formCol3 || '').trim()) errors.formCol3 = 'Institution is required';
+                if (!String(state.formStreamId || '').trim()) errors.formStreamId = 'Stream is required';
+                if (!String(state.formDegreeLevelId || '').trim()) errors.formDegreeLevelId = 'Degree Level is required';
                 if (!state.formDegreePrefix.trim()) errors.formDegreePrefix = 'Short Code is required';
                 if (!state.formName.trim()) errors.formName = 'Course Name is required';
                 break;
@@ -1526,9 +2694,24 @@ const MastersPage = () => {
                     errors.formEndDate = 'Academic End Date must be after Academic Start Date';
                 }
                 break;
+            case 'countries':
+                if (!state.formName.trim()) errors.formName = 'Country Name is required';
+                if (!state.formCode.trim()) errors.formCode = 'Country Code is required';
+                break;
+            case 'states':
+                if (!String(state.formCountryId || '').trim()) errors.formCountryId = 'Country is required';
+                if (!state.formName.trim()) errors.formName = 'State Name is required';
+                break;
+            case 'districts':
+                if (!String(state.formCountryId || '').trim()) errors.formCountryId = 'Country is required';
+                if (!String(state.formStateId || '').trim()) errors.formStateId = 'State is required';
+                if (!state.formName.trim()) errors.formName = 'District Name is required';
+                break;
             case 'cities':
-                if (!state.formName.trim()) errors.formName = 'City / District Name is required';
-                if (!state.formCol3.trim()) errors.formCol3 = 'State is required';
+                if (!String(state.formCountryId || '').trim()) errors.formCountryId = 'Country is required';
+                if (!String(state.formStateId || '').trim()) errors.formStateId = 'State is required';
+                if (!String(state.formDistrictId || '').trim()) errors.formDistrictId = 'District is required';
+                if (!state.formName.trim()) errors.formName = 'City Name is required';
                 break;
             case 'lead_sources':
                 if (!state.formName.trim()) errors.formName = 'Source From is required';
@@ -1538,6 +2721,9 @@ const MastersPage = () => {
                 if (!state.formName.trim()) errors.formName = 'Stage Name is required';
                 break;
             case 'call_outcomes':
+                if (!String(state.formStageId || '').trim()) {
+                    errors.formStageId = 'Admission Stage is required';
+                }
                 if (!state.formName.trim()) errors.formName = 'Call Status is required';
                 break;
             case 'staff_settings':
@@ -1588,14 +2774,45 @@ const MastersPage = () => {
             if (['institutionid', 'institution_id', 'institution'].includes(key)) {
                 return category === 'specializations' ? 'formCol4' : 'formCol3';
             }
+            if (['institutionids', 'institution_ids', 'institutions'].includes(key)) {
+                if (category === 'streams') return 'formStreamInstitutionIds';
+            }
+            if (['streamid', 'stream_id', 'stream', 'streamname', 'stream_name'].includes(key)) {
+                if (category === 'degree_levels' || category === 'courses') {
+                    return 'formStreamId';
+                }
+            }
+            if (['degreelevelid', 'degree_level_id'].includes(key)) {
+                if (category === 'courses') return 'formDegreeLevelId';
+            }
             if (['courseid', 'course_id', 'course'].includes(key)) return 'formCol3';
             if (['category'].includes(key)) {
                 return category === 'email_templates' ? 'formCol3' : 'formCol4';
             }
             if (['degreelevel', 'degree_level', 'level', 'settingtype', 'setting_type'].includes(key)) {
-                return 'formCol4';
+                return category === 'courses' ? 'formDegreeLevelId' : 'formCol4';
             }
-            if (['city', 'cityid', 'city_id', 'campuscity', 'campus_city', 'state', 'entrytype', 'entry_type', 'description', 'value', 'purpose'].includes(key)) {
+            if (['countryid', 'country_id', 'country'].includes(key)) {
+                if (category === 'states' || category === 'districts' || category === 'cities') {
+                    return 'formCountryId';
+                }
+            }
+            if (['stateid', 'state_id', 'state'].includes(key)) {
+                if (category === 'districts' || category === 'cities') {
+                    return 'formStateId';
+                }
+            }
+            if (['districtid', 'district_id', 'district'].includes(key)) {
+                if (category === 'cities') {
+                    return 'formDistrictId';
+                }
+            }
+            if (['stageid', 'stage_id', 'stage', 'stagename', 'stage_name'].includes(key)) {
+                if (category === 'call_outcomes') {
+                    return 'formStageId';
+                }
+            }
+            if (['city', 'cityid', 'city_id', 'campuscity', 'campus_city', 'entrytype', 'entry_type', 'description', 'value', 'purpose'].includes(key)) {
                 return 'formCol3';
             }
             return null;
@@ -1694,13 +2911,36 @@ const MastersPage = () => {
                     fieldErrors.formBody = rawMsg;
                 } else if (/\b(language)\b/i.test(rawMsg)) {
                     fieldErrors.formLanguage = rawMsg;
+                } else if (/\b(institution)\b/i.test(rawMsg) && category === 'streams') {
+                    fieldErrors.formStreamInstitutionIds = rawMsg;
+                } else if (
+                    /\b(stream)\b/i.test(rawMsg) &&
+                    (category === 'degree_levels' || category === 'courses')
+                ) {
+                    fieldErrors.formStreamId = rawMsg;
+                } else if (/\b(degree\s*level|level)\b/i.test(rawMsg) && category === 'courses') {
+                    fieldErrors.formDegreeLevelId = rawMsg;
                 } else if (/\b(setting\s*type|degree\s*level|level)\b/i.test(rawMsg)) {
                     fieldErrors.formCol4 = rawMsg;
                 } else if (/\b(category)\b/i.test(rawMsg)) {
                     fieldErrors[category === 'email_templates' ? 'formCol3' : 'formCol4'] = rawMsg;
-                } else if (/\b(campus\s*city|city|state|configured\s*value|value|course)\b/i.test(rawMsg)) {
+                } else if (
+                    /\b(country)\b/i.test(rawMsg) &&
+                    (category === 'states' || category === 'districts' || category === 'cities')
+                ) {
+                    fieldErrors.formCountryId = rawMsg;
+                } else if (
+                    /\b(state)\b/i.test(rawMsg) &&
+                    (category === 'districts' || category === 'cities')
+                ) {
+                    fieldErrors.formStateId = rawMsg;
+                } else if (/\b(district)\b/i.test(rawMsg) && category === 'cities') {
+                    fieldErrors.formDistrictId = rawMsg;
+                } else if (/\b(stage)\b/i.test(rawMsg) && category === 'call_outcomes') {
+                    fieldErrors.formStageId = rawMsg;
+                } else if (/\b(campus\s*city|city|configured\s*value|value|course)\b/i.test(rawMsg)) {
                     fieldErrors.formCol3 = rawMsg;
-                } else if (/\b(institution\s*name|full\s*name|course\s*name|specialization\s*name|qualification\s*name|stage\s*name|setting\s*name|template\s*name|source\s*from|call\s*status|label|name)\b/i.test(rawMsg)) {
+                } else if (/\b(institution\s*name|full\s*name|course\s*name|specialization\s*name|qualification\s*name|stage\s*name|setting\s*name|template\s*name|source\s*from|call\s*status|country\s*name|state\s*name|district\s*name|city\s*name|label|name)\b/i.test(rawMsg)) {
                     fieldErrors.formName = rawMsg;
                 }
             }
@@ -1736,6 +2976,22 @@ const MastersPage = () => {
                 updatedMsg: 'Institution updated',
                 fallbackError: 'Unable to save institution.',
             },
+            streams: {
+                buildPayload: buildStreamPayload,
+                create: Models.masters.stream_create,
+                update: Models.masters.stream_update,
+                createdMsg: 'Stream added',
+                updatedMsg: 'Stream updated',
+                fallbackError: 'Unable to save stream.',
+            },
+            degree_levels: {
+                buildPayload: buildDegreeLevelPayload,
+                create: Models.masters.degree_level_create,
+                update: Models.masters.degree_level_update,
+                createdMsg: 'Degree Level added',
+                updatedMsg: 'Degree Level updated',
+                fallbackError: 'Unable to save degree level.',
+            },
             courses: {
                 buildPayload: buildCoursePayload,
                 create: Models.masters.course_create,
@@ -1768,6 +3024,30 @@ const MastersPage = () => {
                 updatedMsg: 'Academic Year updated',
                 fallbackError: 'Unable to save academic year.',
             },
+            countries: {
+                buildPayload: buildCountryPayload,
+                create: Models.masters.country_create,
+                update: Models.masters.country_update,
+                createdMsg: 'Country added',
+                updatedMsg: 'Country updated',
+                fallbackError: 'Unable to save country.',
+            },
+            states: {
+                buildPayload: buildStatePayload,
+                create: Models.masters.state_create,
+                update: Models.masters.state_update,
+                createdMsg: 'State added',
+                updatedMsg: 'State updated',
+                fallbackError: 'Unable to save state.',
+            },
+            districts: {
+                buildPayload: buildDistrictPayload,
+                create: Models.masters.district_create,
+                update: Models.masters.district_update,
+                createdMsg: 'District added',
+                updatedMsg: 'District updated',
+                fallbackError: 'Unable to save district.',
+            },
             cities: {
                 buildPayload: buildCityPayload,
                 create: Models.masters.city_create,
@@ -1794,8 +3074,8 @@ const MastersPage = () => {
             },
             call_outcomes: {
                 buildPayload: buildCallOutcomePayload,
-                create: Models.masters.call_outcome_create,
-                update: Models.masters.call_outcome_update,
+                create: Models.masters.stage_status_create,
+                update: Models.masters.stage_status_update,
                 createdMsg: 'Call Status added',
                 updatedMsg: 'Call Status updated',
                 fallbackError: 'Unable to save call status.',
@@ -1876,6 +3156,18 @@ const MastersPage = () => {
                         await loadActiveCategoryData('institutions');
                         return;
                     }
+                    if (state.activeCategory === 'streams') {
+                        await Models.masters.stream_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('streams');
+                        return;
+                    }
+                    if (state.activeCategory === 'degree_levels') {
+                        await Models.masters.degree_level_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('degree_levels');
+                        return;
+                    }
                     if (state.activeCategory === 'courses') {
                         await Models.masters.course_toggle_active(row.id);
                         Success(`${row.name} marked ${nextStatus}`);
@@ -1900,6 +3192,24 @@ const MastersPage = () => {
                         await loadActiveCategoryData('academic_years');
                         return;
                     }
+                    if (state.activeCategory === 'countries') {
+                        await Models.masters.country_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('countries');
+                        return;
+                    }
+                    if (state.activeCategory === 'states') {
+                        await Models.masters.state_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('states');
+                        return;
+                    }
+                    if (state.activeCategory === 'districts') {
+                        await Models.masters.district_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('districts');
+                        return;
+                    }
                     if (state.activeCategory === 'cities') {
                         await Models.masters.city_toggle_active(row.id);
                         Success(`${row.name} marked ${nextStatus}`);
@@ -1919,7 +3229,7 @@ const MastersPage = () => {
                         return;
                     }
                     if (state.activeCategory === 'call_outcomes') {
-                        await Models.masters.call_outcome_toggle_active(row.id);
+                        await Models.masters.stage_status_toggle_active(row.id);
                         Success(`${row.name} marked ${nextStatus}`);
                         await loadActiveCategoryData('call_outcomes');
                         return;
@@ -1973,6 +3283,18 @@ const MastersPage = () => {
                         await loadActiveCategoryData('institutions');
                         return;
                     }
+                    if (state.activeCategory === 'streams') {
+                        await Models.masters.stream_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('streams');
+                        return;
+                    }
+                    if (state.activeCategory === 'degree_levels') {
+                        await Models.masters.degree_level_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('degree_levels');
+                        return;
+                    }
                     if (state.activeCategory === 'courses') {
                         await Models.masters.course_delete(row.id);
                         Success(`${row.name} removed`);
@@ -1997,6 +3319,24 @@ const MastersPage = () => {
                         await loadActiveCategoryData('academic_years');
                         return;
                     }
+                    if (state.activeCategory === 'countries') {
+                        await Models.masters.country_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('countries');
+                        return;
+                    }
+                    if (state.activeCategory === 'states') {
+                        await Models.masters.state_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('states');
+                        return;
+                    }
+                    if (state.activeCategory === 'districts') {
+                        await Models.masters.district_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('districts');
+                        return;
+                    }
                     if (state.activeCategory === 'cities') {
                         await Models.masters.city_delete(row.id);
                         Success(`${row.name} removed`);
@@ -2016,7 +3356,7 @@ const MastersPage = () => {
                         return;
                     }
                     if (state.activeCategory === 'call_outcomes') {
-                        await Models.masters.call_outcome_delete(row.id);
+                        await Models.masters.stage_status_delete(row.id);
                         Success(`${row.name} removed`);
                         await loadActiveCategoryData('call_outcomes');
                         return;
@@ -2059,6 +3399,18 @@ const MastersPage = () => {
         // Institutions have no details API — show list row only
         if (state.activeCategory === 'institutions' || !row.id) return;
         try {
+            if (state.activeCategory === 'streams') {
+                const res: any = await Models.masters.stream_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiStream(detail) });
+                return;
+            }
+            if (state.activeCategory === 'degree_levels') {
+                const res: any = await Models.masters.degree_level_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiDegreeLevel(detail) });
+                return;
+            }
             if (state.activeCategory === 'courses') {
                 const res: any = await Models.masters.course_details(row.id);
                 const detail = res?.data ?? res;
@@ -2083,6 +3435,24 @@ const MastersPage = () => {
                 if (detail) setState({ viewingRecord: mapApiAcademicYear(detail) });
                 return;
             }
+            if (state.activeCategory === 'countries') {
+                const res: any = await Models.masters.country_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiCountry(detail) });
+                return;
+            }
+            if (state.activeCategory === 'states') {
+                const res: any = await Models.masters.state_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiState(detail) });
+                return;
+            }
+            if (state.activeCategory === 'districts') {
+                const res: any = await Models.masters.district_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiDistrict(detail) });
+                return;
+            }
             if (state.activeCategory === 'cities') {
                 const res: any = await Models.masters.city_details(row.id);
                 const detail = res?.data ?? res;
@@ -2102,7 +3472,7 @@ const MastersPage = () => {
                 return;
             }
             if (state.activeCategory === 'call_outcomes') {
-                const res: any = await Models.masters.call_outcome_details(row.id);
+                const res: any = await Models.masters.stage_status_details(row.id);
                 const detail = res?.data ?? res;
                 if (detail) setState({ viewingRecord: mapApiCallOutcome(detail) });
                 return;
@@ -2205,11 +3575,11 @@ const MastersPage = () => {
     };
 
     const columns =
-        state.activeCategory === 'courses'
+        state.activeCategory === 'streams'
             ? [
                 {
                     accessor: 'name',
-                    title: 'Course Name',
+                    title: 'Stream Name',
                     render: (row: MasterRecord) => (
                         <button
                             type="button"
@@ -2221,41 +3591,117 @@ const MastersPage = () => {
                     ),
                 },
                 {
-                    accessor: 'degreePrefix',
-                    title: 'Degree',
-                    width: 120,
-                    render: (row: MasterRecord) => (
-                        <span className="text-[13px] text-secondary">
-                            {row.degreePrefix ? `${row.degreePrefix} · ${row.col4 || 'UG'}` : row.col4 || '—'}
-                        </span>
-                    ),
-                },
-                {
                     accessor: 'col3',
-                    title: 'College',
-                    width: 145,
+                    title: 'Institutions',
                     render: (row: MasterRecord) => (
-                        <span className="text-[13px] text-secondary">
-                            {getInstitutionDisplay(row.institutionId || row.col3)}
+                        <span className="text-[13px] leading-snug text-secondary">
+                            {getStreamInstitutionsDisplay(row)}
                         </span>
                     ),
                 },
-                // {
-                //     accessor: 'duration',
-                //     title: 'Duration',
-                //     width: 100,
-                //     render: (row: MasterRecord) => (
-                //         <span className="font-mono text-[13px] text-secondary">{row.duration || '—'}</span>
-                //     ),
-                // },
                 {
                     accessor: 'status',
                     title: 'Status',
-                    width: 96,
+                    width: 100,
                     render: (row: MasterRecord) => statusBadge(row.status),
                 },
                 actionsColumn,
             ]
+            : state.activeCategory === 'degree_levels'
+                ? [
+                    {
+                        accessor: 'name',
+                        title: 'Degree Level',
+                        render: (row: MasterRecord) => (
+                            <button
+                                type="button"
+                                onClick={() => openViewMaster(row)}
+                                className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                            >
+                                {row.name}
+                            </button>
+                        ),
+                    },
+                    {
+                        accessor: 'streamName',
+                        title: 'Stream',
+                        render: (row: MasterRecord) => (
+                            <span className="text-[13px] text-secondary">
+                                {row.streamName || getStreamDisplay(row.streamId || row.col3)}
+                            </span>
+                        ),
+                    },
+                    {
+                        accessor: 'status',
+                        title: 'Status',
+                        width: 100,
+                        render: (row: MasterRecord) => statusBadge(row.status),
+                    },
+                    actionsColumn,
+                ]
+                : state.activeCategory === 'courses'
+                    ? [
+                        {
+                            accessor: 'name',
+                            title: 'Course Name',
+                            render: (row: MasterRecord) => (
+                                <button
+                                    type="button"
+                                    onClick={() => openViewMaster(row)}
+                                    className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                >
+                                    {row.name}
+                                </button>
+                            ),
+                        },
+                        {
+                            accessor: 'degreePrefix',
+                            title: 'Short Code',
+                            width: 110,
+                            render: (row: MasterRecord) => (
+                                <span className="font-mono text-[13px] font-semibold text-dgreen">
+                                    {row.degreePrefix || '—'}
+                                </span>
+                            ),
+                        },
+                        {
+                            accessor: 'streamName',
+                            title: 'Stream',
+                            width: 120,
+                            render: (row: MasterRecord) => (
+                                <span className="text-[13px] text-secondary">
+                                    {row.streamName || getStreamDisplay(row.streamId)}
+                                </span>
+                            ),
+                        },
+                        {
+                            accessor: 'degreeLevelName',
+                            title: 'Degree Level',
+                            width: 115,
+                            render: (row: MasterRecord) => (
+                                <span className="text-[13px] text-secondary">
+                                    {row.degreeLevelName || getDegreeLevelDisplay(row.degreeLevelId || row.col4)}
+                                </span>
+                            ),
+                        },
+                        {
+                            accessor: 'col3',
+                            title: 'College',
+                            width: 145,
+                            render: (row: MasterRecord) => (
+                                <span className="text-[13px] text-secondary">
+                                    {getInstitutionDisplay(row.institutionId || row.col3)}
+                                </span>
+                            ),
+                        },
+                        {
+                            accessor: 'status',
+                            title: 'Status',
+                            width: 96,
+                            render: (row: MasterRecord) => statusBadge(row.status),
+                        },
+                        actionsColumn,
+                    ]
             : state.activeCategory === 'specializations'
                 ? [
                     {
@@ -2366,11 +3812,11 @@ const MastersPage = () => {
                             },
                             actionsColumn,
                         ]
-                        : state.activeCategory === 'cities'
+                        : state.activeCategory === 'countries'
                             ? [
                                 {
                                     accessor: 'name',
-                                    title: 'City / District',
+                                    title: 'Country Name',
                                     render: (row: MasterRecord) => (
                                         <button
                                             type="button"
@@ -2382,10 +3828,13 @@ const MastersPage = () => {
                                     ),
                                 },
                                 {
-                                    accessor: 'col3',
-                                    title: 'State',
+                                    accessor: 'code',
+                                    title: 'Country Code',
+                                    width: 130,
                                     render: (row: MasterRecord) => (
-                                        <span className="text-[13px] text-secondary">{row.col3}</span>
+                                        <span className="font-mono text-[13px] font-semibold text-dgreen">
+                                            {row.code || '—'}
+                                        </span>
                                     ),
                                 },
                                 {
@@ -2396,6 +3845,148 @@ const MastersPage = () => {
                                 },
                                 actionsColumn,
                             ]
+                            : state.activeCategory === 'states'
+                                ? [
+                                    {
+                                        accessor: 'name',
+                                        title: 'State Name',
+                                        render: (row: MasterRecord) => (
+                                            <button
+                                                type="button"
+                                                onClick={() => openViewMaster(row)}
+                                                className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                            >
+                                                {row.name}
+                                            </button>
+                                        ),
+                                    },
+                                    {
+                                        accessor: 'countryName',
+                                        title: 'Country',
+                                        render: (row: MasterRecord) => (
+                                            <span className="text-[13px] text-secondary">
+                                                {row.countryName || getCountryDisplay(row.countryId || row.col3)}
+                                            </span>
+                                        ),
+                                    },
+                                    {
+                                        accessor: 'status',
+                                        title: 'Status',
+                                        width: 100,
+                                        render: (row: MasterRecord) => statusBadge(row.status),
+                                    },
+                                    actionsColumn,
+                                ]
+                                : state.activeCategory === 'districts'
+                                    ? [
+                                        {
+                                            accessor: 'name',
+                                            title: 'District Name',
+                                            render: (row: MasterRecord) => (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openViewMaster(row)}
+                                                    className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                >
+                                                    {row.name}
+                                                </button>
+                                            ),
+                                        },
+                                        {
+                                            accessor: 'stateName',
+                                            title: 'State',
+                                            render: (row: MasterRecord) => (
+                                                <span className="text-[13px] text-secondary">
+                                                    {row.stateName || getStateDisplay(row.stateId || row.col3)}
+                                                </span>
+                                            ),
+                                        },
+                                        {
+                                            accessor: 'countryName',
+                                            title: 'Country',
+                                            render: (row: MasterRecord) => (
+                                                <span className="text-[13px] text-secondary">
+                                                    {row.countryName ||
+                                                        getCountryDisplay(
+                                                            row.countryId ||
+                                                                (row.stateId
+                                                                    ? stateRecords.find((s) => s.id === row.stateId)?.countryId
+                                                                    : '') ||
+                                                                row.col4
+                                                        )}
+                                                </span>
+                                            ),
+                                        },
+                                        {
+                                            accessor: 'status',
+                                            title: 'Status',
+                                            width: 100,
+                                            render: (row: MasterRecord) => statusBadge(row.status),
+                                        },
+                                        actionsColumn,
+                                    ]
+                                    : state.activeCategory === 'cities'
+                                        ? [
+                                            {
+                                                accessor: 'name',
+                                                title: 'City',
+                                                render: (row: MasterRecord) => (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openViewMaster(row)}
+                                                        className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                    >
+                                                        {row.name}
+                                                    </button>
+                                                ),
+                                            },
+                                            {
+                                                accessor: 'districtName',
+                                                title: 'District',
+                                                render: (row: MasterRecord) => (
+                                                    <span className="text-[13px] text-secondary">
+                                                        {row.districtName || getDistrictDisplay(row.districtId)}
+                                                    </span>
+                                                ),
+                                            },
+                                            {
+                                                accessor: 'stateName',
+                                                title: 'State',
+                                                render: (row: MasterRecord) => (
+                                                    <span className="text-[13px] text-secondary">
+                                                        {row.stateName ||
+                                                            getStateDisplay(
+                                                                row.stateId ||
+                                                                    (row.districtId
+                                                                        ? districtRecords.find((d) => d.id === row.districtId)?.stateId
+                                                                        : '')
+                                                            )}
+                                                    </span>
+                                                ),
+                                            },
+                                            {
+                                                accessor: 'countryName',
+                                                title: 'Country',
+                                                render: (row: MasterRecord) => (
+                                                    <span className="text-[13px] text-secondary">
+                                                        {row.countryName ||
+                                                            getCountryDisplay(
+                                                                row.countryId ||
+                                                                    (row.stateId
+                                                                        ? stateRecords.find((s) => s.id === row.stateId)?.countryId
+                                                                        : '')
+                                                            )}
+                                                    </span>
+                                                ),
+                                            },
+                                            {
+                                                accessor: 'status',
+                                                title: 'Status',
+                                                width: 100,
+                                                render: (row: MasterRecord) => statusBadge(row.status),
+                                            },
+                                            actionsColumn,
+                                        ]
                             : state.activeCategory === 'lead_sources'
                                 ? [
                                     {
@@ -2479,6 +4070,16 @@ const MastersPage = () => {
                                                     >
                                                         {row.name}
                                                     </button>
+                                                ),
+                                            },
+                                            {
+                                                accessor: 'stageName',
+                                                title: 'Admission Stage',
+                                                width: 180,
+                                                render: (row: MasterRecord) => (
+                                                    <span className="text-[13px] text-secondary">
+                                                        {row.stageName || getStageDisplay(row.stageId)}
+                                                    </span>
                                                 ),
                                             },
                                             {
@@ -2622,7 +4223,7 @@ const MastersPage = () => {
                                                         {
                                                             accessor: 'code',
                                                             title: activeConfig.codeLabel,
-                                                            width: 92,
+                                                            width: 110,
                                                             render: (row: MasterRecord) => (
                                                                 <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
                                                             ),
@@ -2640,13 +4241,17 @@ const MastersPage = () => {
                                                                 </button>
                                                             ),
                                                         },
-                                                        {
-                                                            accessor: 'col3',
-                                                            title: activeConfig.col3Label,
-                                                            render: (row: MasterRecord) => (
-                                                                <span className="text-[13px] text-secondary">{row.col3}</span>
-                                                            ),
-                                                        },
+                                                        ...(state.activeCategory !== 'institutions'
+                                                            ? [
+                                                                  {
+                                                                      accessor: 'col3',
+                                                                      title: activeConfig.col3Label,
+                                                                      render: (row: MasterRecord) => (
+                                                                          <span className="text-[13px] text-secondary">{row.col3}</span>
+                                                                      ),
+                                                                  },
+                                                              ]
+                                                            : []),
                                                         {
                                                             accessor: 'status',
                                                             title: 'Status',
@@ -2793,28 +4398,205 @@ const MastersPage = () => {
                                     icon={<Search />}
                                 />
                             </div>
-                            {(state.activeCategory === 'courses' ||
+                            {(state.activeCategory === 'streams' ||
+                                state.activeCategory === 'courses' ||
                                 state.activeCategory === 'specializations') && (
-                                    <div className="masters-filter-control w-full sm:w-64">
-                                        <CustomSelect
-                                            options={institutionFilterOptions}
-                                            value={
-                                                institutionFilterOptions.find(
-                                                    (o) => o.value === state.institutionFilter
-                                                ) || institutionFilterOptions[0]
+                                <div className="masters-filter-control w-full sm:w-56">
+                                    <CustomSelect
+                                        options={institutionFilterOptions}
+                                        value={
+                                            institutionFilterOptions.find(
+                                                (o) => String(o.value) === String(state.institutionFilter)
+                                            ) || institutionFilterOptions[0]
+                                        }
+                                        onChange={async (opt) => {
+                                            const nextInst = opt ? String(opt.value) : 'All Institutions';
+                                            setState({
+                                                institutionFilter: nextInst,
+                                                streamFilter: 'All Streams',
+                                                degreeLevelFilter: 'All Degree Levels',
+                                                currentPage: 1,
+                                            });
+                                            if (
+                                                nextInst !== 'All Institutions' &&
+                                                state.activeCategory === 'courses'
+                                            ) {
+                                                await loadStreams(nextInst);
                                             }
-                                            onChange={(opt) =>
-                                                setState({
-                                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
-                                                    currentPage: 1,
-                                                })
+                                        }}
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
+                            {(state.activeCategory === 'degree_levels' ||
+                                state.activeCategory === 'courses') && (
+                                <div className="masters-filter-control w-full sm:w-44">
+                                    <CustomSelect
+                                        options={streamFilterOptions}
+                                        value={
+                                            streamFilterOptions.find(
+                                                (o) => String(o.value) === String(state.streamFilter)
+                                            ) || streamFilterOptions[0]
+                                        }
+                                        onChange={async (opt) => {
+                                            const nextStream = opt ? String(opt.value) : 'All Streams';
+                                            setState({
+                                                streamFilter: nextStream,
+                                                degreeLevelFilter: 'All Degree Levels',
+                                                currentPage: 1,
+                                            });
+                                            if (
+                                                nextStream !== 'All Streams' &&
+                                                state.activeCategory === 'courses'
+                                            ) {
+                                                await loadDegreeLevels(nextStream);
                                             }
-                                            isClearable={false}
-                                            isSearchable={false}
-                                            bgColor="#f7f9f7"
-                                        />
-                                    </div>
-                                )}
+                                        }}
+                                        placeholder="All Streams"
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
+                            {state.activeCategory === 'courses' && (
+                                <div className="masters-filter-control w-full sm:w-44">
+                                    <CustomSelect
+                                        options={degreeLevelFilterOptions}
+                                        value={
+                                            degreeLevelFilterOptions.find(
+                                                (o) => String(o.value) === String(state.degreeLevelFilter)
+                                            ) || degreeLevelFilterOptions[0]
+                                        }
+                                        onChange={(opt) =>
+                                            setState({
+                                                degreeLevelFilter: opt ? String(opt.value) : 'All Degree Levels',
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        placeholder="All Degree Levels"
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
+                            {(state.activeCategory === 'states' ||
+                                state.activeCategory === 'districts' ||
+                                state.activeCategory === 'cities') && (
+                                <div className="masters-filter-control w-full sm:w-44">
+                                    <CustomSelect
+                                        options={countryFilterOptions}
+                                        value={
+                                            countryFilterOptions.find(
+                                                (o) => String(o.value) === String(state.countryFilter)
+                                            ) || countryFilterOptions[0]
+                                        }
+                                        onChange={async (opt) => {
+                                            const nextCountry = opt ? String(opt.value) : 'All Countries';
+                                            setState({
+                                                countryFilter: nextCountry,
+                                                stateFilter: 'All States',
+                                                districtFilter: 'All Districts',
+                                                currentPage: 1,
+                                            });
+                                            if (
+                                                nextCountry !== 'All Countries' &&
+                                                (state.activeCategory === 'districts' ||
+                                                    state.activeCategory === 'cities')
+                                            ) {
+                                                await loadStates(nextCountry);
+                                            }
+                                        }}
+                                        placeholder="All Countries"
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
+                            {(state.activeCategory === 'districts' ||
+                                state.activeCategory === 'cities') && (
+                                <div className="masters-filter-control w-full sm:w-44">
+                                    <CustomSelect
+                                        options={stateFilterOptions}
+                                        value={
+                                            stateFilterOptions.find(
+                                                (o) => String(o.value) === String(state.stateFilter)
+                                            ) || stateFilterOptions[0]
+                                        }
+                                        onChange={async (opt) => {
+                                            const nextState = opt ? String(opt.value) : 'All States';
+                                            setState({
+                                                stateFilter: nextState,
+                                                districtFilter: 'All Districts',
+                                                currentPage: 1,
+                                            });
+                                            if (
+                                                nextState !== 'All States' &&
+                                                state.activeCategory === 'cities'
+                                            ) {
+                                                await loadDistricts(
+                                                    nextState,
+                                                    state.countryFilter !== 'All Countries'
+                                                        ? state.countryFilter
+                                                        : null
+                                                );
+                                            }
+                                        }}
+                                        placeholder="All States"
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
+                            {state.activeCategory === 'cities' && (
+                                <div className="masters-filter-control w-full sm:w-44">
+                                    <CustomSelect
+                                        options={districtFilterOptions}
+                                        value={
+                                            districtFilterOptions.find(
+                                                (o) => String(o.value) === String(state.districtFilter)
+                                            ) || districtFilterOptions[0]
+                                        }
+                                        onChange={(opt) =>
+                                            setState({
+                                                districtFilter: opt ? String(opt.value) : 'All Districts',
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        placeholder="All Districts"
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
+                            {state.activeCategory === 'call_outcomes' && (
+                                <div className="masters-filter-control w-full sm:w-44">
+                                    <CustomSelect
+                                        options={stageFilterOptions}
+                                        value={
+                                            stageFilterOptions.find(
+                                                (o) => String(o.value) === String(state.stageFilter)
+                                            ) || stageFilterOptions[0]
+                                        }
+                                        onChange={(opt) =>
+                                            setState({
+                                                stageFilter: opt ? String(opt.value) : 'All Stages',
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        placeholder="All Stages"
+                                        isClearable={false}
+                                        isSearchable
+                                        bgColor="#f7f9f7"
+                                    />
+                                </div>
+                            )}
                             <div className="masters-filter-control w-full sm:w-36">
                                 <CustomSelect
                                     options={
@@ -2858,10 +4640,15 @@ const MastersPage = () => {
                         highlightOnHover
                         fetching={
                             (state.activeCategory === 'institutions' && state.isLoadingInstitutions) ||
+                            (state.activeCategory === 'streams' && state.isLoadingStreams) ||
+                            (state.activeCategory === 'degree_levels' && state.isLoadingDegreeLevels) ||
                             (state.activeCategory === 'courses' && state.isLoadingCourses) ||
                             (state.activeCategory === 'specializations' && state.isLoadingSpecializations) ||
                             (state.activeCategory === 'qualifications' && state.isLoadingQualifications) ||
                             (state.activeCategory === 'academic_years' && state.isLoadingAcademicYears) ||
+                            (state.activeCategory === 'countries' && state.isLoadingCountries) ||
+                            (state.activeCategory === 'states' && state.isLoadingStates) ||
+                            (state.activeCategory === 'districts' && state.isLoadingDistricts) ||
                             (state.activeCategory === 'cities' && state.isLoadingCities) ||
                             (state.activeCategory === 'lead_sources' && state.isLoadingLeadSources) ||
                             (state.activeCategory === 'admission_stages' && state.isLoadingAdmissionStages) ||
@@ -2872,10 +4659,15 @@ const MastersPage = () => {
                         }
                         noRecordsText={
                             (state.activeCategory === 'institutions' && state.isLoadingInstitutions) ||
+                                (state.activeCategory === 'streams' && state.isLoadingStreams) ||
+                                (state.activeCategory === 'degree_levels' && state.isLoadingDegreeLevels) ||
                                 (state.activeCategory === 'courses' && state.isLoadingCourses) ||
                                 (state.activeCategory === 'specializations' && state.isLoadingSpecializations) ||
                                 (state.activeCategory === 'qualifications' && state.isLoadingQualifications) ||
                                 (state.activeCategory === 'academic_years' && state.isLoadingAcademicYears) ||
+                                (state.activeCategory === 'countries' && state.isLoadingCountries) ||
+                                (state.activeCategory === 'states' && state.isLoadingStates) ||
+                                (state.activeCategory === 'districts' && state.isLoadingDistricts) ||
                                 (state.activeCategory === 'cities' && state.isLoadingCities) ||
                                 (state.activeCategory === 'lead_sources' && state.isLoadingLeadSources) ||
                                 (state.activeCategory === 'admission_stages' && state.isLoadingAdmissionStages) ||
@@ -2890,10 +4682,15 @@ const MastersPage = () => {
                             const record = (row?.record || row) as MasterRecord;
                             if (
                                 state.activeCategory === 'institutions' ||
+                                state.activeCategory === 'streams' ||
+                                state.activeCategory === 'degree_levels' ||
                                 state.activeCategory === 'courses' ||
                                 state.activeCategory === 'specializations' ||
                                 state.activeCategory === 'qualifications' ||
                                 state.activeCategory === 'academic_years' ||
+                                state.activeCategory === 'countries' ||
+                                state.activeCategory === 'states' ||
+                                state.activeCategory === 'districts' ||
                                 state.activeCategory === 'cities' ||
                                 state.activeCategory === 'lead_sources' ||
                                 state.activeCategory === 'admission_stages' ||
@@ -2974,25 +4771,40 @@ const MastersPage = () => {
                                 { label: 'Short Code', value: rec.code },
                                 { label: 'Name', value: rec.code },
                                 { label: 'Full Name', value: rec.fullName || rec.name },
-                                { label: 'Campus City', value: rec.col3 },
                                 { label: 'Status', value: rec.status },
                             ]
-                            : state.activeCategory === 'courses'
+                            : state.activeCategory === 'streams'
                                 ? [
-                                    { label: 'Course Name', value: rec.name },
-                                    {
-                                        label: 'Degree',
-                                        value: rec.degreePrefix
-                                            ? `${rec.degreePrefix} (${rec.col4 || 'UG'})`
-                                            : rec.col4 || '—',
-                                    },
-                                    {
-                                        label: 'Institution',
-                                        value: getInstitutionDisplay(rec.institutionId || rec.col3),
-                                    },
-                                    // { label: 'Duration', value: rec.duration || '—' },
-                                    { label: 'Status', value: rec.status },
+                                    { label: 'Stream Name', value: rec.name },
+                                    { label: 'Institutions', value: getStreamInstitutionsDisplay(rec) },
                                 ]
+                                : state.activeCategory === 'degree_levels'
+                                    ? [
+                                        { label: 'Degree Level', value: rec.name },
+                                        {
+                                            label: 'Stream',
+                                            value: rec.streamName || getStreamDisplay(rec.streamId || rec.col3),
+                                        },
+                                    ]
+                                    : state.activeCategory === 'courses'
+                                        ? [
+                                            { label: 'Course Name', value: rec.name },
+                                            { label: 'Short Code', value: rec.degreePrefix || '—' },
+                                            {
+                                                label: 'Institution',
+                                                value: getInstitutionDisplay(rec.institutionId || rec.col3),
+                                            },
+                                            {
+                                                label: 'Stream',
+                                                value: rec.streamName || getStreamDisplay(rec.streamId),
+                                            },
+                                            {
+                                                label: 'Degree Level',
+                                                value:
+                                                    rec.degreeLevelName ||
+                                                    getDegreeLevelDisplay(rec.degreeLevelId || rec.col4),
+                                            },
+                                        ]
                                 : state.activeCategory === 'specializations'
                                     ? [
                                         { label: 'Specialization', value: rec.name },
@@ -3020,11 +4832,75 @@ const MastersPage = () => {
                                                 },
                                                 { label: 'Current Academic', value: rec.isCurrentCycle ? 'Yes' : 'No' },
                                             ]
-                                            : state.activeCategory === 'cities'
+                                            : state.activeCategory === 'countries'
                                                 ? [
-                                                    { label: 'City / District', value: rec.name },
-                                                    { label: 'State', value: rec.col3 },
+                                                    { label: 'Country Name', value: rec.name },
+                                                    { label: 'Country Code', value: rec.code || '—' },
                                                 ]
+                                                : state.activeCategory === 'states'
+                                                    ? [
+                                                        { label: 'State Name', value: rec.name },
+                                                        {
+                                                            label: 'Country',
+                                                            value:
+                                                                rec.countryName ||
+                                                                getCountryDisplay(rec.countryId || rec.col3),
+                                                        },
+                                                    ]
+                                                    : state.activeCategory === 'districts'
+                                                        ? [
+                                                            { label: 'District Name', value: rec.name },
+                                                            {
+                                                                label: 'State',
+                                                                value:
+                                                                    rec.stateName ||
+                                                                    getStateDisplay(rec.stateId || rec.col3),
+                                                            },
+                                                            {
+                                                                label: 'Country',
+                                                                value:
+                                                                    rec.countryName ||
+                                                                    getCountryDisplay(
+                                                                        rec.countryId ||
+                                                                            (rec.stateId
+                                                                                ? stateRecords.find((s) => s.id === rec.stateId)?.countryId
+                                                                                : '') ||
+                                                                            rec.col4
+                                                                    ),
+                                                            },
+                                                        ]
+                                                        : state.activeCategory === 'cities'
+                                                            ? [
+                                                                { label: 'City', value: rec.name },
+                                                                {
+                                                                    label: 'District',
+                                                                    value:
+                                                                        rec.districtName ||
+                                                                        getDistrictDisplay(rec.districtId),
+                                                                },
+                                                                {
+                                                                    label: 'State',
+                                                                    value:
+                                                                        rec.stateName ||
+                                                                        getStateDisplay(
+                                                                            rec.stateId ||
+                                                                                (rec.districtId
+                                                                                    ? districtRecords.find((d) => d.id === rec.districtId)?.stateId
+                                                                                    : '')
+                                                                        ),
+                                                                },
+                                                                {
+                                                                    label: 'Country',
+                                                                    value:
+                                                                        rec.countryName ||
+                                                                        getCountryDisplay(
+                                                                            rec.countryId ||
+                                                                                (rec.stateId
+                                                                                    ? stateRecords.find((s) => s.id === rec.stateId)?.countryId
+                                                                                    : '')
+                                                                        ),
+                                                                },
+                                                            ]
                                                 : state.activeCategory === 'lead_sources'
                                                     ? [
                                                         { label: 'Source / Reference', value: rec.name },
@@ -3041,6 +4917,10 @@ const MastersPage = () => {
                                                         ]
                                                         : state.activeCategory === 'call_outcomes'
                                                             ? [
+                                                                {
+                                                                    label: 'Admission Stage',
+                                                                    value: rec.stageName || getStageDisplay(rec.stageId),
+                                                                },
                                                                 { label: 'Call Status', value: rec.name },
                                                             ]
                                                             : state.activeCategory === 'staff_settings'
@@ -3148,7 +5028,82 @@ const MastersPage = () => {
                     const courseSelectEnabled = Boolean(selectedInstitutionId);
                     return (
                         <form onSubmit={handleSaveForm} className="space-y-4" noValidate>
-                            {state.activeCategory === 'courses' ? (
+                            {state.activeCategory === 'streams' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Stream Name *</label>
+                                        <TextInput
+                                            name="streamName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Engineering"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Institutions *</label>
+                                        <CustomSelect
+                                            options={institutionSelectOptions}
+                                            value={institutionSelectOptions.filter((o) =>
+                                                (state.formStreamInstitutionIds || []).includes(String(o.value))
+                                            )}
+                                            onChange={(opts: any) =>
+                                                setFormField(
+                                                    {
+                                                        formStreamInstitutionIds: Array.isArray(opts)
+                                                            ? opts.map((o: any) => String(o.value))
+                                                            : [],
+                                                    },
+                                                    'formStreamInstitutionIds'
+                                                )
+                                            }
+                                            placeholder="Select institutions..."
+                                            isMulti
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formStreamInstitutionIds}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'degree_levels' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Stream *</label>
+                                        <CustomSelect
+                                            options={streamSelectOptions}
+                                            value={
+                                                streamSelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formStreamId)
+                                                ) || null
+                                            }
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formStreamId: opt ? String(opt.value) : '' },
+                                                    'formStreamId'
+                                                )
+                                            }
+                                            placeholder="Select stream..."
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formStreamId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Degree Level *</label>
+                                        <TextInput
+                                            name="degreeLevelName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. UG"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'courses' ? (
                                 <>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
@@ -3161,12 +5116,22 @@ const MastersPage = () => {
                                                     (o) => String(o.value) === String(state.formCol3)
                                                 ) || null
                                             }
-                                            onChange={(opt) =>
+                                            onChange={async (opt) => {
+                                                const nextInst = opt ? String(opt.value) : '';
                                                 setFormField(
-                                                    { formCol3: opt ? String(opt.value) : '' },
-                                                    'formCol3'
-                                                )
-                                            }
+                                                    {
+                                                        formCol3: nextInst,
+                                                        formStreamId: '',
+                                                        formDegreeLevelId: '',
+                                                    },
+                                                    'formCol3',
+                                                    'formStreamId',
+                                                    'formDegreeLevelId'
+                                                );
+                                                if (nextInst) {
+                                                    await loadStreams(nextInst);
+                                                }
+                                            }}
                                             placeholder="Select institution..."
                                             isClearable={false}
                                             isSearchable
@@ -3177,26 +5142,79 @@ const MastersPage = () => {
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div>
                                             <label className={MODAL_LABEL_CLASS}>
-                                                Degree *
+                                                Stream *
                                             </label>
                                             <CustomSelect
-                                                options={COURSE_LEVEL_OPTIONS}
+                                                options={getCourseStreamOptions(state.formCol3)}
                                                 value={
-                                                    COURSE_LEVEL_OPTIONS.find((o) => o.value === state.formCol4) ||
-                                                    COURSE_LEVEL_OPTIONS[0]
+                                                    getCourseStreamOptions(state.formCol3).find(
+                                                        (o) => String(o.value) === String(state.formStreamId)
+                                                    ) || null
+                                                }
+                                                onChange={async (opt) => {
+                                                    const nextStream = opt ? String(opt.value) : '';
+                                                    setFormField(
+                                                        {
+                                                            formStreamId: nextStream,
+                                                            formDegreeLevelId: '',
+                                                        },
+                                                        'formStreamId',
+                                                        'formDegreeLevelId'
+                                                    );
+                                                    if (nextStream) {
+                                                        await loadDegreeLevels(nextStream);
+                                                    }
+                                                }}
+                                                placeholder={
+                                                    state.formCol3
+                                                        ? getCourseStreamOptions(state.formCol3).length
+                                                            ? 'Select stream...'
+                                                            : 'No streams for this college'
+                                                        : 'Select college first'
+                                                }
+                                                disabled={!state.formCol3}
+                                                isClearable={false}
+                                                isSearchable
+                                                bgColor="#ffffff"
+                                                error={state.formErrors?.formStreamId}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                Degree Level *
+                                            </label>
+                                            <CustomSelect
+                                                options={getCourseDegreeLevelOptions(state.formStreamId)}
+                                                value={
+                                                    getCourseDegreeLevelOptions(state.formStreamId).find(
+                                                        (o) =>
+                                                            String(o.value) ===
+                                                            String(state.formDegreeLevelId)
+                                                    ) || null
                                                 }
                                                 onChange={(opt) =>
                                                     setFormField(
-                                                        { formCol4: opt ? String(opt.value) : 'UG' },
-                                                        'formCol4'
+                                                        { formDegreeLevelId: opt ? String(opt.value) : '' },
+                                                        'formDegreeLevelId'
                                                     )
                                                 }
+                                                placeholder={
+                                                    state.formStreamId
+                                                        ? getCourseDegreeLevelOptions(state.formStreamId)
+                                                              .length
+                                                            ? 'Select degree level...'
+                                                            : 'No degree levels for this stream'
+                                                        : 'Select stream first'
+                                                }
+                                                disabled={!state.formStreamId}
                                                 isClearable={false}
-                                                isSearchable={false}
+                                                isSearchable
                                                 bgColor="#ffffff"
-                                                error={state.formErrors?.formCol4}
+                                                error={state.formErrors?.formDegreeLevelId}
                                             />
                                         </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div>
                                             <label className={MODAL_LABEL_CLASS}>
                                                 Short Code *
@@ -3212,34 +5230,20 @@ const MastersPage = () => {
                                                 error={state.formErrors?.formDegreePrefix}
                                             />
                                         </div>
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                Course Name *
+                                            </label>
+                                            <TextInput
+                                                name="courseName"
+                                                required
+                                                value={state.formName}
+                                                onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                                placeholder="e.g. B.E. Computer Science and Engineering"
+                                                error={state.formErrors?.formName}
+                                            />
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>
-                                            Course Name *
-                                        </label>
-                                        <TextInput
-                                            name="courseName"
-                                            required
-                                            value={state.formName}
-                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                            placeholder="e.g. B.E. Computer Science and Engineering"
-                                            error={state.formErrors?.formName}
-                                        />
-                                    </div>
-                                    {/* <div>
-                                    <label className={MODAL_LABEL_CLASS}>
-                                        Duration
-                                    </label>
-                                    <TextInput
-                                        name="courseDuration"
-                                        value={state.formDuration}
-                                        onChange={(v: string) =>
-                                            setFormField({ formDuration: v }, 'formDuration')
-                                        }
-                                        placeholder="e.g. 4 Years"
-                                        error={state.formErrors?.formDuration}
-                                    />
-                                </div> */}
                                 </>
                             ) : state.activeCategory === 'specializations' ? (
                                 <>
@@ -3433,30 +5437,268 @@ const MastersPage = () => {
                                     label="Mark as Current Admission Cycle"
                                 /> */}
                                 </>
-                            ) : state.activeCategory === 'cities' ? (
+                            ) : state.activeCategory === 'countries' ? (
                                 <>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
-                                            City / District Name *
+                                            Country Name *
+                                        </label>
+                                        <TextInput
+                                            name="countryName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. India"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            Country Code *
+                                        </label>
+                                        <TextInput
+                                            name="countryCode"
+                                            required
+                                            value={state.formCode}
+                                            onChange={(v: string) => setFormField({ formCode: v }, 'formCode')}
+                                            placeholder="e.g. IN"
+                                            error={state.formErrors?.formCode}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'states' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Country *</label>
+                                        <CustomSelect
+                                            options={countrySelectOptions}
+                                            value={
+                                                countrySelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formCountryId)
+                                                ) || null
+                                            }
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formCountryId: opt ? String(opt.value) : '' },
+                                                    'formCountryId'
+                                                )
+                                            }
+                                            placeholder="Select country..."
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formCountryId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            State Name *
+                                        </label>
+                                        <TextInput
+                                            name="stateName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Tamil Nadu"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'districts' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Country *</label>
+                                        <CustomSelect
+                                            options={countrySelectOptions}
+                                            value={
+                                                countrySelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formCountryId)
+                                                ) || null
+                                            }
+                                            onChange={async (opt) => {
+                                                const nextCountry = opt ? String(opt.value) : '';
+                                                setFormField(
+                                                    {
+                                                        formCountryId: nextCountry,
+                                                        formStateId: '',
+                                                    },
+                                                    'formCountryId',
+                                                    'formStateId'
+                                                );
+                                                if (nextCountry) {
+                                                    await loadStates(nextCountry);
+                                                }
+                                            }}
+                                            placeholder="Select country first..."
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formCountryId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>State *</label>
+                                        <CustomSelect
+                                            options={getStateSelectOptions(state.formCountryId)}
+                                            value={
+                                                getStateSelectOptions(state.formCountryId).find(
+                                                    (o) => String(o.value) === String(state.formStateId)
+                                                ) || null
+                                            }
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formStateId: opt ? String(opt.value) : '' },
+                                                    'formStateId'
+                                                )
+                                            }
+                                            placeholder={
+                                                state.formCountryId
+                                                    ? getStateSelectOptions(state.formCountryId).length
+                                                        ? 'Select state...'
+                                                        : 'No states for this country'
+                                                    : 'Select country first'
+                                            }
+                                            disabled={!state.formCountryId}
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formStateId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            District Name *
+                                        </label>
+                                        <TextInput
+                                            name="districtName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Coimbatore"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'cities' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Country *</label>
+                                        <CustomSelect
+                                            options={countrySelectOptions}
+                                            value={
+                                                countrySelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formCountryId)
+                                                ) || null
+                                            }
+                                            onChange={async (opt) => {
+                                                const nextCountry = opt ? String(opt.value) : '';
+                                                setFormField(
+                                                    {
+                                                        formCountryId: nextCountry,
+                                                        formStateId: '',
+                                                        formDistrictId: '',
+                                                    },
+                                                    'formCountryId',
+                                                    'formStateId',
+                                                    'formDistrictId'
+                                                );
+                                                if (nextCountry) {
+                                                    await loadStates(nextCountry);
+                                                }
+                                            }}
+                                            placeholder="Select country first..."
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formCountryId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>State *</label>
+                                        <CustomSelect
+                                            options={getStateSelectOptions(state.formCountryId)}
+                                            value={
+                                                getStateSelectOptions(state.formCountryId).find(
+                                                    (o) => String(o.value) === String(state.formStateId)
+                                                ) || null
+                                            }
+                                            onChange={async (opt) => {
+                                                const nextState = opt ? String(opt.value) : '';
+                                                setFormField(
+                                                    {
+                                                        formStateId: nextState,
+                                                        formDistrictId: '',
+                                                    },
+                                                    'formStateId',
+                                                    'formDistrictId'
+                                                );
+                                                if (nextState) {
+                                                    await loadDistricts(nextState, state.formCountryId);
+                                                }
+                                            }}
+                                            placeholder={
+                                                state.formCountryId
+                                                    ? getStateSelectOptions(state.formCountryId).length
+                                                        ? 'Select state...'
+                                                        : 'No states for this country'
+                                                    : 'Select country first'
+                                            }
+                                            disabled={!state.formCountryId}
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formStateId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>District *</label>
+                                        <CustomSelect
+                                            options={getDistrictSelectOptions(
+                                                state.formStateId,
+                                                state.formCountryId
+                                            )}
+                                            value={
+                                                getDistrictSelectOptions(
+                                                    state.formStateId,
+                                                    state.formCountryId
+                                                ).find(
+                                                    (o) => String(o.value) === String(state.formDistrictId)
+                                                ) || null
+                                            }
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formDistrictId: opt ? String(opt.value) : '' },
+                                                    'formDistrictId'
+                                                )
+                                            }
+                                            placeholder={
+                                                state.formStateId
+                                                    ? getDistrictSelectOptions(
+                                                          state.formStateId,
+                                                          state.formCountryId
+                                                      ).length
+                                                        ? 'Select district...'
+                                                        : 'No districts for this state'
+                                                    : 'Select state first'
+                                            }
+                                            disabled={!state.formStateId}
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#ffffff"
+                                            error={state.formErrors?.formDistrictId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
+                                            City Name *
                                         </label>
                                         <TextInput
                                             name="cityName"
                                             required
                                             value={state.formName}
                                             onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                            placeholder="e.g. Hosur"
+                                            placeholder="e.g. Coimbatore"
                                             error={state.formErrors?.formName}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>State *</label>
-                                        <TextInput
-                                            name="cityState"
-                                            required
-                                            value={state.formCol3}
-                                            onChange={(v: string) => setFormField({ formCol3: v }, 'formCol3')}
-                                            placeholder="Tamil Nadu"
-                                            error={state.formErrors?.formCol3}
                                         />
                                     </div>
                                 </>
@@ -3528,6 +5770,29 @@ const MastersPage = () => {
                                 <>
                                     <div>
                                         <label className={MODAL_LABEL_CLASS}>
+                                            Admission Stage *
+                                        </label>
+                                        <CustomSelect
+                                            options={stageSelectOptions}
+                                            value={
+                                                stageSelectOptions.find(
+                                                    (o) => String(o.value) === String(state.formStageId)
+                                                ) || null
+                                            }
+                                            onChange={(opt) =>
+                                                setFormField(
+                                                    { formStageId: opt ? String(opt.value) : '' },
+                                                    'formStageId'
+                                                )
+                                            }
+                                            placeholder="Select admission stage"
+                                            isClearable
+                                            isSearchable
+                                            error={state.formErrors?.formStageId}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>
                                             Call Status *
                                         </label>
                                         <TextInput
@@ -3535,7 +5800,7 @@ const MastersPage = () => {
                                             required
                                             value={state.formName}
                                             onChange={(v: string) => setFormField({ formName: v }, 'formName')}
-                                            placeholder="e.g. Campus Visit Requested"
+                                            placeholder="e.g. Busy"
                                             error={state.formErrors?.formName}
                                         />
                                     </div>
@@ -3818,37 +6083,18 @@ const MastersPage = () => {
                                             }
                                         />
                                     </div>
-                                    <div>
-                                        <label className={MODAL_LABEL_CLASS}>
-                                            {activeConfig.col3Label}
-                                            {state.activeCategory === 'institutions' ? ' *' : ''}
-                                        </label>
-                                        {state.activeCategory === 'institutions' ? (
-                                            <CustomSelect
-                                                options={state.cityOptions}
-                                                value={
-                                                    state.cityOptions.find(
-                                                        (o) => String(o.value) === String(state.formCol3)
-                                                    ) || null
-                                                }
-                                                onChange={(opt: any) =>
-                                                    setState({
-                                                        formCol3: opt?.value != null ? String(opt.value) : '',
-                                                        formErrors: { ...state.formErrors, formCol3: '' },
-                                                    })
-                                                }
-                                                placeholder="Select campus city..."
-                                                isSearchable
-                                                error={state.formErrors?.formCol3}
-                                            />
-                                        ) : (
+                                    {state.activeCategory !== 'institutions' && (
+                                        <div>
+                                            <label className={MODAL_LABEL_CLASS}>
+                                                {activeConfig.col3Label}
+                                            </label>
                                             <TextInput
                                                 value={state.formCol3}
                                                 onChange={(v: string) => setState({ formCol3: v })}
                                                 placeholder={`Enter ${activeConfig.col3Label.toLowerCase()}...`}
                                             />
-                                        )}
-                                    </div>
+                                        </div>
+                                    )}
                                 </>
                             )}
 
