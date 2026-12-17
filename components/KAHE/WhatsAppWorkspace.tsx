@@ -1956,6 +1956,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 formData.append('text', messageText);
                 formData.append('attachmentName', fileLabel);
                 formData.append('file', attachmentFile);
+                formData.append('isBot', 'false');
+                formData.append('assigneeEmail', 'subbu@karpagam.com');
                 await Models.whatsapp.send_msg(formData);
                 lastPreview = messageText;
                 nextMessages.push({
@@ -1977,6 +1979,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         messageType: 'template',
                         text: templateText,
                         templateId: selectedTemplateId,
+                        isBot: false,
+                        assigneeEmail: 'subbu@karpagam.com',
                     });
                     lastPreview = templateText;
                     nextMessages.push({
@@ -1996,6 +2000,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         contactId,
                         messageType: 'text',
                         text: extraText,
+                        isBot: false,
+                        assigneeEmail: 'subbu@karpagam.com',
                     });
                     lastPreview = extraText;
                     nextMessages.push({
@@ -2083,6 +2089,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     contactId,
                     messageType: hasTemplate ? 'template' : 'text',
                     text: messageText,
+                    isBot: false,
+                    assigneeEmail: 'subbu@karpagam.com',
                 };
                 if (hasTemplate) {
                     jsonPayload.templateId = templateId;

@@ -89,8 +89,19 @@ const whatsapp = {
     send_msg: (data: any) => {
         let promise = new Promise((resolve, reject) => {
             let url = `whatsapp/messages/send`;
+            let payload = data;
+            if (typeof FormData !== 'undefined' && data instanceof FormData) {
+                if (!data.has('isBot')) data.append('isBot', 'false');
+                if (!data.has('assigneeEmail')) data.append('assigneeEmail', 'subbu@karpagam.com');
+            } else if (data && typeof data === 'object') {
+                payload = {
+                    isBot: false,
+                    assigneeEmail: 'subbu@karpagam.com',
+                    ...data,
+                };
+            }
             instance()
-                .post(url, data)
+                .post(url, payload)
                 .then((res) => {
                     resolve(res.data);
                 })
