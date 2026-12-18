@@ -938,12 +938,13 @@ const CRMUsersPage = () => {
                     >
                         <DataTable
                             className="contacts-data-table table-responsive"
+                            minHeight={240}
                             records={paginatedRecords}
                             columns={columns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No staff users found matching criteria."
+                            noRecordsText="No data found"
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
                         />

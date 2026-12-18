@@ -1702,12 +1702,13 @@ const CounsellorQueuePage = () => {
                 <div className="overview-panel contacts-data-table-wrap">
                     <DataTable
                         className="contacts-data-table table-responsive"
+                        minHeight={240}
                         records={paginatedAppointments}
                         columns={appointmentColumns}
                         fetching={state.appointmentsLoading}
                         withBorder={false}
                         highlightOnHover
-                        noRecordsText="No appointments match your filters."
+                        noRecordsText="No data found"
                     />
 
                     <div className="contacts-data-table-footer">
@@ -1801,12 +1802,13 @@ const CounsellorQueuePage = () => {
                     >
                         <DataTable
                             className="contacts-data-table table-responsive"
+                            minHeight={240}
                             records={paginated}
                             columns={columns as any}
                             fetching={state.loading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No records match your current filters."
+                            noRecordsText="No data found"
                             onRowClick={(row: any) => openViewDetails((row?.record || row) as QueueItem)}
                         />
 

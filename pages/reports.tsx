@@ -1956,12 +1956,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={pipelineSnapshotRows}
                             columns={snapshotColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No stage snapshot data available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -2017,12 +2018,13 @@ const ReportsPage = () => {
                                 </div>
                                 <DataTable
                                     className="contacts-data-table table-responsive no-rounded"
+                                    minHeight={240}
                                     records={paginatedDateRows}
                                     columns={dateAssignmentColumns}
                                     fetching={state.isLoading}
                                     withBorder={false}
                                     highlightOnHover
-                                    noRecordsText="No assignment records for this period."
+                                    noRecordsText="No data found"
                                 />
                             </div>
 
@@ -2047,12 +2049,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={assignmentStaffRows}
                             columns={staffCoverageColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No staff assignment data available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -2111,12 +2114,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={telecallerBreakdownRows}
                             columns={telecallerBreakdownColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No telecaller productivity data available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -2175,12 +2179,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={counsellorBreakdownRows}
                             columns={counsellorBreakdownColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No counsellor breakdown data available."
+                            noRecordsText="No data found"
                         />
                     </div>
 
@@ -2190,12 +2195,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedCounsellorLogs}
                             columns={counsellorLogColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No counsellor call logs recorded in this period."
+                            noRecordsText="No data found"
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination
@@ -2259,12 +2265,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={staffComplianceRows}
                             columns={staffComplianceColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No staff compliance data available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -2326,12 +2333,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={institutionSummaryRows}
                             columns={institutionSummaryColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No institution admission summary available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -2397,12 +2405,13 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedWhatsAppRows}
                             columns={whatsappColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No WhatsApp campaign records for this period."
+                            noRecordsText="No data found"
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination

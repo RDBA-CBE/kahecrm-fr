@@ -2329,6 +2329,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
                                 <DataTable
                                     className="contacts-data-table table-responsive no-rounded"
+                                    minHeight={240}
                                     records={paginatedAudience}
                                     columns={audienceColumns}
                                     withBorder={false}
@@ -2475,11 +2476,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <div className="max-h-80 overflow-y-auto">
                                     <DataTable
                                         className="contacts-data-table table-responsive"
+                                        minHeight={240}
                                         records={selectedContacts}
                                         columns={recipientPreviewColumns}
                                         withBorder={false}
                                         highlightOnHover
-                                        noRecordsText="No selected contacts. Go back and choose recipients."
+                                        noRecordsText="No data found"
                                     />
                                 </div>
                             </div>
@@ -2798,11 +2800,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
 
                     <DataTable
                         className="contacts-data-table table-responsive  no-rounded"
+                        minHeight={240}
                         records={paginatedHistory}
                         columns={historyColumns}
                         withBorder={false}
                         highlightOnHover
-                        noRecordsText="No WhatsApp broadcasts match your filter."
+                        noRecordsText="No data found"
                         onRowClick={(row: any) =>
                             setState({ viewingBroadcast: (row?.record || row) as WhatsAppBroadcastItem })
                         }

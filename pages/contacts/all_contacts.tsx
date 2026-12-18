@@ -3173,12 +3173,13 @@ const AllContactsPage = () => {
                     <div className="overview-panel contacts-data-table-wrap">
                         <DataTable
                             className="contacts-data-table table-responsive"
+                            minHeight={240}
                             records={pagedContactList}
                             columns={columns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No contacts found matching criteria."
+                            noRecordsText="No data found"
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
                         />

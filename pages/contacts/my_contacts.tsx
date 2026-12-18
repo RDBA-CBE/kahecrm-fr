@@ -1272,7 +1272,7 @@ const AllContactsPage = () => {
                     fetching={state.isLoading}
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No contacts found matching criteria."
+                    noRecordsText="No data found"
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(s) => setState({ sortStatus: s })}
                     totalRecords={totalRecords}

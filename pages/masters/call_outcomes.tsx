@@ -529,7 +529,7 @@ const CallOutcomesPage = () => {
                     fetching={state.isLoading}
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(status) => setState({ sortStatus: status, currentPage: 1 })}
-                    noRecordsText="No Call Status found."
+                    noRecordsText="No data found"
                     columns={columns}
                     customLoader={
                         <div className="flex flex-col items-center justify-center gap-2 py-12">

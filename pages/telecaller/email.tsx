@@ -2860,11 +2860,12 @@ const EmailPage = () => {
 
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedInbox}
                             columns={inboxColumns as any}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No incoming student emails match your filters."
+                            noRecordsText="No data found"
                             onRowClick={(row: any) => openInboxModal((row?.record || row) as InboxEmail)}
                         />
                         {renderPaginationFooter(inboxListTotal, 'emails')}
@@ -2896,11 +2897,12 @@ const EmailPage = () => {
 
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedSent}
                             columns={sentColumns as any}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No sent emails match your filters."
+                            noRecordsText="No data found"
                             onRowClick={(row: any) => openSentModal((row?.record || row) as SentEmail)}
                         />
                         {renderPaginationFooter(sentListTotal, 'emails')}
@@ -2932,11 +2934,12 @@ const EmailPage = () => {
 
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedDrafts}
                             columns={draftColumns as any}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No saved email drafts."
+                            noRecordsText="No data found"
                         />
                         {renderPaginationFooter(draftsListTotal, 'drafts')}
                     </div>
@@ -3341,12 +3344,13 @@ const EmailPage = () => {
 
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedHistory}
                             columns={historyColumns as any}
                             withBorder={false}
                             highlightOnHover
                             fetching={state.isLoadingEmails}
-                            noRecordsText="No email history records match your filters."
+                            noRecordsText="No data found"
                             onRowClick={(row: any) => {
                                 const item = (row?.record || row) as HistoryEmail;
                                 if (item?.inboxRef) openInboxModal(item.inboxRef);

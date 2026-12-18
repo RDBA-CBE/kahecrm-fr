@@ -1685,12 +1685,13 @@ const FollowUpsPage = () => {
             >
                 <DataTable
                     className="contacts-data-table table-responsive"
+                    minHeight={240}
                     records={state.followups}
                     columns={columns as any}
                     fetching={state.isLoading}
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No follow-ups match your filters."
+                    noRecordsText="No data found"
                 />
 
                 <div className="contacts-data-table-footer">

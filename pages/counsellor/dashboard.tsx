@@ -1190,11 +1190,12 @@ function CounsellorDashboard() {
 
                 <DataTable
                     className="contacts-data-table table-responsive no-rounded"
+                    minHeight={240}
                     records={filteredQueueRows}
                     columns={columns as any}
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No counselling queue records match the selected date period."
+                    noRecordsText="No data found"
                     onRowClick={(row: any) => openViewDetails((row?.record || row) as QueueRow)}
                 />
             </div>

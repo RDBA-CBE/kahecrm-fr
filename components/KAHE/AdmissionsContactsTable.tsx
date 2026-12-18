@@ -541,12 +541,13 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             <div className="overview-panel overflow-hidden p-0">
                 <DataTable
                     className="contacts-data-table table-responsive"
+                    minHeight={240}
                     records={paginatedRecords}
                     columns={columns}
                     fetching={false}
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No contacts found matching criteria."
+                    noRecordsText="No data found"
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(s) => setState({ sortStatus: s })}
                     // hide mantine's built-in pagination — we use our own below

@@ -448,12 +448,13 @@ const ActivityLogPage = () => {
             <div className="overview-panel contacts-data-table-wrap !p-0">
                 <DataTable
                     className="contacts-data-table table-responsive"
+                    minHeight={240}
                     records={filteredRows}
                     columns={columns as any}
                     withBorder={false}
                     highlightOnHover
                     fetching={state.isLoading}
-                    noRecordsText="No audit log entries match your filters."
+                    noRecordsText="No data found"
                     onRowClick={(row: any) => {
                         const entry = (row?.record || row) as AuditEntry;
                         if (entry?.student_name) setState({ selectedEntry: entry });

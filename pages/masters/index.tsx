@@ -4631,6 +4631,7 @@ const MastersPage = () => {
                     {/* Table */}
                     <DataTable
                         className="contacts-data-table masters-data-table table-responsive no-rounded"
+                        minHeight={240}
                         records={paginatedRows}
                         columns={columns as any}
                         withBorder={false}

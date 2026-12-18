@@ -1336,12 +1336,13 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={stageSnapshotRows}
                             columns={snapshotColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No stage snapshot data available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -1399,12 +1400,13 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={paginatedCalls}
                             columns={callColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No logged calls in this period."
+                            noRecordsText="No data found"
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination
@@ -1472,12 +1474,13 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={institutionSummaryRows}
                             columns={institutionSummaryColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No institution admission summary available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>
@@ -1530,12 +1533,13 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive no-rounded"
+                            minHeight={240}
                             records={staffComplianceRows}
                             columns={staffComplianceColumns}
                             fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No staff compliance data available."
+                            noRecordsText="No data found"
                         />
                     </div>
                 </div>

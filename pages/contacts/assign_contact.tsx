@@ -1354,12 +1354,13 @@ const AssignContactPage = () => {
             <div className="overview-panel contacts-data-table-wrap">
                 <DataTable
                     className="contacts-data-table table-responsive"
+                    minHeight={240}
                     records={pageRecords}
                     columns={columns}
                     fetching={state.isLoading}
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No assignments match your filters."
+                    noRecordsText="No data found"
                 />
 
                 <div className="contacts-data-table-footer">

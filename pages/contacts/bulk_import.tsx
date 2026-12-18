@@ -2582,11 +2582,12 @@ const BulkImportPage = () => {
                             <div className="">
                                 <DataTable
                                     className="contacts-data-table no-rounded table-responsive"
+                                    minHeight={240}
                                     records={paginatedValidationRows}
                                     columns={previewColumns}
                                     withBorder={false}
                                     highlightOnHover
-                                    noRecordsText="No parsed rows to preview."
+                                    noRecordsText="No data found"
                                     sortStatus={state.validationSortStatus}
                                     onSortStatusChange={(s) => setState({ validationSortStatus: s })}
                                 />
@@ -3381,6 +3382,7 @@ const BulkImportPage = () => {
                     <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726] overflow-hidden">
                         <DataTable
                             className="contacts-data-table table-responsive"
+                            minHeight={240}
                             records={paginatedReviewRequests}
                             columns={reviewColumns}
                             withBorder={false}
