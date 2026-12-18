@@ -1791,13 +1791,27 @@ table thead tr th,
     font-weight: 500 !important;
 }
 
-.contacts-data-table:not(.email-data-table) table thead tr th,
-.contacts-data-table:not(.email-data-table) table tbody tr td {
+.contacts-data-table:not(.email-data-table):not(.notifications-data-table) table thead tr th,
+.contacts-data-table:not(.email-data-table):not(.notifications-data-table) table tbody tr td {
     width: auto !important;
     min-width: max-content !important;
     max-width: none !important;
     height: auto !important;
     white-space: nowrap;
+}
+
+.notifications-data-table table {
+    width: 100% !important;
+    table-layout: auto !important;
+}
+
+.notifications-data-table table thead tr th {
+    white-space: nowrap;
+}
+
+.notifications-data-table table tbody tr td {
+    white-space: normal;
+    vertical-align: middle;
 }
 
 /* Header */
