@@ -244,18 +244,14 @@ const LoginBoxed = () => {
                             {state.error?.password && <div className="mt-1 text-xs font-medium text-red-500">{state.error.password}</div>}
                         </div>
 
-                        {/* Support Link */}
+                        {/* Forgot Password Link */}
                         {/* <div className="flex items-center justify-end pt-1">
-                            <a
-                                href="#"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    alert('For portal access or password reset support, please contact Kahe IT Helpdesk.');
-                                }}
+                            <Link
+                                href="/auth/forgot-password"
                                 className="text-xs font-semibold text-[#39854a] hover:underline"
                             >
                                 Forgot Password?
-                            </a>
+                            </Link>
                         </div> */}
 
                         {/* Submit Button */}

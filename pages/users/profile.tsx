@@ -1,36 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Head from 'next/head';
 import { useDispatch } from 'react-redux';
 import { useRouter } from 'next/router';
 import {
-    User,
-    Users,
     Mail,
     Phone,
-    MapPin,
-    Calendar,
     Building2,
-    ShieldCheck,
     CheckCircle2,
-    Award,
-    TrendingUp,
     Edit3,
-    Lock,
-    Key,
     LogOut,
-    Clock,
-    Target,
-    PhoneCall,
-    GraduationCap,
     X,
     Briefcase,
-    Sparkles,
 } from 'lucide-react';
 import { setPageTitle } from '@/store/themeConfigSlice';
 import { resetAll } from '@/store/crmConfigSlice';
 import Models from '@/imports/models.import';
+import { PrivateRouter } from '@/utils/imports.utils';
 import { capitalizeFLetter, Failure, Success, useSetState } from '@/utils/functions.utils';
 import TextInput from '@/components/TextInput';
+
+const formatProfileDate = (iso?: string, withTime = false) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString(
+        'en-IN',
+        withTime
+            ? { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+            : { day: '2-digit', month: 'short', year: 'numeric' }
+    );
+};
+
+const getNameInitials = (name?: string) => {
+    const parts = String(name || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (!parts.length) return 'U';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
+};
 
 // =============================================================================
 // MAIN COMPONENT: UserProfilePage
@@ -38,8 +47,6 @@ import TextInput from '@/components/TextInput';
 const UserProfilePage = () => {
     const dispatch = useDispatch();
     const router = useRouter();
-
-    const [activeTab, setActiveTab] = useState<'overview' | 'performance' | 'security'>('overview');
 
     // ── Unified State ────────────────────────────────────────────────────────
     const [state, setState] = useSetState({
@@ -51,24 +58,13 @@ const UserProfilePage = () => {
         isOpenEditModal: false,
         isSubmittingProfile: false,
         formData: {
-            first_name: '',
-            last_name: '',
+            name: '',
             email: '',
-            phone_number: '',
+            phone: '',
             designation: '',
             department: '',
-            address: '',
         },
         profileErrors: {} as Record<string, string>,
-
-        // Password Change State
-        passwordData: {
-            current_password: '',
-            new_password: '',
-            confirm_password: '',
-        },
-        passwordErrors: {} as Record<string, string>,
-        isSubmittingPassword: false,
     });
 
     useEffect(() => {
@@ -76,12 +72,14 @@ const UserProfilePage = () => {
         fetchUserDetails();
     }, []);
 
+
+
     // ── Fetch User Details ───────────────────────────────────────────────────
     const fetchUserDetails = async () => {
         try {
             setState({ isLoading: true });
 
-            // Read cached user from localStorage
+            // Read cached user from localStorage to get logged-in user id
             let cachedUser: any = null;
             try {
                 const userStr = localStorage.getItem('crmUser');
@@ -90,42 +88,50 @@ const UserProfilePage = () => {
                 console.log('Error reading crmUser:', e);
             }
 
-            // Attempt API fetch
+            const loggedInUserId = cachedUser?.id;
+
+            // Fetch latest profile details by logged-in user id
             let apiUser: any = null;
-            try {
-                apiUser = await Models.auth.userDetails();
-            } catch (apiError) {
-                console.warn('API userDetails fallback to cachedUser:', apiError);
+            if (loggedInUserId) {
+                try {
+                    const res: any = await Models.user.getUserId(loggedInUserId);
+                    apiUser = res?.data ?? res;
+                } catch (apiError) {
+                    console.warn('API getUserId fallback to cachedUser:', apiError);
+                }
             }
 
-            const activeUser = apiUser || cachedUser || {
-                id: 1,
-                first_name: 'Admissions',
-                last_name: 'Officer',
-                username: 'kahe_admissions',
-                email: 'admissions@karpagam.edu',
-                phone_number: '9842100000',
-                role_name: 'Admin',
-                designation: 'Senior Admissions Lead',
-                department: 'Central Admissions & Outreach Desk',
-                address: 'Pollachi Main Road, Eachanari, Coimbatore - 641 021',
-                joined_on: '2023-06-01',
-                gender: 'M',
-                blood_group: 'O+',
-                status: 'Active',
+            const activeUser = apiUser || cachedUser || {};
+            const resolvedName =
+                activeUser?.name ||
+                [activeUser?.first_name, activeUser?.last_name].filter(Boolean).join(' ').trim() ||
+                activeUser?.username ||
+                '';
+
+            const normalizedUser = {
+                ...activeUser,
+                name: resolvedName,
+                phone: activeUser?.phone || activeUser?.phone_number || activeUser?.mobile || '',
+                active: typeof activeUser?.active === 'boolean' ? activeUser.active : true,
             };
 
+            if (apiUser) {
+                try {
+                    localStorage.setItem('crmUser', JSON.stringify(normalizedUser));
+                } catch {
+                    // ignore storage errors
+                }
+            }
+
             setState({
-                user: activeUser,
-                userId: activeUser?.id,
+                user: normalizedUser,
+                userId: normalizedUser?.id ?? loggedInUserId ?? null,
                 formData: {
-                    first_name: activeUser?.first_name || '',
-                    last_name: activeUser?.last_name || '',
-                    email: activeUser?.email || '',
-                    phone_number: activeUser?.phone_number || '',
-                    designation: activeUser?.designation || 'Admissions Counsellor',
-                    department: activeUser?.department || 'Central Admissions Desk',
-                    address: activeUser?.address || 'Pollachi Main Road, Coimbatore',
+                    name: normalizedUser?.name || '',
+                    email: normalizedUser?.email || '',
+                    phone: normalizedUser?.phone || '',
+                    designation: normalizedUser?.designation || '',
+                    department: normalizedUser?.department || '',
                 },
                 isLoading: false,
             });
@@ -141,13 +147,11 @@ const UserProfilePage = () => {
         setState({
             isOpenEditModal: true,
             formData: {
-                first_name: state.user.first_name || '',
-                last_name: state.user.last_name || '',
+                name: state.user.name || '',
                 email: state.user.email || '',
-                phone_number: state.user.phone_number || '',
-                designation: state.user.designation || 'Admissions Counsellor',
-                department: state.user.department || 'Central Admissions Desk',
-                address: state.user.address || '',
+                phone: state.user.phone || state.user.phone_number || '',
+                designation: state.user.designation || '',
+                department: state.user.department || '',
             },
             profileErrors: {},
         });
@@ -167,10 +171,12 @@ const UserProfilePage = () => {
 
         // Validate
         const errors: Record<string, string> = {};
-        if (!state.formData.first_name.trim()) errors.first_name = 'First name is required';
-        if (!state.formData.last_name.trim()) errors.last_name = 'Last name is required';
-        if (!state.formData.email.trim()) errors.email = 'Email address is required';
-        if (!state.formData.phone_number.trim()) errors.phone_number = 'Phone number is required';
+        if (!state.formData.name.trim()) errors.name = 'Name is required';
+        if (!state.formData.email.trim()) {
+            errors.email = 'Email address is required';
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.formData.email.trim())) {
+            errors.email = 'Enter a valid email address';
+        }
 
         if (Object.keys(errors).length > 0) {
             setState({ profileErrors: errors });
@@ -180,28 +186,29 @@ const UserProfilePage = () => {
         try {
             setState({ isSubmittingProfile: true, profileErrors: {} });
 
-            const payload = {
-                first_name: state.formData.first_name.trim(),
-                last_name: state.formData.last_name.trim(),
-                email: state.formData.email.trim(),
-                phone_number: state.formData.phone_number.trim(),
+            const payload: Record<string, any> = {
+                name: state.formData.name.trim(),
+                email: state.formData.email.trim().toLowerCase(),
+                phone: state.formData.phone.trim(),
                 designation: state.formData.designation.trim(),
                 department: state.formData.department.trim(),
-                address: state.formData.address.trim(),
             };
 
+            let apiRes: any = null;
             if (state.userId) {
-                await Models.user.updateUser(payload, state.userId).catch(() => null);
+                apiRes = await Models.user.updateUser(payload, state.userId);
             }
 
-            // Update local user and localStorage
+            const apiData = apiRes?.data ?? apiRes;
             const updatedUser = {
                 ...state.user,
                 ...payload,
+                ...(apiData && typeof apiData === 'object' ? apiData : {}),
             };
 
             try {
                 localStorage.setItem('crmUser', JSON.stringify(updatedUser));
+                window.dispatchEvent(new Event('crmUserUpdated'));
             } catch (err) {
                 console.log('Failed to update crmUser in localStorage:', err);
             }
@@ -212,51 +219,11 @@ const UserProfilePage = () => {
                 isSubmittingProfile: false,
             });
 
-            Success('Profile information updated successfully');
+            Success(apiRes?.message || 'Profile information updated successfully');
         } catch (error: any) {
             console.log('handleUpdateProfile error:', error);
-            Failure(error?.message || 'Failed to update profile');
+            Failure(typeof error === 'string' ? error : error?.message || 'Failed to update profile');
             setState({ isSubmittingProfile: false });
-        }
-    };
-
-    // ── Submit Password Change ───────────────────────────────────────────────
-    const handleUpdatePassword = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        const errors: Record<string, string> = {};
-        if (!state.passwordData.current_password) {
-            errors.current_password = 'Enter current password';
-        }
-        if (!state.passwordData.new_password) {
-            errors.new_password = 'Enter new password';
-        } else if (state.passwordData.new_password.length < 8) {
-            errors.new_password = 'Password must be at least 8 characters';
-        }
-        if (state.passwordData.confirm_password !== state.passwordData.new_password) {
-            errors.confirm_password = 'Passwords do not match';
-        }
-
-        if (Object.keys(errors).length > 0) {
-            setState({ passwordErrors: errors });
-            return;
-        }
-
-        try {
-            setState({ isSubmittingPassword: true, passwordErrors: {} });
-
-            // Simulate / Call password API
-            await new Promise((res) => setTimeout(res, 600));
-
-            Success('Password updated successfully. Please use your new password next time you sign in.');
-            setState({
-                passwordData: { current_password: '', new_password: '', confirm_password: '' },
-                isSubmittingPassword: false,
-            });
-        } catch (error: any) {
-            console.log('handleUpdatePassword error:', error);
-            Failure('Failed to change password. Please verify current password.');
-            setState({ isSubmittingPassword: false });
         }
     };
 
@@ -287,9 +254,14 @@ const UserProfilePage = () => {
     }
 
     const user = state.user || {};
-    const fullName = `${capitalizeFLetter(user.first_name || '')} ${user.last_name || ''}`.trim() || user.username || 'Admissions Officer';
-    const userRole = user.role_name || user.role || 'Staff';
-    const initials = (user.first_name?.[0] || 'K') + (user.last_name?.[0] || 'A');
+    const fullName =
+        user.name ||
+        `${capitalizeFLetter(user.first_name || '')} ${user.last_name || ''}`.trim() ||
+        user.username ||
+        'Staff User';
+    const userRole = capitalizeFLetter(user.role_name || user.role || 'Staff');
+    const initials = getNameInitials(fullName);
+    const isActive = typeof user.active === 'boolean' ? user.active : true;
 
     return (
         <div className="min-h-screen bg-[#f8fafc] dark:bg-[#060818] p-4 lg:p-6 space-y-6">
@@ -334,8 +306,10 @@ const UserProfilePage = () => {
                                     </span>
                                 </div>
                                 <p className="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-400">
-                                    {user.designation || 'Admissions Counsellor & Telecaller'} ·{' '}
-                                    <span className="text-gray-400 dark:text-gray-500">@{user.username || 'staff'}</span>
+                                    {user.designation || '—'} ·{' '}
+                                    <span className="text-gray-400 dark:text-gray-500">
+                                        {user.employeeId || `#${user.id || '—'}`}
+                                    </span>
                                 </p>
                             </div>
                         </div>
@@ -362,52 +336,10 @@ const UserProfilePage = () => {
                         </div>
                     </div>
                 </div>
-
-                {/* Navigation Tabs Bar */}
-                <div className="border-t border-gray-100 dark:border-gray-800 px-5 sm:px-8 bg-[#f8fafc]/50 dark:bg-[#121e32]/40">
-                    <div className="flex gap-6 overflow-x-auto">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('overview')}
-                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${activeTab === 'overview'
-                                ? 'border-[#39854a] text-[#39854a]'
-                                : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                                }`}
-                        >
-                            <User className="w-4 h-4" />
-                            <span>Overview & Contact</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('performance')}
-                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${activeTab === 'performance'
-                                ? 'border-[#39854a] text-[#39854a]'
-                                : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                                }`}
-                        >
-                            <Target className="w-4 h-4" />
-                            <span>Admissions KPIs</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('security')}
-                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${activeTab === 'security'
-                                ? 'border-[#39854a] text-[#39854a]'
-                                : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                                }`}
-                        >
-                            <ShieldCheck className="w-4 h-4" />
-                            <span>Security & Password</span>
-                        </button>
-                    </div>
-                </div>
             </div>
 
-            {/* 2. TAB CONTENT PANELS */}
-            {activeTab === 'overview' && (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* 2. PROFILE OVERVIEW & ACCOUNT SUMMARY */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left 2 Cols: Personal & Department Details */}
                     <div className="lg:col-span-2 space-y-6">
                         {/* Contact Information Card */}
@@ -425,7 +357,7 @@ const UserProfilePage = () => {
                                     <div>
                                         <p className="text-[11px] font-semibold text-gray-400">Official Email</p>
                                         <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-gray-200 break-all">
-                                            {user.email || 'admissions@karpagam.edu'}
+                                            {user.email || '—'}
                                         </p>
                                     </div>
                                 </div>
@@ -435,17 +367,17 @@ const UserProfilePage = () => {
                                     <div>
                                         <p className="text-[11px] font-semibold text-gray-400">Direct Contact Number</p>
                                         <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-gray-200">
-                                            {user.phone_number ? `+91 ${user.phone_number}` : '+91 98421 00000'}
+                                            {user.phone || user.phone_number || '—'}
                                         </p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-gray-100 bg-[#f8fafc] dark:border-gray-800 dark:bg-[#121e32]">
-                                    <MapPin className="w-4 h-4 text-[#39854a] mt-0.5" />
+                                    <Briefcase className="w-4 h-4 text-[#39854a] mt-0.5" />
                                     <div>
-                                        <p className="text-[11px] font-semibold text-gray-400">Campus & Location</p>
+                                        <p className="text-[11px] font-semibold text-gray-400">Designation</p>
                                         <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-gray-200">
-                                            {user.address || 'Pollachi Main Road, Eachanari, Coimbatore'}
+                                            {user.designation || '—'}
                                         </p>
                                     </div>
                                 </div>
@@ -455,7 +387,7 @@ const UserProfilePage = () => {
                                     <div>
                                         <p className="text-[11px] font-semibold text-gray-400">Department</p>
                                         <p className="text-xs sm:text-sm font-bold text-gray-800 dark:text-gray-200">
-                                            {user.department || 'Central Admissions & Outreach Desk'}
+                                            {user.department || '—'}
                                         </p>
                                     </div>
                                 </div>
@@ -515,31 +447,47 @@ const UserProfilePage = () => {
 
                             <div className="space-y-3 text-xs">
                                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800">
-                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Staff ID</span>
-                                    <span className="font-bold text-gray-800 dark:text-white">#{user.id || 'KAHE-101'}</span>
+                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Employee ID</span>
+                                    <span className="font-bold text-gray-800 dark:text-white">
+                                        {user.employeeId || `#${user.id || '—'}`}
+                                    </span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800">
-                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Designation</span>
-                                    <span className="font-bold text-gray-800 dark:text-white">{user.designation || 'Admissions Lead'}</span>
+                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Role</span>
+                                    <span className="font-bold text-gray-800 dark:text-white">{userRole}</span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800">
-                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Joined On</span>
-                                    <span className="font-bold text-gray-800 dark:text-white">{user.joined_on || '01/06/2023'}</span>
+                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Created On</span>
+                                    <span className="font-bold text-gray-800 dark:text-white">
+                                        {formatProfileDate(user.createdAt)}
+                                    </span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800">
-                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Account Status</span>
-                                    <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                        Active
+                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Last Login</span>
+                                    <span className="font-bold text-gray-800 dark:text-white">
+                                        {formatProfileDate(user.lastLoginAt, true)}
                                     </span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5">
-                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Blood Group</span>
-                                    <span className="font-bold text-gray-800 dark:text-white">{user.blood_group || 'O+'}</span>
+                                    <span className="text-gray-500 dark:text-gray-400 font-medium">Account Status</span>
+                                    <span
+                                        className={`inline-flex items-center gap-1 font-bold ${
+                                            isActive
+                                                ? 'text-emerald-600 dark:text-emerald-400'
+                                                : 'text-red-600 dark:text-red-400'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`h-1.5 w-1.5 rounded-full ${
+                                                isActive ? 'bg-emerald-500' : 'bg-red-500'
+                                            }`}
+                                        />
+                                        {isActive ? 'Active' : 'Inactive'}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -555,224 +503,6 @@ const UserProfilePage = () => {
                         </div>
                     </div>
                 </div>
-            )}
-
-            {/* TAB: ADMISSIONS KPIS & PERFORMANCE */}
-            {activeTab === 'performance' && (
-                <div className="space-y-6">
-                    {/* KPI Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div className="overview-panel p-4 space-y-2">
-                            <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                <span>Allocated Leads</span>
-                                <div className="p-1.5 rounded-lg bg-emerald-100 text-[#2e7d32] dark:bg-emerald-950 dark:text-emerald-300">
-                                    <Users className="w-4 h-4" />
-                                </div>
-                            </div>
-                            <p className="text-2xl font-black text-gray-900 dark:text-white">148</p>
-                            <p className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
-                                <TrendingUp className="w-3 h-3" /> +12% this month
-                            </p>
-                        </div>
-
-                        <div className="overview-panel p-4 space-y-2">
-                            <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                <span>Calls Connected</span>
-                                <div className="p-1.5 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                                    <PhoneCall className="w-4 h-4" />
-                                </div>
-                            </div>
-                            <p className="text-2xl font-black text-gray-900 dark:text-white">284</p>
-                            <p className="text-[11px] font-semibold text-gray-500">Average 4.2m duration</p>
-                        </div>
-
-                        <div className="overview-panel p-4 space-y-2">
-                            <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                <span>Counselling Completed</span>
-                                <div className="p-1.5 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                                    <GraduationCap className="w-4 h-4" />
-                                </div>
-                            </div>
-                            <p className="text-2xl font-black text-gray-900 dark:text-white">76</p>
-                            <p className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
-                                <TrendingUp className="w-3 h-3" /> 88% target met
-                            </p>
-                        </div>
-
-                        <div className="overview-panel p-4 space-y-2">
-                            <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                <span>Confirmed Admissions</span>
-                                <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                                    <Award className="w-4 h-4" />
-                                </div>
-                            </div>
-                            <p className="text-2xl font-black text-gray-900 dark:text-white">32</p>
-                            <p className="text-[11px] font-semibold text-emerald-600">22.8% Conversion</p>
-                        </div>
-                    </div>
-
-                    {/* Monthly Progress Bar */}
-                    <div className="overview-panel space-y-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                                    Academic Year 2027–28 Monthly Admissions Target
-                                </h3>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    Track confirmed seat bookings and spot admissions against assigned quota.
-                                </p>
-                            </div>
-                            <span className="text-xs font-black text-[#39854a]">32 / 40 Target</span>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <div className="h-3 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                                <div
-                                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#39854a] transition-all duration-500"
-                                    style={{ width: '80%' }}
-                                />
-                            </div>
-                            <div className="flex justify-between text-[11px] font-bold text-gray-400">
-                                <span>80% Achieved</span>
-                                <span>8 Seats Remaining</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* TAB: SECURITY & PASSWORD */}
-            {activeTab === 'security' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Change Password Panel */}
-                    <div className="overview-panel space-y-4">
-                        <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100 dark:border-gray-800">
-                            <span className="h-4 w-1 rounded-full bg-[#39854a]" />
-                            <div>
-                                <h2 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                                    Change Password
-                                </h2>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    Ensure your account is protected with a strong, unique password.
-                                </p>
-                            </div>
-                        </div>
-
-                        <form onSubmit={handleUpdatePassword} className="space-y-4">
-                            <TextInput
-                                title="Current Password"
-                                required
-                                type="password"
-                                value={state.passwordData.current_password}
-                                onChange={(val: any) =>
-                                    setState({
-                                        passwordData: {
-                                            ...state.passwordData,
-                                            current_password: typeof val === 'object' && val !== null ? val.target?.value : val,
-                                        },
-                                        passwordErrors: { ...state.passwordErrors, current_password: '' },
-                                    })
-                                }
-                                placeholder="••••••••"
-                                error={state.passwordErrors?.current_password}
-                            />
-
-                            <TextInput
-                                title="New Password"
-                                required
-                                type="password"
-                                value={state.passwordData.new_password}
-                                onChange={(val: any) =>
-                                    setState({
-                                        passwordData: {
-                                            ...state.passwordData,
-                                            new_password: typeof val === 'object' && val !== null ? val.target?.value : val,
-                                        },
-                                        passwordErrors: { ...state.passwordErrors, new_password: '' },
-                                    })
-                                }
-                                placeholder="Minimum 8 characters"
-                                error={state.passwordErrors?.new_password}
-                            />
-
-                            <TextInput
-                                title="Confirm New Password"
-                                required
-                                type="password"
-                                value={state.passwordData.confirm_password}
-                                onChange={(val: any) =>
-                                    setState({
-                                        passwordData: {
-                                            ...state.passwordData,
-                                            confirm_password: typeof val === 'object' && val !== null ? val.target?.value : val,
-                                        },
-                                        passwordErrors: { ...state.passwordErrors, confirm_password: '' },
-                                    })
-                                }
-                                placeholder="Re-enter new password"
-                                error={state.passwordErrors?.confirm_password}
-                            />
-
-                            <div className="pt-2">
-                                <button
-                                    type="submit"
-                                    disabled={state.isSubmittingPassword}
-                                    className="btn-action-solid cursor-pointer inline-flex items-center gap-2"
-                                >
-                                    <Key className="w-4 h-4" />
-                                    <span>
-                                        {state.isSubmittingPassword ? 'Updating Password...' : 'Save New Password'}
-                                    </span>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-
-                    {/* Active Sessions Panel */}
-                    <div className="overview-panel space-y-4">
-                        <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100 dark:border-gray-800">
-                            <span className="h-4 w-1 rounded-full bg-[#39854a]" />
-                            <div>
-                                <h2 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                                    Current Active Sessions
-                                </h2>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    Devices where you are currently signed into KAHE CRM.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 bg-[#f8fafc] dark:border-gray-800 dark:bg-[#121e32]">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <p className="text-xs font-bold text-gray-800 dark:text-white">
-                                            Current Desktop Session
-                                        </p>
-                                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-[#2e7d32] dark:bg-emerald-950 dark:text-emerald-300">
-                                            Active Now
-                                        </span>
-                                    </div>
-                                    <p className="text-[11px] text-gray-400">
-                                        Chrome on Windows · Coimbatore, India
-                                    </p>
-                                </div>
-                                <span className="text-[10px] text-gray-400">This Device</span>
-                            </div>
-
-                            <div className="pt-2">
-                                <button
-                                    type="button"
-                                    onClick={handleSignOut}
-                                    className="w-full text-center py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 transition cursor-pointer"
-                                >
-                                    Sign Out of All Active Devices
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             {/* 3. EDIT PROFILE MODAL */}
             {state.isOpenEditModal && (
@@ -799,76 +529,58 @@ const UserProfilePage = () => {
 
                         {/* Modal Form */}
                         <form onSubmit={handleUpdateProfile} className="p-5 space-y-4">
+                            <TextInput
+                                title="Full Name"
+                                required
+                                value={state.formData.name}
+                                onChange={(val: any) =>
+                                    setState({
+                                        formData: {
+                                            ...state.formData,
+                                            name: typeof val === 'object' && val !== null ? val.target?.value : val,
+                                        },
+                                        profileErrors: { ...state.profileErrors, name: '' },
+                                    })
+                                }
+                                placeholder="e.g. Dr. Karthikeyan S"
+                                error={state.profileErrors?.name}
+                            />
+
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <TextInput
-                                    title="First Name"
+                                    title="Official Email"
                                     required
-                                    value={state.formData.first_name}
+                                    type="email"
+                                    value={state.formData.email}
                                     onChange={(val: any) =>
                                         setState({
                                             formData: {
                                                 ...state.formData,
-                                                first_name: typeof val === 'object' && val !== null ? val.target?.value : val,
+                                                email: typeof val === 'object' && val !== null ? val.target?.value : val,
                                             },
-                                            profileErrors: { ...state.profileErrors, first_name: '' },
+                                            profileErrors: { ...state.profileErrors, email: '' },
                                         })
                                     }
-                                    placeholder="e.g. Vignesh"
-                                    error={state.profileErrors?.first_name}
+                                    placeholder="name@karpagam.edu.in"
+                                    error={state.profileErrors?.email}
                                 />
 
                                 <TextInput
-                                    title="Last Name"
-                                    required
-                                    value={state.formData.last_name}
+                                    title="Phone Number"
+                                    value={state.formData.phone}
                                     onChange={(val: any) =>
                                         setState({
                                             formData: {
                                                 ...state.formData,
-                                                last_name: typeof val === 'object' && val !== null ? val.target?.value : val,
+                                                phone: typeof val === 'object' && val !== null ? val.target?.value : val,
                                             },
-                                            profileErrors: { ...state.profileErrors, last_name: '' },
+                                            profileErrors: { ...state.profileErrors, phone: '' },
                                         })
                                     }
-                                    placeholder="e.g. Kumar"
-                                    error={state.profileErrors?.last_name}
+                                    placeholder="9842200001"
+                                    error={state.profileErrors?.phone}
                                 />
                             </div>
-
-                            <TextInput
-                                title="Official Email"
-                                required
-                                type="email"
-                                value={state.formData.email}
-                                onChange={(val: any) =>
-                                    setState({
-                                        formData: {
-                                            ...state.formData,
-                                            email: typeof val === 'object' && val !== null ? val.target?.value : val,
-                                        },
-                                        profileErrors: { ...state.profileErrors, email: '' },
-                                    })
-                                }
-                                placeholder="name@karpagam.edu"
-                                error={state.profileErrors?.email}
-                            />
-
-                            <TextInput
-                                title="Contact Phone Number"
-                                required
-                                value={state.formData.phone_number}
-                                onChange={(val: any) =>
-                                    setState({
-                                        formData: {
-                                            ...state.formData,
-                                            phone_number: typeof val === 'object' && val !== null ? val.target?.value : val,
-                                        },
-                                        profileErrors: { ...state.profileErrors, phone_number: '' },
-                                    })
-                                }
-                                placeholder="9842100000"
-                                error={state.profileErrors?.phone_number}
-                            />
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <TextInput
@@ -882,7 +594,7 @@ const UserProfilePage = () => {
                                             },
                                         })
                                     }
-                                    placeholder="e.g. Admissions Lead"
+                                    placeholder="e.g. Admissions Head"
                                 />
 
                                 <TextInput
@@ -896,23 +608,9 @@ const UserProfilePage = () => {
                                             },
                                         })
                                     }
-                                    placeholder="e.g. Central Admissions"
+                                    placeholder="e.g. Admissions Office"
                                 />
                             </div>
-
-                            <TextInput
-                                title="Campus / Address"
-                                value={state.formData.address}
-                                onChange={(val: any) =>
-                                    setState({
-                                        formData: {
-                                            ...state.formData,
-                                            address: typeof val === 'object' && val !== null ? val.target?.value : val,
-                                        },
-                                    })
-                                }
-                                placeholder="Pollachi Main Road, Coimbatore"
-                            />
 
                             {/* Modal Footer */}
                             <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-3">
@@ -939,4 +637,4 @@ const UserProfilePage = () => {
     );
 };
 
-export default UserProfilePage;
+export default PrivateRouter(UserProfilePage);
