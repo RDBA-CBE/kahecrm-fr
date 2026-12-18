@@ -535,6 +535,8 @@ const CounsellorQueuePage = () => {
                     pagination: boolean;
                     team_filter_mode: string;
                     counsellor_id?: string | number;
+                    search?: string;
+                    institution?: string | number;
                     from_appointment_scheduled_date?: string;
                     to_appointment_scheduled_date?: string;
                 } = {
@@ -547,6 +549,13 @@ const CounsellorQueuePage = () => {
                     String(state.appointmentCounsellorFilter.value) !== 'All Counsellors'
                 ) {
                     body.counsellor_id = state.appointmentCounsellorFilter.value;
+                }
+                const searchQ = String(debouncedSearch || '').trim();
+                if (searchQ) {
+                    body.search = searchQ;
+                }
+                if (state.institutionFilter && state.institutionFilter !== 'All Institutions') {
+                    body.institution = state.institutionFilter;
                 }
                 const res: any = await Models.contacts.counselling_appointments_list('', body, 1);
                 if (cancelled) return;
@@ -571,6 +580,8 @@ const CounsellorQueuePage = () => {
     }, [
         state.recordType,
         state.appointmentCounsellorFilter,
+        debouncedSearch,
+        state.institutionFilter,
         state.datePeriod,
         state.from_date,
         state.to_date,
@@ -1184,14 +1195,14 @@ const CounsellorQueuePage = () => {
                             left: state.rowMenuPos.left,
                         }}
                     >
-                        <button
+                        {/* <button
                             type="button"
                             className="btn-menu-item"
                             onClick={() => openUpdateStage(menuRow)}
                         >
                             <ClipboardCheck />
                             <span>Update Counselling</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             className="btn-menu-item"
@@ -1580,7 +1591,8 @@ const CounsellorQueuePage = () => {
                         minHeight={240}
                         records={paginatedAppointments}
                         columns={appointmentColumns}
-                        fetching={state.appointmentsLoading}
+                        fetching={state.appointmentsLoading}
+
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No data found"
@@ -1663,7 +1675,8 @@ const CounsellorQueuePage = () => {
                             minHeight={240}
                             records={paginated}
                             columns={columns as any}
-                            fetching={state.loading}
+                            fetching={state.loading}
+
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No data found"

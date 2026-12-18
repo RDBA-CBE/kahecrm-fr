@@ -36,6 +36,7 @@ import {
     Success,
     useSetState,
 } from '@/utils/functions.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
 import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
@@ -158,8 +159,8 @@ const DEFAULT_ADD_FORM = {
     city: 'Coimbatore',
     area: '',
     qualification: toOpt('UG Enquiries (12th / HSC)'),
-    target_course: 'B.E. Computer Science & Engineering',
-    institution: toOpt('KAHE'),
+    target_course: '',
+    institution: toOpt(''),
     assigned_to: toOpt('Priya Nair'),
 };
 
@@ -742,7 +743,6 @@ const TelecallerContactsPage = () => {
                 target_course:
                     capitalizeFLetter(item?.interestedCourse) ||
                     capitalizeFLetter(item?.target_course) ||
-                    capitalizeFLetter(item?.course_specialization?.name) ||
                     '—',
                 institution:
                     item?.interestedInstitution ||
@@ -1229,6 +1229,7 @@ const TelecallerContactsPage = () => {
                       ? payload.counsellor?.value ?? null
                       : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
         };
     };
 
@@ -1277,7 +1278,9 @@ const TelecallerContactsPage = () => {
                 Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
                 throw error;
             }
-            Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            }
             throw error;
         }
     };
@@ -1320,7 +1323,9 @@ const TelecallerContactsPage = () => {
                 Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
                 throw error;
             }
-            Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            }
             throw error;
         }
     };
@@ -1522,8 +1527,8 @@ const TelecallerContactsPage = () => {
                 target_course:
                     row.target_course && row.target_course !== '—'
                         ? row.target_course
-                        : row.qualification || 'Pending',
-                institution: row.institution || 'KAHE',
+                        : row.qualification || '—',
+                institution: row.institution ,
                 level: deriveLevelLabel(row.qualification),
                 assigned_to: assignedStr || 'Unassigned',
                 calls_count: callsCount,
@@ -1583,11 +1588,11 @@ const TelecallerContactsPage = () => {
                         <span className="body-text font-semibold text-primary">
                             {row.phone_number || '—'}
                         </span>
-                        {parentPhone && (
+                        {/* {parentPhone && (
                             <span className="body-sub-text mt-0.5 font-normal text-secondary">
                                 P: {parentPhone}
                             </span>
-                        )}
+                        )} */}
                     </div>
                 );
             },
@@ -1608,59 +1613,31 @@ const TelecallerContactsPage = () => {
                 );
             },
         },
-        {
-            accessor: 'lead_source',
-            title: 'Lead Source',
-            render: (row: any) => (
-                <span className="lead-source-badge">
-                    {(row as any).lead_source || 'Website'}
-                </span>
-            ),
-        },
-        {
-            accessor: 'qualification',
-            title: 'Qualification',
-            render: (row: any) => {
-                const main =
-                    row.qualification && row.qualification !== '—'
-                        ? row.qualification
-                        : '—';
-                const detail = String((row as any).qualification_detail || '').trim();
-                const showDetail = detail && detail.toLowerCase() !== String(main).toLowerCase();
-                return (
-                    <div className="flex max-w-[200px] flex-col">
-                        <span className="body-text truncate font-semibold text-primary">
-                            {main}
-                        </span>
-                        {showDetail ? (
-                            <span
-                                className={`body-sub-text mt-0.5 truncate ${detail.toLowerCase().includes('pending')
-                                        ? 'italic text-secondary'
-                                        : 'font-normal text-secondary'
-                                    }`}
-                            >
-                                {detail}
-                            </span>
-                        ) : null}
-                    </div>
-                );
-            },
-        },
+        // {
+        //     accessor: 'lead_source',
+        //     title: 'Lead Source',
+        //     render: (row: any) => (
+        //         <span className="lead-source-badge">
+        //             {(row as any).lead_source || 'Website'}
+        //         </span>
+        //     ),
+        // },
         {
             accessor: 'target_course',
             title: 'Interested Course',
             sortable: true,
             render: (row: any) => {
-                const inst = row.institution || 'KAHE';
-                const course = row.target_course && row.target_course !== '—' ? row.target_course : 'Pending';
-                const isPending = String(course).toLowerCase() === 'pending';
+                const inst = row.institution || '—';
+                const course = row.target_course && row.target_course !== '—' ? row.target_course : '—';
+                const isPending = String(course).toLowerCase() === '—';
                 return (
                     <div className="flex max-w-[200px] flex-col">
-                        <span className="body-text truncate font-semibold text-primary">
+                        {/* <span className="body-text truncate font-semibold text-primary">
                             {inst}
-                        </span>
+                        </span> */}
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
+                        title={course}
+                            className={`body-text truncate ${isPending ? 'italic text-secondary' : 'font-normal text-primary'
                                 }`}
                         >
                             {course}
@@ -1795,7 +1772,7 @@ const TelecallerContactsPage = () => {
                             onClick={() => handleViewContact(row)}
                             className="btn-sm-outline"
                         >
-                            <span>View Details</span>
+                            <span>Update & View </span>
                         </button>
                         <button
                             type="button"
@@ -1840,7 +1817,7 @@ const TelecallerContactsPage = () => {
             onClose={closeRowMenu}
             width={192}
         >
-            <button
+            {/* <button
                 type="button"
                 className="btn-menu-item"
                 onClick={() => {
@@ -1850,7 +1827,7 @@ const TelecallerContactsPage = () => {
             >
                 <ArrowRightFromLine />
                 <span>Update Stage</span>
-            </button>
+            </button> */}
             <button
                 type="button"
                 className="btn-menu-item"
@@ -2326,7 +2303,8 @@ const TelecallerContactsPage = () => {
                         minHeight={240}
                         records={pagedContactList}
                         columns={columns}
-                        fetching={state.isLoading}
+                        fetching={state.isLoading}
+
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No data found"

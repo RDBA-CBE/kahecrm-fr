@@ -54,6 +54,7 @@ import {
     Success,
     useSetState,
 } from '@/utils/functions.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
 import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
@@ -1545,6 +1546,7 @@ const AllContactsPage = () => {
                       ? payload.counsellor?.value ?? null
                       : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
         };
     };
 
@@ -1594,7 +1596,9 @@ const AllContactsPage = () => {
                 Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
                 throw error;
             }
-            Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            }
             throw error;
         }
     };
@@ -1637,7 +1641,9 @@ const AllContactsPage = () => {
                 Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
                 throw error;
             }
-            Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            }
             throw error;
         }
     };
@@ -2168,35 +2174,6 @@ const AllContactsPage = () => {
                     {(row as any).lead_source || 'Website'}
                 </span>
             ),
-        },
-        {
-            accessor: 'qualification',
-            title: 'Qualification',
-            render: (row: any) => {
-                const main =
-                    row.qualification && row.qualification !== '—'
-                        ? row.qualification
-                        : '—';
-                const detail = String((row as any).qualification_detail || '').trim();
-                const showDetail = detail && detail.toLowerCase() !== String(main).toLowerCase();
-                return (
-                    <div className="flex max-w-[200px] flex-col">
-                        <span className="body-text truncate font-semibold text-primary">
-                            {main}
-                        </span>
-                        {showDetail ? (
-                            <span
-                                className={`body-sub-text mt-0.5 truncate ${detail.toLowerCase().includes('pending')
-                                    ? 'italic text-secondary'
-                                    : 'font-normal text-secondary'
-                                    }`}
-                            >
-                                {detail}
-                            </span>
-                        ) : null}
-                    </div>
-                );
-            },
         },
         {
             accessor: 'target_course',

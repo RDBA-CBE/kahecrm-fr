@@ -114,12 +114,55 @@ export interface UpdateAdmissionStageModalProps {
     initialApplicationDate?: string | Date | null;
     initialApplicationNotes?: string | null;
     initialVerificationRef?: string | null;
-    /** Admin can finalize Admitted; telecaller sees verification warning. */
-    mode?: 'admin' | 'telecaller';
+    /** Admin can finalize Admitted; telecaller/counsellor see verification warning. */
+    mode?: 'admin' | 'telecaller' | 'counsellor';
     onConfirm?: (payload: UpdateAdmissionStagePayload) => void | Promise<void>;
     /** Submit button label — page can override (default: Confirm Stage Update) */
     submitLabel?: string;
 }
+
+const resolveLoggedInUser = (): {
+    id: string | number | null;
+    name: string;
+    role: string;
+} => {
+    if (typeof window === 'undefined') return { id: null, name: '', role: '' };
+    try {
+        const parsed = JSON.parse(localStorage.getItem('crmUser') || '{}');
+        const fullName = [parsed?.first_name, parsed?.last_name].filter(Boolean).join(' ').trim();
+        const role = String(
+            localStorage.getItem('role') ||
+                localStorage.getItem('crmRole') ||
+                parsed?.role_name ||
+                parsed?.role ||
+                ''
+        ).toLowerCase();
+        return {
+            id: parsed?.id ?? null,
+            name: fullName || parsed?.name || parsed?.username || '',
+            role,
+        };
+    } catch {
+        return {
+            id: null,
+            name: '',
+            role: String(
+                localStorage.getItem('role') || localStorage.getItem('crmRole') || ''
+            ).toLowerCase(),
+        };
+    }
+};
+
+const loggedInCounsellorOption = (options: Option[] = []): Option | null => {
+    const user = resolveLoggedInUser();
+    if (user.id == null && !user.name) return null;
+    return (
+        resolveOptionByValueOrLabel(user.id, options, user.name) ||
+        (user.id != null || user.name
+            ? { value: user.id ?? user.name, label: user.name || String(user.id) }
+            : null)
+    );
+};
 
 const deriveApplicationNumber = (recordNumber: string) =>
     recordNumber ? recordNumber.replace(/^REC-/i, 'APP-') : '';
@@ -278,7 +321,16 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     submitLabel = 'Confirm Stage Update',
     onConfirm,
 }) => {
-    const isTelecaller = mode === 'telecaller';
+    const loggedInUser = resolveLoggedInUser();
+    const isCounsellorLogin =
+        mode === 'counsellor' ||
+        loggedInUser.role.includes('counsellor') ||
+        loggedInUser.role.includes('counselor');
+    const isTelecaller =
+        mode === 'telecaller' ||
+        mode === 'counsellor' ||
+        loggedInUser.role.includes('telecaller') ||
+        isCounsellorLogin;
     const [state, setState] = useSetState({
         stageOptions: [] as Option[],
         stagePage: 1,
@@ -632,8 +684,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         user.username ||
                         String(user.id),
                 }));
+            const selfCounsellor = isCounsellorLogin ? loggedInCounsellorOption(options) : null;
             const preferred =
                 preferCounsellor ||
+                selfCounsellor ||
                 (initialCounsellorId != null || initialCounsellorName
                     ? {
                         value: initialCounsellorId ?? initialCounsellorName ?? '',
@@ -647,11 +701,14 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     preferred?.label || null
                 ) ||
                 preferred ||
+                selfCounsellor ||
                 null;
+            const shouldPrefill =
+                prefillCounsellorRef.current || Boolean(isCounsellorLogin && matched);
             setState({
                 counsellorOptions: options,
                 counsellorLoading: false,
-                ...(prefillCounsellorRef.current ? { counsellor: matched } : {}),
+                ...(shouldPrefill ? { counsellor: matched } : {}),
             });
         } catch (error) {
             console.log('loadCounsellorList error:', error);
@@ -672,7 +729,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     value: initialCounsellorId ?? initialCounsellorName ?? '',
                     label: initialCounsellorName || String(initialCounsellorId ?? ''),
                 }
-                : null;
+                : isCounsellorLogin
+                  ? loggedInCounsellorOption()
+                  : null;
         const currentKey = stageLabelKey({
             label: String(currentStage || ''),
             value: String(currentStage || ''),
@@ -754,7 +813,13 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         });
         loadStageList();
         loadInstitutionList();
-        loadCounsellorList(showSavedOnOpen && currentKey === 'counselling' ? counsellorSeed : null);
+        loadCounsellorList(
+            showSavedOnOpen && currentKey === 'counselling'
+                ? counsellorSeed
+                : isCounsellorLogin
+                  ? counsellorSeed || loggedInCounsellorOption()
+                  : null
+        );
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         open,
@@ -1113,34 +1178,57 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     </div>
 
                     <div>
-                        <CustomSelect
-                            title="Call Status"
-                            required={!state.stageStatusLoading && availableCallStatuses.length > 0}
-                            options={availableCallStatuses}
-                            value={state.callOutcome}
-                            onChange={(o) =>
-                                setState({
-                                    callOutcome: o,
-                                    error: '',
-                                    ...(stageKey === 'counselling' &&
-                                        String(o?.label || o?.value || '').trim().toLowerCase() !== 'required'
-                                        ? { counsellor: null }
-                                        : {}),
-                                })
-                            }
-                            placeholder={
-                                state.stageStatusLoading
-                                    ? 'Loading statuses...'
-                                    : availableCallStatuses.length
-                                        ? 'Select Status'
-                                        : 'Select a stage first'
-                            }
-                            loading={state.stageStatusLoading}
-                            loadMore={loadMoreStageStatuses}
-                            disabled={availableCallStatuses.length === 1}
-                            isClearable={availableCallStatuses.length > 1}
-                            isSearchable={false}
-                        />
+                        {(() => {
+                            const stageName = String(state.moveTo?.label || '')
+                                .replace(/\s*\(.*?\)\s*/g, '')
+                                .trim();
+                            const stageStatusTitle = stageName
+                                ? `${stageName} Stage`
+                                : 'Stage Status';
+                            return (
+                                <CustomSelect
+                                    title={stageStatusTitle}
+                                    required={
+                                        !state.stageStatusLoading &&
+                                        availableCallStatuses.length > 0
+                                    }
+                                    options={availableCallStatuses}
+                                    value={state.callOutcome}
+                                    onChange={(o) => {
+                                        const statusKey = String(o?.label || o?.value || '')
+                                            .trim()
+                                            .toLowerCase();
+                                        const isRequired =
+                                            stageKey === 'counselling' && statusKey === 'required';
+                                        const selfCounsellor =
+                                            isRequired && isCounsellorLogin
+                                                ? loggedInCounsellorOption(state.counsellorOptions)
+                                                : null;
+                                        setState({
+                                            callOutcome: o,
+                                            error: '',
+                                            ...(stageKey === 'counselling' && !isRequired
+                                                ? { counsellor: null }
+                                                : selfCounsellor
+                                                  ? { counsellor: selfCounsellor }
+                                                  : {}),
+                                        });
+                                    }}
+                                    placeholder={
+                                        state.stageStatusLoading
+                                            ? 'Loading statuses...'
+                                            : availableCallStatuses.length
+                                              ? `Select ${stageName || 'Status'}`
+                                              : 'Select a stage first'
+                                    }
+                                    loading={state.stageStatusLoading}
+                                    loadMore={loadMoreStageStatuses}
+                                    disabled={availableCallStatuses.length === 1}
+                                    isClearable={availableCallStatuses.length > 1}
+                                    isSearchable={false}
+                                />
+                            );
+                        })()}
                         <p className="detail-section-helper !mt-1.5">
                             Only statuses for the selected stage appear here.
                         </p>
@@ -1174,7 +1262,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         />
                     )}
 
-                    {showInstitutionCourse && (
+                    {/* {showInstitutionCourse && (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <CustomSelect
                                 title="Preferred Institution"
@@ -1199,7 +1287,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 disabled={!state.institution?.value}
                             />
                         </div>
-                    )}
+                    )} */}
 
                     {stageKey === 'counselling' && !requiresCounsellorAssign && (
                         <div>
@@ -1325,6 +1413,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 <span className="h-6 w-11 rounded-full bg-gray-300 transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:bg-[#246B45] peer-checked:after:translate-x-5" />
                             </label>
                         </div>
+
+                        
 
                         {state.scheduleFollowUp && (
                             <div className="mt-3 rounded-md border border-gray-200 bg-[#f8faf8] p-3.5 dark:border-gray-700 dark:bg-gray-900/40">

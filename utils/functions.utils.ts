@@ -420,12 +420,14 @@ export const confirmAction = ({
     confirmButtonText = 'Yes, confirm',
     cancelButtonText = 'Cancel',
     onConfirm,
+    onCancel,
 }: {
     title: string;
     text?: string;
     confirmButtonText?: string;
     cancelButtonText?: string;
     onConfirm: () => void;
+    onCancel?: () => void;
 }) => {
     const isDestructive = /delete|remove|deactivate/i.test(`${title} ${confirmButtonText}`);
 
@@ -498,6 +500,8 @@ export const confirmAction = ({
     }).then((result) => {
         if (result.isConfirmed) {
             onConfirm();
+        } else if (onCancel && (result.isDismissed || result.isDenied)) {
+            onCancel();
         }
     });
 };

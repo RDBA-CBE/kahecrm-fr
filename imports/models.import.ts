@@ -24,12 +24,14 @@ import masters from '@/models/Kahe_crm/masters.model';
 import whatsapp from '@/models/Kahe_crm/whatsapp.model';
 import email from '@/models/Kahe_crm/email.model';
 import activity from '@/models/Kahe_crm/activity.model';
+import notifications from '@/models/Kahe_crm/notifications.model';
 import bulkimport from '@/models/Kahe_crm/bulkimport.model';
 import legacyBulkimport from '@/models/kahe/bulkimport.model';
 
 export const Models = {
     email,
     activity,
+    notifications,
     test,
     contact,
     lead,

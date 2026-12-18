@@ -40,6 +40,7 @@ import {
     Success,
     useSetState,
 } from '@/utils/functions.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
 import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
 
@@ -763,6 +764,7 @@ const AssignContactPage = () => {
                       ? payload.counsellor?.value ?? null
                       : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
         };
     };
 
@@ -774,9 +776,11 @@ const AssignContactPage = () => {
             setState({ isOpenAddContact: false, currentPage: 1 });
             await refreshLists(1);
         } catch (error: any) {
-            Failure(
-                typeof error === 'string' ? error : error?.message || 'Failed to create contact'
-            );
+            if (!isSiblingConflictError(error)) {
+                Failure(
+                    typeof error === 'string' ? error : error?.message || 'Failed to create contact'
+                );
+            }
             throw error;
         }
     };

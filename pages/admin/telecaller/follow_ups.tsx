@@ -10,6 +10,7 @@ import {
     MoreHorizontal,
     MessageCircle,
     Mail,
+    CheckCircle2,
     X,
 } from 'lucide-react';
 import { DataTable } from 'mantine-datatable';
@@ -29,15 +30,18 @@ import { PrivateRouter, Validation } from '@/utils/imports.utils';
 import { buildAcademicContactFields } from '@/utils/academicContact.utils';
 import {
     capitalizeFLetter,
+    confirmAction,
     Dropdown,
     Failure,
     formatDisplayDate,
     getActiveAcademicYearId,
     getActiveAcademicYearLabel,
     getFollowUpBadgeClass,
+    getStageBadgeClass,
     Success,
     useSetState,
 } from '@/utils/functions.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -76,6 +80,7 @@ export interface FollowUpRecord {
     assigned_by_role?: string;
     created_by_id?: string | number | null;
     status: FollowUpTab;
+    stage?: string;
     follow_up_status?: string | null;
     last_call_notes?: string;
     academicYear?: string;
@@ -221,6 +226,7 @@ const FollowUpsPage = () => {
         isOpenViewDetails: false,
         isOpenReschedule: false,
         isSubmittingReschedule: false,
+        completingFollowUpId: null as string | null,
         actionRow: null as FollowUpRecord | null,
         viewingContact: null as any,
         editingContact: null as Record<string, any> | null,
@@ -525,6 +531,11 @@ const FollowUpsPage = () => {
             assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
             created_by_id: item?.createdById ?? item?.created_by_id ?? null,
             status: state.activeTab,
+            stage:
+                item?.admissionStage ||
+                capitalizeFLetter(item?.status?.status) ||
+                (typeof item?.status === 'string' ? capitalizeFLetter(item?.status) : '') ||
+                'New',
             follow_up_status: item?.followUpStatus || null,
             last_call_notes: item?.remarks || '',
             academicYear: item?.academicYear || '',
@@ -886,6 +897,7 @@ const FollowUpsPage = () => {
                       ? payload.counsellor?.value ?? null
                       : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
         };
     };
 
@@ -933,7 +945,9 @@ const FollowUpsPage = () => {
                 Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
                 throw error;
             }
-            Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            }
             throw error;
         }
     };
@@ -976,7 +990,9 @@ const FollowUpsPage = () => {
                 Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
                 throw error;
             }
-            Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            }
             throw error;
         }
     };
@@ -1127,6 +1143,50 @@ const FollowUpsPage = () => {
         }
     };
 
+    const completeFollowUp = async (row: FollowUpRecord) => {
+        const contactId = row.contact_id || row.id;
+        if (!contactId) {
+            Failure('Contact id not found');
+            return;
+        }
+        if (String(row.follow_up_status || '').toLowerCase() === 'completed') return;
+
+        try {
+            setState({ completingFollowUpId: row.id });
+            await Models.contacts.update(
+                {
+                    follow_up_status: 'Completed',
+                    followUpStatus: 'Completed',
+                },
+                contactId
+            );
+            setState({ completingFollowUpId: null });
+            Success('Follow-up marked as completed');
+            await getContactList(state.currentPage || 1);
+            await getContactCounts();
+        } catch (error: any) {
+            setState({ completingFollowUpId: null });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to mark follow-up completed'
+            );
+        }
+    };
+
+    const requestCompleteFollowUp = (row: FollowUpRecord) => {
+        if (String(row.follow_up_status || '').toLowerCase() === 'completed') return;
+        confirmAction({
+            title: 'Mark follow-up as completed?',
+            text: `Complete the follow-up for ${row.student_name || 'this contact'}?`,
+            confirmButtonText: 'Complete',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => {
+                void completeFollowUp(row);
+            },
+        });
+    };
+
     const columns = [
         {
             accessor: 'record_number',
@@ -1145,11 +1205,10 @@ const FollowUpsPage = () => {
             accessor: 'student_name',
             title: 'Student',
             render: (row: FollowUpRecord) => (
-                <button type="button" className="flex flex-col text-left" onClick={() => openViewDetails(row)}>
+                <button type="button" className="text-left" onClick={() => openViewDetails(row)}>
                     <span className="body-text font-semibold text-primary hover:text-green">
                         {row.student_name}
                     </span>
-                    <span className="body-sub-text mt-0.5 text-secondary">{row.city}</span>
                 </button>
             ),
         },
@@ -1159,6 +1218,13 @@ const FollowUpsPage = () => {
             noWrap: true,
             render: (row: FollowUpRecord) => (
                 <span className="body-text font-semibold text-primary">{formatPhone(row.contact_number)}</span>
+            ),
+        },
+        {
+            accessor: 'city',
+            title: 'City',
+            render: (row: FollowUpRecord) => (
+                <span className="body-text font-medium text-primary">{row.city || '—'}</span>
             ),
         },
         {
@@ -1221,6 +1287,42 @@ const FollowUpsPage = () => {
             accessor: 'assigned_by',
             title: 'Assigned By',
             render: (row: FollowUpRecord) => <AssignedByCell row={row} />,
+        },
+        {
+            accessor: 'stage',
+            title: 'Stage',
+            render: (row: FollowUpRecord) => {
+                const statusStr = row.stage || 'New';
+                const cls = getStageBadgeClass(String(statusStr));
+                return (
+                    <span className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${cls}`}>
+                        {statusStr}
+                    </span>
+                );
+            },
+        },
+        {
+            accessor: 'complete_follow_up',
+            title: 'Complete Follow-up',
+            render: (row: FollowUpRecord) => {
+                const completed = String(row.follow_up_status || '').toLowerCase() === 'completed';
+                const saving = state.completingFollowUpId === row.id;
+                return (
+                    <div onClick={(e) => e.stopPropagation()}>
+                        <button
+                            type="button"
+                            className={`btn-sm-outline inline-flex items-center gap-1.5 ${
+                                completed ? '!border-emerald-200 !bg-emerald-50 !text-emerald-700' : ''
+                            }`}
+                            disabled={completed || saving}
+                            onClick={() => requestCompleteFollowUp(row)}
+                        >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>{completed ? 'Completed' : saving ? 'Saving…' : 'Complete'}</span>
+                        </button>
+                    </div>
+                );
+            },
         },
         {
             accessor: 'actions',

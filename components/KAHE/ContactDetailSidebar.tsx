@@ -18,7 +18,6 @@ import {
     Paperclip,
     Pencil,
     Phone,
-    PhoneOutgoing,
     Plus,
     Search,
     Send,
@@ -140,6 +139,8 @@ import CheckboxInput from '@/components/Checkbox';
 import CustomeDatePicker from '@/common_component/datePicker';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import SiblingConflictModal from '@/components/KAHE/SiblingConflictModal';
+import SiblingOverviewModal from '@/components/KAHE/SiblingOverviewModal';
 import Models from '@/imports/models.import';
 import { Validation } from '@/utils/imports.utils';
 import {
@@ -154,6 +155,12 @@ import {
     useModalScrollLock,
     useSetState,
 } from '@/utils/functions.utils';
+import {
+    normalizeMatchedContacts,
+    parseSiblingConflict,
+    type SiblingConflictInfo,
+    type SiblingMatchedContact,
+} from '@/utils/siblingConflict.utils';
 import {
     academicTrackFromEducation,
     buildAcademicContactFields,
@@ -244,6 +251,8 @@ export interface ContactDetailData {
     parentName?: string;
     parentRelation?: string;
     parentMobile?: string;
+    /** Sibling matches returned on contact details (parent mobile linked records). */
+    matchedContacts?: SiblingMatchedContact[];
     address?: string;
     qualification?: string;
     qualificationId?: string | number | null;
@@ -303,9 +312,27 @@ export interface ContactDetailSidebarProps {
     onEditContact?: () => void;
     /** Called after a successful inline section update (refresh parent contact). */
     onContactUpdated?: (contactId: string | number) => void | Promise<void>;
-    /** Admin keeps assignment/verify tools; telecaller sees simplified actions + counselling. */
-    mode?: 'admin' | 'telecaller';
+    /** Admin keeps assignment/verify tools; telecaller/counsellor see simplified actions. */
+    mode?: 'admin' | 'telecaller' | 'counsellor';
 }
+
+const resolveLoggedInCrmRole = (): string => {
+    if (typeof window === 'undefined') return '';
+    try {
+        const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+        return String(
+            localStorage.getItem('role') ||
+                localStorage.getItem('crmRole') ||
+                u?.role_name ||
+                u?.role ||
+                ''
+        ).toLowerCase();
+    } catch {
+        return String(
+            localStorage.getItem('role') || localStorage.getItem('crmRole') || ''
+        ).toLowerCase();
+    }
+};
 
 const GENDER_OPTIONS: Option[] = CONTACT_GENDER_OPTIONS;
 const RELATION_OPTIONS: Option[] = CONTACT_RELATION_OPTIONS;
@@ -1550,8 +1577,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     onContactUpdated,
     mode = 'admin',
 }) => {
-    const isTelecaller = mode === 'telecaller';
+    const isTelecaller = mode === 'telecaller' || mode === 'counsellor';
     const isAdmin = mode === 'admin';
+    /** Assignment is admin-login only — ignore forgotten mode defaults on staff pages. */
+    const [canAssignStaff, setCanAssignStaff] = useState(false);
     const data: ContactDetailData = {
         ...emptyContact,
         ...(contact || {}),
@@ -1559,9 +1588,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const visibleTabs = isTelecaller
         ? ([
             { id: 'overview', label: 'Overview' },
-            { id: 'timeline', label: 'Activity Timeline' },
+            { id: 'counselling', label: 'Counselling Remarks' },
             { id: 'calls', label: 'Calls & Follow-ups' },
-            { id: 'counselling', label: 'Counselling' },
+            { id: 'timeline', label: 'Activity Log' },
+            
+            
             { id: 'whatsapp', label: 'WhatsApp' },
             { id: 'emails', label: 'Emails' },
         ] as const)
@@ -1596,15 +1627,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         isUploadingDoc: false,
         isDeletingDocId: null as string | number | null,
         isSavingSection: false,
+        siblingConflict: null as SiblingConflictInfo | null,
+        siblingApproving: false,
+        pendingSiblingSection: null as 'personal' | 'academic' | 'admission' | null,
+        matchedContacts: [] as SiblingMatchedContact[],
+        viewSiblingMatch: null as SiblingMatchedContact | null,
         timelineNote: '',
         timelineNoteSaving: false,
         showUpdateStage: false,
+        contactUpdatedPendingStage: false,
         showCallUpdate: false,
         showReschedule: false,
         callbackDate: parseDob(data.nextFollowUpDate) as Date | null,
         callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
         callbackNote: '',
         isSavingCallback: false,
+        isSavingFollowUpCompleted: false,
         showApptEditor: false,
         counsellingAppointments: [] as CounsellingAppointment[],
         counsellingAppointmentsLoading: false,
@@ -1762,6 +1800,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     useModalScrollLock(open);
 
     useEffect(() => {
+        if (!open) {
+            setCanAssignStaff(false);
+            return;
+        }
+        setCanAssignStaff(resolveLoggedInCrmRole().includes('admin'));
+    }, [open]);
+
+    useEffect(() => {
         const nextAdmission = buildAdmissionFormFromContact(data);
         const nextTrack = academicTrackFromEducation(data.educationLevel);
         const nextAcademic = buildAcademicFormFromContact(data);
@@ -1816,6 +1862,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             callbackDate: parseDob(data.nextFollowUpDate),
             callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
             isSavingCallback: false,
+            isSavingFollowUpCompleted: false,
             showReschedule: false,
             apptDate: null,
             apptTime: '',
@@ -1853,21 +1900,33 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 nextAdmission
             );
             loadStageHistory(data.id);
-            if (isAdmin) {
+            if (resolveLoggedInCrmRole().includes('admin')) {
                 loadTelecallerList();
                 loadCounsellorList();
             }
-            if (data.id != null && data.id !== '' && !extractCreatedByName(data)) {
+            if (data.id != null && data.id !== '') {
+                const seedMatches = normalizeMatchedContacts(
+                    data.matchedContacts || (contact as any)?.matchedContacts
+                );
+                if (seedMatches.length) {
+                    setState({ matchedContacts: seedMatches });
+                }
                 Models.contacts
                     .details(data.id)
                     .then((res: any) => {
                         const d = res?.data ?? res;
                         const name = extractCreatedByName(d);
-                        if (name) {
-                            setState({ fetchedCreatedByName: name });
-                        }
+                        const matches = normalizeMatchedContacts(
+                            d?.matchedContacts || d?.matched_contacts
+                        );
+                        setState({
+                            ...(name ? { fetchedCreatedByName: name } : {}),
+                            matchedContacts: matches,
+                        });
                     })
                     .catch(() => { });
+            } else {
+                setState({ matchedContacts: [] });
             }
         }
         // Do not clear callFollowUpItems / timelineItems here — they are loaded by
@@ -1959,6 +2018,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             editAdmission: false,
             editReference: false,
             showUpdateStage: false,
+            contactUpdatedPendingStage: false,
             showCallUpdate: false,
             showReschedule: false,
             showApptEditor: false,
@@ -3751,6 +3811,31 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         };
     };
 
+    const pendingSiblingSectionRef = useRef<'personal' | 'academic' | 'admission' | null>(null);
+
+    const clearSiblingConflict = () => {
+        pendingSiblingSectionRef.current = null;
+        setState({
+            siblingConflict: null,
+            siblingApproving: false,
+            pendingSiblingSection: null,
+        });
+    };
+
+    const applySectionSaveSuccess = (section: 'personal' | 'academic' | 'admission') => {
+        pendingSiblingSectionRef.current = null;
+        setState({
+            isSavingSection: false,
+            siblingConflict: null,
+            siblingApproving: false,
+            pendingSiblingSection: null,
+            contactUpdatedPendingStage: true,
+            editPersonal: section === 'personal' ? false : state.editPersonal,
+            editAcademic: section === 'academic' ? false : state.editAcademic,
+            editAdmission: section === 'admission' ? false : state.editAdmission,
+        });
+    };
+
     const handleSaveSection = async (section: 'personal' | 'academic' | 'admission') => {
         const contactId = data.id;
         if (contactId == null || contactId === '') {
@@ -3772,12 +3857,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             );
 
             await Models.contacts.update(body, contactId);
-            setState({
-                isSavingSection: false,
-                editPersonal: section === 'personal' ? false : state.editPersonal,
-                editAcademic: section === 'academic' ? false : state.editAcademic,
-                editAdmission: section === 'admission' ? false : state.editAdmission,
-            });
+            applySectionSaveSuccess(section);
             Success('Contact updated successfully');
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
@@ -3786,10 +3866,59 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 Failure(error.inner?.[0]?.message || 'Please enter all required fields');
                 return;
             }
+            const sibling = parseSiblingConflict(error);
+            if (sibling) {
+                pendingSiblingSectionRef.current = section;
+                setState({
+                    siblingConflict: sibling,
+                    pendingSiblingSection: section,
+                    siblingApproving: false,
+                });
+                return;
+            }
             Failure(
                 typeof error === 'string'
                     ? error
                     : error?.message || error?.error || 'Failed to update contact'
+            );
+        }
+    };
+
+    const handleApproveSiblingUpdate = async () => {
+        const contactId = data.id;
+        const section =
+            pendingSiblingSectionRef.current || state.pendingSiblingSection || 'personal';
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        try {
+            setState({ siblingApproving: true, isSavingSection: true });
+            // Backend requires explicit approveSibling=true to proceed past sibling check.
+            const body = {
+                ...buildUpdatePayload(),
+                approveSibling: true,
+            };
+            await Models.contacts.update(body, contactId);
+            applySectionSaveSuccess(section);
+            Success('Contact updated as sibling');
+            await Promise.resolve(onContactUpdated?.(contactId));
+        } catch (error: any) {
+            setState({ siblingApproving: false, isSavingSection: false });
+            const sibling = parseSiblingConflict(error);
+            if (sibling) {
+                pendingSiblingSectionRef.current = section;
+                setState({
+                    siblingConflict: sibling,
+                    pendingSiblingSection: section,
+                });
+                return;
+            }
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to approve sibling update'
             );
         }
     };
@@ -3825,6 +3954,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             );
             setState({
                 isSavingCallback: false,
+                contactUpdatedPendingStage: true,
                 showReschedule: false,
                 callbackNote: '',
             });
@@ -3839,6 +3969,47 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 typeof error === 'string'
                     ? error
                     : error?.message || error?.error || 'Failed to update callback schedule'
+            );
+        }
+    };
+
+    const isFollowUpCompleted =
+        String(data.followUpStatus || '')
+            .trim()
+            .toLowerCase() === 'completed';
+
+    const handleFollowUpCompletedChange = async (checked: boolean) => {
+        if (!checked || isFollowUpCompleted || state.isSavingFollowUpCompleted) return;
+
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        try {
+            setState({ isSavingFollowUpCompleted: true });
+            await Models.contacts.update(
+                {
+                    follow_up_status: 'Completed',
+                    followUpStatus: 'Completed',
+                },
+                contactId
+            );
+            setState({
+                isSavingFollowUpCompleted: false,
+                contactUpdatedPendingStage: true,
+            });
+            Success('Follow-up marked as completed');
+            await Promise.resolve(onContactUpdated?.(contactId));
+            loadCallSessions(contactId);
+            loadStudentActivities(contactId);
+        } catch (error: any) {
+            setState({ isSavingFollowUpCompleted: false });
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : error?.message || error?.error || 'Failed to mark follow-up completed'
             );
         }
     };
@@ -3906,12 +4077,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 return;
             }
 
+            let stageUpdated = false;
             if (stageChanged && isNumericStageId) {
                 await Models.contacts.update_stage(contactId, {
                     stageId: Number(selectedStageId),
                     targetStageId: Number(selectedStageId),
                     remarks: state.counsellingNotes?.trim() || null,
                 });
+                stageUpdated = true;
                 setState({
                     currentStage: String(resolvedStage?.label || state.currentStage),
                     admissionStage: resolvedStage,
@@ -3919,7 +4092,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 loadStageHistory(contactId);
             }
 
-            setState({ isSavingCounsellingEval: false });
+            setState({
+                isSavingCounsellingEval: false,
+                contactUpdatedPendingStage: stageUpdated
+                    ? false
+                    : true,
+            });
             Success('Counselling evaluation saved');
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
@@ -3930,6 +4108,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     : error?.message || error?.error || 'Failed to save counselling evaluation'
             );
         }
+    };
+
+    const handleCloseAttempt = () => {
+        if (!state.contactUpdatedPendingStage) {
+            onClose();
+            return;
+        }
+        confirmAction({
+            title: 'Do you want to update the stage?',
+            text: 'Contact details were updated. You can update the admission stage now, or cancel to close.',
+            confirmButtonText: 'Update stage',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => setState({ showUpdateStage: true }),
+            onCancel: () => {
+                setState({ contactUpdatedPendingStage: false });
+                onClose();
+            },
+        });
     };
 
     const statusBadgeClass = getStageBadgeClass(String(state.currentStage || ''));
@@ -4148,7 +4344,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 : 'Diploma Result Pending';
 
     const drawerContent = (
-        <div className="modal-drawer-backdrop" onClick={onClose}>
+        <div className="modal-drawer-backdrop" onClick={handleCloseAttempt}>
             <div
                 className="flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl dark:bg-[#0b1220]"
                 onClick={(e) => e.stopPropagation()}
@@ -4170,20 +4366,20 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             </div>
                             <p className="text-[12px] leading-relaxed text-gray-600 dark:text-gray-400">
                                 Record No. <span className="font-bold text-gray-900 dark:text-white">{data.recordNumber || '-'}</span>
-                                <span className="detail-meta-sep">·</span>
-                                {data.academicYear && data.academicYear !== '-'
+                                {/* <span className="detail-meta-sep">·</span> */}
+                                {/* {data.academicYear && data.academicYear !== '-'
                                     ? data.academicYear
                                     : getActiveAcademicYearLabel('-')}
                                 <span className="detail-meta-sep">·</span>
                                 Lead Source: <span className="font-bold text-gray-900 dark:text-white">{data.leadSource || '-'}</span>
                                 <span className="detail-meta-sep">·</span>
-                                Owner:{' '}
-                                <span className="font-bold text-gray-900 dark:text-white">
+                                Owner:{' '}*/}
+                                {/* <span className="font-bold text-gray-900 dark:text-white">
                                     {extractCreatedByName(data) || state.fetchedCreatedByName || '-'}
-                                </span>
+                                </span>  */}
                             </p>
                         </div>
-                        <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                        <button type="button" onClick={handleCloseAttempt} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                             <X className="h-5 w-5" />
                         </button>
                     </div>
@@ -4199,8 +4395,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     {/* Action buttons — telecaller: primary row only; admin: + owner / verify */}
                     <div className="mt-3 space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
-                            <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => setState({ showUpdateStage: true })}>
-                                <LogIn className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
+                            <button type="button" className="btn-modal-solid " onClick={() => setState({ showUpdateStage: true })}>
+                                <LogIn className="!h-3.5 !w-3.5 !text-[#fff] !stroke-[#fff]" />
                                 Update Stage
                             </button>
                             {/* <button
@@ -4214,17 +4410,47 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <Pencil className="h-3.5 w-3.5" />
                                 Edit Contact
                             </button> */}
-                            <button type="button" className="btn-soft-green" onClick={() => setState({ activeTab: 'whatsapp' })}>
-                                <MessageCircle className="h-3.5 w-3.5" />
-                                WhatsApp Chat
+                            <button
+                                type="button"
+                                className="btn-modal-outline !px-2.5 !py-1.5 border "
+                                aria-label="WhatsApp Chat"
+                                title="WhatsApp Chat"
+                                onClick={() => setState({ activeTab: 'whatsapp' })}
+                            >
+                                <img src="/assets/Whatsapp.png" alt="" className="h-6 w-6 " />
                             </button>
-                            <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => { setState({ activeTab: 'emails' }); setState({ showComposeEmail: true }); }}>
-                                <Mail className="!text-[#125d3b] !stroke-[#125d3b]" />
-                                Send Email
+                            <button
+                                type="button"
+                                className="btn-modal-outline !px-2.5 !py-1.5 !text-gray-900"
+                                aria-label="Send Email"
+                                title="Send Email"
+                                onClick={() => {
+                                    setState({ activeTab: 'emails' });
+                                    setState({ showComposeEmail: true });
+                                }}
+                            >
+                                <img src="/assets/Mail.png" alt="" className="h-6 w-6 " />
                             </button>
+                            {state.matchedContacts.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="btn-modal-outline !text-gray-900"
+                                    onClick={() =>
+                                        setState({
+                                            viewSiblingMatch: state.matchedContacts[0],
+                                        })
+                                    }
+                                >
+                                    <Users className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
+                                    View sibling record
+                                    {state.matchedContacts.length > 1
+                                        ? ` (${state.matchedContacts.length})`
+                                        : ''}
+                                </button>
+                            )}
                         </div>
 
-                        {isAdmin && (() => {
+                        {canAssignStaff && (() => {
                             const rawOwnerName =
                                 state.assignedOwnerName ||
                                 (data.owner && data.owner !== '-' ? data.owner : '') ||
@@ -4356,9 +4582,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     </div>
                 </div>
 
-                {/* Tabs — white background */}
-                <div className="shrink-0 border-b border-gray-200 bg-white px-5 pt-3 dark:border-gray-800 dark:bg-[#0b1220]">
-                    <div className="flex gap-4 overflow-x-auto">
+                {/* Tabs — rounded pill style */}
+                <div className="shrink-0 border-b border-gray-200 bg-white px-5 py-3 dark:border-gray-800 dark:bg-[#0b1220]">
+                    <div className="contacts-category-tabs max-w-full overflow-x-auto">
                         {visibleTabs.map((tab) => {
                             const active = state.activeTab === tab.id;
                             return (
@@ -4366,13 +4592,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     key={tab.id}
                                     type="button"
                                     onClick={() => setState({ activeTab: tab.id })}
-                                    className={`shrink-0 border-b-2 pb-2.5 text-[15px] transition ${active
-                                        ? 'border-[#246B45] font-semibold text-dgreen'
-                                        : 'border-transparent font-medium text-gray-500 hover:text-gray-800'
-                                        }`}
+                                    className={`contacts-category-tab shrink-0 ${active ? 'is-active' : ''}`}
                                 >
-                                    {tab.label}
-                                    {'count' in tab && tab.count !== undefined ? ` (${tab.count})` : ''}
+                                    <span>
+                                        {tab.label}
+                                        {'count' in tab && tab.count !== undefined ? ` (${tab.count})` : ''}
+                                    </span>
                                 </button>
                             );
                         })}
@@ -4476,10 +4701,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             <CalendarClock className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
                                             Reschedule
                                         </button>
-                                        <button type="button" className="btn-modal-solid" onClick={() => setState({ showCallUpdate: true })}>
-                                            <PhoneOutgoing />
-                                            Log Call
-                                        </button>
+                                        <CheckboxInput
+                                            className="flex items-center rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
+                                            checked={isFollowUpCompleted}
+                                            disabled={isFollowUpCompleted || state.isSavingFollowUpCompleted}
+                                            onChange={handleFollowUpCompletedChange}
+                                            label={
+                                                state.isSavingFollowUpCompleted
+                                                    ? 'Saving…'
+                                                    : 'Follow up completed'
+                                            }
+                                        />
                                     </div>
                                 </div>
 
@@ -6003,14 +6235,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     label="Assigned Owner"
                                     value={state.assignedOwnerName || data.assignedOwner || '-'}
                                 />
-                                <FieldView label="Follow-up Owner" value={data.followUpOwner || '-'} />
+                                <FieldView label="Created Owner" value={extractCreatedByName(data) || state.fetchedCreatedByName} />
                                 <FieldView
                                     label="Assigned Date"
                                     value={formatDisplayDate(data.assignedDate || data.assignedDateTime) || '-'}
                                 />
                                 <FieldView
-                                    label="Created / Source"
-                                    value={`${formatDisplayDate(data.createdDate) || '-'} · ${data.leadSource || '-'}`}
+                                    label="Created "
+                                    value={`${formatDisplayDate(data.createdDate) || '-'}`}
                                 />
                             </div>
 
@@ -6475,7 +6707,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
-                                                <FieldView label="Institution" value={data.institution} />
+                                                <FieldView label="Institution" value={data.institution || '-'} />
                                                 <FieldView
                                                     label="Stream"
                                                     value={
@@ -6495,18 +6727,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     }
                                                 />
                                                 <FieldView label="Course" value={data.course} valueClassName="detail-field-value--accent" />
-                                                <FieldView label="Lead Source" value={data.leadSource} />
+                                                <FieldView label="Lead Source" value={data.leadSource || '-'   } />
                                             </div>
                                             <div className="space-y-5">
-                                                <FieldView label="Application No." value={data.applicationNo} />
-                                                <FieldView label="Hostel" value={data.hostel} />
+                                                <FieldView label="Application No." value={data.applicationNo || '-'} />
+                                                <FieldView label="Hostel" value={data.hostel || '-'} />
                                             </div>
                                         </div>
                                         <div className="detail-strip border-t border-gray-100 px-5 py-4 dark:border-gray-800">
                                             <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
-                                                <FieldView label="Transport" value={data.transport} />
-                                                <FieldView label="Scholarship" value={data.scholarship} />
-                                                <FieldView label="Admission Notes" value={data.admissionNotes} />
+                                                <FieldView label="Transport" value={data.transport || '-'} />
+                                                <FieldView label="Scholarship" value={data.scholarship || '-'} />
+                                                <FieldView label="Admission Notes" value={data.admissionNotes || '-'} />
                                             </div>
                                         </div>
                                     </div>
@@ -6847,6 +7079,19 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </div>
                     )}
                 </div>
+
+                <div className="shrink-0 border-t border-gray-200 bg-white px-5 py-3 dark:border-gray-800 dark:bg-[#0e1726]">
+                    <div className="flex justify-end">
+                        <button
+                            type="button"
+                            className="btn-modal-solid"
+                            onClick={() => setState({ showUpdateStage: true })}
+                        >
+                            <LogIn className="!h-3.5 !w-3.5" />
+                            Update Stage
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <UpdateAdmissionStageModal
@@ -6919,6 +7164,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     const nextLabel = String(stage.label || '').trim();
                     if (!nextLabel) return;
                     setState({
+                        contactUpdatedPendingStage: false,
                         currentStage: nextLabel,
                         stageHistory: [
                             {
@@ -6993,6 +7239,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     data.nextFollowUpDate ? formatDisplayDate(data.nextFollowUpDate) : undefined
                 }
                 onSaved={() => {
+                    setState({ contactUpdatedPendingStage: true });
                     loadStageHistory(data.id);
                     loadCallSessions(data.id);
                     loadStudentActivities(data.id);
@@ -7000,6 +7247,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         Promise.resolve(onContactUpdated(data.id)).catch(() => null);
                     }
                 }}
+            />
+
+            <SiblingConflictModal
+                open={Boolean(state.siblingConflict)}
+                conflict={state.siblingConflict}
+                approving={state.siblingApproving}
+                onCancel={clearSiblingConflict}
+                onApproveSibling={() => {
+                    void handleApproveSiblingUpdate();
+                }}
+            />
+
+            <SiblingOverviewModal
+                open={Boolean(state.viewSiblingMatch)}
+                match={state.viewSiblingMatch}
+                onClose={() => setState({ viewSiblingMatch: null })}
             />
         </div>
     );

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import moment from 'moment';
 import {
     Menu,
     Search,
@@ -27,43 +28,31 @@ import { capitalizeFLetter } from '@/utils/functions.utils';
 import IconMenu from '../Icon/IconMenu';
 
 // =============================================================================
-// SAMPLE RECENT NOTIFICATIONS (FALLBACK FOR KAHE ADMISSIONS)
+// NOTIFICATION TYPES FOR HEADER BELL
 // =============================================================================
-interface NotificationItem {
-    id: string;
+interface HeaderNotificationItem {
+    id: number;
     title: string;
-    description: string;
-    time: string;
-    type: 'lead' | 'call' | 'admission';
-    isUnread: boolean;
+    message: string;
+    category: string;
+    type: string;
+    contactId?: number | null;
+    studentName?: string;
+    enquiryId?: string;
+    actorName?: string;
+    isRead: boolean;
+    createdAt: string;
 }
 
-const SAMPLE_NOTIFICATIONS: NotificationItem[] = [
-    {
-        id: 'NOTIF-1',
-        title: 'New Student Enquiry',
-        description: 'P. Vignesh registered for B.Tech Computer Science & Engineering.',
-        time: '15m ago',
-        type: 'admission',
-        isUnread: true,
-    },
-    {
-        id: 'NOTIF-2',
-        title: 'Callback Scheduled',
-        description: 'Follow-up call scheduled today at 03:30 PM with Sneha M.',
-        time: '1h ago',
-        type: 'call',
-        isUnread: true,
-    },
-    {
-        id: 'NOTIF-3',
-        title: 'Document Verified',
-        description: 'Admission stage updated to "Campus Walk-in" for Rajesh K.',
-        time: '3h ago',
-        type: 'lead',
-        isUnread: false,
-    },
-];
+const formatNotificationDateTime = (iso?: string) => {
+    if (!iso) return { exact: '—', relative: '' };
+    const m = moment(iso);
+    if (!m.isValid()) return { exact: '—', relative: '' };
+    return {
+        exact: m.format('DD MMM YYYY · hh:mm A'),
+        relative: m.fromNow(),
+    };
+};
 
 // =============================================================================
 // MAIN COMPONENT: Header
@@ -76,7 +65,8 @@ const Header = () => {
     const [userInfo, setUserInfo] = useState<any>(null);
     const [userRole, setUserRole] = useState<string>('Staff');
     const [searchQuery, setSearchQuery] = useState('');
-    const [notifications] = useState<NotificationItem[]>(SAMPLE_NOTIFICATIONS);
+    const [notifications, setNotifications] = useState<HeaderNotificationItem[]>([]);
+    const [unreadNotificationCount, setUnreadNotificationCount] = useState<number>(0);
     const [activeAcademicYear, setActiveAcademicYear] = useState<{
         id?: number | string;
         label?: string;
@@ -161,6 +151,80 @@ const Header = () => {
         return () => window.removeEventListener('crmUserUpdated', handleUserUpdated);
     }, []);
 
+    const fetchUnreadNotifications = useCallback(async () => {
+        try {
+            const res: any = await Models.notifications.list(1, 10, { isRead: false });
+            const rawList = Array.isArray(res?.data) ? res.data : [];
+            const unreadOnly: HeaderNotificationItem[] = rawList
+                .filter((item: any) => item?.isRead === false)
+                .map((item: any) => ({
+                    id: Number(item.id),
+                    title: String(item.title || 'Notification'),
+                    message: String(item.message || ''),
+                    category: String(item.category || ''),
+                    type: String(item.type || ''),
+                    contactId:
+                        item?.contactId ??
+                        (item?.entityType === 'contact' ? item?.entityId : null),
+                    studentName: item?.studentName ? String(item.studentName) : '',
+                    enquiryId: item?.enquiryId ? String(item.enquiryId) : '',
+                    actorName: item?.actorName ? String(item.actorName) : '',
+                    isRead: false,
+                    createdAt: String(item.createdAt || ''),
+                }));
+            const countFromMeta = res?.meta?.unreadCount;
+            setNotifications(unreadOnly);
+            setUnreadNotificationCount(
+                typeof countFromMeta === 'number' ? countFromMeta : unreadOnly.length
+            );
+        } catch (err) {
+            console.log('fetchUnreadNotifications error:', err);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchUnreadNotifications();
+        const handleNotificationsUpdated = () => {
+            fetchUnreadNotifications();
+        };
+        window.addEventListener('crmNotificationsUpdated', handleNotificationsUpdated);
+        const pollTimer = setInterval(fetchUnreadNotifications, 60000);
+        return () => {
+            window.removeEventListener('crmNotificationsUpdated', handleNotificationsUpdated);
+            clearInterval(pollTimer);
+        };
+    }, [fetchUnreadNotifications, router.pathname]);
+
+    const notificationsRoute = (() => {
+        const role = String(userRole || '').toLowerCase();
+        if (router.pathname.startsWith('/telecaller') || role === 'telecaller') {
+            return '/telecaller/notifications';
+        }
+        if (router.pathname.startsWith('/counsellor') || role === 'counsellor') {
+            return '/counsellor/notifications';
+        }
+        return '/notifications';
+    })();
+
+    const handleNotificationClick = async (item: HeaderNotificationItem) => {
+        setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+        setUnreadNotificationCount((prev) => Math.max(0, prev - 1));
+        try {
+            await Models.notifications.markAsRead(item.id);
+            window.dispatchEvent(new Event('crmNotificationsUpdated'));
+        } catch (err) {
+            console.log('markAsRead error:', err);
+        }
+        router.push({
+            pathname: notificationsRoute,
+            query: {
+                notificationId: String(item.id),
+                ...(item.contactId ? { contactId: String(item.contactId) } : {}),
+                ...(item.studentName ? { studentName: item.studentName } : {}),
+                ...(item.enquiryId ? { enquiryId: item.enquiryId } : {}),
+            },
+        });
+    };
     // ── Handle Global Search ─────────────────────────────────────────────────
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -218,7 +282,7 @@ const Header = () => {
         return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
     })();
 
-    const unreadCount = notifications.filter((n) => n.isUnread).length;
+    const unreadCount = unreadNotificationCount;
 
     const welcomeRole = (() => {
         const role = String(userRole || '').toLowerCase();
@@ -293,63 +357,118 @@ const Header = () => {
                             </>
                         }
                     >
-                        <div className="w-80 rounded-2xl border border-gray-100 bg-white shadow-2xl overflow-hidden dark:border-gray-800 dark:bg-[#0e1726] animate-in fade-in zoom-in-95 duration-100">
+                        <div className="w-[340px] sm:w-[410px] rounded-2xl border border-gray-200 bg-white shadow-2xl overflow-hidden dark:border-gray-700 dark:bg-[#0e1726] animate-in fade-in zoom-in-95 duration-100">
                             {/* Header */}
-                            <div className="flex items-center justify-between border-b border-gray-100 bg-[#f8fafc] px-4 py-3 dark:border-gray-800 dark:bg-[#121e32]">
+                            <div className="flex items-center justify-between border-b border-gray-200 bg-[#f8fafc] px-4 py-3 dark:border-gray-800 dark:bg-[#121e32]">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-xs font-extrabold text-gray-900 dark:text-white">
+                                    <span className="text-[13px] font-extrabold text-gray-900 dark:text-white">
                                         Notifications
                                     </span>
                                     {unreadCount > 0 && (
-                                        <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-[#2e7d32] dark:bg-emerald-950 dark:text-emerald-300">
-                                            {unreadCount} new
+                                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-[#246b45] dark:bg-emerald-950 dark:text-emerald-300">
+                                            {unreadCount} unread
                                         </span>
                                     )}
                                 </div>
-                                <span className="text-[11px] font-medium text-gray-400">Activity</span>
+                                <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                                    Unread Only
+                                </span>
                             </div>
 
                             {/* Notification List */}
-                            <div className="divide-y divide-gray-100 dark:divide-gray-800/60 max-h-74 overflow-y-auto">
-                                {notifications.map((item) => (
-                                    <div
-                                        key={item.id}
-                                        className={`flex items-start gap-3 p-3.5 transition hover:bg-gray-50 dark:hover:bg-[#121e32]/60 cursor-pointer ${item.isUnread ? 'bg-emerald-50/20 dark:bg-emerald-950/10' : ''
-                                            }`}
-                                    >
-                                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-[#2e7d32] dark:bg-emerald-950 dark:text-emerald-300">
-                                            {item.type === 'call' ? (
-                                                <PhoneCall className="h-3.5 w-3.5" />
-                                            ) : item.type === 'admission' ? (
-                                                <GraduationCap className="h-3.5 w-3.5" />
-                                            ) : (
-                                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                            )}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <p className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate">
-                                                {item.title}
-                                            </p>
-                                            <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
-                                                {item.description}
-                                            </p>
-                                            <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 mt-1">
-                                                <Clock className="h-2.5 w-2.5" /> {item.time}
-                                            </span>
-                                        </div>
+                            <div className="divide-y divide-gray-100 dark:divide-gray-800/70 max-h-[400px] overflow-y-auto">
+                                {notifications.length === 0 ? (
+                                    <div className="px-4 py-8 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
+                                        No unread notifications
                                     </div>
-                                ))}
+                                ) : (
+                                    notifications.map((item) => {
+                                        const timeInfo = formatNotificationDateTime(item.createdAt);
+                                        return (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                onClick={() => handleNotificationClick(item)}
+                                                className="flex w-full items-start gap-3 p-3.5 text-left transition hover:bg-[#f2f8f4] dark:hover:bg-[#121e32]/80 cursor-pointer bg-white dark:bg-[#0e1726]"
+                                            >
+                                                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-[#246b45] dark:bg-emerald-950 dark:text-emerald-300">
+                                                    {item.category.toLowerCase().includes('call') ? (
+                                                        <PhoneCall className="h-4 w-4" />
+                                                    ) : item.category.toLowerCase().includes('admission') ? (
+                                                        <GraduationCap className="h-4 w-4" />
+                                                    ) : (
+                                                        <CheckCircle2 className="h-4 w-4" />
+                                                    )}
+                                                </div>
+                                                <div className="flex-1 min-w-0 space-y-1.5">
+                                                    {/* Purpose Title + Category */}
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <p className="text-[13px] font-bold leading-snug text-gray-900 dark:text-white">
+                                                            {item.title}
+                                                        </p>
+                                                        {item.category && (
+                                                            <span className="shrink-0 rounded bg-[#edf4f0] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#246b45] dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                                {item.category}
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Contact (Student Name & Enquiry ID) */}
+                                                    {(item.studentName || item.enquiryId) && (
+                                                        <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-100 bg-[#f7fbf8] px-2 py-1 text-[11.5px] dark:border-emerald-900/40 dark:bg-[#122019]">
+                                                            <User className="h-3.5 w-3.5 shrink-0 text-[#246b45]" />
+                                                            {item.studentName && (
+                                                                <span className="font-semibold text-gray-900 dark:text-gray-100">
+                                                                    {item.studentName}
+                                                                </span>
+                                                            )}
+                                                            {item.enquiryId && (
+                                                                <span className="font-mono text-[11px] font-medium text-[#246b45] dark:text-emerald-300">
+                                                                    ({item.enquiryId})
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Full Purpose / Message */}
+                                                    <p className="text-[12px] leading-relaxed text-gray-600 dark:text-gray-300">
+                                                        {item.message}
+                                                    </p>
+
+                                                    {/* When + Triggered By */}
+                                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                                                        <span className="inline-flex items-center gap-1 font-medium">
+                                                            <Clock className="h-3 w-3 shrink-0 text-gray-400" />
+                                                            <span>{timeInfo.exact}</span>
+                                                            {timeInfo.relative && (
+                                                                <span className="text-gray-400">
+                                                                    ({timeInfo.relative})
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        {item.actorName &&
+                                                            item.actorName.trim().toLowerCase() !== 'system' && (
+                                                                <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                                                    By {item.actorName}
+                                                                </span>
+                                                            )}
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        );
+                                    })
+                                )}
                             </div>
 
                             {/* Footer Link */}
-                            {/* <div className="border-t border-gray-100 bg-[#f8fafc] p-2.5 text-center dark:border-gray-800 dark:bg-[#121e32]">
+                            <div className="border-t border-gray-200 bg-[#f8fafc] p-2.5 text-center dark:border-gray-800 dark:bg-[#121e32]">
                                 <Link
-                                    href="/notifications"
-                                    className="block text-xs font-bold text-[#39854a] hover:underline"
+                                    href={notificationsRoute}
+                                    className="block text-xs font-bold text-[#246b45] hover:underline"
                                 >
                                     View All Notifications →
                                 </Link>
-                            </div> */}
+                            </div>
                         </div>
                     </Dropdown>
 
