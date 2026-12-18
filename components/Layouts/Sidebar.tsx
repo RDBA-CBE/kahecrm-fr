@@ -459,7 +459,7 @@ const Sidebar = () => {
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
                                                 <NavItem href="/counsellor/contact" label={t('Contacts')} icon={<IconUser />} />
-                                                <NavItem href="/counsellor/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={2} />
+                                                <NavItem href="/counsellor/follow_ups" label={t('Scheduled Follow-ups')} icon={<IconClock />} badge={2} />
                                                 <NavItem href="/counsellor/queue" label={t('Counselling')} icon={<IconNotes />} badge={5} />
                                             </ul>
                                         </AnimateHeight>
@@ -498,7 +498,7 @@ const Sidebar = () => {
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
                                                 <NavItem href="/telecaller/contacts" label={t('My Contacts')} icon={<IconUsers />} />
-                                                <NavItem href="/telecaller/follow_ups" label={t('Follow-ups')} icon={<IconClock />} badge={4} />
+                                                <NavItem href="/telecaller/follow_ups" label={t('Scheduled Follow-ups')} icon={<IconClock />} badge={4} />
                                             </ul>
                                         </AnimateHeight>
                                     </li>

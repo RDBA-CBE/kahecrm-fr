@@ -22,7 +22,7 @@ import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
-import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import * as Yup from 'yup';
 import Models from '@/imports/models.import';
 import { PrivateRouter, Validation } from '@/utils/imports.utils';
@@ -68,6 +68,8 @@ export interface FollowUpRecord {
     scheduled_date: string;
     scheduled_time: string;
     assigned_telecaller: string;
+    assigned_to?: string;
+    assigned_role?: string;
     assigned_to_role?: string;
     assigned_to_id?: string | number | null;
     assigned_by?: string;
@@ -504,9 +506,21 @@ const FollowUpsPage = () => {
             next_action: item?.nextActionText || '—',
             scheduled_date: item?.nextFollowUpDate || '',
             scheduled_time: item?.nextFollowUpTime || '',
-            assigned_telecaller: item?.assignedToName || 'Unassigned',
-            assigned_to_role: item?.assignedToRole || item?.assigned_role || '',
-            assigned_to_id: item?.assignedToId ?? null,
+            ...(() => {
+                const assignee = resolveAssigneeDisplay(item);
+                const apiAssignedName = String(item?.assignedToName || '').trim();
+                const assignedName = assignee.name || apiAssignedName;
+                const assignedToId = item?.assignedToId ?? item?.assigned_to?.id ?? item?.assignedTo?.id ?? null;
+                return {
+                    assigned_telecaller: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                    assigned_to: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                    assignedToName: apiAssignedName || assignedName,
+                    assignedToId,
+                    assigned_to_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
+                    assigned_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
+                    assigned_to_id: assignedToId,
+                };
+            })(),
             assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
             assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
             created_by_id: item?.createdById ?? item?.created_by_id ?? null,
@@ -750,6 +764,8 @@ const FollowUpsPage = () => {
             admissionStageId: contact.admissionStageId ?? null,
             resultPending: Boolean(contact.resultPending),
             assignedOwner: dash(assigned),
+            assignedToId: contact.assignedToId ?? contact.assigned_to_id ?? null,
+            assignedToRole: contact.assignedToRole || contact.assigned_role || null,
             followUpOwner: dash(assigned),
             assignedDate: dash(contact.assigned_date || contact.assignedDate),
             assignedDateTime: dash(contact.assignedDateTime),
@@ -857,12 +873,18 @@ const FollowUpsPage = () => {
                 admissionEntryType: payload.admissionEntryType,
             }),
             interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
             interestedCourse: payload.course?.value ?? null,
             interestedSpecialization: payload.specialization?.value ?? null,
             enquirySource: payload.leadSource?.value ?? null,
             refSourceType: payload.reference?.value ?? null,
             assignedToId:
-                payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
         };
     };
@@ -1167,7 +1189,7 @@ const FollowUpsPage = () => {
         },
         {
             accessor: 'scheduled_date',
-            title: 'Follow-up',
+            title: 'Scheduled Follow-up',
             render: (row: FollowUpRecord) => {
                 const hasDate = Boolean(row.scheduled_date) && moment(row.scheduled_date).isValid();
                 const status = row.follow_up_status || (hasDate ? 'Scheduled' : 'Not scheduled');
@@ -1191,19 +1213,10 @@ const FollowUpsPage = () => {
             },
         },
         {
-            accessor: 'next_action',
-            title: 'Next Action',
-            render: (row: FollowUpRecord) => (
-                <span className="body-text line-clamp-2 inline-block max-w-[200px] font-medium text-primary">
-                    {row.next_action}
-                </span>
-            ),
-        },
-        {
             accessor: 'assigned_telecaller',
             title: 'Assigned To',
             render: (row: FollowUpRecord) => (
-                <AssignedToCell value={row.assigned_telecaller} role={row.assigned_to_role} />
+                <AssignedToCell row={row} />
             ),
         },
         {
@@ -1324,15 +1337,15 @@ const FollowUpsPage = () => {
     return (
         <div className="main-page">
             <Head>
-                <title>Follow-ups - KAHE CRM</title>
+                <title>Scheduled Follow-ups - KAHE CRM</title>
             </Head>
             {rowActionsMenu}
 
             {/* Header — title | stats + Add Contact */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
-                    <h1 className="page-title">Follow-ups</h1>
-                    <p className="page-subtitle">Calling &amp; callback queue · AY 2027–28</p>
+                    <h1 className="page-title">Scheduled Follow-ups</h1>
+                    <p className="page-subtitle">Calling &amp; callback queue · AY 2026–27</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                     {/* <div className="flex flex-wrap items-center gap-4 text-[13px] font-medium text-gray-700">
