@@ -296,7 +296,7 @@ const toSidebar = (row: DeskContact): ContactDetailData => ({
     assignedOwner: CURRENT_TELECALLER,
     followUpOwner: CURRENT_TELECALLER,
     nextAction: row.nextAction || row.note,
-    academicYear: 'AY 2026–27',
+    academicYear: 'AY 2027–28',
 });
 
 function TelecallerDashboard() {
@@ -428,7 +428,7 @@ function TelecallerDashboard() {
     return (
         <div className="main-page space-y-5">
             <Head>
-                
+
                 <title>Dashboard - Telecaller Desk</title>
             </Head>
 
@@ -443,7 +443,7 @@ function TelecallerDashboard() {
                         <div>
                             <h1 className="page-title">Telecaller Dashboard</h1>
                             <p className="page-subtitle">
-                                {CURRENT_TELECALLER} · My Desk · AY 2026–27
+                                {CURRENT_TELECALLER} · My Desk · AY 2027–28
                             </p>
                         </div>
                     </div>
@@ -539,9 +539,8 @@ function TelecallerDashboard() {
                         <span className="contacts-filters__active-label">Active filters:</span>
                         <span className="filter-chip">
                             {datePeriod === 'Custom'
-                                ? `Custom: ${
-                                      state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'
-                                  } – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'}`
+                                ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'
+                                } – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'}`
                                 : `Period: ${datePeriod}`}
                             <button type="button" onClick={clearCustomDates}>
                                 <X className="h-3 w-3" />
@@ -558,7 +557,7 @@ function TelecallerDashboard() {
                 {stats.map((card) => (
                     <div key={card.id} className="stat-card rounded-2xl">
                         <div className="flex  gap-4">
-                           
+
                             <div className="min-w-0 flex-1">
                                 <span className="stat-card-title is-muted">{card.title}</span>
                                 <div className="stat-card-value is-compact mt-1">{card.value}</div>

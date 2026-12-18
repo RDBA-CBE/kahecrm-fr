@@ -67,7 +67,7 @@ export const createApiInstance = () => {
                             return;
                         }
                         if (error.response) {
-                            console.error('Refresh token failed:', error.response.data);
+                            console.log('Refresh token failed:', error.response.data);
 
                             if (error.response.data.code === 'token_not_valid') {
                                 console.log('Token expired. Logging out...');
@@ -75,9 +75,9 @@ export const createApiInstance = () => {
                                 redirectToLogin();
                             }
                         } else if (error.request) {
-                            console.error('No response received:', error.request);
+                            console.log('No response received:', error.request);
                         } else {
-                            console.error('Error setting up request:', error.message);
+                            console.log('Error setting up request:', error.message);
                         }
 
                         reject(error);

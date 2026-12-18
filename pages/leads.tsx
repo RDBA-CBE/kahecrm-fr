@@ -568,7 +568,7 @@ const Leads = () => {
                     hasMoreData = false;
                 }
             } catch (error) {
-                console.error('Error fetching data for export:', error);
+                console.log('Error fetching data for export:', error);
                 hasMoreData = false;
             }
         }
@@ -634,9 +634,8 @@ const Leads = () => {
                         <React.Fragment key={index}>
                             <div
                                 onClick={() => setState({ activeTab: link })}
-                                className={`cursor-pointer border-r px-1 py-2  font-bold md:px-4 ${
-                                    link === state.activeTab ? 'border-primary text-primary' : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
-                                } dark:hover:text-primary-dark hover:text-primary`}
+                                className={`cursor-pointer border-r px-1 py-2  font-bold md:px-4 ${link === state.activeTab ? 'border-primary text-primary' : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
+                                    } dark:hover:text-primary-dark hover:text-primary`}
                             >
                                 {link?.split(' ')?.map((word, i) => (
                                     <React.Fragment key={i}>
@@ -814,7 +813,7 @@ const Leads = () => {
                                 accessor: 'phone_number',
                                 title: 'Contact',
                                 sortable: true,
-                                render: (row:any) => (
+                                render: (row: any) => (
                                     <div className="flex flex-col gap-1">
                                         <div className="text-sm font-medium">{viewPhoneNumber(row?.phone_number)}</div>
                                         <a href={`mailto:${row?.college_contact?.email}`} className="text-xs text-blue-500 hover:underline">
@@ -930,7 +929,7 @@ const Leads = () => {
                         recordsPerPage={state.pageSize}
                         minHeight={200}
                         page={null}
-                        onPageChange={(p) => {}}
+                        onPageChange={(p) => { }}
                         withBorder={true}
                         sortStatus={sortStatus}
                         onSortStatusChange={setSortStatus}

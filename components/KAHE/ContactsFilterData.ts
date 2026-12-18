@@ -269,8 +269,7 @@ export function sortContactsList<T extends Record<string, any>>(
 
 // ── Academic Year ───────────────────────────────────────────────────────────
 export const CONTACT_ACADEMIC_YEAR_OPTIONS: ContactSelectOption[] = [
-    opt('AY 2025-26', 'AY 2025–26'),
-    opt('AY 2026-27', 'AY 2026–27'),
+
     opt('AY 2027-28', 'AY 2027–28'),
 ];
 

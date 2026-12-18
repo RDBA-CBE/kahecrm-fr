@@ -470,7 +470,7 @@ const toContactDetailData = (conv: WhatsAppConversation): ContactDetailData => (
     studentName: conv.studentName,
     statusBadge: conv.stage,
     recordNumber: conv.recordNumber,
-    academicYear: '2026–27',
+    academicYear: '2027–28',
     leadSource: conv.leadSource || 'Website',
     owner: conv.owner,
     callsAttempted: conv.callsAttempted ?? 1,
@@ -495,7 +495,7 @@ const toContactDetailData = (conv: WhatsAppConversation): ContactDetailData => (
 
 const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     title = 'WhatsApp',
-    subtitle = 'Academic Year AY 2026–27',
+    subtitle = 'Academic Year AY 2027–28',
     permittedCount = 13,
     currentSenderName = 'Priya Nair',
     initialConversations = DEFAULT_WHATSAPP_CONVERSATIONS,
@@ -550,37 +550,37 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         const selectedId = existingConversation?.id || `CRM-${routeContactId || routePhone}`;
         const nextConversations = existingConversation
             ? conversations.map((conversation) =>
-                  conversation.id === selectedId ? { ...conversation, unreadCount: 0 } : conversation
-              )
+                conversation.id === selectedId ? { ...conversation, unreadCount: 0 } : conversation
+            )
             : [
-                  ...conversations,
-                  {
-                      id: selectedId,
-                      initials:
-                          routeContactName
-                              .split(/\s+/)
-                              .filter(Boolean)
-                              .map((part) => part.charAt(0))
-                              .slice(0, 2)
-                              .join('')
-                              .toUpperCase() || 'ST',
-                      studentName: routeContactName || 'Contact',
-                      recordNumber: routeRecordNumber || routeContactId || `CRM-${routePhone}`,
-                      mobile: routePhone,
-                      email: routeEmail,
-                      city: routeCity || '—',
-                      institutionShort: routeInstitution || '—',
-                      institutionFull: routeInstitution || undefined,
-                      course: routeCourse || '—',
-                      stage: routeStage || 'New',
-                      owner: routeOwner || currentSenderName,
-                      lastTime: 'Just now',
-                      period: 'today' as const,
-                      unreadCount: 0,
-                      permitted: true,
-                      messages: [],
-                  },
-              ];
+                ...conversations,
+                {
+                    id: selectedId,
+                    initials:
+                        routeContactName
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .map((part) => part.charAt(0))
+                            .slice(0, 2)
+                            .join('')
+                            .toUpperCase() || 'ST',
+                    studentName: routeContactName || 'Contact',
+                    recordNumber: routeRecordNumber || routeContactId || `CRM-${routePhone}`,
+                    mobile: routePhone,
+                    email: routeEmail,
+                    city: routeCity || '—',
+                    institutionShort: routeInstitution || '—',
+                    institutionFull: routeInstitution || undefined,
+                    course: routeCourse || '—',
+                    stage: routeStage || 'New',
+                    owner: routeOwner || currentSenderName,
+                    lastTime: 'Just now',
+                    period: 'today' as const,
+                    unreadCount: 0,
+                    permitted: true,
+                    messages: [],
+                },
+            ];
 
         setState({
             conversations: nextConversations,
@@ -678,11 +678,11 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         const updated = conversations.map((c) =>
             c.id === activeConversation.id
                 ? {
-                      ...c,
-                      lastTime: nowLabel,
-                      unreadCount: 0,
-                      messages: [...c.messages, nextMessage],
-                  }
+                    ...c,
+                    lastTime: nowLabel,
+                    unreadCount: 0,
+                    messages: [...c.messages, nextMessage],
+                }
                 : c
         );
 
@@ -751,474 +751,469 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
 
             {/* ── Chats 3-Column Split ──────────────────────────────────────── */}
             <div className="split-chat-shell">
-                    {/* 1. LEFT CONVERSATIONS SIDEBAR */}
-                    <aside
-                        className={`split-chat-sidebar ${state.mobileShowThread ? 'hidden lg:flex' : 'flex'}`}
-                        aria-label="Student conversations"
-                    >
-                        <div className="split-chat-sidebar__filters">
-                            <div className="split-chat-search">
-                                <Search className="split-chat-search__icon" />
-                                <input
-                                    type="text"
-                                    value={state.searchQuery}
-                                    onChange={(e) => setState({ searchQuery: e.target.value })}
-                                    placeholder="Search student, mobile or Record No..."
-                                    className="split-chat-search__input"
-                                />
-                            </div>
+                {/* 1. LEFT CONVERSATIONS SIDEBAR */}
+                <aside
+                    className={`split-chat-sidebar ${state.mobileShowThread ? 'hidden lg:flex' : 'flex'}`}
+                    aria-label="Student conversations"
+                >
+                    <div className="split-chat-sidebar__filters">
+                        <div className="split-chat-search">
+                            <Search className="split-chat-search__icon" />
+                            <input
+                                type="text"
+                                value={state.searchQuery}
+                                onChange={(e) => setState({ searchQuery: e.target.value })}
+                                placeholder="Search student, mobile or Record No..."
+                                className="split-chat-search__input"
+                            />
+                        </div>
 
-                            <div className="contacts-category-tabs">
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ scopeTab: 'permitted' })}
-                                    className={`contacts-category-tab contacts-category-tab--compact ${
-                                        state.scopeTab === 'permitted' ? 'is-active' : ''
+                        <div className="contacts-category-tabs">
+                            <button
+                                type="button"
+                                onClick={() => setState({ scopeTab: 'permitted' })}
+                                className={`contacts-category-tab contacts-category-tab--compact ${state.scopeTab === 'permitted' ? 'is-active' : ''
                                     }`}
-                                >
-                                    <span>Permitted ({permittedCount})</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ scopeTab: 'unread' })}
-                                    className={`contacts-category-tab contacts-category-tab--compact ${
-                                        state.scopeTab === 'unread' ? 'is-active' : ''
+                            >
+                                <span>Permitted ({permittedCount})</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setState({ scopeTab: 'unread' })}
+                                className={`contacts-category-tab contacts-category-tab--compact ${state.scopeTab === 'unread' ? 'is-active' : ''
                                     }`}
-                                >
-                                    <span>Unread</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ scopeTab: 'assigned' })}
-                                    className={`contacts-category-tab contacts-category-tab--compact ${
-                                        state.scopeTab === 'assigned' ? 'is-active' : ''
+                            >
+                                <span>Unread</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setState({ scopeTab: 'assigned' })}
+                                className={`contacts-category-tab contacts-category-tab--compact ${state.scopeTab === 'assigned' ? 'is-active' : ''
                                     }`}
-                                >
-                                    <span>My Assigned</span>
-                                </button>
-                            </div>
+                            >
+                                <span>My Assigned</span>
+                            </button>
+                        </div>
 
-                            <div className="split-chat-period-tabs" role="tablist" aria-label="Filter by date">
-                                {PERIOD_OPTIONS.map((p) => (
-                                    <button
-                                        key={p.id}
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={state.periodFilter === p.id}
-                                        onClick={() => setState({ periodFilter: p.id })}
-                                        className={`split-chat-period-tab ${
-                                            state.periodFilter === p.id ? 'is-active' : ''
+                        <div className="split-chat-period-tabs" role="tablist" aria-label="Filter by date">
+                            {PERIOD_OPTIONS.map((p) => (
+                                <button
+                                    key={p.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={state.periodFilter === p.id}
+                                    onClick={() => setState({ periodFilter: p.id })}
+                                    className={`split-chat-period-tab ${state.periodFilter === p.id ? 'is-active' : ''
                                         }`}
-                                    >
-                                        {p.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto">
-                            {filteredConversations.length === 0 ? (
-                                <div className="p-6 text-center chat-meta">
-                                    No matching student conversations.
-                                </div>
-                            ) : (
-                                filteredConversations.map((conv) => {
-                                    const isSelected = activeConversation?.id === conv.id;
-                                    return (
-                                        <button
-                                            key={conv.id}
-                                            type="button"
-                                            onClick={() => handleSelectConversation(conv.id)}
-                                            className={`split-chat-item ${isSelected ? 'is-active' : ''}`}
-                                        >
-                                            <span className="avatar-circle-green w-9 h-9 mt-0.5">
-                                                {conv.initials}
-                                            </span>
-
-                                            <div className="min-w-0 flex-1 space-y-1">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="chat-title truncate">
-                                                        {conv.studentName}
-                                                    </span>
-                                                    <span className="chat-meta whitespace-nowrap shrink-0">
-                                                        {conv.lastTime}
-                                                    </span>
-                                                </div>
-
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <p className="m-0 chat-sub-text truncate">
-                                                        {getPreviewLine(conv)}
-                                                    </p>
-                                                    {conv.unreadCount > 0 && (
-                                                        <span className="split-chat-unread-badge">
-                                                            {conv.unreadCount}
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className={`${stageBadgeClass(conv.stage)} !py-0.5 !text-[11px]`}>
-                                                        {conv.stage}
-                                                    </span>
-                                                    <span className="chat-meta truncate">{conv.owner}</span>
-                                                </div>
-                                            </div>
-                                        </button>
-                                    );
-                                })
-                            )}
-                        </div>
-                    </aside>
-
-                    {/* 2. CENTER MESSAGE THREAD */}
-                    <section
-                        className={`split-chat-thread ${!state.mobileShowThread ? 'hidden lg:flex' : 'flex'}`}
-                        aria-label="Conversation thread"
-                    >
-                        {activeConversation ? (
-                            <>
-                                {/* Thread Header */}
-                                <div className="split-chat-thread__header">
-                                    <div className="flex items-start gap-3 min-w-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => setState({ mobileShowThread: false })}
-                                            className="btn-icon lg:hidden shrink-0"
-                                            aria-label="Back to conversations"
-                                        >
-                                            <ArrowLeft className="w-4 h-4" />
-                                        </button>
-
-                                        <span className="avatar-circle-green w-10 h-10 shrink-0">
-                                            {activeConversation.initials}
-                                        </span>
-
-                                        <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <h2 className="m-0 chat-heading truncate">
-                                                    {activeConversation.studentName}
-                                                </h2>
-                                                <span className={stageBadgeClass(activeConversation.stage)}>
-                                                    {activeConversation.stage}
-                                                </span>
-                                            </div>
-
-                                            <p className="m-0 mt-0.5 chat-sub-text truncate">
-                                                <span className="chat-strong">
-                                                    {activeConversation.mobile}
-                                                </span>
-                                                {' · '}
-                                                <span>Record No. {activeConversation.recordNumber}</span>
-                                                {' · '}
-                                                <span>{activeConversation.course}</span>
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => setState({ showSnapshot: !state.showSnapshot })}
-                                            className={state.showSnapshot ? 'btn-soft-green' : 'btn-sm-outline'}
-                                        >
-                                            {state.showSnapshot ? <PanelRightClose /> : <PanelRightOpen />}
-                                            <span>{state.showSnapshot ? 'Hide Info' : 'Show Info'}</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setState({ showDetailSidebar: true })}
-                                            className="btn-sm-outline"
-                                        >
-                                            <User />
-                                            <span>View Details</span>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {/* Scrollable Messages */}
-                                <div className="split-chat-thread__body">
-                                    {activeConversation.messages.map((msg) => {
-                                        const isOutgoing = msg.direction === 'outgoing';
-                                        return (
-                                            <div
-                                                key={msg.id}
-                                                className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
-                                            >
-                                                <div
-                                                    className={`split-chat-bubble ${
-                                                        isOutgoing
-                                                            ? 'split-chat-bubble--outgoing'
-                                                            : 'split-chat-bubble--incoming'
-                                                    }`}
-                                                >
-                                                    {msg.attachmentName && (
-                                                        <div className="split-chat-attachment">
-                                                            <FileText className="w-4 h-4 text-green shrink-0" />
-                                                            <span className="truncate">{msg.attachmentName}</span>
-                                                        </div>
-                                                    )}
-
-                                                    <p className="m-0 chat-message-text whitespace-pre-line">
-                                                        {msg.text}
-                                                    </p>
-
-                                                    <div className="mt-2 text-right chat-sub-text">
-                                                        {msg.senderName} · {msg.timeLabel}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                    <div ref={messagesEndRef} />
-                                </div>
-
-                                {/* Pending Attachment Preview */}
-                                {state.pendingAttachment && (
-                                    <div className="px-4 py-2 bg-[#f3f6f5] border-t border-[#e5e7eb] flex items-center justify-between gap-2 dark:bg-[#14281c] dark:border-[#1f2937]">
-                                        <div className="flex items-center gap-2 chat-accent truncate">
-                                            <FileText className="w-4 h-4 shrink-0" />
-                                            <span className="truncate">Attached: {state.pendingAttachment}</span>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setState({ pendingAttachment: '' })}
-                                            className="btn-icon-ghost"
-                                            aria-label="Remove attachment"
-                                        >
-                                            <X className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
-                                )}
-
-                                {/* Bottom Composer */}
-                                <div className="split-chat-composer">
-                                    {state.showTemplatesPopover && (
-                                        <div className="absolute bottom-[calc(100%+0.5rem)] left-4 z-30 w-80 max-w-[calc(100%-2rem)] rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)] dark:border-[#26332c] dark:bg-[#0e1726]">
-                                            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
-                                                <span className="chat-heading">
-                                                    Approved WhatsApp Templates
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setState({ showTemplatesPopover: false })}
-                                                    className="btn-icon-ghost"
-                                                    aria-label="Close templates"
-                                                >
-                                                    <X className="w-3.5 h-3.5" />
-                                                </button>
-                                            </div>
-                                            <div className="max-h-56 overflow-y-auto">
-                                                {templates.map((tpl) => (
-                                                    <button
-                                                        key={tpl.id}
-                                                        type="button"
-                                                        onClick={() => handleApplyTemplate(tpl)}
-                                                        className="btn-menu-item split-chat-template-item"
-                                                    >
-                                                        <span className="chat-accent">
-                                                            {tpl.label}
-                                                        </span>
-                                                        <span className="chat-sub-text line-clamp-2">
-                                                            {tpl.body}
-                                                        </span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <input
-                                        ref={fileInputRef}
-                                        type="file"
-                                        className="hidden"
-                                        onChange={handleAttachmentChange}
-                                    />
-
-                                    <button
-                                        type="button"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        className="btn-icon"
-                                        title="Attach brochure or document"
-                                        aria-label="Attach file"
-                                    >
-                                        <Paperclip className="w-4 h-4" />
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setState({ showTemplatesPopover: !state.showTemplatesPopover })
-                                        }
-                                        className="btn-sm-outline"
-                                    >
-                                        <span>Templates</span>
-                                    </button>
-
-                                    <input
-                                        type="text"
-                                        value={state.draftMessage}
-                                        onChange={(e) => setState({ draftMessage: e.target.value })}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter' && !e.shiftKey) {
-                                                e.preventDefault();
-                                                handleSendMessage();
-                                            }
-                                        }}
-                                        placeholder={`Message ${activeConversation.studentName} (demo)...`}
-                                        className="split-chat-composer__input"
-                                    />
-
-                                    <button
-                                        type="button"
-                                        onClick={handleSendMessage}
-                                        disabled={!state.draftMessage.trim() && !state.pendingAttachment}
-                                        className="btn-modal-solid"
-                                    >
-                                        <Send />
-                                        <span>Send</span>
-                                    </button>
-                                </div>
-                            </>
-                        ) : (
-                            <div className="flex flex-1 items-center justify-center p-6 chat-body">
-                                Select a student conversation to view messages.
-                            </div>
-                        )}
-                    </section>
-
-                    {/* 3. RIGHT STUDENT SNAPSHOT PANEL */}
-                    {state.showSnapshot && activeConversation && (
-                        <aside className="split-chat-snapshot" aria-label="Student snapshot">
-                            <div className="flex items-center justify-between px-4 py-3 border-b border-[#e5e7eb] dark:border-[#1f2937]">
-                                <h3 className="m-0 chat-heading">Student Snapshot</h3>
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ showSnapshot: false })}
-                                    className="btn-icon-ghost"
-                                    aria-label="Close student snapshot"
                                 >
-                                    <X className="w-4 h-4" />
+                                    {p.label}
                                 </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto">
+                        {filteredConversations.length === 0 ? (
+                            <div className="p-6 text-center chat-meta">
+                                No matching student conversations.
                             </div>
-
-                            <div className="flex-1 overflow-y-auto px-4 py-3">
-                                {/* Student Summary Header */}
-                                <div className="split-chat-snapshot__section !pt-0">
-                                    <div className="chat-heading">
-                                        {activeConversation.studentName}
-                                    </div>
-                                    <div className="chat-sub-text">
-                                        Record No. {activeConversation.recordNumber} · {activeConversation.city}
-                                    </div>
-                                    <div className="pt-1.5">
-                                        <span className={stageBadgeClass(activeConversation.stage)}>
-                                            {activeConversation.stage}
+                        ) : (
+                            filteredConversations.map((conv) => {
+                                const isSelected = activeConversation?.id === conv.id;
+                                return (
+                                    <button
+                                        key={conv.id}
+                                        type="button"
+                                        onClick={() => handleSelectConversation(conv.id)}
+                                        className={`split-chat-item ${isSelected ? 'is-active' : ''}`}
+                                    >
+                                        <span className="avatar-circle-green w-9 h-9 mt-0.5">
+                                            {conv.initials}
                                         </span>
-                                    </div>
-                                </div>
 
-                                {/* Contact & Parent */}
-                                <div className="split-chat-snapshot__section">
-                                    <div className="chat-label">CONTACT &amp; PARENT</div>
-                                    <div className="chat-title">
-                                        {activeConversation.mobile}
-                                    </div>
-                                    {activeConversation.parentMobile && (
-                                        <div className="chat-sub-text">
-                                            {activeConversation.parentLabel || 'Parent (Father)'}:{' '}
-                                            <span className="chat-strong">
-                                                {activeConversation.parentMobile}
-                                            </span>
-                                        </div>
-                                    )}
-                                    {activeConversation.email && (
-                                        <div className="chat-sub-text break-all">
-                                            {activeConversation.email}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Academic & Course Interest */}
-                                <div className="split-chat-snapshot__section">
-                                    <div className="chat-label">
-                                        ACADEMIC &amp; COURSE INTEREST
-                                    </div>
-                                    <div className="chat-strong body-sub-text">
-                                        {activeConversation.institutionShort} · {activeConversation.course}
-                                    </div>
-                                    <div className="chat-sub-text">
-                                        {activeConversation.qualification || 'UG · 12th / HSC'}
-                                        {activeConversation.marksSummary
-                                            ? ` (${activeConversation.marksSummary})`
-                                            : ''}
-                                    </div>
-                                </div>
-
-                                {/* Assignment & Follow-Up */}
-                                <div className="split-chat-snapshot__section">
-                                    <div className="chat-label">
-                                        ASSIGNMENT &amp; FOLLOW-UP
-                                    </div>
-                                    <div className="chat-sub-text">
-                                        Owner:{' '}
-                                        <span className="chat-strong">
-                                            {activeConversation.owner}
-                                        </span>
-                                    </div>
-                                    <div className="chat-sub-text">
-                                        Calls: {activeConversation.callsAttempted ?? 1} · Last:{' '}
-                                        {activeConversation.lastOutcome || 'Interested'}
-                                    </div>
-                                    {(activeConversation.followUpBadge || activeConversation.followUpDate) && (
-                                        <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                                            {activeConversation.followUpBadge && (
-                                                <span className="badge-stage-warning badge-stage-warning--compact">
-                                                    {activeConversation.followUpBadge}
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="chat-title truncate">
+                                                    {conv.studentName}
                                                 </span>
-                                            )}
-                                            {activeConversation.followUpDate && (
-                                                <span className="chat-meta">
-                                                    {formatDisplayDate(activeConversation.followUpDate)}
+                                                <span className="chat-meta whitespace-nowrap shrink-0">
+                                                    {conv.lastTime}
                                                 </span>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
+                                            </div>
 
-                                {/* Action Buttons */}
-                                <div className="pt-3 space-y-2">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <p className="m-0 chat-sub-text truncate">
+                                                    {getPreviewLine(conv)}
+                                                </p>
+                                                {conv.unreadCount > 0 && (
+                                                    <span className="split-chat-unread-badge">
+                                                        {conv.unreadCount}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className={`${stageBadgeClass(conv.stage)} !py-0.5 !text-[11px]`}>
+                                                    {conv.stage}
+                                                </span>
+                                                <span className="chat-meta truncate">{conv.owner}</span>
+                                            </div>
+                                        </div>
+                                    </button>
+                                );
+                            })
+                        )}
+                    </div>
+                </aside>
+
+                {/* 2. CENTER MESSAGE THREAD */}
+                <section
+                    className={`split-chat-thread ${!state.mobileShowThread ? 'hidden lg:flex' : 'flex'}`}
+                    aria-label="Conversation thread"
+                >
+                    {activeConversation ? (
+                        <>
+                            {/* Thread Header */}
+                            <div className="split-chat-thread__header">
+                                <div className="flex items-start gap-3 min-w-0">
                                     <button
                                         type="button"
-                                        onClick={() => setState({ showCallModal: true })}
-                                        className="btn-action-solid !w-full rounded-md"
+                                        onClick={() => setState({ mobileShowThread: false })}
+                                        className="btn-icon lg:hidden shrink-0"
+                                        aria-label="Back to conversations"
                                     >
-                                        <Phone />
-                                        <span>Call &amp; Update</span>
+                                        <ArrowLeft className="w-4 h-4" />
                                     </button>
 
+                                    <span className="avatar-circle-green w-10 h-10 shrink-0">
+                                        {activeConversation.initials}
+                                    </span>
+
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h2 className="m-0 chat-heading truncate">
+                                                {activeConversation.studentName}
+                                            </h2>
+                                            <span className={stageBadgeClass(activeConversation.stage)}>
+                                                {activeConversation.stage}
+                                            </span>
+                                        </div>
+
+                                        <p className="m-0 mt-0.5 chat-sub-text truncate">
+                                            <span className="chat-strong">
+                                                {activeConversation.mobile}
+                                            </span>
+                                            {' · '}
+                                            <span>Record No. {activeConversation.recordNumber}</span>
+                                            {' · '}
+                                            <span>{activeConversation.course}</span>
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
                                     <button
                                         type="button"
-                                        onClick={() => setState({ showStageModal: true })}
-                                        className="btn-action-outline !w-full rounded-md"
+                                        onClick={() => setState({ showSnapshot: !state.showSnapshot })}
+                                        className={state.showSnapshot ? 'btn-soft-green' : 'btn-sm-outline'}
                                     >
-                                        <ArrowLeftRight />
-                                        <span>Move Admission Stage</span>
+                                        {state.showSnapshot ? <PanelRightClose /> : <PanelRightOpen />}
+                                        <span>{state.showSnapshot ? 'Hide Info' : 'Show Info'}</span>
                                     </button>
 
                                     <button
                                         type="button"
                                         onClick={() => setState({ showDetailSidebar: true })}
-                                        className="btn-soft-green !w-full"
+                                        className="btn-sm-outline"
                                     >
                                         <User />
-                                        <span>Open Full Profile</span>
+                                        <span>View Details</span>
                                     </button>
                                 </div>
                             </div>
-                        </aside>
+
+                            {/* Scrollable Messages */}
+                            <div className="split-chat-thread__body">
+                                {activeConversation.messages.map((msg) => {
+                                    const isOutgoing = msg.direction === 'outgoing';
+                                    return (
+                                        <div
+                                            key={msg.id}
+                                            className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
+                                        >
+                                            <div
+                                                className={`split-chat-bubble ${isOutgoing
+                                                        ? 'split-chat-bubble--outgoing'
+                                                        : 'split-chat-bubble--incoming'
+                                                    }`}
+                                            >
+                                                {msg.attachmentName && (
+                                                    <div className="split-chat-attachment">
+                                                        <FileText className="w-4 h-4 text-green shrink-0" />
+                                                        <span className="truncate">{msg.attachmentName}</span>
+                                                    </div>
+                                                )}
+
+                                                <p className="m-0 chat-message-text whitespace-pre-line">
+                                                    {msg.text}
+                                                </p>
+
+                                                <div className="mt-2 text-right chat-sub-text">
+                                                    {msg.senderName} · {msg.timeLabel}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            {/* Pending Attachment Preview */}
+                            {state.pendingAttachment && (
+                                <div className="px-4 py-2 bg-[#f3f6f5] border-t border-[#e5e7eb] flex items-center justify-between gap-2 dark:bg-[#14281c] dark:border-[#1f2937]">
+                                    <div className="flex items-center gap-2 chat-accent truncate">
+                                        <FileText className="w-4 h-4 shrink-0" />
+                                        <span className="truncate">Attached: {state.pendingAttachment}</span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ pendingAttachment: '' })}
+                                        className="btn-icon-ghost"
+                                        aria-label="Remove attachment"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Bottom Composer */}
+                            <div className="split-chat-composer">
+                                {state.showTemplatesPopover && (
+                                    <div className="absolute bottom-[calc(100%+0.5rem)] left-4 z-30 w-80 max-w-[calc(100%-2rem)] rounded-lg border border-[#e5e7eb] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.12)] dark:border-[#26332c] dark:bg-[#0e1726]">
+                                        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
+                                            <span className="chat-heading">
+                                                Approved WhatsApp Templates
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setState({ showTemplatesPopover: false })}
+                                                className="btn-icon-ghost"
+                                                aria-label="Close templates"
+                                            >
+                                                <X className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                        <div className="max-h-56 overflow-y-auto">
+                                            {templates.map((tpl) => (
+                                                <button
+                                                    key={tpl.id}
+                                                    type="button"
+                                                    onClick={() => handleApplyTemplate(tpl)}
+                                                    className="btn-menu-item split-chat-template-item"
+                                                >
+                                                    <span className="chat-accent">
+                                                        {tpl.label}
+                                                    </span>
+                                                    <span className="chat-sub-text line-clamp-2">
+                                                        {tpl.body}
+                                                    </span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    className="hidden"
+                                    onChange={handleAttachmentChange}
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="btn-icon"
+                                    title="Attach brochure or document"
+                                    aria-label="Attach file"
+                                >
+                                    <Paperclip className="w-4 h-4" />
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({ showTemplatesPopover: !state.showTemplatesPopover })
+                                    }
+                                    className="btn-sm-outline"
+                                >
+                                    <span>Templates</span>
+                                </button>
+
+                                <input
+                                    type="text"
+                                    value={state.draftMessage}
+                                    onChange={(e) => setState({ draftMessage: e.target.value })}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                            e.preventDefault();
+                                            handleSendMessage();
+                                        }
+                                    }}
+                                    placeholder={`Message ${activeConversation.studentName} (demo)...`}
+                                    className="split-chat-composer__input"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={handleSendMessage}
+                                    disabled={!state.draftMessage.trim() && !state.pendingAttachment}
+                                    className="btn-modal-solid"
+                                >
+                                    <Send />
+                                    <span>Send</span>
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="flex flex-1 items-center justify-center p-6 chat-body">
+                            Select a student conversation to view messages.
+                        </div>
                     )}
-                </div>
+                </section>
+
+                {/* 3. RIGHT STUDENT SNAPSHOT PANEL */}
+                {state.showSnapshot && activeConversation && (
+                    <aside className="split-chat-snapshot" aria-label="Student snapshot">
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-[#e5e7eb] dark:border-[#1f2937]">
+                            <h3 className="m-0 chat-heading">Student Snapshot</h3>
+                            <button
+                                type="button"
+                                onClick={() => setState({ showSnapshot: false })}
+                                className="btn-icon-ghost"
+                                aria-label="Close student snapshot"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto px-4 py-3">
+                            {/* Student Summary Header */}
+                            <div className="split-chat-snapshot__section !pt-0">
+                                <div className="chat-heading">
+                                    {activeConversation.studentName}
+                                </div>
+                                <div className="chat-sub-text">
+                                    Record No. {activeConversation.recordNumber} · {activeConversation.city}
+                                </div>
+                                <div className="pt-1.5">
+                                    <span className={stageBadgeClass(activeConversation.stage)}>
+                                        {activeConversation.stage}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Contact & Parent */}
+                            <div className="split-chat-snapshot__section">
+                                <div className="chat-label">CONTACT &amp; PARENT</div>
+                                <div className="chat-title">
+                                    {activeConversation.mobile}
+                                </div>
+                                {activeConversation.parentMobile && (
+                                    <div className="chat-sub-text">
+                                        {activeConversation.parentLabel || 'Parent (Father)'}:{' '}
+                                        <span className="chat-strong">
+                                            {activeConversation.parentMobile}
+                                        </span>
+                                    </div>
+                                )}
+                                {activeConversation.email && (
+                                    <div className="chat-sub-text break-all">
+                                        {activeConversation.email}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Academic & Course Interest */}
+                            <div className="split-chat-snapshot__section">
+                                <div className="chat-label">
+                                    ACADEMIC &amp; COURSE INTEREST
+                                </div>
+                                <div className="chat-strong body-sub-text">
+                                    {activeConversation.institutionShort} · {activeConversation.course}
+                                </div>
+                                <div className="chat-sub-text">
+                                    {activeConversation.qualification || 'UG · 12th / HSC'}
+                                    {activeConversation.marksSummary
+                                        ? ` (${activeConversation.marksSummary})`
+                                        : ''}
+                                </div>
+                            </div>
+
+                            {/* Assignment & Follow-Up */}
+                            <div className="split-chat-snapshot__section">
+                                <div className="chat-label">
+                                    ASSIGNMENT &amp; FOLLOW-UP
+                                </div>
+                                <div className="chat-sub-text">
+                                    Owner:{' '}
+                                    <span className="chat-strong">
+                                        {activeConversation.owner}
+                                    </span>
+                                </div>
+                                <div className="chat-sub-text">
+                                    Calls: {activeConversation.callsAttempted ?? 1} · Last:{' '}
+                                    {activeConversation.lastOutcome || 'Interested'}
+                                </div>
+                                {(activeConversation.followUpBadge || activeConversation.followUpDate) && (
+                                    <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                                        {activeConversation.followUpBadge && (
+                                            <span className="badge-stage-warning badge-stage-warning--compact">
+                                                {activeConversation.followUpBadge}
+                                            </span>
+                                        )}
+                                        {activeConversation.followUpDate && (
+                                            <span className="chat-meta">
+                                                {formatDisplayDate(activeConversation.followUpDate)}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="pt-3 space-y-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ showCallModal: true })}
+                                    className="btn-action-solid !w-full rounded-md"
+                                >
+                                    <Phone />
+                                    <span>Call &amp; Update</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ showStageModal: true })}
+                                    className="btn-action-outline !w-full rounded-md"
+                                >
+                                    <ArrowLeftRight />
+                                    <span>Move Admission Stage</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ showDetailSidebar: true })}
+                                    className="btn-soft-green !w-full"
+                                >
+                                    <User />
+                                    <span>Open Full Profile</span>
+                                </button>
+                            </div>
+                        </div>
+                    </aside>
+                )}
+            </div>
 
             {/* ── Shared Action Modals & Detail Drawer ───────────────────────── */}
             {activeConversation && (
@@ -1267,6 +1262,12 @@ const TeleWhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     <UpdateAdmissionStageModal
                         open={state.showStageModal}
                         onClose={() => setState({ showStageModal: false })}
+                        contactId={
+                            activeConversation.id?.startsWith('CRM-') &&
+                            /^\d+$/.test(activeConversation.id.replace('CRM-', ''))
+                                ? activeConversation.id.replace('CRM-', '')
+                                : activeConversation.id
+                        }
                         studentName={activeConversation.studentName}
                         recordNumber={activeConversation.recordNumber}
                         institutionShort={activeConversation.institutionShort}

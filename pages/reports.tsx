@@ -399,8 +399,8 @@ const ReportsPage = () => {
                 waPage: 1,
             });
         } catch (error) {
-            console.error('fetchReports error:', error);
-            Failure('Unable to load reports data.');
+            console.log('fetchReports error:', error);
+            // Failure('Unable to load reports data.');
             setState({ isLoading: false });
         }
     };
@@ -447,7 +447,7 @@ const ReportsPage = () => {
             ];
             setState({ academicYearOptions: opts });
         } catch (error) {
-            console.error('loadAcademicYearList error:', error);
+            console.log('loadAcademicYearList error:', error);
         }
     };
 
@@ -465,7 +465,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -484,7 +484,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -502,7 +502,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -521,7 +521,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -538,7 +538,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ courseLoading: false });
-            console.error('loadCourseList error:', error);
+            console.log('loadCourseList error:', error);
         }
     };
 
@@ -557,7 +557,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ courseLoading: false });
-            console.error('loadMoreCourseList error:', error);
+            console.log('loadMoreCourseList error:', error);
         }
     };
 
@@ -574,7 +574,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -593,7 +593,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadMoreStageList error:', error);
+            console.log('loadMoreStageList error:', error);
         }
     };
 
@@ -610,7 +610,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ sourceLoading: false });
-            console.error('loadSourceList error:', error);
+            console.log('loadSourceList error:', error);
         }
     };
 
@@ -629,7 +629,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ sourceLoading: false });
-            console.error('loadMoreSourceList error:', error);
+            console.log('loadMoreSourceList error:', error);
         }
     };
 
@@ -657,7 +657,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ staffLoading: false });
-            console.error('loadStaffList error:', error);
+            console.log('loadStaffList error:', error);
         }
     };
 
@@ -687,7 +687,7 @@ const ReportsPage = () => {
             });
         } catch (error) {
             setState({ staffLoading: false });
-            console.error('loadMoreStaffList error:', error);
+            console.log('loadMoreStaffList error:', error);
         }
     };
 
@@ -695,7 +695,7 @@ const ReportsPage = () => {
     const activeAcademicLabel =
         state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value
             ? state.academicYear.label
-            : getActiveAcademicYearLabel() || 'AY 2026–27';
+            : getActiveAcademicYearLabel() || 'AY 2027–28';
 
     const periodLabelMap: Record<PeriodFilterKey, string> = {
         all: 'All Time',
@@ -1624,7 +1624,7 @@ const ReportsPage = () => {
                         <span>Reports &amp; Analytics</span>
                         {state.isLoading && <Loader2 className="h-4 w-4 animate-spin text-green" />}
                     </h1>
-                    <p className="page-subtitle m-0">Academic Year {activeAcademicLabel}</p>
+                    <p className="page-subtitle m-0">Academic Year AY 2027-28</p>
                 </div>
 
                 <button type="button" onClick={handleExportSummary} className="btn-modal-outline">
@@ -1640,7 +1640,7 @@ const ReportsPage = () => {
                     <span>Selected Reporting Period:</span>
                     <span className="font-bold text-primary">{periodLabel}</span>
                     <span>({rangeLabel})</span>
-                    <span>· {activeAcademicLabel}</span>
+                    <span>· AY 2027-28</span>
                 </div>
 
                 <span className="body-sub-text text-secondary whitespace-nowrap">

@@ -102,7 +102,7 @@ const contact = {
             if (body?.to_date) {
                 url += `&to_date=${encodeURIComponent(body.to_date)}`;
             }
-            if(body?.ordering){
+            if (body?.ordering) {
                 url += `&ordering=${encodeURIComponent(body.ordering)}`;
             }
 
@@ -127,7 +127,7 @@ const contact = {
         let promise = new Promise((resolve, reject) => {
             let url = `crm/contacts/?page=${page}&page_size=10&get_has_lead=false`;
 
-             if (body?.userId) {
+            if (body?.userId) {
                 url += `&user_id=${encodeURIComponent(body?.userId)}`;
             }
 
@@ -147,7 +147,7 @@ const contact = {
             }
 
 
-           
+
 
             instance()
                 .get(url)
@@ -172,7 +172,7 @@ const contact = {
                 url += `&user_id=${encodeURIComponent(body?.userId)}`;
             }
 
-               if (body?.team == 'Yes') {
+            if (body?.team == 'Yes') {
                 url += `&teams=${encodeURIComponent(true)}`;
             }
 
@@ -190,7 +190,7 @@ const contact = {
             if (body.to_date) {
                 url += `&to_date=${encodeURIComponent(body.to_date)}`;
             }
-            if(body.ordering){
+            if (body.ordering) {
                 url += `&ordering=${encodeURIComponent(body.ordering)}`;
             }
 
@@ -236,7 +236,7 @@ const contact = {
                 url += `&created_by=${encodeURIComponent(body.tm)}`;
             } else if (body.assigned_to) {
                 url += `&assigned_to=${encodeURIComponent(body.assigned_to)}`;
-            } else if (userId){
+            } else if (userId) {
                 url += `&created_by=${encodeURIComponent(userId)}`;
             }
 
@@ -344,8 +344,8 @@ const contact = {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                        reject(error.response.data);
-                   
+                    reject(error.response.data);
+
                 });
         });
         return promise;
@@ -1202,7 +1202,7 @@ const contact = {
                             telecaller: data.telecaller || 'P. Malathi',
                             count: assignedCount,
                             assigned_by: 'Prof. R. Natarajan (Admin)',
-                            academic_year: 'AY 2026–27',
+                            academic_year: 'AY 2027–28',
                             action_type: data.mode === 'equal' ? 'Equal Split Allocation' : 'Manual Allocation',
                         });
 
@@ -1229,7 +1229,7 @@ const contact = {
                             telecaller: data.new_telecaller || data.newTelecaller || 'S. Ramesh Kumar',
                             count: count,
                             assigned_by: 'Prof. R. Natarajan (Admin)',
-                            academic_year: 'AY 2026–27',
+                            academic_year: 'AY 2027–28',
                             action_type: 'Reassignment',
                         });
 

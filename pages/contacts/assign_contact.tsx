@@ -157,6 +157,8 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
         statusBadge: contact.stage,
         recordNumber: contact.record_number,
         assignedOwner: contact.assigned_to !== '—' ? contact.assigned_to : 'Unassigned',
+        assignedToId: contact.assigned_to_id ?? null,
+        assignedToRole: (contact as any).assigned_role || null,
         followUpOwner: contact.assigned_to !== '—' ? contact.assigned_to : 'Unassigned',
         owner: contact.assigned_to !== '—' ? contact.assigned_to : 'Unassigned',
         mobile: contact.phone_number,
@@ -182,7 +184,7 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
 
 const AssignContactPage = () => {
     const router = useRouter();
-    const activeYearLabel = getActiveAcademicYearLabel() || 'AY 2026–27';
+    const activeYearLabel = getActiveAcademicYearLabel() || 'AY 2027–28';
 
     const [state, setState] = useSetState({
         selectedStaffCardId: null as string | null,
@@ -315,7 +317,7 @@ const AssignContactPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -341,7 +343,7 @@ const AssignContactPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -470,7 +472,7 @@ const AssignContactPage = () => {
             setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
             Failure('Failed to load contacts');
         }
     };
@@ -489,7 +491,7 @@ const AssignContactPage = () => {
                 },
             });
         } catch (error) {
-            console.error('getContactCounts error:', error);
+            console.log('getContactCounts error:', error);
         }
     };
 
@@ -625,7 +627,7 @@ const AssignContactPage = () => {
                 },
             });
         } catch (error) {
-            console.error('contacts.details error:', error);
+            console.log('contacts.details error:', error);
         }
     };
 
@@ -748,12 +750,18 @@ const AssignContactPage = () => {
                 admissionEntryType: payload.admissionEntryType,
             }),
             interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
             interestedCourse: payload.course?.value ?? null,
             interestedSpecialization: payload.specialization?.value ?? null,
             enquirySource: payload.leadSource?.value ?? null,
             refSourceType: payload.reference?.value ?? null,
             assignedToId:
-                payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
         };
     };
@@ -849,7 +857,7 @@ const AssignContactPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             render: (row: AssignmentContact) => {
-                return <AssignedToCell value={row.assigned_to} role={row.assigned_role} />;
+                return <AssignedToCell row={row} />;
             },
         },
         {
@@ -1402,7 +1410,7 @@ const AssignContactPage = () => {
                 onSave={async (payload) => {
                     await handleCreateContact(payload);
                 }}
-                 mode="admin"
+                mode="admin"
             />
 
             <AssignContactsModal

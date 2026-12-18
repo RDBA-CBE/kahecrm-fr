@@ -19,7 +19,7 @@ const CounsellorChat = () => {
             </Head>
             <WhatsAppWorkspace
                 title="WhatsApp"
-                subtitle="Counsellor · Academic Year AY 2026–27"
+                subtitle="Counsellor · Academic Year AY 2027–28"
                 scopeLabel="My Scope"
                 currentSenderName="Dr. Kavitha Rajan"
             />

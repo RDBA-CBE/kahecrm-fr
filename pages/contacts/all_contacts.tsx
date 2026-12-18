@@ -60,7 +60,7 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
@@ -498,7 +498,7 @@ const AllContactsPage = () => {
             setState({ stateOptions: opts, statePage: 1, stateHasNext: hasNext, stateLoading: false });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadStateList error:', error);
+            console.log('loadStateList error:', error);
         }
     };
 
@@ -518,7 +518,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadMoreStateList error:', error);
+            console.log('loadMoreStateList error:', error);
         }
     };
 
@@ -541,7 +541,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadDistrictList error:', error);
+            console.log('loadDistrictList error:', error);
         }
     };
 
@@ -562,7 +562,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadMoreDistrictList error:', error);
+            console.log('loadMoreDistrictList error:', error);
         }
     };
 
@@ -588,7 +588,7 @@ const AllContactsPage = () => {
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -614,7 +614,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -637,7 +637,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -657,7 +657,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -680,7 +680,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -700,7 +700,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -734,7 +734,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -756,7 +756,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -772,7 +772,7 @@ const AllContactsPage = () => {
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -795,21 +795,27 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadLeadSourceList error:', error);
+            console.log('loadLeadSourceList error:', error);
         }
     };
 
     const loadCallOutcomeList = async (stageId?: string | number | null) => {
+        const effectiveStageId =
+            stageId !== undefined ? stageId : state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') {
+            setState({
+                outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }],
+                outcomePage: 1,
+                outcomeHasNext: null,
+                outcomeLoading: false,
+            });
+            return;
+        }
         try {
             setState({ outcomeLoading: true });
-            const effectiveStageId =
-                stageId !== undefined ? stageId : state.stageFilter?.value ?? null;
-            const res: any = await Models.masters.stage_status_list(
-                1,
-                effectiveStageId && String(effectiveStageId) !== 'All Stages'
-                    ? { stage_id: effectiveStageId }
-                    : undefined
-            );
+            const res: any = await Models.masters.stage_status_list(1, {
+                stage_id: effectiveStageId,
+            });
             const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
             const opts = [
                 { value: 'All Call Status', label: 'All Call Status' },
@@ -824,22 +830,20 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadCallOutcomeList error:', error);
+            console.log('loadCallOutcomeList error:', error);
         }
     };
 
     const loadMoreCallOutcomeList = async () => {
         if (!state.outcomeHasNext || state.outcomeLoading) return;
+        const effectiveStageId = state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') return;
         try {
             setState({ outcomeLoading: true });
             const nextPage = (state.outcomePage || 1) + 1;
-            const effectiveStageId = state.stageFilter?.value ?? null;
-            const res: any = await Models.masters.stage_status_list(
-                nextPage,
-                effectiveStageId && String(effectiveStageId) !== 'All Stages'
-                    ? { stage_id: effectiveStageId }
-                    : undefined
-            );
+            const res: any = await Models.masters.stage_status_list(nextPage, {
+                stage_id: effectiveStageId,
+            });
             const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
@@ -851,7 +855,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadMoreCallOutcomeList error:', error);
+            console.log('loadMoreCallOutcomeList error:', error);
         }
     };
 
@@ -972,20 +976,10 @@ const AllContactsPage = () => {
     const tableData = (res: any) => {
         const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
         const data = rawList.map((item: any) => {
-            const assignedName =
-                item?.assignedToName ||
-                item?.assignedByName ||
-                (typeof item?.assigned_to === 'object' && item?.assigned_to
-                    ? (
-                        capitalizeFLetter(item.assigned_to.first_name) +
-                        ' ' +
-                        capitalizeFLetter(item.assigned_to.last_name)
-                    ).trim() ||
-                    capitalizeFLetter(item.assigned_to.username)
-                    : item?.assigned_to) ||
-                (item?.assignmentStatus === 'Unassigned' || !item?.assignedToId
-                    ? 'Unassigned'
-                    : `Staff #${item.assignedToId}`);
+            const assignee = resolveAssigneeDisplay(item);
+            const apiAssignedName = String(item?.assignedToName || '').trim();
+            const assignedName = assignee.name || apiAssignedName;
+            const assignedToId = item?.assignedToId ?? item?.assigned_to?.id ?? item?.assignedTo?.id ?? null;
 
             return {
                 ...item,
@@ -1035,12 +1029,14 @@ const AllContactsPage = () => {
                     capitalizeFLetter(item?.lead_source?.source) ||
                     capitalizeFLetter(item?.lead_source),
                 outreach_status: item?.callOutcome || item?.outreach_status || '',
-                assigned_to: assignedName,
-                assigned_role: item?.assignedToRole || item?.assigned_role || '',
+                assigned_to: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                assignedToName: apiAssignedName || assignedName,
+                assignedToId,
+                assigned_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
                 assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
                 assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
                 created_by_id: item?.createdById ?? item?.created_by_id ?? null,
-                assigned_to_id: item?.assignedToId ?? null,
+                assigned_to_id: assignedToId,
                 status:
                     item?.admissionStage ||
                     capitalizeFLetter(item?.status?.status) ||
@@ -1084,7 +1080,7 @@ const AllContactsPage = () => {
             setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
         }
     };
 
@@ -1103,7 +1099,7 @@ const AllContactsPage = () => {
                 },
             });
         } catch (error) {
-            console.error('getContactCounts error:', error);
+            console.log('getContactCounts error:', error);
         }
     };
 
@@ -1203,6 +1199,8 @@ const AllContactsPage = () => {
             academicYearId: contact.academicYearId ?? contact.academic_year_id ?? null,
             leadSource: dash(contact.lead_source || contact.enquirySource),
             assignedOwner: dash(assigned),
+            assignedToId: contact.assignedToId ?? contact.assigned_to_id ?? null,
+            assignedToRole: contact.assignedToRole || contact.assigned_role || null,
             followUpOwner: dash(assigned),
             owner: dash(assigned),
             createdByName:
@@ -1272,6 +1270,10 @@ const AllContactsPage = () => {
             specialization: dash(contact.interestedSpecialization || contact.specialization),
             institution: dash(contact.institution || contact.interestedInstitution),
             institutionId: contact.interestedInstitutionId ?? null,
+            interestStream: dash(contact.interestedStream || contact.streamName),
+            interestStreamId: contact.interestedStreamId ?? contact.streamId ?? null,
+            degreeLevel: dash(contact.interestedDegreeLevel || contact.degreeLevelName || contact.degreeLevel),
+            degreeLevelId: contact.interestedDegreeLevelId ?? contact.degreeLevelId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
             courseId: contact.interestedCourseId ?? null,
             leadSourceId: contact.enquirySourceId ?? null,
@@ -1406,6 +1408,10 @@ const AllContactsPage = () => {
                 institution: d.interestedInstitution || '',
                 interestedInstitution: d.interestedInstitution || '',
                 interestedInstitutionId: d.interestedInstitutionId ?? null,
+                interestedStream: d.interestedStream || '',
+                interestedStreamId: d.interestedStreamId ?? null,
+                interestedDegreeLevel: d.interestedDegreeLevel || '',
+                interestedDegreeLevelId: d.interestedDegreeLevelId ?? null,
                 target_course: d.interestedCourse || '',
                 interestedCourse: d.interestedCourse || '',
                 interestedCourseId: d.interestedCourseId ?? null,
@@ -1421,6 +1427,9 @@ const AllContactsPage = () => {
                 assigned_to: assignedName,
                 assignedToName: assignedName,
                 assignedToId: d.assignedToId ?? null,
+                assigned_to_id: d.assignedToId ?? null,
+                assignedToRole: d.assignedToRole || d.assigned_role || '',
+                assigned_role: d.assignedToRole || d.assigned_role || '',
                 assignmentStatus: d.assignmentStatus || '',
                 assignedDate: d.assignedDateTime
                     ? moment(d.assignedDateTime).format('DD/MM/YYYY')
@@ -1470,7 +1479,7 @@ const AllContactsPage = () => {
                 viewingContact: detailedContact,
             });
         } catch (error) {
-            console.error('contacts.details error:', error);
+            console.log('contacts.details error:', error);
         }
     };
 
@@ -1523,12 +1532,18 @@ const AllContactsPage = () => {
                 admissionEntryType: payload.admissionEntryType,
             }),
             interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
             interestedCourse: payload.course?.value ?? null,
             interestedSpecialization: payload.specialization?.value ?? null,
             enquirySource: payload.leadSource?.value ?? null,
             refSourceType: payload.reference?.value ?? null,
             assignedToId:
-                payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
         };
     };
@@ -1874,7 +1889,7 @@ const AllContactsPage = () => {
             try {
                 storeFilteredWhatsAppAudience(audience);
             } catch (error) {
-                console.error('Failed to store WhatsApp audience:', error);
+                console.log('Failed to store WhatsApp audience:', error);
             }
         }
 
@@ -1915,8 +1930,8 @@ const AllContactsPage = () => {
                 'No filtered WhatsApp-eligible contacts to open.'
             );
         } catch (error) {
-            console.error('fetchAllFilteredContacts error:', error);
-            Failure('Unable to load filtered contacts for WhatsApp bulk message.');
+            console.log('fetchAllFilteredContacts error:', error);
+            // Failure('Unable to load filtered contacts for WhatsApp bulk message.');
         }
     };
 
@@ -2212,7 +2227,7 @@ const AllContactsPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             sortable: true,
-            render: (row: any) => <AssignedToCell value={row.assigned_to} role={row.assigned_role} />,
+            render: (row: any) => <AssignedToCell row={row} />,
         },
         {
             accessor: 'assigned_by',
@@ -2246,7 +2261,7 @@ const AllContactsPage = () => {
             accessor: 'follow_up',
             title: (
                 <span className="inline-flex items-center gap-1">
-                    Follow-up
+                   Scheduled Follow-up
                     {/* <ArrowUpDown className="h-3 w-3 text-muted" /> */}
                 </span>
             ),
@@ -2710,8 +2725,8 @@ const AllContactsPage = () => {
 
                     <div
                         className={`contacts-filters__row ${state.dataScope === 'team'
-                                ? 'contacts-filters__row--4'
-                                : 'contacts-filters__row--5'
+                            ? 'contacts-filters__row--4'
+                            : 'contacts-filters__row--5'
                             } items-center`}
                     >
                         <CustomSelect
@@ -2774,6 +2789,23 @@ const AllContactsPage = () => {
                             }}
                         />
                         <CustomSelect
+                            options={state.outcomeOptions}
+                            value={state.outreachFilter ?? state.outcomeOptions[0]}
+                            loadMore={loadMoreCallOutcomeList}
+                            loading={state.outcomeLoading}
+                            placeholder="All Call Status"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            disabled={!state.stageFilter?.value}
+                            onChange={(e) =>
+                                setState({
+                                    outreachFilter: e?.value === 'All Call Status' ? null : e,
+                                    currentPage: 1,
+                                })
+                            }
+                        />
+                        <CustomSelect
                             options={state.leadSourceOptions}
                             value={
                                 state.leadSourceFilter ??
@@ -2791,44 +2823,10 @@ const AllContactsPage = () => {
                                 })
                             }
                         />
-                        {state.dataScope !== 'team' && (
-                            <CustomSelect
-                                options={state.outcomeOptions}
-                                value={state.outreachFilter ?? state.outcomeOptions[0]}
-                                loadMore={loadMoreCallOutcomeList}
-                                loading={state.outcomeLoading}
-                                placeholder="All Call Status"
-                                isClearable={false}
-                                isSearchable
-                                bgColor="#f7f9f7"
-                                onChange={(e) =>
-                                    setState({
-                                        outreachFilter: e?.value === 'All Call Status' ? null : e,
-                                        currentPage: 1,
-                                    })
-                                }
-                            />
-                        )}
                     </div>
 
                     {state.dataScope === 'team' && (
                         <div className="contacts-filters__row contacts-filters__row--3 items-center">
-                            <CustomSelect
-                                options={state.outcomeOptions}
-                                value={state.outreachFilter ?? state.outcomeOptions[0]}
-                                loadMore={loadMoreCallOutcomeList}
-                                loading={state.outcomeLoading}
-                                placeholder="All Call Status"
-                                isClearable={false}
-                                isSearchable
-                                bgColor="#f7f9f7"
-                                onChange={(e) =>
-                                    setState({
-                                        outreachFilter: e?.value === 'All Call Status' ? null : e,
-                                        currentPage: 1,
-                                    })
-                                }
-                            />
                             <CustomSelect
                                 options={ROLE_OPTIONS}
                                 value={state.roleFilter}

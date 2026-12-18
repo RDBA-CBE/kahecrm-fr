@@ -228,8 +228,8 @@ const mapApiDegreeLevel = (item: any): MasterRecord => {
     const streamIdsFromArray = Array.isArray(item?.streamIds)
         ? item.streamIds.map((id: any) => String(id).trim()).filter(Boolean)
         : rawStreams
-              .map((s: any) => String(s?.id ?? s ?? '').trim())
-              .filter(Boolean);
+            .map((s: any) => String(s?.id ?? s ?? '').trim())
+            .filter(Boolean);
     const streamId = String(
         item?.streamId ?? item?.stream_id ?? streamObj?.id ?? streamIdsFromArray[0] ?? ''
     ).trim();
@@ -238,14 +238,14 @@ const mapApiDegreeLevel = (item: any): MasterRecord => {
     );
     const streamName = String(
         item?.streamName ||
-            item?.stream_name ||
-            streamObj?.name ||
-            rawStreams
-                .map((s: any) => String(s?.name || '').trim())
-                .filter(Boolean)
-                .join(', ') ||
-            (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
-            ''
+        item?.stream_name ||
+        streamObj?.name ||
+        rawStreams
+            .map((s: any) => String(s?.name || '').trim())
+            .filter(Boolean)
+            .join(', ') ||
+        (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
+        ''
     ).trim();
 
     return {
@@ -278,10 +278,10 @@ const mapApiCourse = (item: any): MasterRecord => {
     ).trim();
     const streamName = String(
         item?.streamName ||
-            item?.stream_name ||
-            streamObj?.name ||
-            (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
-            ''
+        item?.stream_name ||
+        streamObj?.name ||
+        (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
+        ''
     ).trim();
     const degreeLevelId = String(
         item?.degreeLevelId ?? item?.degree_level_id ?? degreeLevelObj?.id ?? ''
@@ -290,12 +290,12 @@ const mapApiCourse = (item: any): MasterRecord => {
     const courseName = String(item?.courseName || item?.course_name || item?.name || '').trim();
     const degreeLevel = String(
         degreeLevelObj?.name ||
-            item?.degreeLevelName ||
-            item?.degree_level_name ||
-            (typeof item?.degreeLevel === 'string' && !/^\d+$/.test(item.degreeLevel) ? item.degreeLevel : '') ||
-            item?.degree_level ||
-            item?.level ||
-            ''
+        item?.degreeLevelName ||
+        item?.degree_level_name ||
+        (typeof item?.degreeLevel === 'string' && !/^\d+$/.test(item.degreeLevel) ? item.degreeLevel : '') ||
+        item?.degree_level ||
+        item?.level ||
+        ''
     ).trim();
 
     return {
@@ -411,10 +411,10 @@ const mapApiState = (item: any): MasterRecord => {
     const countryId = String(item?.countryId ?? item?.country_id ?? countryObj?.id ?? '').trim();
     const countryName = String(
         countryObj?.name ||
-            item?.countryName ||
-            item?.country_name ||
-            (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
-            ''
+        item?.countryName ||
+        item?.country_name ||
+        (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
+        ''
     ).trim();
     const name = String(item?.name || item?.stateName || item?.state_name || '').trim();
 
@@ -439,17 +439,17 @@ const mapApiDistrict = (item: any): MasterRecord => {
     const stateId = String(item?.stateId ?? item?.state_id ?? stateObj?.id ?? '').trim();
     const countryName = String(
         countryObj?.name ||
-            item?.countryName ||
-            item?.country_name ||
-            (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
-            ''
+        item?.countryName ||
+        item?.country_name ||
+        (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
+        ''
     ).trim();
     const stateName = String(
         stateObj?.name ||
-            item?.stateName ||
-            item?.state_name ||
-            (typeof item?.state === 'string' && !/^\d+$/.test(item.state) ? item.state : '') ||
-            ''
+        item?.stateName ||
+        item?.state_name ||
+        (typeof item?.state === 'string' && !/^\d+$/.test(item.state) ? item.state : '') ||
+        ''
     ).trim();
     const name = String(item?.name || item?.districtName || item?.district_name || '').trim();
 
@@ -483,24 +483,24 @@ const mapApiCity = (item: any): MasterRecord => {
     ).trim();
     const countryName = String(
         countryObj?.name ||
-            item?.countryName ||
-            item?.country_name ||
-            (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
-            ''
+        item?.countryName ||
+        item?.country_name ||
+        (typeof item?.country === 'string' && !/^\d+$/.test(item.country) ? item.country : '') ||
+        ''
     ).trim();
     const stateName = String(
         stateObj?.name ||
-            item?.stateName ||
-            item?.state_name ||
-            (typeof item?.state === 'string' && !/^\d+$/.test(item.state) ? item.state : '') ||
-            ''
+        item?.stateName ||
+        item?.state_name ||
+        (typeof item?.state === 'string' && !/^\d+$/.test(item.state) ? item.state : '') ||
+        ''
     ).trim();
     const districtName = String(
         districtObj?.name ||
-            item?.districtName ||
-            item?.district_name ||
-            (typeof item?.district === 'string' && !/^\d+$/.test(item.district) ? item.district : '') ||
-            ''
+        item?.districtName ||
+        item?.district_name ||
+        (typeof item?.district === 'string' && !/^\d+$/.test(item.district) ? item.district : '') ||
+        ''
     ).trim();
     const name = String(item?.name || item?.cityName || item?.city_name || '').trim();
 
@@ -564,19 +564,19 @@ const mapApiCallOutcome = (item: any): MasterRecord => {
     const stageId = String(item?.stageId ?? item?.stage_id ?? stageObj?.id ?? '').trim();
     const stageName = String(
         item?.stageName ||
-            item?.stage_name ||
-            stageObj?.name ||
-            stageObj?.stageName ||
-            stageObj?.stage_name ||
-            ''
+        item?.stage_name ||
+        stageObj?.name ||
+        stageObj?.stageName ||
+        stageObj?.stage_name ||
+        ''
     ).trim();
     const name = String(
         item?.name ||
-            item?.statusName ||
-            item?.status_name ||
-            item?.outcomeName ||
-            item?.outcome_name ||
-            ''
+        item?.statusName ||
+        item?.status_name ||
+        item?.outcomeName ||
+        item?.outcome_name ||
+        ''
     ).trim();
 
     return {
@@ -1089,8 +1089,8 @@ const MastersPage = () => {
             });
             return mapped;
         } catch (error) {
-            console.error('country_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load countries.');
+            console.log('country_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load countries.');
             setState({ isLoadingCountries: false });
             return [] as MasterRecord[];
         }
@@ -1130,8 +1130,8 @@ const MastersPage = () => {
             });
             return mapped;
         } catch (error) {
-            console.error('state_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load states.');
+            console.log('state_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load states.');
             setState({ isLoadingStates: false });
             return [] as MasterRecord[];
         }
@@ -1175,8 +1175,8 @@ const MastersPage = () => {
             });
             return mapped;
         } catch (error) {
-            console.error('district_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load districts.');
+            console.log('district_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load districts.');
             setState({ isLoadingDistricts: false });
             return [] as MasterRecord[];
         }
@@ -1191,13 +1191,13 @@ const MastersPage = () => {
             const mapped = rawList.map(mapApiCity);
             const hasCityFilter = Boolean(
                 body?.search ||
-                    body?.active !== undefined ||
-                    body?.country_id ||
-                    body?.countryId ||
-                    body?.state_id ||
-                    body?.stateId ||
-                    body?.district_id ||
-                    body?.districtId
+                body?.active !== undefined ||
+                body?.country_id ||
+                body?.countryId ||
+                body?.state_id ||
+                body?.stateId ||
+                body?.district_id ||
+                body?.districtId
             );
             setState({
                 ...(hasCityFilter ? {} : { cityOptions: Dropdown(rawList, 'name') || [] }),
@@ -1208,7 +1208,7 @@ const MastersPage = () => {
                 isLoadingCities: false,
             });
         } catch (error) {
-            console.error('city_list error:', error);
+            console.log('city_list error:', error);
             Failure(typeof error === 'string' ? error : 'Unable to load cities.');
             setState({ isLoadingCities: false });
         }
@@ -1228,8 +1228,8 @@ const MastersPage = () => {
                 isLoadingInstitutions: false,
             });
         } catch (error) {
-            console.error('institute_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load institutions.');
+            console.log('institute_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load institutions.');
             setState({ isLoadingInstitutions: false });
         }
     };
@@ -1287,8 +1287,8 @@ const MastersPage = () => {
             });
             return mapped;
         } catch (error) {
-            console.error('stream_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load streams.');
+            console.log('stream_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load streams.');
             setState({ isLoadingStreams: false });
             return [] as MasterRecord[];
         }
@@ -1328,8 +1328,8 @@ const MastersPage = () => {
             });
             return mapped;
         } catch (error) {
-            console.error('degree_level_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load degree levels.');
+            console.log('degree_level_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load degree levels.');
             setState({ isLoadingDegreeLevels: false });
             return [] as MasterRecord[];
         }
@@ -1370,8 +1370,8 @@ const MastersPage = () => {
             });
             return mapped;
         } catch (error) {
-            console.error('course_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load courses.');
+            console.log('course_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load courses.');
             setState({ isLoadingCourses: false });
             return [] as MasterRecord[];
         }
@@ -1391,8 +1391,8 @@ const MastersPage = () => {
                 isLoadingSpecializations: false,
             });
         } catch (error) {
-            console.error('specialization_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load specializations.');
+            console.log('specialization_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load specializations.');
             setState({ isLoadingSpecializations: false });
         }
     };
@@ -1411,8 +1411,8 @@ const MastersPage = () => {
                 isLoadingQualifications: false,
             });
         } catch (error) {
-            console.error('qualification_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load qualifications.');
+            console.log('qualification_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load qualifications.');
             setState({ isLoadingQualifications: false });
         }
     };
@@ -1431,8 +1431,8 @@ const MastersPage = () => {
                 isLoadingAcademicYears: false,
             });
         } catch (error) {
-            console.error('academic_year_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load academic years.');
+            console.log('academic_year_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load academic years.');
             setState({ isLoadingAcademicYears: false });
         }
     };
@@ -1451,8 +1451,8 @@ const MastersPage = () => {
                 isLoadingLeadSources: false,
             });
         } catch (error) {
-            console.error('source_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load lead sources.');
+            console.log('source_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load lead sources.');
             setState({ isLoadingLeadSources: false });
         }
     };
@@ -1471,8 +1471,8 @@ const MastersPage = () => {
                 isLoadingAdmissionStages: false,
             });
         } catch (error) {
-            console.error('stage_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load admission stages.');
+            console.log('stage_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load admission stages.');
             setState({ isLoadingAdmissionStages: false });
         }
     };
@@ -1491,8 +1491,8 @@ const MastersPage = () => {
                 isLoadingCallOutcomes: false,
             });
         } catch (error) {
-            console.error('stage_status_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load call status.');
+            console.log('stage_status_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load call status.');
             setState({ isLoadingCallOutcomes: false });
         }
     };
@@ -1511,8 +1511,8 @@ const MastersPage = () => {
                 isLoadingStaffSettings: false,
             });
         } catch (error) {
-            console.error('assignment_setting_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load assignment settings.');
+            console.log('assignment_setting_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load assignment settings.');
             setState({ isLoadingStaffSettings: false });
         }
     };
@@ -1533,8 +1533,8 @@ const MastersPage = () => {
                 isLoadingWhatsappTemplates: false,
             });
         } catch (error) {
-            console.error('whatsapp_template_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load WhatsApp templates.');
+            console.log('whatsapp_template_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load WhatsApp templates.');
             setState({ isLoadingWhatsappTemplates: false });
         }
     };
@@ -1553,8 +1553,8 @@ const MastersPage = () => {
                 isLoadingEmailTemplates: false,
             });
         } catch (error) {
-            console.error('email_template_list error:', error);
-            Failure(typeof error === 'string' ? error : 'Unable to load email templates.');
+            console.log('email_template_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load email templates.');
             setState({ isLoadingEmailTemplates: false });
         }
     };
@@ -1741,14 +1741,14 @@ const MastersPage = () => {
     const streamFilterOptions = useMemo(() => {
         const instId =
             state.activeCategory === 'courses' &&
-            state.institutionFilter &&
-            state.institutionFilter !== 'All Institutions'
+                state.institutionFilter &&
+                state.institutionFilter !== 'All Institutions'
                 ? String(state.institutionFilter)
                 : '';
         const list = instId
             ? streamRecords.filter(
-                  (s) => !s.institutionIds?.length || s.institutionIds.includes(instId)
-              )
+                (s) => !s.institutionIds?.length || s.institutionIds.includes(instId)
+            )
             : streamRecords;
         return [
             { value: 'All Streams', label: 'All Streams' },
@@ -1766,10 +1766,10 @@ const MastersPage = () => {
                 : '';
         const list = sid
             ? degreeLevelRecords.filter(
-                  (d) =>
-                      String(d.streamId || '') === sid ||
-                      Boolean(d.streamIds?.includes(sid))
-              )
+                (d) =>
+                    String(d.streamId || '') === sid ||
+                    Boolean(d.streamIds?.includes(sid))
+            )
             : [];
         return [
             { value: 'All Degree Levels', label: 'All Degree Levels' },
@@ -2521,7 +2521,7 @@ const MastersPage = () => {
                 });
             }
         } catch (error) {
-            console.error('master details error:', error);
+            console.log('master details error:', error);
         }
     };
 
@@ -3149,7 +3149,7 @@ const MastersPage = () => {
             });
             await loadActiveCategoryData(category);
         } catch (error) {
-            console.error(`${category} save error:`, error);
+            console.log(`${category} save error:`, error);
             const apiFieldErrors = mapMasterApiErrors(category, error);
             if (Object.keys(apiFieldErrors).length > 0) {
                 setState({ formErrors: apiFieldErrors, isSavingMaster: false });
@@ -3286,7 +3286,7 @@ const MastersPage = () => {
                     });
                     Success(`${row.name} marked ${nextStatus}`);
                 } catch (error) {
-                    console.error('toggle status error:', error);
+                    console.log('toggle status error:', error);
                     Failure(typeof error === 'string' ? error : 'Unable to update status.');
                 }
             },
@@ -3411,7 +3411,7 @@ const MastersPage = () => {
                     });
                     Success(`${row.name} removed`);
                 } catch (error) {
-                    console.error('delete error:', error);
+                    console.log('delete error:', error);
                     Failure(typeof error === 'string' ? error : 'Unable to delete record.');
                 }
             },
@@ -3519,7 +3519,7 @@ const MastersPage = () => {
                 if (detail) setState({ viewingRecord: mapApiEmailTemplate(detail) });
             }
         } catch (error) {
-            console.error('master details error:', error);
+            console.log('master details error:', error);
         }
     };
 
@@ -3726,121 +3726,51 @@ const MastersPage = () => {
                         },
                         actionsColumn,
                     ]
-            : state.activeCategory === 'specializations'
-                ? [
-                    {
-                        accessor: 'name',
-                        title: 'Specialization',
-                        render: (row: MasterRecord) => (
-                            <button
-                                type="button"
-                                onClick={() => openViewMaster(row)}
-                                className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
-                            >
-                                {row.name}
-                            </button>
-                        ),
-                    },
-                    {
-                        accessor: 'col3',
-                        title: 'Linked Course',
-                        render: (row: MasterRecord) => (
-                            <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                        ),
-                    },
-                    {
-                        accessor: 'col4',
-                        title: 'Institution',
-                        width: 110,
-                        render: (row: MasterRecord) => (
-                            <span className="text-[13px] text-secondary">
-                                {getInstitutionDisplay(row.institutionId || row.col4 || '')}
-                            </span>
-                        ),
-                    },
-                    {
-                        accessor: 'status',
-                        title: 'Status',
-                        width: 96,
-                        render: (row: MasterRecord) => statusBadge(row.status),
-                    },
-                    actionsColumn,
-                ]
-                : state.activeCategory === 'qualifications'
-                    ? [
-                        {
-                            accessor: 'name',
-                            title: 'Qualification',
-                            render: (row: MasterRecord) => (
-                                <button
-                                    type="button"
-                                    onClick={() => openViewMaster(row)}
-                                    className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                                >
-                                    {row.name}
-                                </button>
-                            ),
-                        },
-                        {
-                            accessor: 'col3',
-                            title: 'Level',
-                            render: (row: MasterRecord) => (
-                                <span className="text-[13px] text-secondary">{row.col3}</span>
-                            ),
-                        },
-                        {
-                            accessor: 'status',
-                            title: 'Status',
-                            width: 100,
-                            render: (row: MasterRecord) => statusBadge(row.status),
-                        },
-                        actionsColumn,
-                    ]
-                    : state.activeCategory === 'academic_years'
+                    : state.activeCategory === 'specializations'
                         ? [
                             {
                                 accessor: 'name',
-                                title: 'Academic Year',
-                                width: 120,
+                                title: 'Specialization',
                                 render: (row: MasterRecord) => (
                                     <button
                                         type="button"
                                         onClick={() => openViewMaster(row)}
-                                        className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
+                                        className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
                                     >
                                         {row.name}
                                     </button>
                                 ),
                             },
                             {
-                                accessor: 'startDate',
-                                title: 'Academic Dates',
-                                render: (row: MasterRecord) => (
-                                    <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
-                                        {row.startDate && row.endDate ? `${row.startDate} to ${row.endDate}` : '—'}
-                                    </span>
-                                ),
-                            },
-                            {
                                 accessor: 'col3',
-                                title: 'Academic Note',
+                                title: 'Linked Course',
                                 render: (row: MasterRecord) => (
                                     <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
                                 ),
                             },
                             {
+                                accessor: 'col4',
+                                title: 'Institution',
+                                width: 110,
+                                render: (row: MasterRecord) => (
+                                    <span className="text-[13px] text-secondary">
+                                        {getInstitutionDisplay(row.institutionId || row.col4 || '')}
+                                    </span>
+                                ),
+                            },
+                            {
                                 accessor: 'status',
                                 title: 'Status',
-                                width: 92,
+                                width: 96,
                                 render: (row: MasterRecord) => statusBadge(row.status),
                             },
                             actionsColumn,
                         ]
-                        : state.activeCategory === 'countries'
+                        : state.activeCategory === 'qualifications'
                             ? [
                                 {
                                     accessor: 'name',
-                                    title: 'Country Name',
+                                    title: 'Qualification',
                                     render: (row: MasterRecord) => (
                                         <button
                                             type="button"
@@ -3852,13 +3782,10 @@ const MastersPage = () => {
                                     ),
                                 },
                                 {
-                                    accessor: 'code',
-                                    title: 'Country Code',
-                                    width: 130,
+                                    accessor: 'col3',
+                                    title: 'Level',
                                     render: (row: MasterRecord) => (
-                                        <span className="font-mono text-[13px] font-semibold text-dgreen">
-                                            {row.code || '—'}
-                                        </span>
+                                        <span className="text-[13px] text-secondary">{row.col3}</span>
                                     ),
                                 },
                                 {
@@ -3869,43 +3796,51 @@ const MastersPage = () => {
                                 },
                                 actionsColumn,
                             ]
-                            : state.activeCategory === 'states'
+                            : state.activeCategory === 'academic_years'
                                 ? [
                                     {
                                         accessor: 'name',
-                                        title: 'State Name',
+                                        title: 'Academic Year',
+                                        width: 120,
                                         render: (row: MasterRecord) => (
                                             <button
                                                 type="button"
                                                 onClick={() => openViewMaster(row)}
-                                                className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                className="whitespace-nowrap text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
                                             >
                                                 {row.name}
                                             </button>
                                         ),
                                     },
                                     {
-                                        accessor: 'countryName',
-                                        title: 'Country',
+                                        accessor: 'startDate',
+                                        title: 'Academic Dates',
                                         render: (row: MasterRecord) => (
-                                            <span className="text-[13px] text-secondary">
-                                                {row.countryName || getCountryDisplay(row.countryId || row.col3)}
+                                            <span className="whitespace-nowrap font-mono text-[13px] text-secondary">
+                                                {row.startDate && row.endDate ? `${row.startDate} to ${row.endDate}` : '—'}
                                             </span>
+                                        ),
+                                    },
+                                    {
+                                        accessor: 'col3',
+                                        title: 'Academic Note',
+                                        render: (row: MasterRecord) => (
+                                            <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
                                         ),
                                     },
                                     {
                                         accessor: 'status',
                                         title: 'Status',
-                                        width: 100,
+                                        width: 92,
                                         render: (row: MasterRecord) => statusBadge(row.status),
                                     },
                                     actionsColumn,
                                 ]
-                                : state.activeCategory === 'districts'
+                                : state.activeCategory === 'countries'
                                     ? [
                                         {
                                             accessor: 'name',
-                                            title: 'District Name',
+                                            title: 'Country Name',
                                             render: (row: MasterRecord) => (
                                                 <button
                                                     type="button"
@@ -3917,27 +3852,12 @@ const MastersPage = () => {
                                             ),
                                         },
                                         {
-                                            accessor: 'stateName',
-                                            title: 'State',
+                                            accessor: 'code',
+                                            title: 'Country Code',
+                                            width: 130,
                                             render: (row: MasterRecord) => (
-                                                <span className="text-[13px] text-secondary">
-                                                    {row.stateName || getStateDisplay(row.stateId || row.col3)}
-                                                </span>
-                                            ),
-                                        },
-                                        {
-                                            accessor: 'countryName',
-                                            title: 'Country',
-                                            render: (row: MasterRecord) => (
-                                                <span className="text-[13px] text-secondary">
-                                                    {row.countryName ||
-                                                        getCountryDisplay(
-                                                            row.countryId ||
-                                                                (row.stateId
-                                                                    ? stateRecords.find((s) => s.id === row.stateId)?.countryId
-                                                                    : '') ||
-                                                                row.col4
-                                                        )}
+                                                <span className="font-mono text-[13px] font-semibold text-dgreen">
+                                                    {row.code || '—'}
                                                 </span>
                                             ),
                                         },
@@ -3949,11 +3869,11 @@ const MastersPage = () => {
                                         },
                                         actionsColumn,
                                     ]
-                                    : state.activeCategory === 'cities'
+                                    : state.activeCategory === 'states'
                                         ? [
                                             {
                                                 accessor: 'name',
-                                                title: 'City',
+                                                title: 'State Name',
                                                 render: (row: MasterRecord) => (
                                                     <button
                                                         type="button"
@@ -3962,30 +3882,6 @@ const MastersPage = () => {
                                                     >
                                                         {row.name}
                                                     </button>
-                                                ),
-                                            },
-                                            {
-                                                accessor: 'districtName',
-                                                title: 'District',
-                                                render: (row: MasterRecord) => (
-                                                    <span className="text-[13px] text-secondary">
-                                                        {row.districtName || getDistrictDisplay(row.districtId)}
-                                                    </span>
-                                                ),
-                                            },
-                                            {
-                                                accessor: 'stateName',
-                                                title: 'State',
-                                                render: (row: MasterRecord) => (
-                                                    <span className="text-[13px] text-secondary">
-                                                        {row.stateName ||
-                                                            getStateDisplay(
-                                                                row.stateId ||
-                                                                    (row.districtId
-                                                                        ? districtRecords.find((d) => d.id === row.districtId)?.stateId
-                                                                        : '')
-                                                            )}
-                                                    </span>
                                                 ),
                                             },
                                             {
@@ -3993,13 +3889,7 @@ const MastersPage = () => {
                                                 title: 'Country',
                                                 render: (row: MasterRecord) => (
                                                     <span className="text-[13px] text-secondary">
-                                                        {row.countryName ||
-                                                            getCountryDisplay(
-                                                                row.countryId ||
-                                                                    (row.stateId
-                                                                        ? stateRecords.find((s) => s.id === row.stateId)?.countryId
-                                                                        : '')
-                                                            )}
+                                                        {row.countryName || getCountryDisplay(row.countryId || row.col3)}
                                                     </span>
                                                 ),
                                             },
@@ -4011,137 +3901,44 @@ const MastersPage = () => {
                                             },
                                             actionsColumn,
                                         ]
-                            : state.activeCategory === 'lead_sources'
-                                ? [
-                                    {
-                                        accessor: 'name',
-                                        title: 'Source / Reference Name',
-                                        render: (row: MasterRecord) => (
-                                            <button
-                                                type="button"
-                                                onClick={() => openViewMaster(row)}
-                                                className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                                            >
-                                                {row.name}
-                                            </button>
-                                        ),
-                                    },
-                                    {
-                                        accessor: 'col3',
-                                        title: 'Category Type',
-                                        render: (row: MasterRecord) => (
-                                            <span className="text-[13px] text-secondary">{row.col3}</span>
-                                        ),
-                                    },
-                                    {
-                                        accessor: 'requiresReferrer',
-                                        title: 'Captures Referrer Details',
-                                        render: (row: MasterRecord) => (
-                                            <span className="text-[13px] text-secondary">
-                                                {row.requiresReferrer ? 'Yes (Referrer info)' : 'No'}
-                                            </span>
-                                        ),
-                                    },
-                                    {
-                                        accessor: 'status',
-                                        title: 'Status',
-                                        width: 100,
-                                        render: (row: MasterRecord) => statusBadge(row.status),
-                                    },
-                                    actionsColumn,
-                                ]
-                                : state.activeCategory === 'admission_stages'
-                                    ? [
-                                        {
-                                            accessor: 'name',
-                                            title: 'Admission Stage',
-                                            width: 180,
-                                            render: (row: MasterRecord) => (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openViewMaster(row)}
-                                                    className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
-                                                >
-                                                    {row.name}
-                                                </button>
-                                            ),
-                                        },
-                                        {
-                                            accessor: 'col3',
-                                            title: 'Rule / Description',
-                                            render: (row: MasterRecord) => (
-                                                <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                                            ),
-                                        },
-                                        {
-                                            accessor: 'status',
-                                            title: 'Status',
-                                            width: 100,
-                                            render: (row: MasterRecord) => statusBadge(row.status),
-                                        },
-                                        actionsColumn,
-                                    ]
-                                    : state.activeCategory === 'call_outcomes'
-                                        ? [
-                                            {
-                                                accessor: 'name',
-                                                title: 'Call Status',
-                                                render: (row: MasterRecord) => (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openViewMaster(row)}
-                                                        className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                                                    >
-                                                        {row.name}
-                                                    </button>
-                                                ),
-                                            },
-                                            {
-                                                accessor: 'stageName',
-                                                title: 'Admission Stage',
-                                                width: 180,
-                                                render: (row: MasterRecord) => (
-                                                    <span className="text-[13px] text-secondary">
-                                                        {row.stageName || getStageDisplay(row.stageId)}
-                                                    </span>
-                                                ),
-                                            },
-                                            {
-                                                accessor: 'status',
-                                                title: 'Status',
-                                                width: 100,
-                                                render: (row: MasterRecord) => statusBadge(row.status),
-                                            },
-                                            actionsColumn,
-                                        ]
-                                        : state.activeCategory === 'staff_settings'
+                                        : state.activeCategory === 'districts'
                                             ? [
                                                 {
                                                     accessor: 'name',
-                                                    title: 'Setting Name',
+                                                    title: 'District Name',
                                                     render: (row: MasterRecord) => (
                                                         <button
                                                             type="button"
                                                             onClick={() => openViewMaster(row)}
-                                                            className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                                            className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                                                         >
                                                             {row.name}
                                                         </button>
                                                     ),
                                                 },
                                                 {
-                                                    accessor: 'col4',
-                                                    title: 'Category',
-                                                    width: 130,
+                                                    accessor: 'stateName',
+                                                    title: 'State',
                                                     render: (row: MasterRecord) => (
-                                                        <span className="text-[13px] text-secondary">{row.col4 || '—'}</span>
+                                                        <span className="text-[13px] text-secondary">
+                                                            {row.stateName || getStateDisplay(row.stateId || row.col3)}
+                                                        </span>
                                                     ),
                                                 },
                                                 {
-                                                    accessor: 'col3',
-                                                    title: 'Configured Rule',
+                                                    accessor: 'countryName',
+                                                    title: 'Country',
                                                     render: (row: MasterRecord) => (
-                                                        <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                                        <span className="text-[13px] text-secondary">
+                                                            {row.countryName ||
+                                                                getCountryDisplay(
+                                                                    row.countryId ||
+                                                                    (row.stateId
+                                                                        ? stateRecords.find((s) => s.id === row.stateId)?.countryId
+                                                                        : '') ||
+                                                                    row.col4
+                                                                )}
+                                                        </span>
                                                     ),
                                                 },
                                                 {
@@ -4152,67 +3949,78 @@ const MastersPage = () => {
                                                 },
                                                 actionsColumn,
                                             ]
-                                            : state.activeCategory === 'whatsapp_templates'
+                                            : state.activeCategory === 'cities'
                                                 ? [
                                                     {
                                                         accessor: 'name',
-                                                        title: 'Template Name',
+                                                        title: 'City',
                                                         render: (row: MasterRecord) => (
-                                                            <div className="max-w-[260px]">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openViewMaster(row)}
-                                                                    className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
-                                                                >
-                                                                    {row.name}
-                                                                </button>
-                                                                {row.body && (
-                                                                    <div className="mt-0.5 truncate text-[12px] text-secondary">
-                                                                        {row.body}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        ),
-                                                    },
-                                                    {
-                                                        accessor: 'col3',
-                                                        title: 'Purpose',
-                                                        render: (row: MasterRecord) => (
-                                                            <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
-                                                        ),
-                                                    },
-                                                    {
-                                                        accessor: 'isApproved',
-                                                        title: 'Approval',
-                                                        width: 90,
-                                                        render: (row: MasterRecord) => (
-                                                            <span
-                                                                className={`text-[13px] font-medium ${row.isApproved !== false ? 'text-dgreen' : 'text-amber-600'
-                                                                    }`}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openViewMaster(row)}
+                                                                className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                                                             >
-                                                                {row.isApproved !== false ? 'Approved' : 'Pending'}
+                                                                {row.name}
+                                                            </button>
+                                                        ),
+                                                    },
+                                                    {
+                                                        accessor: 'districtName',
+                                                        title: 'District',
+                                                        render: (row: MasterRecord) => (
+                                                            <span className="text-[13px] text-secondary">
+                                                                {row.districtName || getDistrictDisplay(row.districtId)}
+                                                            </span>
+                                                        ),
+                                                    },
+                                                    {
+                                                        accessor: 'stateName',
+                                                        title: 'State',
+                                                        render: (row: MasterRecord) => (
+                                                            <span className="text-[13px] text-secondary">
+                                                                {row.stateName ||
+                                                                    getStateDisplay(
+                                                                        row.stateId ||
+                                                                        (row.districtId
+                                                                            ? districtRecords.find((d) => d.id === row.districtId)?.stateId
+                                                                            : '')
+                                                                    )}
+                                                            </span>
+                                                        ),
+                                                    },
+                                                    {
+                                                        accessor: 'countryName',
+                                                        title: 'Country',
+                                                        render: (row: MasterRecord) => (
+                                                            <span className="text-[13px] text-secondary">
+                                                                {row.countryName ||
+                                                                    getCountryDisplay(
+                                                                        row.countryId ||
+                                                                        (row.stateId
+                                                                            ? stateRecords.find((s) => s.id === row.stateId)?.countryId
+                                                                            : '')
+                                                                    )}
                                                             </span>
                                                         ),
                                                     },
                                                     {
                                                         accessor: 'status',
                                                         title: 'Status',
-                                                        width: 90,
+                                                        width: 100,
                                                         render: (row: MasterRecord) => statusBadge(row.status),
                                                     },
                                                     actionsColumn,
                                                 ]
-                                                : state.activeCategory === 'email_templates'
+                                                : state.activeCategory === 'lead_sources'
                                                     ? [
                                                         {
                                                             accessor: 'name',
-                                                            title: 'Template Name',
-                                                            width: 185,
+                                                            title: 'Source / Reference Name',
                                                             render: (row: MasterRecord) => (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => openViewMaster(row)}
-                                                                    className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                                                    className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
                                                                 >
                                                                     {row.name}
                                                                 </button>
@@ -4220,62 +4028,20 @@ const MastersPage = () => {
                                                         },
                                                         {
                                                             accessor: 'col3',
-                                                            title: 'Category',
-                                                            width: 120,
+                                                            title: 'Category Type',
                                                             render: (row: MasterRecord) => (
                                                                 <span className="text-[13px] text-secondary">{row.col3}</span>
                                                             ),
                                                         },
                                                         {
-                                                            accessor: 'subject',
-                                                            title: 'Subject Line',
+                                                            accessor: 'requiresReferrer',
+                                                            title: 'Captures Referrer Details',
                                                             render: (row: MasterRecord) => (
-                                                                <div className="max-w-[260px] truncate text-[13px] text-primary dark:text-gray-200">
-                                                                    {row.subject || '—'}
-                                                                </div>
+                                                                <span className="text-[13px] text-secondary">
+                                                                    {row.requiresReferrer ? 'Yes (Referrer info)' : 'No'}
+                                                                </span>
                                                             ),
                                                         },
-                                                        {
-                                                            accessor: 'status',
-                                                            title: 'Status',
-                                                            width: 90,
-                                                            render: (row: MasterRecord) => statusBadge(row.status),
-                                                        },
-                                                        actionsColumn,
-                                                    ]
-                                                    : [
-                                                        {
-                                                            accessor: 'code',
-                                                            title: activeConfig.codeLabel,
-                                                            width: 110,
-                                                            render: (row: MasterRecord) => (
-                                                                <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
-                                                            ),
-                                                        },
-                                                        {
-                                                            accessor: 'name',
-                                                            title: activeConfig.nameLabel,
-                                                            render: (row: MasterRecord) => (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openViewMaster(row)}
-                                                                    className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
-                                                                >
-                                                                    {row.fullName || row.name}
-                                                                </button>
-                                                            ),
-                                                        },
-                                                        ...(state.activeCategory !== 'institutions'
-                                                            ? [
-                                                                  {
-                                                                      accessor: 'col3',
-                                                                      title: activeConfig.col3Label,
-                                                                      render: (row: MasterRecord) => (
-                                                                          <span className="text-[13px] text-secondary">{row.col3}</span>
-                                                                      ),
-                                                                  },
-                                                              ]
-                                                            : []),
                                                         {
                                                             accessor: 'status',
                                                             title: 'Status',
@@ -4283,7 +4049,241 @@ const MastersPage = () => {
                                                             render: (row: MasterRecord) => statusBadge(row.status),
                                                         },
                                                         actionsColumn,
-                                                    ];
+                                                    ]
+                                                    : state.activeCategory === 'admission_stages'
+                                                        ? [
+                                                            {
+                                                                accessor: 'name',
+                                                                title: 'Admission Stage',
+                                                                width: 180,
+                                                                render: (row: MasterRecord) => (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openViewMaster(row)}
+                                                                        className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
+                                                                    >
+                                                                        {row.name}
+                                                                    </button>
+                                                                ),
+                                                            },
+                                                            {
+                                                                accessor: 'col3',
+                                                                title: 'Rule / Description',
+                                                                render: (row: MasterRecord) => (
+                                                                    <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                                                ),
+                                                            },
+                                                            {
+                                                                accessor: 'status',
+                                                                title: 'Status',
+                                                                width: 100,
+                                                                render: (row: MasterRecord) => statusBadge(row.status),
+                                                            },
+                                                            actionsColumn,
+                                                        ]
+                                                        : state.activeCategory === 'call_outcomes'
+                                                            ? [
+                                                                {
+                                                                    accessor: 'name',
+                                                                    title: 'Call Status',
+                                                                    render: (row: MasterRecord) => (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => openViewMaster(row)}
+                                                                            className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                                        >
+                                                                            {row.name}
+                                                                        </button>
+                                                                    ),
+                                                                },
+                                                                {
+                                                                    accessor: 'stageName',
+                                                                    title: 'Admission Stage',
+                                                                    width: 180,
+                                                                    render: (row: MasterRecord) => (
+                                                                        <span className="text-[13px] text-secondary">
+                                                                            {row.stageName || getStageDisplay(row.stageId)}
+                                                                        </span>
+                                                                    ),
+                                                                },
+                                                                {
+                                                                    accessor: 'status',
+                                                                    title: 'Status',
+                                                                    width: 100,
+                                                                    render: (row: MasterRecord) => statusBadge(row.status),
+                                                                },
+                                                                actionsColumn,
+                                                            ]
+                                                            : state.activeCategory === 'staff_settings'
+                                                                ? [
+                                                                    {
+                                                                        accessor: 'name',
+                                                                        title: 'Setting Name',
+                                                                        render: (row: MasterRecord) => (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => openViewMaster(row)}
+                                                                                className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                                                            >
+                                                                                {row.name}
+                                                                            </button>
+                                                                        ),
+                                                                    },
+                                                                    {
+                                                                        accessor: 'col4',
+                                                                        title: 'Category',
+                                                                        width: 130,
+                                                                        render: (row: MasterRecord) => (
+                                                                            <span className="text-[13px] text-secondary">{row.col4 || '—'}</span>
+                                                                        ),
+                                                                    },
+                                                                    {
+                                                                        accessor: 'col3',
+                                                                        title: 'Configured Rule',
+                                                                        render: (row: MasterRecord) => (
+                                                                            <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                                                        ),
+                                                                    },
+                                                                    {
+                                                                        accessor: 'status',
+                                                                        title: 'Status',
+                                                                        width: 100,
+                                                                        render: (row: MasterRecord) => statusBadge(row.status),
+                                                                    },
+                                                                    actionsColumn,
+                                                                ]
+                                                                : state.activeCategory === 'whatsapp_templates'
+                                                                    ? [
+                                                                        {
+                                                                            accessor: 'name',
+                                                                            title: 'Template Name',
+                                                                            render: (row: MasterRecord) => (
+                                                                                <div className="max-w-[260px]">
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => openViewMaster(row)}
+                                                                                        className="text-left text-[13px] font-semibold text-primary hover:text-dgreen dark:text-white"
+                                                                                    >
+                                                                                        {row.name}
+                                                                                    </button>
+                                                                                    {row.body && (
+                                                                                        <div className="mt-0.5 truncate text-[12px] text-secondary">
+                                                                                            {row.body}
+                                                                                        </div>
+                                                                                    )}
+                                                                                </div>
+                                                                            ),
+                                                                        },
+                                                                        {
+                                                                            accessor: 'col3',
+                                                                            title: 'Purpose',
+                                                                            render: (row: MasterRecord) => (
+                                                                                <span className="text-[13px] leading-snug text-secondary">{row.col3}</span>
+                                                                            ),
+                                                                        },
+                                                                        {
+                                                                            accessor: 'isApproved',
+                                                                            title: 'Approval',
+                                                                            width: 90,
+                                                                            render: (row: MasterRecord) => (
+                                                                                <span
+                                                                                    className={`text-[13px] font-medium ${row.isApproved !== false ? 'text-dgreen' : 'text-amber-600'
+                                                                                        }`}
+                                                                                >
+                                                                                    {row.isApproved !== false ? 'Approved' : 'Pending'}
+                                                                                </span>
+                                                                            ),
+                                                                        },
+                                                                        {
+                                                                            accessor: 'status',
+                                                                            title: 'Status',
+                                                                            width: 90,
+                                                                            render: (row: MasterRecord) => statusBadge(row.status),
+                                                                        },
+                                                                        actionsColumn,
+                                                                    ]
+                                                                    : state.activeCategory === 'email_templates'
+                                                                        ? [
+                                                                            {
+                                                                                accessor: 'name',
+                                                                                title: 'Template Name',
+                                                                                width: 185,
+                                                                                render: (row: MasterRecord) => (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => openViewMaster(row)}
+                                                                                        className="text-left text-[13px] font-medium leading-snug text-primary hover:text-dgreen dark:text-white"
+                                                                                    >
+                                                                                        {row.name}
+                                                                                    </button>
+                                                                                ),
+                                                                            },
+                                                                            {
+                                                                                accessor: 'col3',
+                                                                                title: 'Category',
+                                                                                width: 120,
+                                                                                render: (row: MasterRecord) => (
+                                                                                    <span className="text-[13px] text-secondary">{row.col3}</span>
+                                                                                ),
+                                                                            },
+                                                                            {
+                                                                                accessor: 'subject',
+                                                                                title: 'Subject Line',
+                                                                                render: (row: MasterRecord) => (
+                                                                                    <div className="max-w-[260px] truncate text-[13px] text-primary dark:text-gray-200">
+                                                                                        {row.subject || '—'}
+                                                                                    </div>
+                                                                                ),
+                                                                            },
+                                                                            {
+                                                                                accessor: 'status',
+                                                                                title: 'Status',
+                                                                                width: 90,
+                                                                                render: (row: MasterRecord) => statusBadge(row.status),
+                                                                            },
+                                                                            actionsColumn,
+                                                                        ]
+                                                                        : [
+                                                                            {
+                                                                                accessor: 'code',
+                                                                                title: activeConfig.codeLabel,
+                                                                                width: 110,
+                                                                                render: (row: MasterRecord) => (
+                                                                                    <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
+                                                                                ),
+                                                                            },
+                                                                            {
+                                                                                accessor: 'name',
+                                                                                title: activeConfig.nameLabel,
+                                                                                render: (row: MasterRecord) => (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => openViewMaster(row)}
+                                                                                        className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                                                    >
+                                                                                        {row.fullName || row.name}
+                                                                                    </button>
+                                                                                ),
+                                                                            },
+                                                                            ...(state.activeCategory !== 'institutions'
+                                                                                ? [
+                                                                                    {
+                                                                                        accessor: 'col3',
+                                                                                        title: activeConfig.col3Label,
+                                                                                        render: (row: MasterRecord) => (
+                                                                                            <span className="text-[13px] text-secondary">{row.col3}</span>
+                                                                                        ),
+                                                                                    },
+                                                                                ]
+                                                                                : []),
+                                                                            {
+                                                                                accessor: 'status',
+                                                                                title: 'Status',
+                                                                                width: 100,
+                                                                                render: (row: MasterRecord) => statusBadge(row.status),
+                                                                            },
+                                                                            actionsColumn,
+                                                                        ];
 
     const menuRow = state.openMenuId
         ? categoryRows.find((r) => r.id === state.openMenuId) || null
@@ -4425,66 +4425,66 @@ const MastersPage = () => {
                             {(state.activeCategory === 'streams' ||
                                 state.activeCategory === 'courses' ||
                                 state.activeCategory === 'specializations') && (
-                                <div className="masters-filter-control w-full sm:w-56">
-                                    <CustomSelect
-                                        options={institutionFilterOptions}
-                                        value={
-                                            institutionFilterOptions.find(
-                                                (o) => String(o.value) === String(state.institutionFilter)
-                                            ) || institutionFilterOptions[0]
-                                        }
-                                        onChange={async (opt) => {
-                                            const nextInst = opt ? String(opt.value) : 'All Institutions';
-                                            setState({
-                                                institutionFilter: nextInst,
-                                                streamFilter: 'All Streams',
-                                                degreeLevelFilter: 'All Degree Levels',
-                                                currentPage: 1,
-                                            });
-                                            if (
-                                                nextInst !== 'All Institutions' &&
-                                                state.activeCategory === 'courses'
-                                            ) {
-                                                await loadStreams(nextInst);
+                                    <div className="masters-filter-control w-full sm:w-56">
+                                        <CustomSelect
+                                            options={institutionFilterOptions}
+                                            value={
+                                                institutionFilterOptions.find(
+                                                    (o) => String(o.value) === String(state.institutionFilter)
+                                                ) || institutionFilterOptions[0]
                                             }
-                                        }}
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#f7f9f7"
-                                    />
-                                </div>
-                            )}
+                                            onChange={async (opt) => {
+                                                const nextInst = opt ? String(opt.value) : 'All Institutions';
+                                                setState({
+                                                    institutionFilter: nextInst,
+                                                    streamFilter: 'All Streams',
+                                                    degreeLevelFilter: 'All Degree Levels',
+                                                    currentPage: 1,
+                                                });
+                                                if (
+                                                    nextInst !== 'All Institutions' &&
+                                                    state.activeCategory === 'courses'
+                                                ) {
+                                                    await loadStreams(nextInst);
+                                                }
+                                            }}
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#f7f9f7"
+                                        />
+                                    </div>
+                                )}
                             {(state.activeCategory === 'degree_levels' ||
                                 state.activeCategory === 'courses') && (
-                                <div className="masters-filter-control w-full sm:w-44">
-                                    <CustomSelect
-                                        options={streamFilterOptions}
-                                        value={
-                                            streamFilterOptions.find(
-                                                (o) => String(o.value) === String(state.streamFilter)
-                                            ) || streamFilterOptions[0]
-                                        }
-                                        onChange={async (opt) => {
-                                            const nextStream = opt ? String(opt.value) : 'All Streams';
-                                            setState({
-                                                streamFilter: nextStream,
-                                                degreeLevelFilter: 'All Degree Levels',
-                                                currentPage: 1,
-                                            });
-                                            if (
-                                                nextStream !== 'All Streams' &&
-                                                state.activeCategory === 'courses'
-                                            ) {
-                                                await loadDegreeLevels(nextStream);
+                                    <div className="masters-filter-control w-full sm:w-44">
+                                        <CustomSelect
+                                            options={streamFilterOptions}
+                                            value={
+                                                streamFilterOptions.find(
+                                                    (o) => String(o.value) === String(state.streamFilter)
+                                                ) || streamFilterOptions[0]
                                             }
-                                        }}
-                                        placeholder="All Streams"
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#f7f9f7"
-                                    />
-                                </div>
-                            )}
+                                            onChange={async (opt) => {
+                                                const nextStream = opt ? String(opt.value) : 'All Streams';
+                                                setState({
+                                                    streamFilter: nextStream,
+                                                    degreeLevelFilter: 'All Degree Levels',
+                                                    currentPage: 1,
+                                                });
+                                                if (
+                                                    nextStream !== 'All Streams' &&
+                                                    state.activeCategory === 'courses'
+                                                ) {
+                                                    await loadDegreeLevels(nextStream);
+                                                }
+                                            }}
+                                            placeholder="All Streams"
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#f7f9f7"
+                                        />
+                                    </div>
+                                )}
                             {state.activeCategory === 'courses' && (
                                 <div className="masters-filter-control w-full sm:w-44">
                                     <CustomSelect
@@ -4515,73 +4515,73 @@ const MastersPage = () => {
                             {(state.activeCategory === 'states' ||
                                 state.activeCategory === 'districts' ||
                                 state.activeCategory === 'cities') && (
-                                <div className="masters-filter-control w-full sm:w-44">
-                                    <CustomSelect
-                                        options={countryFilterOptions}
-                                        value={
-                                            countryFilterOptions.find(
-                                                (o) => String(o.value) === String(state.countryFilter)
-                                            ) || countryFilterOptions[0]
-                                        }
-                                        onChange={async (opt) => {
-                                            const nextCountry = opt ? String(opt.value) : 'All Countries';
-                                            setState({
-                                                countryFilter: nextCountry,
-                                                stateFilter: 'All States',
-                                                districtFilter: 'All Districts',
-                                                currentPage: 1,
-                                            });
-                                            if (
-                                                nextCountry !== 'All Countries' &&
-                                                (state.activeCategory === 'districts' ||
-                                                    state.activeCategory === 'cities')
-                                            ) {
-                                                await loadStates(nextCountry);
+                                    <div className="masters-filter-control w-full sm:w-44">
+                                        <CustomSelect
+                                            options={countryFilterOptions}
+                                            value={
+                                                countryFilterOptions.find(
+                                                    (o) => String(o.value) === String(state.countryFilter)
+                                                ) || countryFilterOptions[0]
                                             }
-                                        }}
-                                        placeholder="All Countries"
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#f7f9f7"
-                                    />
-                                </div>
-                            )}
+                                            onChange={async (opt) => {
+                                                const nextCountry = opt ? String(opt.value) : 'All Countries';
+                                                setState({
+                                                    countryFilter: nextCountry,
+                                                    stateFilter: 'All States',
+                                                    districtFilter: 'All Districts',
+                                                    currentPage: 1,
+                                                });
+                                                if (
+                                                    nextCountry !== 'All Countries' &&
+                                                    (state.activeCategory === 'districts' ||
+                                                        state.activeCategory === 'cities')
+                                                ) {
+                                                    await loadStates(nextCountry);
+                                                }
+                                            }}
+                                            placeholder="All Countries"
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#f7f9f7"
+                                        />
+                                    </div>
+                                )}
                             {(state.activeCategory === 'districts' ||
                                 state.activeCategory === 'cities') && (
-                                <div className="masters-filter-control w-full sm:w-44">
-                                    <CustomSelect
-                                        options={stateFilterOptions}
-                                        value={
-                                            stateFilterOptions.find(
-                                                (o) => String(o.value) === String(state.stateFilter)
-                                            ) || stateFilterOptions[0]
-                                        }
-                                        onChange={async (opt) => {
-                                            const nextState = opt ? String(opt.value) : 'All States';
-                                            setState({
-                                                stateFilter: nextState,
-                                                districtFilter: 'All Districts',
-                                                currentPage: 1,
-                                            });
-                                            if (
-                                                nextState !== 'All States' &&
-                                                state.activeCategory === 'cities'
-                                            ) {
-                                                await loadDistricts(
-                                                    nextState,
-                                                    state.countryFilter !== 'All Countries'
-                                                        ? state.countryFilter
-                                                        : null
-                                                );
+                                    <div className="masters-filter-control w-full sm:w-44">
+                                        <CustomSelect
+                                            options={stateFilterOptions}
+                                            value={
+                                                stateFilterOptions.find(
+                                                    (o) => String(o.value) === String(state.stateFilter)
+                                                ) || stateFilterOptions[0]
                                             }
-                                        }}
-                                        placeholder="All States"
-                                        isClearable={false}
-                                        isSearchable
-                                        bgColor="#f7f9f7"
-                                    />
-                                </div>
-                            )}
+                                            onChange={async (opt) => {
+                                                const nextState = opt ? String(opt.value) : 'All States';
+                                                setState({
+                                                    stateFilter: nextState,
+                                                    districtFilter: 'All Districts',
+                                                    currentPage: 1,
+                                                });
+                                                if (
+                                                    nextState !== 'All States' &&
+                                                    state.activeCategory === 'cities'
+                                                ) {
+                                                    await loadDistricts(
+                                                        nextState,
+                                                        state.countryFilter !== 'All Countries'
+                                                            ? state.countryFilter
+                                                            : null
+                                                    );
+                                                }
+                                            }}
+                                            placeholder="All States"
+                                            isClearable={false}
+                                            isSearchable
+                                            bgColor="#f7f9f7"
+                                        />
+                                    </div>
+                                )}
                             {state.activeCategory === 'cities' && (
                                 <div className="masters-filter-control w-full sm:w-44">
                                     <CustomSelect
@@ -4834,160 +4834,160 @@ const MastersPage = () => {
                                                     getDegreeLevelDisplay(rec.degreeLevelId || rec.col4),
                                             },
                                         ]
-                                : state.activeCategory === 'specializations'
-                                    ? [
-                                        { label: 'Specialization', value: rec.name },
-                                        { label: 'Course', value: rec.col3 },
-                                        {
-                                            label: 'Institution',
-                                            value: getInstitutionDisplay(rec.institutionId || rec.col4 || ''),
-                                        },
-                                        { label: 'Status', value: rec.status },
-                                    ]
-                                    : state.activeCategory === 'qualifications'
-                                        ? [
-                                            { label: 'Qualification', value: rec.name },
-                                            { label: 'Level', value: rec.col4 || rec.col3 || '—' },
-                                        ]
-                                        : state.activeCategory === 'academic_years'
+                                        : state.activeCategory === 'specializations'
                                             ? [
-                                                { label: 'Academic Year', value: rec.name },
+                                                { label: 'Specialization', value: rec.name },
+                                                { label: 'Course', value: rec.col3 },
                                                 {
-                                                    label: 'Academic Dates',
-                                                    value:
-                                                        rec.startDate && rec.endDate
-                                                            ? `${rec.startDate} to ${rec.endDate}`
-                                                            : '—',
+                                                    label: 'Institution',
+                                                    value: getInstitutionDisplay(rec.institutionId || rec.col4 || ''),
                                                 },
-                                                { label: 'Current Academic', value: rec.isCurrentCycle ? 'Yes' : 'No' },
+                                                { label: 'Status', value: rec.status },
                                             ]
-                                            : state.activeCategory === 'countries'
+                                            : state.activeCategory === 'qualifications'
                                                 ? [
-                                                    { label: 'Country Name', value: rec.name },
-                                                    { label: 'Country Code', value: rec.code || '—' },
+                                                    { label: 'Qualification', value: rec.name },
+                                                    { label: 'Level', value: rec.col4 || rec.col3 || '—' },
                                                 ]
-                                                : state.activeCategory === 'states'
+                                                : state.activeCategory === 'academic_years'
                                                     ? [
-                                                        { label: 'State Name', value: rec.name },
+                                                        { label: 'Academic Year', value: rec.name },
                                                         {
-                                                            label: 'Country',
+                                                            label: 'Academic Dates',
                                                             value:
-                                                                rec.countryName ||
-                                                                getCountryDisplay(rec.countryId || rec.col3),
+                                                                rec.startDate && rec.endDate
+                                                                    ? `${rec.startDate} to ${rec.endDate}`
+                                                                    : '—',
                                                         },
+                                                        { label: 'Current Academic', value: rec.isCurrentCycle ? 'Yes' : 'No' },
                                                     ]
-                                                    : state.activeCategory === 'districts'
+                                                    : state.activeCategory === 'countries'
                                                         ? [
-                                                            { label: 'District Name', value: rec.name },
-                                                            {
-                                                                label: 'State',
-                                                                value:
-                                                                    rec.stateName ||
-                                                                    getStateDisplay(rec.stateId || rec.col3),
-                                                            },
-                                                            {
-                                                                label: 'Country',
-                                                                value:
-                                                                    rec.countryName ||
-                                                                    getCountryDisplay(
-                                                                        rec.countryId ||
-                                                                            (rec.stateId
-                                                                                ? stateRecords.find((s) => s.id === rec.stateId)?.countryId
-                                                                                : '') ||
-                                                                            rec.col4
-                                                                    ),
-                                                            },
+                                                            { label: 'Country Name', value: rec.name },
+                                                            { label: 'Country Code', value: rec.code || '—' },
                                                         ]
-                                                        : state.activeCategory === 'cities'
+                                                        : state.activeCategory === 'states'
                                                             ? [
-                                                                { label: 'City', value: rec.name },
-                                                                {
-                                                                    label: 'District',
-                                                                    value:
-                                                                        rec.districtName ||
-                                                                        getDistrictDisplay(rec.districtId),
-                                                                },
-                                                                {
-                                                                    label: 'State',
-                                                                    value:
-                                                                        rec.stateName ||
-                                                                        getStateDisplay(
-                                                                            rec.stateId ||
-                                                                                (rec.districtId
-                                                                                    ? districtRecords.find((d) => d.id === rec.districtId)?.stateId
-                                                                                    : '')
-                                                                        ),
-                                                                },
+                                                                { label: 'State Name', value: rec.name },
                                                                 {
                                                                     label: 'Country',
                                                                     value:
                                                                         rec.countryName ||
-                                                                        getCountryDisplay(
-                                                                            rec.countryId ||
+                                                                        getCountryDisplay(rec.countryId || rec.col3),
+                                                                },
+                                                            ]
+                                                            : state.activeCategory === 'districts'
+                                                                ? [
+                                                                    { label: 'District Name', value: rec.name },
+                                                                    {
+                                                                        label: 'State',
+                                                                        value:
+                                                                            rec.stateName ||
+                                                                            getStateDisplay(rec.stateId || rec.col3),
+                                                                    },
+                                                                    {
+                                                                        label: 'Country',
+                                                                        value:
+                                                                            rec.countryName ||
+                                                                            getCountryDisplay(
+                                                                                rec.countryId ||
                                                                                 (rec.stateId
                                                                                     ? stateRecords.find((s) => s.id === rec.stateId)?.countryId
-                                                                                    : '')
-                                                                        ),
-                                                                },
-                                                            ]
-                                                : state.activeCategory === 'lead_sources'
-                                                    ? [
-                                                        { label: 'Source / Reference', value: rec.name },
-                                                        { label: 'Category Type', value: rec.col3 },
-                                                        {
-                                                            label: 'Referrer Details Required',
-                                                            value: rec.requiresReferrer ? 'Yes' : 'No',
-                                                        },
-                                                    ]
-                                                    : state.activeCategory === 'admission_stages'
-                                                        ? [
-                                                            { label: 'Stage Name', value: rec.name },
-                                                            { label: 'Description', value: rec.col3 },
-                                                        ]
-                                                        : state.activeCategory === 'call_outcomes'
-                                                            ? [
-                                                                {
-                                                                    label: 'Admission Stage',
-                                                                    value: rec.stageName || getStageDisplay(rec.stageId),
-                                                                },
-                                                                { label: 'Call Status', value: rec.name },
-                                                            ]
-                                                            : state.activeCategory === 'staff_settings'
-                                                                ? [
-                                                                    { label: 'Setting Name', value: rec.name },
-                                                                    { label: 'Category', value: rec.col4 || 'Capacity' },
-                                                                    { label: 'Configured Value', value: rec.col3 },
+                                                                                    : '') ||
+                                                                                rec.col4
+                                                                            ),
+                                                                    },
                                                                 ]
-                                                                : state.activeCategory === 'whatsapp_templates'
+                                                                : state.activeCategory === 'cities'
                                                                     ? [
-                                                                        { label: 'Template Name', value: rec.name },
-                                                                        { label: 'Category', value: rec.col4 || 'MARKETING' },
-                                                                        { label: 'Language', value: rec.language || 'en' },
-                                                                        { label: 'Purpose', value: rec.col3 || '—' },
-                                                                        { label: 'Title', value: rec.defaultTitle || '—' },
-                                                                        { label: 'Message Body', value: rec.body || '—', preLine: true },
-                                                                        ...(rec.eventDateDefault
-                                                                            ? [{ label: 'Event Date Default', value: rec.eventDateDefault }]
-                                                                            : []),
-                                                                        ...(rec.venueDefault
-                                                                            ? [{ label: 'Venue Default', value: rec.venueDefault }]
-                                                                            : []),
-                                                                        ...(rec.ctaDefault
-                                                                            ? [{ label: 'CTA Default', value: rec.ctaDefault }]
-                                                                            : []),
+                                                                        { label: 'City', value: rec.name },
+                                                                        {
+                                                                            label: 'District',
+                                                                            value:
+                                                                                rec.districtName ||
+                                                                                getDistrictDisplay(rec.districtId),
+                                                                        },
+                                                                        {
+                                                                            label: 'State',
+                                                                            value:
+                                                                                rec.stateName ||
+                                                                                getStateDisplay(
+                                                                                    rec.stateId ||
+                                                                                    (rec.districtId
+                                                                                        ? districtRecords.find((d) => d.id === rec.districtId)?.stateId
+                                                                                        : '')
+                                                                                ),
+                                                                        },
+                                                                        {
+                                                                            label: 'Country',
+                                                                            value:
+                                                                                rec.countryName ||
+                                                                                getCountryDisplay(
+                                                                                    rec.countryId ||
+                                                                                    (rec.stateId
+                                                                                        ? stateRecords.find((s) => s.id === rec.stateId)?.countryId
+                                                                                        : '')
+                                                                                ),
+                                                                        },
                                                                     ]
-                                                                    : state.activeCategory === 'email_templates'
+                                                                    : state.activeCategory === 'lead_sources'
                                                                         ? [
-                                                                            { label: 'Template Name', value: rec.name },
-                                                                            { label: 'Category', value: rec.col3 },
-                                                                            { label: 'Subject', value: rec.subject || '—' },
-                                                                            { label: 'Body', value: rec.body || '—', isHtml: true },
+                                                                            { label: 'Source / Reference', value: rec.name },
+                                                                            { label: 'Category Type', value: rec.col3 },
+                                                                            {
+                                                                                label: 'Referrer Details Required',
+                                                                                value: rec.requiresReferrer ? 'Yes' : 'No',
+                                                                            },
                                                                         ]
-                                                                        : [
-                                                                            { label: activeConfig.codeLabel, value: rec.code },
-                                                                            { label: activeConfig.nameLabel, value: rec.name },
-                                                                            { label: activeConfig.col3Label, value: rec.col3 },
-                                                                        ];
+                                                                        : state.activeCategory === 'admission_stages'
+                                                                            ? [
+                                                                                { label: 'Stage Name', value: rec.name },
+                                                                                { label: 'Description', value: rec.col3 },
+                                                                            ]
+                                                                            : state.activeCategory === 'call_outcomes'
+                                                                                ? [
+                                                                                    {
+                                                                                        label: 'Admission Stage',
+                                                                                        value: rec.stageName || getStageDisplay(rec.stageId),
+                                                                                    },
+                                                                                    { label: 'Call Status', value: rec.name },
+                                                                                ]
+                                                                                : state.activeCategory === 'staff_settings'
+                                                                                    ? [
+                                                                                        { label: 'Setting Name', value: rec.name },
+                                                                                        { label: 'Category', value: rec.col4 || 'Capacity' },
+                                                                                        { label: 'Configured Value', value: rec.col3 },
+                                                                                    ]
+                                                                                    : state.activeCategory === 'whatsapp_templates'
+                                                                                        ? [
+                                                                                            { label: 'Template Name', value: rec.name },
+                                                                                            { label: 'Category', value: rec.col4 || 'MARKETING' },
+                                                                                            { label: 'Language', value: rec.language || 'en' },
+                                                                                            { label: 'Purpose', value: rec.col3 || '—' },
+                                                                                            { label: 'Title', value: rec.defaultTitle || '—' },
+                                                                                            { label: 'Message Body', value: rec.body || '—', preLine: true },
+                                                                                            ...(rec.eventDateDefault
+                                                                                                ? [{ label: 'Event Date Default', value: rec.eventDateDefault }]
+                                                                                                : []),
+                                                                                            ...(rec.venueDefault
+                                                                                                ? [{ label: 'Venue Default', value: rec.venueDefault }]
+                                                                                                : []),
+                                                                                            ...(rec.ctaDefault
+                                                                                                ? [{ label: 'CTA Default', value: rec.ctaDefault }]
+                                                                                                : []),
+                                                                                        ]
+                                                                                        : state.activeCategory === 'email_templates'
+                                                                                            ? [
+                                                                                                { label: 'Template Name', value: rec.name },
+                                                                                                { label: 'Category', value: rec.col3 },
+                                                                                                { label: 'Subject', value: rec.subject || '—' },
+                                                                                                { label: 'Body', value: rec.body || '—', isHtml: true },
+                                                                                            ]
+                                                                                            : [
+                                                                                                { label: activeConfig.codeLabel, value: rec.code },
+                                                                                                { label: activeConfig.nameLabel, value: rec.name },
+                                                                                                { label: activeConfig.col3Label, value: rec.col3 },
+                                                                                            ];
 
                     return (
                         <div className="space-y-4">
@@ -5230,7 +5230,7 @@ const MastersPage = () => {
                                                 placeholder={
                                                     state.formStreamId
                                                         ? getCourseDegreeLevelOptions(state.formStreamId)
-                                                              .length
+                                                            .length
                                                             ? 'Select degree level...'
                                                             : 'No degree levels for this stream'
                                                         : 'Select stream first'
@@ -5703,9 +5703,9 @@ const MastersPage = () => {
                                             placeholder={
                                                 state.formStateId
                                                     ? getDistrictSelectOptions(
-                                                          state.formStateId,
-                                                          state.formCountryId
-                                                      ).length
+                                                        state.formStateId,
+                                                        state.formCountryId
+                                                    ).length
                                                         ? 'Select district...'
                                                         : 'No districts for this state'
                                                     : 'Select state first'

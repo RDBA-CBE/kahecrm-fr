@@ -486,93 +486,93 @@ const Leads = () => {
     };
 
     const exportToExcel = async () => {
-           setState({ excelLoading: true });
-           const workbook = new ExcelJS.Workbook();
-           const worksheet = workbook.addWorksheet('Sheet1');
-   
-           const exportColumns = [
-               { title: 'Student Name', accessor: 'contact_person' },
-               { title: 'Phone Number', accessor: 'phone_number' },
-               { title: 'Email', accessor: (row: any) => row?.college_contact?.email },
-               { title: 'Source', accessor: 'source' },
-               { title: 'Created Date', accessor: 'date' },
-               { title: 'Lead Status', accessor: 'lead_status' },
-               { title: 'Created By', accessor: 'created_by' },
-               { title: 'Assigned To', accessor: 'assigned' },
-               { title: 'Updated Date', accessor: 'updated_on' },
-               { title: 'Remark', accessor: 'remark' },
-           ];
-   
-           worksheet.addRow(exportColumns.map((col) => col.title));
-   
-           let page = 1;
-           let hasMoreData = true;
-           let allData: any[] = [];
-   
-           while (hasMoreData) {
-               try {
-                   const body = bodyData();
-                   const response: any = await Models.lead.list(body, page, null);
-   
-                   if (response?.results && response?.results.length > 0) {
-                       allData = [...allData, ...response?.results];
-                   }
-                   if (response?.next) {
-                       page++;
-                   } else {
-                       hasMoreData = false;
-                   }
-               } catch (error) {
-                   console.error('Error fetching data for export:', error);
-                   hasMoreData = false;
-               }
-           }
-   
-           const processedData = allData?.map((item) => {
-               return {
-                   ...item,
-                   allData: item,
-                   lead: item.lead,
-                   source: capitalizeFLetter(item.lead_source_category?.name) || '',
-                   date: item.created_at ? moment(item.created_at).format('DD/MM/YYYY') : '',
-                   contact_person: capitalizeFLetter(item.college_contact?.student_name) || '',
-                   lead_status: capitalizeFLetter(item.stage?.stage),
-                   status_date: item.status_date ? moment(item.status_date).format('DD/MM/YYYY') : null,
-                   remark: capitalizeFLetter(item.remark),
-                   follow_up: moment(item.status_date).format('DD/MM/YYYY'),
-                   contact_number: item.primary_contact?.phone_number,
-                   phone_number: item?.college_contact?.phone_number,
-                   updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
-                   created_by: item.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : '',
-                   assigned: item.assign_to ? capitalizeFLetter(item?.assign_to?.first_name) + ' ' + capitalizeFLetter(item?.assign_to?.last_name) : '',
-               };
-           });
-   
-           processedData.forEach((row: any) => {
-               const rowData = exportColumns.map((col) => {
-                   if (typeof col.accessor === 'function') {
-                       return col.accessor(row);
-                   }
-                   return row[col.accessor];
-               });
-               worksheet.addRow(rowData);
-           });
-   
-           exportColumns.forEach((_, i) => {
-               const headerLength = exportColumns[i].title.length;
-               worksheet.getColumn(i + 1).width = Math.max(20, headerLength + 2);
-           });
-   
-           setState({ excelLoading: false });
-   
-           const buffer = await workbook.xlsx.writeBuffer();
-           FileSaver.saveAs(
-               new Blob([buffer], {
-                   type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-               }),
-               `My_Assigned_Leads (${moment().format('DD-MM-YYYY')}).xlsx`
-           );
-       };
+        setState({ excelLoading: true });
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Sheet1');
+
+        const exportColumns = [
+            { title: 'Student Name', accessor: 'contact_person' },
+            { title: 'Phone Number', accessor: 'phone_number' },
+            { title: 'Email', accessor: (row: any) => row?.college_contact?.email },
+            { title: 'Source', accessor: 'source' },
+            { title: 'Created Date', accessor: 'date' },
+            { title: 'Lead Status', accessor: 'lead_status' },
+            { title: 'Created By', accessor: 'created_by' },
+            { title: 'Assigned To', accessor: 'assigned' },
+            { title: 'Updated Date', accessor: 'updated_on' },
+            { title: 'Remark', accessor: 'remark' },
+        ];
+
+        worksheet.addRow(exportColumns.map((col) => col.title));
+
+        let page = 1;
+        let hasMoreData = true;
+        let allData: any[] = [];
+
+        while (hasMoreData) {
+            try {
+                const body = bodyData();
+                const response: any = await Models.lead.list(body, page, null);
+
+                if (response?.results && response?.results.length > 0) {
+                    allData = [...allData, ...response?.results];
+                }
+                if (response?.next) {
+                    page++;
+                } else {
+                    hasMoreData = false;
+                }
+            } catch (error) {
+                console.log('Error fetching data for export:', error);
+                hasMoreData = false;
+            }
+        }
+
+        const processedData = allData?.map((item) => {
+            return {
+                ...item,
+                allData: item,
+                lead: item.lead,
+                source: capitalizeFLetter(item.lead_source_category?.name) || '',
+                date: item.created_at ? moment(item.created_at).format('DD/MM/YYYY') : '',
+                contact_person: capitalizeFLetter(item.college_contact?.student_name) || '',
+                lead_status: capitalizeFLetter(item.stage?.stage),
+                status_date: item.status_date ? moment(item.status_date).format('DD/MM/YYYY') : null,
+                remark: capitalizeFLetter(item.remark),
+                follow_up: moment(item.status_date).format('DD/MM/YYYY'),
+                contact_number: item.primary_contact?.phone_number,
+                phone_number: item?.college_contact?.phone_number,
+                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
+                created_by: item.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : '',
+                assigned: item.assign_to ? capitalizeFLetter(item?.assign_to?.first_name) + ' ' + capitalizeFLetter(item?.assign_to?.last_name) : '',
+            };
+        });
+
+        processedData.forEach((row: any) => {
+            const rowData = exportColumns.map((col) => {
+                if (typeof col.accessor === 'function') {
+                    return col.accessor(row);
+                }
+                return row[col.accessor];
+            });
+            worksheet.addRow(rowData);
+        });
+
+        exportColumns.forEach((_, i) => {
+            const headerLength = exportColumns[i].title.length;
+            worksheet.getColumn(i + 1).width = Math.max(20, headerLength + 2);
+        });
+
+        setState({ excelLoading: false });
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        FileSaver.saveAs(
+            new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            }),
+            `My_Assigned_Leads (${moment().format('DD-MM-YYYY')}).xlsx`
+        );
+    };
 
     return (
         <div className="p-2">
@@ -596,9 +596,8 @@ const Leads = () => {
                         <React.Fragment key={index}>
                             <div
                                 onClick={() => setState({ activeTab: link })}
-                                className={`cursor-pointer border-r px-1 py-2  font-bold md:px-4 ${
-                                    link === state.activeTab ? 'border-primary text-primary' : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
-                                } dark:hover:text-primary-dark hover:text-primary`}
+                                className={`cursor-pointer border-r px-1 py-2  font-bold md:px-4 ${link === state.activeTab ? 'border-primary text-primary' : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
+                                    } dark:hover:text-primary-dark hover:text-primary`}
                             >
                                 {link?.split(' ')?.map((word, i) => (
                                     <React.Fragment key={i}>
@@ -769,7 +768,7 @@ const Leads = () => {
                                 accessor: 'phone_number',
                                 title: 'Contact',
                                 sortable: true,
-                                render: (row:any) => (
+                                render: (row: any) => (
                                     <div className="flex flex-col gap-1">
                                         <div className="text-sm font-medium">{viewPhoneNumber(row?.phone_number)}</div>
                                         <a href={`mailto:${row?.college_contact?.email}`} className="text-xs text-blue-500 hover:underline">
@@ -883,7 +882,7 @@ const Leads = () => {
                         recordsPerPage={state.pageSize}
                         minHeight={200}
                         page={null}
-                        onPageChange={(p) => {}}
+                        onPageChange={(p) => { }}
                         withBorder={true}
                         sortStatus={sortStatus}
                         onSortStatusChange={setSortStatus}

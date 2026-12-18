@@ -70,7 +70,7 @@ const TeamContactsPage = () => {
                     </div>
                     <div>
                         <h3 className="text-lg font-bold text-gray-900 dark:text-white">Add New Enquiry Contact</h3>
-                        <p className="text-xs text-gray-500">Academic Year 2026–27 · Karpagam Group</p>
+                        <p className="text-xs text-gray-500">Academic Year 2027–28 · Karpagam Group</p>
                     </div>
                 </div>
 
@@ -189,7 +189,7 @@ const TeamContactsPage = () => {
                         Team Contacts Directory
                     </h1>
                     <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 sm:text-sm dark:text-gray-400">
-                        Displaying enquiry contacts assigned across Telecalling & Counselling teams for Academic Year 2026–27
+                        Displaying enquiry contacts assigned across Telecalling & Counselling teams for Academic Year 2027–28
                     </p>
                 </div>
 

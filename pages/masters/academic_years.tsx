@@ -143,7 +143,7 @@ const AcademicYearsPage = () => {
                 isLoading: false,
             });
         } catch (error) {
-            console.error('getData error:', error);
+            console.log('getData error:', error);
             setState({ isLoading: false });
         }
     };
@@ -241,7 +241,7 @@ const AcademicYearsPage = () => {
                 setState({ errors: errs });
                 return;
             }
-            console.error('handleFormSubmit error:', error);
+            console.log('handleFormSubmit error:', error);
             Failure(error?.message || 'Failed to save academic year');
         } finally {
             setState({ isSubmitting: false });
@@ -256,7 +256,7 @@ const AcademicYearsPage = () => {
             Success(`Academic year "${item.year_name}" marked as ${nextStatus}`);
             getData();
         } catch (error: any) {
-            console.error('handleToggleStatus error:', error);
+            console.log('handleToggleStatus error:', error);
             Failure('Failed to update academic year status');
         }
     };
@@ -269,7 +269,7 @@ const AcademicYearsPage = () => {
             Success(`Academic year "${item.year_name}" deleted successfully`);
             getData();
         } catch (error: any) {
-            console.error('handleDelete error:', error);
+            console.log('handleDelete error:', error);
             Failure('Failed to delete academic year');
         }
     };
@@ -379,11 +379,10 @@ const AcademicYearsPage = () => {
                         type="button"
                         onClick={() => handleToggleStatus(row)}
                         title={row.status === 'Active' ? 'Deactivate Academic Year' : 'Activate Academic Year'}
-                        className={`w-7 h-7 rounded-md flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                            row.status === 'Active'
+                        className={`w-7 h-7 rounded-md flex items-center justify-center transition active:scale-95 cursor-pointer ${row.status === 'Active'
                                 ? 'bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-950/40'
                                 : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40'
-                        }`}
+                            }`}
                     >
                         {row.status === 'Active' ? <PowerOff className="w-3.5 h-3.5" /> : <Power className="w-3.5 h-3.5" />}
                     </button>
@@ -690,8 +689,8 @@ const AcademicYearsPage = () => {
                                     {state.isSubmitting
                                         ? 'Saving...'
                                         : state.isEditMode
-                                        ? 'Update Academic Year'
-                                        : 'Add Academic Year'}
+                                            ? 'Update Academic Year'
+                                            : 'Add Academic Year'}
                                 </button>
                             </div>
                         </form>

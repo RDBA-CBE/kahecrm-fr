@@ -69,9 +69,9 @@ const toNumericId = (id: string | number) => {
 const formatStaffLabel = (item: any) =>
     capitalizeFLetter(
         item?.name ||
-            `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-            item?.username ||
-            (item?.id != null ? `Staff #${item.id}` : '')
+        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+        item?.username ||
+        (item?.id != null ? `Staff #${item.id}` : '')
     );
 
 const mapUnassignedRows = (res: any): AssignableContact[] => {
@@ -156,7 +156,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     const loadTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {role: 'telecaller'});
+            const res: any = await Models.user.userList(1, { role: 'telecaller' });
             const list = res?.data ?? res?.results ?? [];
             const opts: Option[] = (list || []).map((item: any) => ({
                 value: item?.id,
@@ -183,7 +183,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
             });
         } catch (error) {
             setState({ telecallerLoading: false, telecallerOptions: [] });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -192,7 +192,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, {role:"telecaller"});
+            const res: any = await Models.user.userList(nextPage, { role: "telecaller" });
             const list = res?.data ?? res?.results ?? [];
             const opts: Option[] = (list || []).map((item: any) => ({
                 value: item?.id,
@@ -207,7 +207,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -231,7 +231,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
             });
         } catch (error) {
             setState({ contactsLoading: false, contacts: [], selectedIds: [] });
-            console.error('loadUnassignedContacts error:', error);
+            console.log('loadUnassignedContacts error:', error);
             Failure('Failed to load unassigned contacts');
         }
     };
@@ -296,8 +296,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                 note: payload.note,
             });
             Success(
-                `Assigned ${payload.contactIds.length} contact${
-                    payload.contactIds.length === 1 ? '' : 's'
+                `Assigned ${payload.contactIds.length} contact${payload.contactIds.length === 1 ? '' : 's'
                 } to ${state.assignee?.label || 'staff'}`
             );
             await Promise.resolve(

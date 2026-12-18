@@ -65,7 +65,7 @@ const user = {
 
     updateUser: (data: any, id: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `users/${id}/`;
+            let url = `users/${id}`;
             instance()
                 .patch(url, data)
                 .then((res) => {
@@ -73,7 +73,11 @@ const user = {
                 })
                 .catch((error) => {
                     if (error.response) {
-                        reject(error.response.data.message);
+                        reject(
+                            error.response.data?.error ||
+                                error.response.data?.message ||
+                                error.response.data
+                        );
                     } else {
                         reject(error);
                     }
@@ -84,7 +88,7 @@ const user = {
 
     addUser: (data: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = 'users/';
+            let url = 'users';
             instance()
                 .post(url, data)
                 .then((res) => {
@@ -92,7 +96,34 @@ const user = {
                 })
                 .catch((error) => {
                     if (error.response) {
-                        reject(error.response.data.message);
+                        reject(
+                            error.response.data?.error ||
+                                error.response.data?.message ||
+                                error.response.data
+                        );
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    toggleActiveUser: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `users/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(
+                            error.response.data?.error ||
+                                error.response.data?.message ||
+                                error.response.data
+                        );
                     } else {
                         reject(error);
                     }
@@ -122,7 +153,7 @@ const user = {
 
     deleteUser: (id: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `users/${id}/`;
+            let url = `users/${id}`;
             instance()
                 .delete(url)
                 .then((res) => {
@@ -130,7 +161,11 @@ const user = {
                 })
                 .catch((error) => {
                     if (error.response) {
-                        reject(error.response.data.message);
+                        reject(
+                            error.response.data?.error ||
+                                error.response.data?.message ||
+                                error.response.data
+                        );
                     } else {
                         reject(error);
                     }

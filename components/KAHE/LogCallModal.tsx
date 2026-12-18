@@ -126,7 +126,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
             });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadCallOutcomeList error:', error);
+            console.log('loadCallOutcomeList error:', error);
         }
     };
 
@@ -148,7 +148,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
             });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadMoreCallOutcomeList error:', error);
+            console.log('loadMoreCallOutcomeList error:', error);
         }
     };
 
@@ -161,9 +161,9 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -176,7 +176,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
             });
         } catch (error) {
             setState({ counsellorLoading: false });
-            console.error('loadCounsellorList error:', error);
+            console.log('loadCounsellorList error:', error);
         }
     };
 
@@ -191,9 +191,9 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -205,7 +205,7 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
             });
         } catch (error) {
             setState({ counsellorLoading: false });
-            console.error('loadMoreCounsellorList error:', error);
+            console.log('loadMoreCounsellorList error:', error);
         }
     };
 
@@ -253,8 +253,8 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
         const nextAction = state.scheduleFollowUp
             ? 'schedule'
             : state.referCounsellor
-              ? 'refer_counsellor'
-              : 'complete';
+                ? 'refer_counsellor'
+                : 'complete';
         try {
             await Validation.callLogValidation(nextAction).validate(
                 {
@@ -379,11 +379,10 @@ const LogCallModal: React.FC<LogCallModalProps> = ({ contact, isOpen, onClose, o
                                             key={String(item.value)}
                                             type="button"
                                             onClick={() => setState({ selectedOutcome: item })}
-                                            className={`rounded-xl border py-2 px-3 text-xs font-semibold transition text-center ${
-                                                isSelected
+                                            className={`rounded-xl border py-2 px-3 text-xs font-semibold transition text-center ${isSelected
                                                     ? 'border-[#39854a] bg-[#39854a] text-white shadow-sm font-bold'
                                                     : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-                                            }`}
+                                                }`}
                                         >
                                             {item.label}
                                         </button>

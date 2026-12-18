@@ -88,7 +88,7 @@ const initialValidationRows: ValidationRecord[] = [
         student_phone: '+91 98425 61122',
         parent_name: 'M. Mohan',
         parent_phone: '+91 98425 00911',
-        academic_year: '2026–27',
+        academic_year: '2027–28',
         issue_type: 'Exact Duplicate',
         issue_desc: 'This student already exists.',
         status: 'Excluded',
@@ -106,7 +106,7 @@ const initialValidationRows: ValidationRecord[] = [
         student_phone: '+91 98421 98210',
         parent_name: 'R. Krishnan',
         parent_phone: '+91 98420 11990',
-        academic_year: '2026–27',
+        academic_year: '2027–28',
         issue_type: 'Exact Duplicate',
         issue_desc: 'This student already exists.',
         status: 'Excluded',
@@ -124,7 +124,7 @@ const initialValidationRows: ValidationRecord[] = [
         student_phone: '+91 97890 55123',
         parent_name: 'S. Subramaniam',
         parent_phone: '+91 98421 44552',
-        academic_year: '2026–27',
+        academic_year: '2027–28',
         issue_type: 'Possible Sibling',
         issue_desc: 'Similar parent details found. Please verify.',
         status: 'Under Review',
@@ -142,7 +142,7 @@ const initialValidationRows: ValidationRecord[] = [
         student_phone: '+91 98428 33410',
         parent_name: 'S. Sundaram',
         parent_phone: '+91 98428 11099',
-        academic_year: '2026–27',
+        academic_year: '2027–28',
         issue_type: 'Previous Year Record Found',
         issue_desc: 'Previous Year Record Found (2025–26). Verify if returning candidate.',
         status: 'Under Review',
@@ -160,7 +160,7 @@ const initialValidationRows: ValidationRecord[] = [
         student_phone: 'Invalid Number',
         parent_name: 'A. Anandan',
         parent_phone: 'Not provided',
-        academic_year: '2026–27',
+        academic_year: '2027–28',
         issue_type: 'Invalid Contact',
         issue_desc: 'Malformed phone number. Contact cannot be dialed.',
         status: 'Excluded',
@@ -174,7 +174,7 @@ const initialValidationRows: ValidationRecord[] = [
         student_phone: '+91 99432 77011',
         parent_name: 'G. Gunasekaran',
         parent_phone: '+91 99432 00114',
-        academic_year: '2026–27',
+        academic_year: '2027–28',
         issue_type: 'Duplicate Found',
         issue_desc: 'This student already exists.',
         status: 'Excluded',
@@ -193,7 +193,7 @@ const initialReviewRequests: ReviewRequest[] = [
         city: 'Coimbatore',
         parent_name: 'R. Krishnan',
         parent_phone: '+91 98420 11990',
-        academic_year: '2026–27 (Current Cycle)',
+        academic_year: '2027–28 (Current Cycle)',
         course: 'Computer Science & Engineering',
         college: 'Karpagam Academy of Higher Education (KAHE)',
         issue_type: 'Exact Duplicate',
@@ -221,7 +221,7 @@ const initialReviewRequests: ReviewRequest[] = [
         city: 'Tiruppur',
         parent_name: 'S. Subramaniam',
         parent_phone: '+91 98421 44552',
-        academic_year: '2026–27 (Current Cycle)',
+        academic_year: '2027–28 (Current Cycle)',
         course: 'B.Sc Nursing',
         college: 'Karpagam College of Nursing (KCN)',
         issue_type: 'Possible Sibling',
@@ -247,7 +247,7 @@ const initialReviewRequests: ReviewRequest[] = [
         city: 'Tiruppur',
         parent_name: 'S. Sundaram',
         parent_phone: '+91 98428 11099',
-        academic_year: '2026–27 (Current Cycle)',
+        academic_year: '2027–28 (Current Cycle)',
         course: 'B.Tech Artificial Intelligence & Data Science',
         college: 'Karpagam Institute of Technology (KIT)',
         issue_type: 'Previous Year Match',
@@ -463,11 +463,10 @@ const BulkImportPage = () => {
                     <button
                         type="button"
                         onClick={() => setState({ currentTab: 'upload' })}
-                        className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer ${
-                            state.currentTab === 'upload'
+                        className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer ${state.currentTab === 'upload'
                                 ? 'bg-[#39854a] text-white hover:bg-[#2f6f3e]'
                                 : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
-                        }`}
+                            }`}
                     >
                         <UploadCloud className="h-4 w-4" />
                         <span>Upload & Validate</span>
@@ -476,11 +475,10 @@ const BulkImportPage = () => {
                     <button
                         type="button"
                         onClick={() => setState({ currentTab: 'reviews' })}
-                        className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer ${
-                            state.currentTab === 'reviews'
+                        className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer ${state.currentTab === 'reviews'
                                 ? 'bg-[#39854a] text-white hover:bg-[#2f6f3e]'
                                 : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
-                        }`}
+                            }`}
                     >
                         <FileText className="h-4 w-4" />
                         <span>Review Requests</span>
@@ -504,13 +502,12 @@ const BulkImportPage = () => {
                             {/* Step 1 */}
                             <div
                                 onClick={() => setState({ wizardStep: 1 })}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                                    state.wizardStep === 1
+                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition cursor-pointer ${state.wizardStep === 1
                                         ? 'bg-[#39854a] text-white shadow-sm'
                                         : state.wizardStep > 1
-                                        ? 'border border-emerald-200 bg-emerald-50 text-[#39854a] dark:bg-emerald-950/30 dark:border-emerald-800'
-                                        : 'border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 dark:border-gray-800 dark:bg-[#121e32]'
-                                }`}
+                                            ? 'border border-emerald-200 bg-emerald-50 text-[#39854a] dark:bg-emerald-950/30 dark:border-emerald-800'
+                                            : 'border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 dark:border-gray-800 dark:bg-[#121e32]'
+                                    }`}
                             >
                                 {state.wizardStep > 1 && <Check className="h-4 w-4 stroke-[3]" />}
                                 <span>1. Upload File</span>
@@ -519,13 +516,12 @@ const BulkImportPage = () => {
                             {/* Step 2 */}
                             <div
                                 onClick={() => state.wizardStep >= 2 && setState({ wizardStep: 2 })}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition ${
-                                    state.wizardStep === 2
+                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition ${state.wizardStep === 2
                                         ? 'bg-[#39854a] text-white shadow-sm cursor-pointer'
                                         : state.wizardStep > 2
-                                        ? 'border border-emerald-200 bg-emerald-50 text-[#39854a] cursor-pointer dark:bg-emerald-950/30 dark:border-emerald-800'
-                                        : 'border border-gray-200 bg-white text-gray-400 dark:border-gray-800 dark:bg-[#121e32]'
-                                }`}
+                                            ? 'border border-emerald-200 bg-emerald-50 text-[#39854a] cursor-pointer dark:bg-emerald-950/30 dark:border-emerald-800'
+                                            : 'border border-gray-200 bg-white text-gray-400 dark:border-gray-800 dark:bg-[#121e32]'
+                                    }`}
                             >
                                 {state.wizardStep > 2 && <Check className="h-4 w-4 stroke-[3]" />}
                                 <span>2. Validation Summary</span>
@@ -542,11 +538,10 @@ const BulkImportPage = () => {
                             {/* Step 4 */}
                             <div
                                 onClick={() => state.wizardStep === 4 && setState({ wizardStep: 4 })}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition ${
-                                    state.wizardStep === 4
+                                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs sm:text-sm font-bold transition ${state.wizardStep === 4
                                         ? 'bg-[#39854a] text-white shadow-sm'
                                         : 'border border-gray-200 bg-white text-gray-400 dark:border-gray-800 dark:bg-[#121e32]'
-                                }`}
+                                    }`}
                             >
                                 <span>4. Import Summary</span>
                             </div>
@@ -908,7 +903,7 @@ const BulkImportPage = () => {
                                 Import Validation Completed!
                             </h2>
                             <p className="mt-1.5 max-w-lg text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                                Successfully imported <span className="font-bold text-gray-900 dark:text-white">{state.newContactsCount}</span> clean new student contact(s) into current Academic Year 2026–27. Questionable records are held in review.
+                                Successfully imported <span className="font-bold text-gray-900 dark:text-white">{state.newContactsCount}</span> clean new student contact(s) into current Academic Year 2027–28. Questionable records are held in review.
                             </p>
 
                             {/* Summary Breakdown Box */}
@@ -979,17 +974,15 @@ const BulkImportPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setState({ reviewFilter: 'Pending Review' })}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                                    state.reviewFilter === 'Pending Review'
+                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${state.reviewFilter === 'Pending Review'
                                         ? 'bg-amber-500 text-white shadow-xs'
                                         : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
-                                }`}
+                                    }`}
                             >
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 <span>Pending Review</span>
-                                <span className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${
-                                    state.reviewFilter === 'Pending Review' ? 'bg-white text-amber-600' : 'bg-amber-100 text-amber-700'
-                                }`}>
+                                <span className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${state.reviewFilter === 'Pending Review' ? 'bg-white text-amber-600' : 'bg-amber-100 text-amber-700'
+                                    }`}>
                                     {pendingReviewCount}
                                 </span>
                             </button>
@@ -998,17 +991,15 @@ const BulkImportPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setState({ reviewFilter: 'Approved Records' })}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                                    state.reviewFilter === 'Approved Records'
+                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${state.reviewFilter === 'Approved Records'
                                         ? 'bg-[#39854a] text-white shadow-xs'
                                         : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
-                                }`}
+                                    }`}
                             >
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                                 <span>Approved Records</span>
-                                <span className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${
-                                    state.reviewFilter === 'Approved Records' ? 'bg-white text-[#39854a]' : 'bg-emerald-100 text-emerald-800'
-                                }`}>
+                                <span className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${state.reviewFilter === 'Approved Records' ? 'bg-white text-[#39854a]' : 'bg-emerald-100 text-emerald-800'
+                                    }`}>
                                     {approvedCount}
                                 </span>
                             </button>
@@ -1017,17 +1008,15 @@ const BulkImportPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setState({ reviewFilter: 'Rejected / Skipped' })}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                                    state.reviewFilter === 'Rejected / Skipped'
+                                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${state.reviewFilter === 'Rejected / Skipped'
                                         ? 'bg-rose-600 text-white shadow-xs'
                                         : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800 dark:text-gray-200'
-                                }`}
+                                    }`}
                             >
                                 <XCircle className="h-3.5 w-3.5 text-rose-500" />
                                 <span>Rejected / Skipped</span>
-                                <span className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${
-                                    state.reviewFilter === 'Rejected / Skipped' ? 'bg-white text-rose-600' : 'bg-rose-100 text-rose-700'
-                                }`}>
+                                <span className={`flex h-4.5 w-4.5 items-center justify-center rounded-full text-[11px] ${state.reviewFilter === 'Rejected / Skipped' ? 'bg-white text-rose-600' : 'bg-rose-100 text-rose-700'
+                                    }`}>
                                     {rejectedCount}
                                 </span>
                             </button>
