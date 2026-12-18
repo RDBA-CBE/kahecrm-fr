@@ -8,6 +8,7 @@ import TextArea from '@/components/TextArea';
 import CustomSelect from '@/components/Select';
 import CheckboxInput from '@/components/Checkbox';
 import Models from '@/imports/models.import';
+import SiblingConflictModal from '@/components/KAHE/SiblingConflictModal';
 import {
     capitalizeFLetter,
     Dropdown,
@@ -16,6 +17,10 @@ import {
     getActiveAcademicYearLabel,
     useSetState,
 } from '@/utils/functions.utils';
+import {
+    parseSiblingConflict,
+    type SiblingConflictInfo,
+} from '@/utils/siblingConflict.utils';
 import { Validation } from '@/utils/imports.utils';
 import {
     findTwelfthQualification,
@@ -375,6 +380,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     const router = useRouter();
     const [state, setState] = useSetState({
         form: emptyForm(),
+        siblingConflict: null as SiblingConflictInfo | null,
+        pendingSiblingPayload: null as Record<string, any> | null,
+        siblingApproving: false,
         activeAcademicYearLabel: getActiveAcademicYearLabel(),
         activeAcademicYearId: getActiveAcademicYearId(),
         countryOptions: [] as Option[],
@@ -443,6 +451,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     });
 
     const form = state.form;
+    const pendingSiblingPayloadRef = useRef<Record<string, any> | null>(null);
     const sections = state.sections;
     const formRef = useRef(state.form);
     formRef.current = state.form;
@@ -1396,6 +1405,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     const resetAndClose = () => {
         setState({
             form: emptyForm(),
+            siblingConflict: null,
+            pendingSiblingPayload: null,
+            siblingApproving: false,
             isOpenAddLeadSource: false,
             newLeadSourceName: '',
             newLeadSourceError: '',
@@ -1410,6 +1422,41 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             courseHasNext: null,
         });
         onClose();
+    };
+
+    const clearSiblingConflict = () => {
+        pendingSiblingPayloadRef.current = null;
+        setState({
+            siblingConflict: null,
+            pendingSiblingPayload: null,
+            siblingApproving: false,
+        });
+    };
+
+    const finishSaveSuccess = () => {
+        resetAndClose();
+        if (!isEdit) {
+            try {
+                const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+                const role = (
+                    localStorage.getItem('role') ||
+                    localStorage.getItem('crmRole') ||
+                    u?.role_name ||
+                    u?.role ||
+                    u?.group ||
+                    'admin'
+                ).toLowerCase();
+                if (role === 'telecaller') {
+                    router.push('/telecaller/contacts');
+                } else if (role === 'counsellor') {
+                    router.push('/counsellor/contact');
+                } else {
+                    router.push('/contacts/all_contacts');
+                }
+            } catch {
+                router.push('/contacts/all_contacts');
+            }
+        }
     };
 
     const handleSaveLeadSource = async (e: React.FormEvent) => {
@@ -1457,6 +1504,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        let payload: Record<string, any> | null = null;
         try {
             await Validation.createStudentContactValidation.validate(
                 {
@@ -1475,7 +1523,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 academicYearId,
                 academicYear: academicYear || null,
             };
-            const payload = isTelecaller
+            payload = isTelecaller
                 ? (() => {
                       let selfId: string | number | null = null;
                       try {
@@ -1495,29 +1543,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 : basePayload;
 
             await Promise.resolve(onSave?.(payload));
-            resetAndClose();
-            if (!isEdit) {
-                try {
-                    const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
-                    const role = (
-                        localStorage.getItem('role') ||
-                        localStorage.getItem('crmRole') ||
-                        u?.role_name ||
-                        u?.role ||
-                        u?.group ||
-                        'admin'
-                    ).toLowerCase();
-                    if (role === 'telecaller') {
-                        router.push('/telecaller/contacts');
-                    } else if (role === 'counsellor') {
-                        router.push('/counsellor/contact');
-                    } else {
-                        router.push('/contacts/all_contacts');
-                    }
-                } catch {
-                    router.push('/contacts/all_contacts');
-                }
-            }
+            finishSaveSuccess();
         } catch (error) {
             if (error instanceof Yup.ValidationError) {
                 const validationErrors: Record<string, string> = {};
@@ -1526,7 +1552,61 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 });
                 setField({ errors: validationErrors });
                 Failure('Please enter all required fields');
+                return;
             }
+            const sibling = parseSiblingConflict(error);
+            if (sibling && payload) {
+                pendingSiblingPayloadRef.current = payload;
+                setState({
+                    siblingConflict: sibling,
+                    pendingSiblingPayload: payload,
+                    siblingApproving: false,
+                });
+                return;
+            }
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : (error as any)?.message ||
+                          (error as any)?.error ||
+                          'Failed to save contact'
+            );
+        }
+    };
+
+    const handleApproveSibling = async () => {
+        const payload = pendingSiblingPayloadRef.current || state.pendingSiblingPayload;
+        if (!payload) {
+            Failure('Unable to approve sibling. Please try saving again.');
+            return;
+        }
+        try {
+            setState({ siblingApproving: true });
+            // Backend requires explicit approveSibling=true to proceed past sibling check.
+            await Promise.resolve(
+                onSave?.({
+                    ...payload,
+                    approveSibling: true,
+                })
+            );
+            setState({ siblingApproving: false });
+            clearSiblingConflict();
+            finishSaveSuccess();
+        } catch (error) {
+            setState({ siblingApproving: false });
+            const sibling = parseSiblingConflict(error);
+            if (sibling) {
+                pendingSiblingPayloadRef.current = payload;
+                setState({ siblingConflict: sibling, pendingSiblingPayload: payload });
+                return;
+            }
+            Failure(
+                typeof error === 'string'
+                    ? error
+                    : (error as any)?.message ||
+                          (error as any)?.error ||
+                          'Failed to approve sibling contact'
+            );
         }
     };
 
@@ -2163,6 +2243,16 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                     />
                 </>
             )}
+        />
+
+        <SiblingConflictModal
+            open={Boolean(state.siblingConflict)}
+            conflict={state.siblingConflict}
+            approving={state.siblingApproving}
+            onCancel={clearSiblingConflict}
+            onApproveSibling={() => {
+                void handleApproveSibling();
+            }}
         />
         </>
     );

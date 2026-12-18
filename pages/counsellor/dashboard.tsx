@@ -673,18 +673,6 @@ function CounsellorDashboard() {
             ),
         },
         {
-            accessor: 'qualification',
-            title: 'Qualification',
-            render: (row: QueueRow) => (
-                <div className="flex flex-col">
-                    <span className="text-[13px] font-medium leading-snug text-primary dark:text-gray-200">
-                        {row.qualification}
-                    </span>
-                    <span className="mt-0.5 text-[12px] text-secondary">{row.qualification_note}</span>
-                </div>
-            ),
-        },
-        {
             accessor: 'course',
             title: 'Interested Course',
             render: (row: QueueRow) => (
@@ -1560,6 +1548,7 @@ function CounsellorDashboard() {
                 institutionShort={state.actionRow?.institution || 'KAHE'}
                 currentStage={state.actionRow?.admission_stage || state.actionRow?.counselling_status}
                 submitLabel="Confirm Counselling Stage"
+                mode="counsellor"
                 onConfirm={({ stage }) => {
                     const label = String(stage.label || '');
                     const nextStatus: CounsellingStatus =
@@ -1592,6 +1581,7 @@ function CounsellorDashboard() {
                 onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
                 contact={mapToSidebar(state.actionRow)}
                 initialTab={state.detailsInitialTab}
+                mode="counsellor"
             />
         </div>
     );

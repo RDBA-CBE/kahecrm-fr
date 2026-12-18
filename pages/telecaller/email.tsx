@@ -3715,7 +3715,7 @@ const EmailPage = () => {
                 />
 
                 {/* Student Profile Sidebar */}
-                <ContactDetailSidebar open={Boolean(state.profileStudent)} onClose={() => setState({ profileStudent: null })} contact={mapToSidebar(state.profileStudent)} />
+                <ContactDetailSidebar open={Boolean(state.profileStudent)} onClose={() => setState({ profileStudent: null })} contact={mapToSidebar(state.profileStudent)} mode="telecaller" />
             </div>
         );
     };

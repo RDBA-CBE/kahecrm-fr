@@ -232,8 +232,9 @@ const contacts = {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    if (error.response?.data) {
+                        // Keep full body so sibling / validation payloads remain available.
+                        reject(error.response.data);
                     } else {
                         reject(error);
                     }
@@ -251,8 +252,9 @@ const contacts = {
                     resolve(res.data);
                 })
                 .catch((error) => {
-                    if (error.response) {
-                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    if (error.response?.data) {
+                        // Keep full body so sibling / validation payloads remain available.
+                        reject(error.response.data);
                     } else {
                         reject(error);
                     }
@@ -498,6 +500,8 @@ const contacts = {
             counsellor_id?: string | number;
             team_filter_mode?: string;
             own?: boolean;
+            search?: string;
+            institution?: string | number;
             from_appointment_scheduled_date?: string;
             to_appointment_scheduled_date?: string;
         },
@@ -524,6 +528,12 @@ const contacts = {
             }
             if (body?.own !== undefined) {
                 url += `&own=${encodeURIComponent(String(body.own))}`;
+            }
+            if (body?.search) {
+                url += `&search=${encodeURIComponent(String(body.search))}`;
+            }
+            if (body?.institution !== undefined && body?.institution !== null && body?.institution !== '') {
+                url += `&institution=${encodeURIComponent(String(body.institution))}`;
             }
             if (body?.from_appointment_scheduled_date) {
                 url += `&from_appointment_scheduled_date=${encodeURIComponent(String(body.from_appointment_scheduled_date))}`;

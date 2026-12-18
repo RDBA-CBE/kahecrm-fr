@@ -379,6 +379,15 @@ const CounsellorQueuePage = () => {
     });
 
     const debouncedSearch = useDebounce(state.search, 300);
+    /** Search/institution only hit the API for the active tab. */
+    const appointmentSearch =
+        state.activeViewTab === 'appointments' ? String(debouncedSearch || '').trim() : '';
+    const appointmentInstitution =
+        state.activeViewTab === 'appointments' ? state.institutionFilter : null;
+    const casesSearch =
+        state.activeViewTab === 'cases' ? String(debouncedSearch || '').trim() : '';
+    const casesInstitution =
+        state.activeViewTab === 'cases' ? state.institutionFilter : null;
     const followupStaffOptions = useMemo<QueueOption[]>(() => {
         if (state.counsellorName) {
             return [{ value: state.counsellorName, label: state.counsellorName }];
@@ -390,29 +399,6 @@ const CounsellorQueuePage = () => {
     }, [state.counsellorName, state.items]);
     const filteredAppointments = useMemo(() => {
         let rows = [...state.appointments];
-        const q = debouncedSearch.trim().toLowerCase();
-        if (q) {
-            rows = rows.filter(
-                (appointment) =>
-                    appointment.student_name.toLowerCase().includes(q) ||
-                    appointment.record_number.toLowerCase().includes(q) ||
-                    appointment.mobile.replace(/\D/g, '').includes(q.replace(/\D/g, '')) ||
-                    appointment.course.toLowerCase().includes(q) ||
-                    appointment.counsellor_name.toLowerCase().includes(q) ||
-                    appointment.city.toLowerCase().includes(q)
-            );
-        }
-        if (
-            state.institutionFilter?.value &&
-            state.institutionFilter.value !== 'All Institutions'
-        ) {
-            const institutionLabel = String(state.institutionFilter.label || '').toLowerCase();
-            rows = rows.filter(
-                (appointment) =>
-                    appointment.institution.toLowerCase() === institutionLabel ||
-                    appointment.institution === String(state.institutionFilter?.value)
-            );
-        }
         rows = rows.filter((appointment) => {
             const date = moment(appointment.date_label, 'YYYY-MM-DD', true);
             if (!date.isValid()) return false;
@@ -428,7 +414,7 @@ const CounsellorQueuePage = () => {
             const byDate = a.date_label.localeCompare(b.date_label);
             return byDate || a.time.localeCompare(b.time);
         });
-    }, [state.appointments, debouncedSearch, state.institutionFilter, state.from_date, state.to_date]);
+    }, [state.appointments, state.from_date, state.to_date]);
 
     const paginatedAppointments = useMemo(() => {
         const start = (state.appointmentPage - 1) * state.appointmentRecordsPerPage;
@@ -449,14 +435,7 @@ const CounsellorQueuePage = () => {
         return range;
     };
 
-    const applyStageAndInstitutionFilters = (payload: Record<string, any>) => {
-        if (
-            state.institutionFilter?.value &&
-            state.institutionFilter.value !== 'All Institutions'
-        ) {
-            payload.institution = state.institutionFilter.value;
-        }
-
+    const applyStageFilters = (payload: Record<string, any>) => {
         if (state.stageFilter?.value && state.stageFilter.value !== 'All Stages') {
             payload.admission_stage_id = state.stageFilter.value;
             payload.stage_id = state.stageFilter.value;
@@ -467,6 +446,18 @@ const CounsellorQueuePage = () => {
         ) {
             payload.admission_stage_id = state.counsellingStageId;
             payload.stage_id = state.counsellingStageId;
+        }
+    };
+
+    const applyInstitutionFilter = (
+        payload: Record<string, any>,
+        institutionFilter: QueueOption | null
+    ) => {
+        if (
+            institutionFilter?.value &&
+            institutionFilter.value !== 'All Institutions'
+        ) {
+            payload.institution = institutionFilter.value;
         }
     };
 
@@ -537,7 +528,11 @@ const CounsellorQueuePage = () => {
                 quick_tab: 'counselling',
                 ...getAppointmentDateRangePayload(),
             };
-            applyStageAndInstitutionFilters(payload);
+            applyStageFilters(payload);
+            applyInstitutionFilter(payload, casesInstitution);
+            if (casesSearch) {
+                payload.search = casesSearch;
+            }
             if (state.casesDataTab === 'own') {
                 payload.own = true;
                 payload.team_filter_mode = 'created';
@@ -613,14 +608,15 @@ const CounsellorQueuePage = () => {
         state.counsellingStageLoaded,
         state.counsellingStageId,
         state.stageFilter,
-        state.institutionFilter,
+        casesSearch,
+        casesInstitution,
         state.datePeriod,
         state.from_date,
         state.to_date,
     ]);
 
 
-    // Load logged-in counsellor's appointments; the default date filter limits the view to the next five days.
+    // Load logged-in counsellor's appointments; search/institution only on Appointments tab.
     useEffect(() => {
         let cancelled = false;
         const loadAppointments = async () => {
@@ -633,6 +629,8 @@ const CounsellorQueuePage = () => {
                     own: boolean;
                     // team_filter_mode: string;
                     counsellor_id?: string | number;
+                    search?: string;
+                    institution?: string | number;
                     from_appointment_scheduled_date?: string;
                     to_appointment_scheduled_date?: string;
                 } = {
@@ -644,6 +642,10 @@ const CounsellorQueuePage = () => {
                 if (counsellorId != null && counsellorId !== '') {
                     body.counsellor_id = counsellorId;
                 }
+                if (appointmentSearch) {
+                    body.search = appointmentSearch;
+                }
+                applyInstitutionFilter(body, appointmentInstitution);
                 const res: any = await Models.contacts.counselling_appointments_list('', body, 1);
                 if (cancelled) return;
                 const raw = res?.data || res?.results || (Array.isArray(res) ? res : []);
@@ -675,9 +677,16 @@ const CounsellorQueuePage = () => {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [/* state.recordType, */ state.datePeriod, state.from_date, state.to_date]);
+    }, [
+        /* state.recordType, */
+        appointmentSearch,
+        appointmentInstitution,
+        state.datePeriod,
+        state.from_date,
+        state.to_date,
+    ]);
 
-    // Load counselling cases scoped to the logged-in counsellor.
+    // Load counselling cases; search/institution only on Cases tab → contacts API.
     useEffect(() => {
         if (!state.counsellingStageLoaded) return;
         let cancelled = false;
@@ -691,7 +700,11 @@ const CounsellorQueuePage = () => {
                     counselling_status: COUNSELLING_STATUS_BY_TAB[state.counsellingTab],
                     ...getAppointmentDateRangePayload(),
                 };
-                applyStageAndInstitutionFilters(params);
+                applyStageFilters(params);
+                applyInstitutionFilter(params, casesInstitution);
+                if (casesSearch) {
+                    params.search = casesSearch;
+                }
                 if (state.casesDataTab === 'own') {
                     params.own = true;
                     params.team_filter_mode = 'created';
@@ -732,7 +745,8 @@ const CounsellorQueuePage = () => {
         state.counsellingStageLoaded,
         state.counsellingStageId,
         state.stageFilter,
-        state.institutionFilter,
+        casesSearch,
+        casesInstitution,
         state.datePeriod,
         state.from_date,
         state.to_date,
@@ -753,19 +767,6 @@ const CounsellorQueuePage = () => {
             rows = rows.filter((r) => r.counselling_status === 'Completed');
         }
 
-        const q = debouncedSearch.trim().toLowerCase();
-        if (q) {
-            rows = rows.filter(
-                (r) =>
-                    r.student_name.toLowerCase().includes(q) ||
-                    r.record_number.toLowerCase().includes(q) ||
-                    r.mobile.replace(/\D/g, '').includes(q.replace(/\D/g, '')) ||
-                    r.target_programme.toLowerCase().includes(q) ||
-                    r.referred_by.toLowerCase().includes(q) ||
-                    r.city.toLowerCase().includes(q)
-            );
-        }
-
         if (state.from_date || state.to_date) {
             rows = rows.filter((r) => {
                 const d = moment(r.followup_date, 'YYYY-MM-DD', true);
@@ -780,7 +781,6 @@ const CounsellorQueuePage = () => {
     }, [
         state.items,
         state.counsellingTab,
-        debouncedSearch,
         state.from_date,
         state.to_date,
     ]);
@@ -1042,10 +1042,10 @@ const CounsellorQueuePage = () => {
             title: 'Interested Course',
             render: (row: AppointmentItem) => (
                 <div className="flex max-w-[220px] flex-col">
-                    <span className="body-text truncate font-semibold text-primary">
+                    {/* <span className="body-text truncate font-semibold text-primary">
                         {row.institution || '—'}
-                    </span>
-                    <span className="body-sub-text mt-0.5 truncate text-secondary">
+                    </span> */}
+                    <span className="body-text truncate text-primary">
                         {row.course || '—'}
                     </span>
                 </div>
@@ -1060,16 +1060,16 @@ const CounsellorQueuePage = () => {
                 </span>
             ),
         },
-        {
-            accessor: 'mode',
-            title: 'Mode',
-            render: (row: AppointmentItem) => (
-                <span className="body-text text-primary">{row.mode || '—'}</span>
-            ),
-        },
+        // {
+        //     accessor: 'mode',
+        //     title: 'Mode',
+        //     render: (row: AppointmentItem) => (
+        //         <span className="body-text text-primary">{row.mode || '—'}</span>
+        //     ),
+        // },
         {
             accessor: 'status',
-            title: 'Status',
+            title: 'Appointment Status',
             render: (row: AppointmentItem) =>
                 row.status ? (
                     <span
@@ -1105,7 +1105,7 @@ const CounsellorQueuePage = () => {
                             className="btn-sm-outline"
                             onClick={() => openViewDetails(queueItem)}
                         >
-                            <span>View Details</span>
+                            <span>Update & View</span>
                         </button>
                     </div>
                 );
@@ -1135,8 +1135,17 @@ const CounsellorQueuePage = () => {
                     <span className="body-text text-left font-semibold text-primary hover:text-green">
                         {row.student_name}
                     </span>
-                    <span className="body-sub-text mt-0.5 text-secondary">{row.city || '—'}</span>
+                    {/* <span className="body-sub-text mt-0.5 text-secondary">{row.city || '—'}</span> */}
                 </button>
+            ),
+        },
+        {
+            accessor: 'city',
+            title: 'City',
+            render: (row: QueueItem) => (
+                <span className="body-text whitespace-nowrap font-semibold text-primary">
+                    {row.city || '—'}
+                </span>
             ),
         },
         {
@@ -1153,10 +1162,10 @@ const CounsellorQueuePage = () => {
             title: 'Interested Course',
             render: (row: QueueItem) => (
                 <div className="flex max-w-[200px] flex-col">
-                    <span className="body-text truncate font-semibold text-primary">
+                    {/* <span className="body-text truncate font-semibold text-primary">
                         {row.institution || '—'}
-                    </span>
-                    <span className="body-sub-text mt-0.5 truncate font-normal text-secondary">
+                    </span> */}
+                    <span className="body-text truncate font-normal text-primary">
                         {row.target_programme || '—'}
                     </span>
                 </div>
@@ -1187,6 +1196,23 @@ const CounsellorQueuePage = () => {
                 },
             ]
             : []),
+
+            {
+                accessor: 'current_stage',
+                title: 'Stage',
+                render: (row: QueueItem) => {
+                    const stage = row.current_stage || 'New';
+                    return (
+                        <span
+                            className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${getStageBadgeClass(
+                                stage
+                            )}`}
+                        >
+                            {stage}
+                        </span>
+                    );
+                },
+            },
         {
             accessor: 'last_outcome',
             title: 'Last Call & Outcome',
@@ -1209,22 +1235,7 @@ const CounsellorQueuePage = () => {
                 </div>
             ),
         },
-        {
-            accessor: 'current_stage',
-            title: 'Stage',
-            render: (row: QueueItem) => {
-                const stage = row.current_stage || 'New';
-                return (
-                    <span
-                        className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${getStageBadgeClass(
-                            stage
-                        )}`}
-                    >
-                        {stage}
-                    </span>
-                );
-            },
-        },
+       
         {
             accessor: 'counselling_status',
             title: 'Counselling Status',
@@ -1288,7 +1299,7 @@ const CounsellorQueuePage = () => {
                             <span>Schedule Follow-up</span>
                         </button> */}
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
-                            <span>View Details</span>
+                            <span>Update & View</span>
                         </button>
                         <button
                             type="button"
@@ -1344,14 +1355,14 @@ const CounsellorQueuePage = () => {
                             left: state.rowMenuPos.left,
                         }}
                     >
-                        <button
+                        {/* <button
                             type="button"
                             className="btn-menu-item"
                             onClick={() => openUpdateStage(menuRow)}
                         >
                             <ClipboardCheck />
                             <span>Update Counselling</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             className="btn-menu-item"
@@ -1421,7 +1432,21 @@ const CounsellorQueuePage = () => {
                         type="button"
                         className={`contacts-category-tab ${state.activeViewTab === tab.key ? 'is-active' : ''
                             }`}
-                        onClick={() => setState({ activeViewTab: tab.key, currentPage: 1, appointmentPage: 1 })}
+                        onClick={() => {
+                            if (tab.key === state.activeViewTab) return;
+                            setState({
+                                activeViewTab: tab.key,
+                                search: '',
+                                institutionFilter: null,
+                                stageFilter: null,
+                                recordType: 'All',
+                                datePeriod: 'All',
+                                from_date: null,
+                                to_date: null,
+                                currentPage: 1,
+                                appointmentPage: 1,
+                            });
+                        }}
                     >
                         <span>{tab.label}</span>
                         <span className="contacts-category-tab__count">{tab.count}</span>
@@ -1705,7 +1730,8 @@ const CounsellorQueuePage = () => {
                         minHeight={240}
                         records={paginatedAppointments}
                         columns={appointmentColumns}
-                        fetching={state.appointmentsLoading}
+                        fetching={state.appointmentsLoading}
+
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No data found"
@@ -1805,7 +1831,8 @@ const CounsellorQueuePage = () => {
                             minHeight={240}
                             records={paginated}
                             columns={columns as any}
-                            fetching={state.loading}
+                            fetching={state.loading}
+
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No data found"
@@ -1885,6 +1912,7 @@ const CounsellorQueuePage = () => {
                 onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
                 contact={mapToSidebar(state.actionRow)}
                 initialTab={state.detailsInitialTab}
+                mode="counsellor"
             />
 
             <UpdateAdmissionStageModal
@@ -1894,6 +1922,7 @@ const CounsellorQueuePage = () => {
                 recordNumber={state.actionRow?.record_number}
                 institutionShort={state.actionRow?.institution || 'KAHE'}
                 currentStage={state.actionRow?.current_stage || state.actionRow?.counselling_status}
+                mode="counsellor"
                 onConfirm={({ stage }) => {
                     const label = String(stage.label || '');
                     const nextStatus: CounsellingStatus =

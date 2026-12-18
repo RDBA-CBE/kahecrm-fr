@@ -3258,6 +3258,13 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         onClose={() => setState({ showDetailSidebar: false })}
                         contact={toContactDetailData(activeConversation)}
                         initialTab="overview"
+                        mode={
+                            router.pathname.startsWith('/telecaller')
+                                ? 'telecaller'
+                                : router.pathname.startsWith('/counsellor')
+                                  ? 'counsellor'
+                                  : 'admin'
+                        }
                     />
                 </>
             )}
