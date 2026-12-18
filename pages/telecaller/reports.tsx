@@ -295,10 +295,10 @@ const ReportsPage = () => {
                     <p className="page-subtitle m-0">Academic Year {state.academicYear?.label}</p>
                 </div>
 
-                <button type="button" onClick={handleExportSummary} className="btn-action-outline">
+                {/* <button type="button" onClick={handleExportSummary} className="btn-action-outline">
                     <Download />
                     <span>Export Report Summary</span>
-                </button>
+                </button> */}
             </div>
 
             <div className="report-period-bar">
