@@ -261,11 +261,13 @@ const ReportsPage = () => {
         {
             accessor: 'date',
             title: 'Date',
+            width: 120,
             render: (row) => <span className="body-text text-primary">{formatDisplayDate(row.date)}</span>,
         },
         {
             accessor: 'outcome',
             title: 'Outcome',
+            width: 160,
             render: (row) => (
                 <span className={`${outcomeBadgeClass(row.outcome)} !py-0.5 !text-[11px] font-semibold`}>
                     {row.outcome}
@@ -293,10 +295,10 @@ const ReportsPage = () => {
                     <p className="page-subtitle m-0">Academic Year {state.academicYear?.label}</p>
                 </div>
 
-                <button type="button" onClick={handleExportSummary} className="btn-action-outline">
+                {/* <button type="button" onClick={handleExportSummary} className="btn-action-outline">
                     <Download />
                     <span>Export Report Summary</span>
-                </button>
+                </button> */}
             </div>
 
             <div className="report-period-bar">
@@ -499,9 +501,12 @@ const ReportsPage = () => {
                         </div>
                         <DataTable
                             className="contacts-data-table table-responsive  no-rounded"
+                            records={paginatedCallLogs}
+                            columns={callLogColumns}
                             minHeight={240}
                             records={paginatedCallLogs}
-                            columns={callLogColumns}
+                            columns={callLogColumns}
+
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No data found"

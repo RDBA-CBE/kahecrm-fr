@@ -1029,13 +1029,13 @@ const CounsellorAnalyticsReportPage = () => {
                     <p className="page-subtitle m-0">Academic Year {activeAcademicLabel}</p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                {/* <div className="flex items-center gap-2">
                     {state.isLoading && <Loader2 className="w-4 h-4 animate-spin text-green" />}
                     <button type="button" onClick={handleExportSummary} className="btn-modal-outline">
                         <Download />
                         <span>Export Report Summary</span>
                     </button>
-                </div>
+                </div> */}
             </div>
 
             {/* Period strip */}

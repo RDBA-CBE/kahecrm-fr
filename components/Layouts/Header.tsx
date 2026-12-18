@@ -84,33 +84,81 @@ const Header = () => {
 
     // ── Load Logged-in User Data + Active Academic Year ──────────────────────
     useEffect(() => {
-        try {
-            const userString = localStorage.getItem('crmUser');
-            const storedRole = localStorage.getItem('role') || localStorage.getItem('crmRole');
-            if (userString) {
-                const u = JSON.parse(userString);
-                setUserInfo(u);
-                const r = storedRole || u?.role_name || u?.role || u?.group || 'Staff';
-                setUserRole(capitalizeFLetter(String(r)));
-            } else if (storedRole) {
-                setUserRole(capitalizeFLetter(String(storedRole)));
+        const applyUser = (u: any, fallbackRole?: string | null) => {
+            if (!u && !fallbackRole) return;
+            if (u) setUserInfo(u);
+            const r = u?.role_name || u?.role || u?.group || fallbackRole || 'Staff';
+            setUserRole(capitalizeFLetter(String(r)));
+        };
+
+        const loadFromStorageAndApi = async () => {
+            let parsedUser: any = null;
+            let storedRole: string | null = null;
+            try {
+                const userString = localStorage.getItem('crmUser');
+                storedRole = localStorage.getItem('role') || localStorage.getItem('crmRole');
+                if (userString) {
+                    parsedUser = JSON.parse(userString);
+                    applyUser(parsedUser, storedRole);
+                } else if (storedRole) {
+                    setUserRole(capitalizeFLetter(String(storedRole)));
+                }
+
+                const yearString = localStorage.getItem('activeAcademicYear');
+                if (yearString) {
+                    const year = JSON.parse(yearString);
+                    setActiveAcademicYear({
+                        ...year,
+                        label:
+                            year?.label ||
+                            year?.year_name ||
+                            year?.name ||
+                            (year?.id != null ? `AY #${year.id}` : undefined),
+                    });
+                }
+            } catch (error) {
+                console.log('Failed to parse crmUser / activeAcademicYear:', error);
             }
 
-            const yearString = localStorage.getItem('activeAcademicYear');
-            if (yearString) {
-                const year = JSON.parse(yearString);
-                setActiveAcademicYear({
-                    ...year,
-                    label:
-                        year?.label ||
-                        year?.year_name ||
-                        year?.name ||
-                        (year?.id != null ? `AY #${year.id}` : undefined),
-                });
+            if (parsedUser?.id) {
+                try {
+                    const res: any = await Models.user.getUserId(parsedUser.id);
+                    const apiUser = res?.data ?? res;
+                    if (apiUser && typeof apiUser === 'object') {
+                        const merged = { ...parsedUser, ...apiUser };
+                        applyUser(merged, storedRole);
+                        try {
+                            localStorage.setItem('crmUser', JSON.stringify(merged));
+                            if (merged.role) {
+                                const roleLower = String(merged.role).toLowerCase();
+                                localStorage.setItem('role', roleLower);
+                                localStorage.setItem('crmRole', roleLower);
+                            }
+                        } catch {
+                            // ignore storage errors
+                        }
+                    }
+                } catch (apiErr) {
+                    console.warn('Header getUserId fallback to cachedUser:', apiErr);
+                }
             }
-        } catch (error) {
-            console.log('Failed to parse crmUser / activeAcademicYear:', error);
-        }
+        };
+
+        const handleUserUpdated = () => {
+            try {
+                const userString = localStorage.getItem('crmUser');
+                const storedRole = localStorage.getItem('role') || localStorage.getItem('crmRole');
+                if (userString) {
+                    applyUser(JSON.parse(userString), storedRole);
+                }
+            } catch {
+                // ignore
+            }
+        };
+
+        loadFromStorageAndApi();
+        window.addEventListener('crmUserUpdated', handleUserUpdated);
+        return () => window.removeEventListener('crmUserUpdated', handleUserUpdated);
     }, []);
 
     // ── Handle Global Search ─────────────────────────────────────────────────
@@ -153,14 +201,22 @@ const Header = () => {
 
     // ── User Display Name & Role ─────────────────────────────────────────────
     const fullName = userInfo
-        ? `${capitalizeFLetter(userInfo.first_name || '')} ${userInfo.last_name || ''}`.trim() ||
-        userInfo.username ||
-        'Admissions Staff'
+        ? userInfo.name ||
+          `${capitalizeFLetter(userInfo.first_name || '')} ${userInfo.last_name || ''}`.trim() ||
+          userInfo.username ||
+          'Admissions Staff'
         : 'Admissions Staff';
 
     const userEmail = userInfo?.email || 'staff@karpagam.edu';
-    const initials =
-        (userInfo?.first_name?.[0] || 'K') + (userInfo?.last_name?.[0] || 'A');
+    const initials = (() => {
+        const parts = String(fullName || '')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean);
+        if (!parts.length) return 'KA';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
+    })();
 
     const unreadCount = notifications.filter((n) => n.isUnread).length;
 
@@ -304,11 +360,11 @@ const Header = () => {
                         btnClassName="flex items-center gap-2 rounded-xl p-1 transition hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
                         button={
                             <div className="flex items-center gap-2">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green text-xs font-black text-white ">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green text-xs font-black text-white " suppressHydrationWarning>
                                     {initials.toUpperCase()}
                                 </div>
                                 <div className="hidden text-left xl:block">
-                                    <p className="text-sm font-bold text-gray-800 dark:text-white leading-tight">
+                                    <p className="text-sm font-bold text-gray-800 dark:text-white leading-tight" suppressHydrationWarning>
                                         {fullName}
                                     </p>
                                     <p className="text-[12px] mt-1 font-semibold text-dgreen leading-tight" suppressHydrationWarning>
