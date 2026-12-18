@@ -1908,7 +1908,6 @@ const BulkImportPage = () => {
             {
                 accessor: 'row_number',
                 title: '#',
-                width: 56,
                 render: (_row: ValidationRecord, index: number) => (
                     <span className="body-sub-text text-secondary font-medium">
                         {(state.validationPage - 1) * state.validationRecordsPerPage + index + 1}
@@ -2584,8 +2583,7 @@ const BulkImportPage = () => {
                                 <DataTable
                                     className="contacts-data-table no-rounded table-responsive"
                                     records={paginatedValidationRows}
-                                    columns={previewColumns}
-                                    minHeight={280}
+                                    columns={previewColumns}
                                     withBorder={false}
                                     highlightOnHover
                                     noRecordsText="No parsed rows to preview."
@@ -3384,8 +3382,7 @@ const BulkImportPage = () => {
                         <DataTable
                             className="contacts-data-table table-responsive"
                             records={paginatedReviewRequests}
-                            columns={reviewColumns}
-                            minHeight={240}
+                            columns={reviewColumns}
                             withBorder={false}
                             highlightOnHover
                             fetching={state.isFetchingReviews}

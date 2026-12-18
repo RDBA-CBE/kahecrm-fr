@@ -644,7 +644,6 @@ function CounsellorDashboard() {
         {
             accessor: 'record_number',
             title: 'Record Number',
-            width: 145,
             render: (row: QueueRow) => (
                 <button
                     type="button"
@@ -658,7 +657,6 @@ function CounsellorDashboard() {
         {
             accessor: 'student_name',
             title: 'Student',
-            width: 235,
             render: (row: QueueRow) => (
                 <button
                     type="button"
@@ -677,7 +675,6 @@ function CounsellorDashboard() {
         {
             accessor: 'qualification',
             title: 'Qualification',
-            width: 185,
             render: (row: QueueRow) => (
                 <div className="flex flex-col">
                     <span className="text-[13px] font-medium leading-snug text-primary dark:text-gray-200">
@@ -690,7 +687,6 @@ function CounsellorDashboard() {
         {
             accessor: 'course',
             title: 'Interested Course',
-            width: 235,
             render: (row: QueueRow) => (
                 <div className="flex flex-col">
                     <span className="text-[13px] font-semibold text-primary dark:text-white">
@@ -705,7 +701,6 @@ function CounsellorDashboard() {
         {
             accessor: 'counselling_status',
             title: 'Counselling Status',
-            width: 145,
             render: (row: QueueRow) => (
                 <span
                     className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
@@ -719,7 +714,6 @@ function CounsellorDashboard() {
         {
             accessor: 'admission_stage',
             title: 'Admission Stage',
-            width: 135,
             render: (row: QueueRow) => (
                 <span
                     className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
@@ -735,7 +729,6 @@ function CounsellorDashboard() {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
-            width: 465,
             render: (row: QueueRow) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
@@ -1198,8 +1191,7 @@ function CounsellorDashboard() {
                 <DataTable
                     className="contacts-data-table table-responsive no-rounded"
                     records={filteredQueueRows}
-                    columns={columns as any}
-                    minHeight={220}
+                    columns={columns as any}
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No counselling queue records match the selected date period."

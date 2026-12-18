@@ -799,7 +799,6 @@ const AllContactsPage = () => {
         {
             accessor: 'phone_number',
             title: 'Mobile',
-            width: 150,
             noWrap: true,
             render: (row: AdmissionContact) => {
                 const parentPhone =
@@ -1270,8 +1269,7 @@ const AllContactsPage = () => {
                     className="table-responsive"
                     records={state.contactList}
                     columns={columns}
-                    fetching={state.isLoading}
-                    minHeight={240}
+                    fetching={state.isLoading}
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No contacts found matching criteria."

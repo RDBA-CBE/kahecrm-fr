@@ -543,8 +543,7 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     className="contacts-data-table table-responsive"
                     records={paginatedRecords}
                     columns={columns}
-                    fetching={false}
-                    minHeight={240}
+                    fetching={false}
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No contacts found matching criteria."

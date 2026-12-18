@@ -890,7 +890,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'student_name',
             title: 'Student',
-            width: 220,
             render: (row: AppointmentItem) => (
                 <button
                     type="button"
@@ -909,7 +908,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'date_label',
             title: 'Date & Time',
-            width: 155,
             render: (row: AppointmentItem) => (
                 <div className="flex flex-col">
                     <span className="body-text font-semibold text-primary">
@@ -922,7 +920,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'course',
             title: 'Interested Course',
-            width: 230,
             render: (row: AppointmentItem) => (
                 <div className="flex max-w-[220px] flex-col">
                     <span className="body-text truncate font-semibold text-primary">
@@ -937,7 +934,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'counsellor_name',
             title: 'Counsellor',
-            width: 175,
             render: (row: AppointmentItem) => (
                 <span className="body-text font-medium text-primary">{row.counsellor_name || '—'}</span>
             ),
@@ -945,7 +941,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'mode',
             title: 'Mode',
-            width: 120,
             render: (row: AppointmentItem) => (
                 <span className="body-text text-primary">{row.mode || '—'}</span>
             ),
@@ -953,7 +948,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'status',
             title: 'Status',
-            width: 130,
             render: (row: AppointmentItem) =>
                 row.status ? (
                     <span
@@ -970,7 +964,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            width: 220,
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
             render: (row: AppointmentItem) => {
@@ -1002,7 +995,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'record_number',
             title: 'Record Number',
-            width: 145,
             render: (row: QueueItem) => (
                 <button type="button" className="record-number" onClick={() => openViewDetails(row)}>
                     {row.record_number}
@@ -1012,7 +1004,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'student_name',
             title: 'Student Name',
-            width: 215,
             render: (row: QueueItem) => (
                 <button
                     type="button"
@@ -1029,7 +1020,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'mobile',
             title: 'Mobile',
-            width: 130,
             render: (row: QueueItem) => (
                 <span className="body-text whitespace-nowrap font-semibold text-primary">
                     {row.mobile || '—'}
@@ -1039,7 +1029,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'target_programme',
             title: 'Interested Course',
-            width: 230,
             render: (row: QueueItem) => (
                 <div className="flex max-w-[200px] flex-col">
                     <span className="body-text truncate font-semibold text-primary">
@@ -1054,7 +1043,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'last_outcome',
             title: 'Last Call & Outcome',
-            width: 205,
             render: (row: QueueItem) => (
                 <div className="flex flex-col">
                     <div className="flex items-center gap-1.5">
@@ -1077,7 +1065,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'current_stage',
             title: 'Stage',
-            width: 140,
             render: (row: QueueItem) => {
                 const stage = row.current_stage || 'New';
                 return (
@@ -1094,7 +1081,6 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'followup_status',
             title: 'Scheduled Follow-up',
-            width: 215,
             render: (row: QueueItem) => {
                 const hasFollowUpDate =
                     Boolean(row.followup_date) && moment(row.followup_date).isValid();
@@ -1126,7 +1112,6 @@ const CounsellorQueuePage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
-            width: 465,
             render: (row: QueueItem) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
@@ -1594,8 +1579,7 @@ const CounsellorQueuePage = () => {
                         className="contacts-data-table table-responsive"
                         records={paginatedAppointments}
                         columns={appointmentColumns}
-                        fetching={state.appointmentsLoading}
-                        minHeight={280}
+                        fetching={state.appointmentsLoading}
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No appointments match your filters."
@@ -1677,8 +1661,7 @@ const CounsellorQueuePage = () => {
                             className="contacts-data-table table-responsive"
                             records={paginated}
                             columns={columns as any}
-                            fetching={state.loading}
-                            minHeight={280}
+                            fetching={state.loading}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No records match your current filters."

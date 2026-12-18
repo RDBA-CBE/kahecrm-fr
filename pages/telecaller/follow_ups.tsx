@@ -1013,7 +1013,6 @@ const FollowUpsPage = () => {
         {
             accessor: 'record_number',
             title: 'Record Number',
-            width: 140,
             render: (row: FollowUpRecord) => (
                 <button type="button" className="record-number text-left hover:underline" onClick={() => openViewDetails(row)}>
                     {row.record_number}
@@ -1033,7 +1032,6 @@ const FollowUpsPage = () => {
         {
             accessor: 'contact_number',
             title: 'Mobile',
-            width: 150,
             noWrap: true,
             render: (row: FollowUpRecord) => (
                 <span className="body-text font-semibold text-primary">{formatPhone(row.contact_number)}</span>
@@ -1097,7 +1095,6 @@ const FollowUpsPage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
-            width: 300,
             render: (row: FollowUpRecord) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
@@ -1442,8 +1439,7 @@ const FollowUpsPage = () => {
                     className="contacts-data-table table-responsive"
                     records={state.followups}
                     columns={columns as any}
-                    fetching={state.isLoading}
-                    minHeight={280}
+                    fetching={state.isLoading}
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No follow-ups match your filters."

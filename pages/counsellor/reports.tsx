@@ -874,19 +874,16 @@ const CounsellorAnalyticsReportPage = () => {
         {
             accessor: 'stage',
             title: 'Admission Stage',
-            width: 170,
             render: (row) => <span className={stagePillClass(row.stage)}>{row.stage}</span>,
         },
         {
             accessor: 'students',
             title: 'Students',
-            width: 120,
             render: (row) => <span className="body-text font-bold text-primary">{row.students}</span>,
         },
         {
             accessor: 'share',
             title: 'Share %',
-            width: 120,
             render: (row) => <span className="body-sub-text text-secondary">{row.share}</span>,
         },
         {
@@ -900,7 +897,6 @@ const CounsellorAnalyticsReportPage = () => {
         {
             accessor: 'recordNumber',
             title: 'Enquiry ID',
-            width: 150,
             render: (row) => (
                 <span className="body-sub-text font-semibold text-dgreen">{row.recordNumber}</span>
             ),
@@ -908,25 +904,21 @@ const CounsellorAnalyticsReportPage = () => {
         {
             accessor: 'student',
             title: 'Student',
-            width: 190,
             render: (row) => <span className="body-text font-semibold text-primary">{row.student}</span>,
         },
         {
             accessor: 'counsellor',
             title: 'Counsellor',
-            width: 180,
             render: (row) => <span className="body-sub-text text-primary">{row.counsellor}</span>,
         },
         {
             accessor: 'dateTime',
             title: 'Date & Time',
-            width: 180,
             render: (row) => <span className="body-sub-text text-primary">{row.dateTime}</span>,
         },
         {
             accessor: 'outcome',
             title: 'Call Status',
-            width: 130,
             render: (row) => <span className={`body-sub-text ${outcomeTextClass(row.outcome)}`}>{row.outcome}</span>,
         },
         {
@@ -955,35 +947,30 @@ const CounsellorAnalyticsReportPage = () => {
             accessor: 'enquiries',
             title: 'Enquiries',
             textAlignment: 'right',
-            width: 110,
             render: (row) => <span className="body-text font-bold text-primary">{row.enquiries}</span>,
         },
         {
             accessor: 'counselling',
             title: 'Counselling',
             textAlignment: 'right',
-            width: 110,
             render: (row) => <span className="body-sub-text text-primary">{row.counselling}</span>,
         },
         {
             accessor: 'appliedPlus',
             title: 'Applied+',
             textAlignment: 'right',
-            width: 110,
             render: (row) => <span className="body-sub-text text-primary">{row.appliedPlus}</span>,
         },
         {
             accessor: 'admitted',
             title: 'Admitted',
             textAlignment: 'right',
-            width: 110,
             render: (row) => <span className="body-sub-text font-semibold text-dgreen">{row.admitted}</span>,
         },
         {
             accessor: 'conversion',
             title: 'Conversion',
             textAlignment: 'right',
-            width: 110,
             render: (row) => <span className="body-sub-text text-secondary">{row.conversion}</span>,
         },
     ];
@@ -997,35 +984,30 @@ const CounsellorAnalyticsReportPage = () => {
         {
             accessor: 'roleTag',
             title: 'Role',
-            width: 130,
             render: (row) => <span className="lead-source-badge">{row.roleTag}</span>,
         },
         {
             accessor: 'totalTasks',
             title: 'Total Tasks',
             textAlignment: 'right',
-            width: 120,
             render: (row) => <span className="body-text font-bold text-primary">{row.totalTasks}</span>,
         },
         {
             accessor: 'completed',
             title: 'Completed',
             textAlignment: 'right',
-            width: 120,
             render: (row) => <span className="body-sub-text font-semibold text-dgreen">{row.completed}</span>,
         },
         {
             accessor: 'dueScheduled',
             title: 'Due / Scheduled',
             textAlignment: 'right',
-            width: 140,
             render: (row) => <span className="body-sub-text text-primary">{row.dueScheduled}</span>,
         },
         {
             accessor: 'overdue',
             title: 'Overdue',
             textAlignment: 'right',
-            width: 110,
             render: (row) => (
                 <span className={`body-sub-text font-semibold ${row.overdue > 0 ? 'text-[#dc2626]' : 'text-secondary'}`}>
                     {row.overdue}

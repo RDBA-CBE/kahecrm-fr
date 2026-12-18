@@ -1760,7 +1760,26 @@ table thead tr th,
 }
 
 .contacts-data-table table {
-    @apply w-full border-separate border-spacing-0 rounded-2xl overflow-hidden;
+    @apply border-separate border-spacing-0 rounded-2xl overflow-hidden;
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto !important;
+}
+
+/* Fit column width to content; do not force a table/row height */
+.contacts-data-table.mantine-datatable,
+.contacts-data-table .mantine-datatable {
+    height: auto !important;
+    min-height: 0 !important;
+}
+
+.contacts-data-table:not(.email-data-table) table thead tr th,
+.contacts-data-table:not(.email-data-table) table tbody tr td {
+    width: auto !important;
+    min-width: max-content !important;
+    max-width: none !important;
+    height: auto !important;
+    white-space: nowrap;
 }
 
 /* Header */
@@ -2629,6 +2648,27 @@ body.modal-scroll-lock {
     margin-bottom: 0 !important;
     font-size: 0.8125rem !important;
     line-height: 1.25rem !important;
+}
+
+.masters-data-table.mantine-datatable,
+.masters-data-table .mantine-datatable {
+    height: auto !important;
+    min-height: 0 !important;
+}
+
+.masters-data-table table {
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto !important;
+}
+
+.masters-data-table table thead tr th,
+.masters-data-table table tbody tr td {
+    width: auto !important;
+    min-width: max-content !important;
+    max-width: none !important;
+    height: auto !important;
+    white-space: nowrap;
 }
 
 .masters-data-table table thead tr th,

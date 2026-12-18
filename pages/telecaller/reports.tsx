@@ -261,13 +261,11 @@ const ReportsPage = () => {
         {
             accessor: 'date',
             title: 'Date',
-            width: 120,
             render: (row) => <span className="body-text text-primary">{formatDisplayDate(row.date)}</span>,
         },
         {
             accessor: 'outcome',
             title: 'Outcome',
-            width: 160,
             render: (row) => (
                 <span className={`${outcomeBadgeClass(row.outcome)} !py-0.5 !text-[11px] font-semibold`}>
                     {row.outcome}
@@ -502,8 +500,7 @@ const ReportsPage = () => {
                         <DataTable
                             className="contacts-data-table table-responsive  no-rounded"
                             records={paginatedCallLogs}
-                            columns={callLogColumns}
-                            minHeight={240}
+                            columns={callLogColumns}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No logged calls in this period."

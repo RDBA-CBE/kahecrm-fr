@@ -796,7 +796,6 @@ const AssignContactPage = () => {
                     aria-label="Select all rows on page"
                 />
             ),
-            width: 44,
             render: (row: AssignmentContact) => (
                 <input
                     type="checkbox"
@@ -890,7 +889,6 @@ const AssignContactPage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right' as const,
-            width: 220,
             render: (row: AssignmentContact) => {
                 const menuOpen = state.openRowMenuId === String(row.id);
                 const isUnassigned =
@@ -1358,8 +1356,7 @@ const AssignContactPage = () => {
                     className="contacts-data-table table-responsive"
                     records={pageRecords}
                     columns={columns}
-                    fetching={state.isLoading}
-                    minHeight={280}
+                    fetching={state.isLoading}
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No assignments match your filters."

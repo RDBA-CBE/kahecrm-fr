@@ -637,8 +637,8 @@ const TelecallerContactsPage = () => {
             }
         }
 
-        if (state.cityFilter?.value) {
-            body.city = state.cityFilter.value;
+        if (state.cityFilter?.value && state.cityFilter.value !== 'All Cities') {
+            body.city_id = state.cityFilter.value;
         }
 
         if (state.institutionFilter?.value) {
@@ -1572,7 +1572,6 @@ const TelecallerContactsPage = () => {
         {
             accessor: 'phone_number',
             title: 'Mobile',
-            width: 150,
             noWrap: true,
             render: (row: any) => {
                 const parentPhone =
@@ -1680,7 +1679,6 @@ const TelecallerContactsPage = () => {
             accessor: 'assigned_by',
             title: 'Assigned By',
             sortable: false,
-            width: 200,
             render: (row: any) => <AssignedByCell row={row} />,
         },
         {
@@ -1776,7 +1774,6 @@ const TelecallerContactsPage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right',
-            width: 250,
             render: (row: any) => {
                 const rowId = String(row.id || row.enquiry_id);
                 const menuOpen = state.openRowMenuId === rowId;
@@ -1987,7 +1984,7 @@ const TelecallerContactsPage = () => {
             {/* FILTERS PANEL */}
             {state.showFilters && (
                 <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                    <div className="contacts-filters__row contacts-filters__row--3 items-center">
                         <TextInput
                             value={state.search}
                             onChange={(val: string) => setState({ search: val, currentPage: 1 })}
@@ -2034,7 +2031,7 @@ const TelecallerContactsPage = () => {
                             }
                             loadMore={loadMoreInstitutionList}
                         />
-                        <CustomSelect
+                        {/* <CustomSelect
                             options={state.qualificationOptions}
                             value={
                                 state.qualificationFilter ??
@@ -2052,7 +2049,7 @@ const TelecallerContactsPage = () => {
                                 })
                             }
                             loadMore={loadMoreQualificationList}
-                        />
+                        /> */}
                     </div>
 
                     <div className="contacts-filters__row contacts-filters__row--3 items-center">
@@ -2249,7 +2246,7 @@ const TelecallerContactsPage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.qualificationFilter?.value && (
+                        {/* {state.qualificationFilter?.value && (
                             <span className="filter-chip">
                                 Qualification: {state.qualificationFilter.label}
                                 <button
@@ -2259,7 +2256,7 @@ const TelecallerContactsPage = () => {
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
-                        )}
+                        )} */}
                         {state.stageFilter?.value && (
                             <span className="filter-chip">
                                 Stage: {state.stageFilter.label}
@@ -2328,8 +2325,7 @@ const TelecallerContactsPage = () => {
                         className="contacts-data-table table-responsive"
                         records={pagedContactList}
                         columns={columns}
-                        fetching={state.isLoading}
-                        minHeight={280}
+                        fetching={state.isLoading}
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No contacts found matching criteria."

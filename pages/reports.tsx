@@ -1217,21 +1217,18 @@ const ReportsPage = () => {
         {
             accessor: 'stage',
             title: 'Admission Stage',
-            width: 240,
             render: (row) => <span className={stagePillClass(row.stage)}>{row.stage}</span>,
         },
         {
             accessor: 'students',
             title: 'Students',
             textAlignment: 'right',
-            width: 140,
             render: (row) => <span className="body-text font-bold text-primary">{row.students}</span>,
         },
         {
             accessor: 'share',
             title: 'Share',
             textAlignment: 'right',
-            width: 120,
             render: (row) => <span className="body-sub-text text-secondary">{row.share}</span>,
         },
         {
@@ -1411,31 +1408,26 @@ const ReportsPage = () => {
         {
             accessor: 'recordNumber',
             title: 'Record Number',
-            width: 140,
             render: (row) => <span className="record-number">{row.recordNumber}</span>,
         },
         {
             accessor: 'student',
             title: 'Student',
-            width: 195,
             render: (row) => <span className="body-text font-semibold text-primary">{row.student}</span>,
         },
         {
             accessor: 'counsellor',
             title: 'Counsellor',
-            width: 165,
             render: (row) => <span className="body-sub-text text-primary">{row.counsellor}</span>,
         },
         {
             accessor: 'dateTime',
             title: 'Date & Time',
-            width: 160,
             render: (row) => <span className="body-sub-text text-secondary">{row.dateTime}</span>,
         },
         {
             accessor: 'outcome',
             title: 'Outcome',
-            width: 135,
             render: (row) => <span className={outcomeBadgeClass(row.outcome)}>{row.outcome}</span>,
         },
         {
@@ -1533,7 +1525,6 @@ const ReportsPage = () => {
         {
             accessor: 'name',
             title: 'Campaign / Message',
-            width: 280,
             render: (row) => (
                 <div>
                     <div className="body-text font-bold text-primary break-all">{row.name}</div>
@@ -1544,49 +1535,42 @@ const ReportsPage = () => {
         {
             accessor: 'status',
             title: 'Status',
-            width: 120,
             render: (row) => <span className={waStatusBadgeClass(row.status)}>{row.status}</span>,
         },
         {
             accessor: 'eligibleCount',
             title: 'Eligible',
             textAlignment: 'right',
-            width: 95,
             render: (row) => <span className="body-text text-primary">{row.eligibleCount}</span>,
         },
         {
             accessor: 'selectedRecipients',
             title: 'Recipients',
             textAlignment: 'right',
-            width: 100,
             render: (row) => <span className="body-text font-bold text-primary">{row.selectedRecipients}</span>,
         },
         {
             accessor: 'sentCount',
             title: 'Sent',
             textAlignment: 'right',
-            width: 85,
             render: (row) => <span className="body-sub-text text-primary">{row.sentCount}</span>,
         },
         {
             accessor: 'deliveredCount',
             title: 'Delivered',
             textAlignment: 'right',
-            width: 95,
             render: (row) => <span className="body-sub-text text-primary">{row.deliveredCount}</span>,
         },
         {
             accessor: 'readCount',
             title: 'Read',
             textAlignment: 'right',
-            width: 85,
             render: (row) => <span className="body-sub-text text-primary">{row.readCount}</span>,
         },
         {
             accessor: 'responsesCount',
             title: 'Responses',
             textAlignment: 'right',
-            width: 100,
             render: (row) => (
                 <span className="body-sub-text font-semibold text-primary">{row.responsesCount}</span>
             ),

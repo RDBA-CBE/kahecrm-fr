@@ -2074,7 +2074,6 @@ const AllContactsPage = () => {
                     aria-label="Select all rows on page"
                 />
             ),
-            width: 44,
             render: (row: any) => {
                 const id = String(row.id || row.enquiry_id);
                 return (
@@ -2125,7 +2124,6 @@ const AllContactsPage = () => {
         {
             accessor: 'phone_number',
             title: 'Mobile',
-            width: 150,
             noWrap: true,
             render: (row: any) => {
                 const parentPhone =
@@ -2330,7 +2328,6 @@ const AllContactsPage = () => {
             title: 'Actions',
             titleClassName: '!text-right',
             textAlignment: 'right',
-            width: 320,
             render: (row: any) => {
                 const rowId = String(row.id || row.enquiry_id);
                 const menuOpen = state.openRowMenuId === rowId;
@@ -2723,12 +2720,7 @@ const AllContactsPage = () => {
                         />
                     </div>
 
-                    <div
-                        className={`contacts-filters__row ${state.dataScope === 'team'
-                            ? 'contacts-filters__row--4'
-                            : 'contacts-filters__row--5'
-                            } items-center`}
-                    >
+                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
                         <CustomSelect
                             options={state.institutionOptions}
                             value={
@@ -2748,7 +2740,7 @@ const AllContactsPage = () => {
                             }
                             loadMore={loadMoreInstitutionList}
                         />
-                        <CustomSelect
+                        {/* <CustomSelect
                             options={state.qualificationOptions}
                             value={
                                 state.qualificationFilter ??
@@ -2766,7 +2758,7 @@ const AllContactsPage = () => {
                                 })
                             }
                             loadMore={loadMoreQualificationList}
-                        />
+                        /> */}
                         <CustomSelect
                             options={state.stageOptions}
                             value={
@@ -3043,7 +3035,7 @@ const AllContactsPage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.qualificationFilter?.value && (
+                        {/* {state.qualificationFilter?.value && (
                             <span className="filter-chip">
                                 Qualification: {state.qualificationFilter.label}
                                 <button
@@ -3053,7 +3045,7 @@ const AllContactsPage = () => {
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
-                        )}
+                        )} */}
                         {state.dataScope === 'team' &&
                             state.roleFilter?.value &&
                             state.roleFilter.value !== ROLE_OPTIONS[0].value && (
@@ -3183,8 +3175,7 @@ const AllContactsPage = () => {
                             className="contacts-data-table table-responsive"
                             records={pagedContactList}
                             columns={columns}
-                            fetching={state.isLoading}
-                            minHeight={280}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No contacts found matching criteria."

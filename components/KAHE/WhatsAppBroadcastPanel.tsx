@@ -1620,7 +1620,6 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                     title={allEligibleSelected ? 'Unselect all' : 'Select all'}
                 />
             ),
-            width: 72,
             cellsClassName: '!overflow-visible',
             render: (row) => {
                 const isOptedIn = row.consent === 'Opted In';
@@ -1640,7 +1639,6 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'studentName',
             title: 'Student Name',
-            width: 180,
             render: (row) => (
                 <span className="block max-w-full truncate text-[13px] font-semibold text-primary">
                     {row.studentName}
@@ -1650,19 +1648,16 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'mobile',
             title: 'Mobile Number',
-            width: 145,
             render: (row) => <span className="chat-sub-text text-primary">{row.mobile}</span>,
         },
         {
             accessor: 'city',
             title: 'City',
-            width: 120,
             render: (row) => <span className="chat-sub-text">{row.city}</span>,
         },
         {
             accessor: 'course',
             title: 'Course Interest',
-            width: 250,
             render: (row) => (
                 <span className={row.course === 'Course not collected' ? 'chat-meta' : 'chat-sub-text'}>
                     {row.course}
@@ -1672,13 +1667,11 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'stage',
             title: 'Stage',
-            width: 110,
             render: (row) => <span className="lead-source-badge">{row.stage}</span>,
         },
         {
             accessor: 'consent',
             title: 'Consent',
-            width: 110,
             render: (row) => (
                 <span
                     className={
@@ -1697,7 +1690,6 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'studentName',
             title: 'Student Name',
-            width: 190,
             render: (row) => (
                 <span className="block max-w-full truncate text-[13px] font-semibold text-primary">
                     {row.studentName}
@@ -1707,19 +1699,16 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'mobile',
             title: 'Mobile Number',
-            width: 145,
             render: (row) => <span className="chat-sub-text text-primary">{row.mobile}</span>,
         },
         {
             accessor: 'city',
             title: 'City',
-            width: 120,
             render: (row) => <span className="chat-sub-text">{row.city}</span>,
         },
         {
             accessor: 'course',
             title: 'Course',
-            width: 250,
             render: (row) => (
                 <span className="chat-sub-text">
                     {row.course === 'Course not collected' ? 'Not collected' : row.course}
@@ -1730,7 +1719,6 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             accessor: 'recordNumber',
             title: 'Record Number',
             textAlignment: 'right',
-            width: 180,
             render: (row) => (
                 <span className="text-primary font-semibold">Record No. {row.recordNumber}</span>
             ),
@@ -1747,7 +1735,6 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'campaignName',
             title: 'Campaign Name',
-            width: 280,
             render: (row) => (
                 <div>
                     <div className="text-primary font-semibold">{row.campaignName || row.title}</div>
@@ -1758,7 +1745,6 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'location',
             title: 'Location',
-            width: 130,
             render: (row) => (
                 <div className="inline-flex items-center gap-1.5 chat-sub-text text-primary">
                     <MapPin className="w-3.5 h-3.5 text-muted shrink-0" />
@@ -1769,33 +1755,28 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         {
             accessor: 'templateName',
             title: 'Template',
-            width: 220,
             render: (row) => <span className="chat-sub-text text-primary">{row.templateName}</span>,
         },
         {
             accessor: 'recipientCount',
             title: 'Recipients',
             textAlignment: 'right',
-            width: 100,
             render: (row) => <span className="chat-accent">{row.recipientCount}</span>,
         },
         {
             accessor: 'sentAt',
             title: 'Created Date',
-            width: 175,
             render: (row) => <span className="chat-sub-text">{formatDisplayDate(row.sentAt)}</span>,
         },
         {
             accessor: 'status',
             title: 'Status',
-            width: 135,
             render: (row) => <span className={statusBadgeClass(row.status)}>{row.status}</span>,
         },
         {
             accessor: 'actions',
             title: 'Actions',
             textAlignment: 'right',
-            width: 230,
             render: (row) => {
                 const isMenuOpen = state.openHistoryMenuId === row.id;
                 const isDraft = row.status === 'Draft';
@@ -2349,8 +2330,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <DataTable
                                     className="contacts-data-table table-responsive no-rounded"
                                     records={paginatedAudience}
-                                    columns={audienceColumns}
-                                    minHeight={240}
+                                    columns={audienceColumns}
                                     withBorder={false}
                                     highlightOnHover
                                     noRecordsText={
@@ -2496,8 +2476,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     <DataTable
                                         className="contacts-data-table table-responsive"
                                         records={selectedContacts}
-                                        columns={recipientPreviewColumns}
-                                        minHeight={160}
+                                        columns={recipientPreviewColumns}
                                         withBorder={false}
                                         highlightOnHover
                                         noRecordsText="No selected contacts. Go back and choose recipients."
@@ -2820,8 +2799,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                     <DataTable
                         className="contacts-data-table table-responsive  no-rounded"
                         records={paginatedHistory}
-                        columns={historyColumns}
-                        minHeight={220}
+                        columns={historyColumns}
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No WhatsApp broadcasts match your filter."
