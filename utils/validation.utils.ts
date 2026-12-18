@@ -522,12 +522,12 @@ export const reference_types = referenceTypeValidation;
 // 9. CRM Staff & User Roles Validation
 export const crmUserValidation = Yup.object().shape({
     fullName: Yup.string().trim().required('Please enter staff full name'),
-    assignedRole: Yup.string().required('Please select assigned role'),
     mobileNumber: Yup.string()
         .trim()
-        .required('Please enter mobile number')
+        .transform((value) => (value === '' ? null : value))
+        .nullable()
         .test('valid-mobile', 'Please enter a valid 10-digit mobile number', (val) => {
-            if (!val) return false;
+            if (!val) return true;
             const clean = val.replace(/[^0-9]/g, '');
             return clean.length >= 10;
         }),

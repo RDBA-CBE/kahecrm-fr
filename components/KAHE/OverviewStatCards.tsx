@@ -132,7 +132,7 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
             id: 'total_contacts',
             title: 'Total Contacts',
             value: data?.total_contacts && data.total_contacts > 0 ? data.total_contacts : 32,
-            subtitle: 'All student records in AY 2026–27',
+            subtitle: 'All student records in AY 2027–28',
         },
         {
             id: 'assigned',
@@ -183,12 +183,11 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
                                 if (card.onClick) card.onClick();
                                 if (onCardClick) onCardClick(card, index);
                             }}
-                            className={`stat-card rounded-2xl ${isSelected ? 'active' : ''} ${
-                                isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
-                            } ${card.className || ''}`}
+                            className={`stat-card rounded-2xl ${isSelected ? 'active' : ''} ${isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
+                                } ${card.className || ''}`}
                         >
                             <div className="flex  gap-4">
-                              
+
                                 <div className="min-w-0 flex-1">
                                     <span className="stat-card-title">{card.title}</span>
                                     <div className={`stat-card-value mt-1 ${card.valueClassName || ''}`}>{card.value}</div>

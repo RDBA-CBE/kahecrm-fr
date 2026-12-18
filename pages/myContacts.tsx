@@ -588,7 +588,7 @@ const Contacts = () => {
                     hasMoreData = false;
                 }
             } catch (error) {
-                console.error('Error fetching data for export:', error);
+                console.log('Error fetching data for export:', error);
                 hasMoreData = false;
             }
         }

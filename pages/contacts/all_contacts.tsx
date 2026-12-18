@@ -498,7 +498,7 @@ const AllContactsPage = () => {
             setState({ stateOptions: opts, statePage: 1, stateHasNext: hasNext, stateLoading: false });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadStateList error:', error);
+            console.log('loadStateList error:', error);
         }
     };
 
@@ -518,7 +518,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadMoreStateList error:', error);
+            console.log('loadMoreStateList error:', error);
         }
     };
 
@@ -541,7 +541,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadDistrictList error:', error);
+            console.log('loadDistrictList error:', error);
         }
     };
 
@@ -562,7 +562,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadMoreDistrictList error:', error);
+            console.log('loadMoreDistrictList error:', error);
         }
     };
 
@@ -588,7 +588,7 @@ const AllContactsPage = () => {
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -614,7 +614,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -637,7 +637,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -657,7 +657,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -680,7 +680,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -700,7 +700,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -734,7 +734,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -756,7 +756,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -772,7 +772,7 @@ const AllContactsPage = () => {
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -795,7 +795,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadLeadSourceList error:', error);
+            console.log('loadLeadSourceList error:', error);
         }
     };
 
@@ -830,7 +830,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadCallOutcomeList error:', error);
+            console.log('loadCallOutcomeList error:', error);
         }
     };
 
@@ -855,7 +855,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadMoreCallOutcomeList error:', error);
+            console.log('loadMoreCallOutcomeList error:', error);
         }
     };
 
@@ -1080,7 +1080,7 @@ const AllContactsPage = () => {
             setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
         }
     };
 
@@ -1099,7 +1099,7 @@ const AllContactsPage = () => {
                 },
             });
         } catch (error) {
-            console.error('getContactCounts error:', error);
+            console.log('getContactCounts error:', error);
         }
     };
 
@@ -1479,7 +1479,7 @@ const AllContactsPage = () => {
                 viewingContact: detailedContact,
             });
         } catch (error) {
-            console.error('contacts.details error:', error);
+            console.log('contacts.details error:', error);
         }
     };
 
@@ -1889,7 +1889,7 @@ const AllContactsPage = () => {
             try {
                 storeFilteredWhatsAppAudience(audience);
             } catch (error) {
-                console.error('Failed to store WhatsApp audience:', error);
+                console.log('Failed to store WhatsApp audience:', error);
             }
         }
 
@@ -1930,8 +1930,8 @@ const AllContactsPage = () => {
                 'No filtered WhatsApp-eligible contacts to open.'
             );
         } catch (error) {
-            console.error('fetchAllFilteredContacts error:', error);
-            Failure('Unable to load filtered contacts for WhatsApp bulk message.');
+            console.log('fetchAllFilteredContacts error:', error);
+            // Failure('Unable to load filtered contacts for WhatsApp bulk message.');
         }
     };
 
@@ -2725,8 +2725,8 @@ const AllContactsPage = () => {
 
                     <div
                         className={`contacts-filters__row ${state.dataScope === 'team'
-                                ? 'contacts-filters__row--4'
-                                : 'contacts-filters__row--5'
+                            ? 'contacts-filters__row--4'
+                            : 'contacts-filters__row--5'
                             } items-center`}
                     >
                         <CustomSelect

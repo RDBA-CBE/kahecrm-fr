@@ -20,12 +20,13 @@ import IconSearch from '@/components/Icon/IconSearch';
 import CustomeDatePicker from '@/common_component/datePicker';
 import useDebounce from '@/common_component/useDebounce';
 import { Text } from '@mantine/core';
+import { PrivateRouter } from '@/utils/imports.utils';
 
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
 
 
-export default function DashboardCustomTabs() {
+function DashboardCustomTabs() {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState('summary');
     const [isMount, setIsMount] = useState(false);
@@ -146,7 +147,7 @@ export default function DashboardCustomTabs() {
                             Central Admissions Overview
                         </div>
                         <p className="page-subtitle">
-                            Academic Year 2026–27 · Karpagam Group of Institutions
+                            Academic Year 2027–28 · Karpagam Group of Institutions
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
@@ -303,5 +304,7 @@ export default function DashboardCustomTabs() {
         </div>
     );
 }
+
+export default PrivateRouter(DashboardCustomTabs);
 
 

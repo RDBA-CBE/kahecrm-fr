@@ -585,17 +585,17 @@ function DashboardCustomTabs() {
         <div className="main-page">
             {/* PAGE HEADER */}
             <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-center gap-2">
-                    <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
-                    <div>
-                    <h1 className="page-title">Admin Dashboard</h1>
-                    <p className="page-subtitle">Admissions Overview · AY 2026–27</p>
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-center gap-2">
+                        <img src="\assets\images\tele-dash.png" alt="Admin Dashboard" className="w-20 h-20 rounded-2xl" />
+                        <div>
+                            <h1 className="page-title">Admin Dashboard</h1>
+                            <p className="page-subtitle">Admissions Overview · AY 2027–28</p>
+                        </div>
+                        {/* E:\Rep Dev Projects\repute-projects\kahecrm-fr\public\assets\images\adm-dash.jpeg */}
                     </div>
-                    {/* E:\Rep Dev Projects\repute-projects\kahecrm-fr\public\assets\images\adm-dash.jpeg */}
-                </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                         <button
                             type="button"
                             onClick={() => updateState({ isOpenAddContact: true })}
@@ -731,15 +731,13 @@ function DashboardCustomTabs() {
                             {datePeriod !== 'All' && (
                                 <span className="filter-chip">
                                     {datePeriod === 'Custom'
-                                        ? `Custom: ${
-                                              state.from_date
-                                                  ? moment(state.from_date).format('DD/MM/YYYY')
-                                                  : '…'
-                                          } – ${
-                                              state.to_date
-                                                  ? moment(state.to_date).format('DD/MM/YYYY')
-                                                  : '…'
-                                          }`
+                                        ? `Custom: ${state.from_date
+                                            ? moment(state.from_date).format('DD/MM/YYYY')
+                                            : '…'
+                                        } – ${state.to_date
+                                            ? moment(state.to_date).format('DD/MM/YYYY')
+                                            : '…'
+                                        }`
                                         : `Period: ${datePeriod}`}
                                     <button type="button" onClick={clearPeriodFilter}>
                                         <X className="h-3 w-3" />
@@ -809,7 +807,7 @@ function DashboardCustomTabs() {
                         value: dashboardData.overview.total_contacts,
                         subtitle: isUserFiltered
                             ? `Contacts for ${state.userFilter.label}`
-                            : 'All student records in AY 2026–27',
+                            : 'All student records in AY 2027–28',
                         icon: <Users className="h-8 w-8" strokeWidth={1.5} />,
                     },
                     {
@@ -870,9 +868,8 @@ function DashboardCustomTabs() {
                     <h2 className="section-title">Daily Operations</h2>
 
                     <div
-                        className={`grid grid-cols-1 items-stretch gap-4 lg:gap-5 ${
-                            showTelecallerSections && showCounsellorSections ? 'lg:grid-cols-2' : 'lg:grid-cols-1'
-                        }`}
+                        className={`grid grid-cols-1 items-stretch gap-4 lg:gap-5 ${showTelecallerSections && showCounsellorSections ? 'lg:grid-cols-2' : 'lg:grid-cols-1'
+                            }`}
                     >
                         {showTelecallerSections &&
                             (todayWorkView === 'chart' ? (
@@ -976,86 +973,86 @@ function DashboardCustomTabs() {
             {/* ============================================================== */}
             {((showTelecallerSections && dashboardData.telecallers.length > 0) ||
                 (showCounsellorSections && dashboardData.counsellors.length > 0)) && (
-                <div className="space-y-4">
-                    <div>
-                        <h2 className="section-title">Team Performance</h2>
-                        <p className="page-subtitle">
-                            Individual workload, outreach volume, and follow-up discipline.
-                        </p>
-                    </div>
+                    <div className="space-y-4">
+                        <div>
+                            <h2 className="section-title">Team Performance</h2>
+                            <p className="page-subtitle">
+                                Individual workload, outreach volume, and follow-up discipline.
+                            </p>
+                        </div>
 
-                    <div className="space-y-4 lg:space-y-5">
-                        {showTelecallerSections &&
-                            dashboardData.telecallers.length > 0 &&
-                            (telecallerView === 'chart' ? (
-                                <ComboActivityChart
-                                    title="Telecaller Team Activity"
-                                    subtitle="Assigned contacts, calls completed, conversions, and overdue follow-ups"
-                                    categories={telecallerCategories}
-                                    xAxisTitle="Telecaller"
-                                    yAxisTitle="Contacts / Calls"
-                                    series={telecallerSeries}
-                                />
-                            ) : (
-                                <TelecallerTeamActivity
-                                    title="Telecaller Team Activity"
-                                    description="Click any telecaller to view their assigned contacts"
-                                    actionText="Manage Workload"
-                                    actionUrl="/contacts/assign_contact"
-                                    nameColumnLabel="Telecaller"
-                                    headerRight={
-                                        <ChartTableToggle
-                                            viewMode={telecallerView}
-                                            onChange={setTelecallerView}
-                                        />
-                                    }
-                                    columns={[
-                                        { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
-                                        { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
-                                        { key: 'interested', label: 'Interested / Applied', align: 'center' },
-                                        { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
-                                    ]}
-                                    members={dashboardData.telecallers}
-                                />
-                            ))}
+                        <div className="space-y-4 lg:space-y-5">
+                            {showTelecallerSections &&
+                                dashboardData.telecallers.length > 0 &&
+                                (telecallerView === 'chart' ? (
+                                    <ComboActivityChart
+                                        title="Telecaller Team Activity"
+                                        subtitle="Assigned contacts, calls completed, conversions, and overdue follow-ups"
+                                        categories={telecallerCategories}
+                                        xAxisTitle="Telecaller"
+                                        yAxisTitle="Contacts / Calls"
+                                        series={telecallerSeries}
+                                    />
+                                ) : (
+                                    <TelecallerTeamActivity
+                                        title="Telecaller Team Activity"
+                                        description="Click any telecaller to view their assigned contacts"
+                                        actionText="Manage Workload"
+                                        actionUrl="/contacts/assign_contact"
+                                        nameColumnLabel="Telecaller"
+                                        headerRight={
+                                            <ChartTableToggle
+                                                viewMode={telecallerView}
+                                                onChange={setTelecallerView}
+                                            />
+                                        }
+                                        columns={[
+                                            { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
+                                            { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
+                                            { key: 'interested', label: 'Interested / Applied', align: 'center' },
+                                            { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
+                                        ]}
+                                        members={dashboardData.telecallers}
+                                    />
+                                ))}
 
-                        {showCounsellorSections &&
-                            dashboardData.counsellors.length > 0 &&
-                            (counsellorView === 'chart' ? (
-                                <ComboActivityChart
-                                    title="Counsellor Call Activity"
-                                    subtitle="Calls made, students contacted, pending follow-ups, and completed counselling"
-                                    categories={counsellorCategories}
-                                    xAxisTitle="Counsellor"
-                                    yAxisTitle="Sessions / Calls"
-                                    barStyle="pill"
-                                    series={counsellorSeries}
-                                />
-                            ) : (
-                                <TelecallerTeamActivity
-                                    title="Counsellor Call Activity"
-                                    description="Click a counsellor to filter the call log below"
-                                    actionText="View Counselling Queue"
-                                    actionUrl="/counsellor/queue"
-                                    nameColumnLabel="Counsellor"
-                                    headerRight={
-                                        <ChartTableToggle
-                                            viewMode={counsellorView}
-                                            onChange={setCounsellorView}
-                                        />
-                                    }
-                                    columns={[
-                                        { key: 'callsMade', label: 'Calls Made', align: 'center' },
-                                        { key: 'studentsContacted', label: 'Students Contacted', align: 'center' },
-                                        { key: 'pendingFollowUps', label: 'Pending Follow-ups', align: 'center' },
-                                        { key: 'completed', label: 'Completed Counselling', align: 'center' },
-                                    ]}
-                                    members={dashboardData.counsellors}
-                                />
-                            ))}
+                            {showCounsellorSections &&
+                                dashboardData.counsellors.length > 0 &&
+                                (counsellorView === 'chart' ? (
+                                    <ComboActivityChart
+                                        title="Counsellor Call Activity"
+                                        subtitle="Calls made, students contacted, pending follow-ups, and completed counselling"
+                                        categories={counsellorCategories}
+                                        xAxisTitle="Counsellor"
+                                        yAxisTitle="Sessions / Calls"
+                                        barStyle="pill"
+                                        series={counsellorSeries}
+                                    />
+                                ) : (
+                                    <TelecallerTeamActivity
+                                        title="Counsellor Call Activity"
+                                        description="Click a counsellor to filter the call log below"
+                                        actionText="View Counselling Queue"
+                                        actionUrl="/counsellor/queue"
+                                        nameColumnLabel="Counsellor"
+                                        headerRight={
+                                            <ChartTableToggle
+                                                viewMode={counsellorView}
+                                                onChange={setCounsellorView}
+                                            />
+                                        }
+                                        columns={[
+                                            { key: 'callsMade', label: 'Calls Made', align: 'center' },
+                                            { key: 'studentsContacted', label: 'Students Contacted', align: 'center' },
+                                            { key: 'pendingFollowUps', label: 'Pending Follow-ups', align: 'center' },
+                                            { key: 'completed', label: 'Completed Counselling', align: 'center' },
+                                        ]}
+                                        members={dashboardData.counsellors}
+                                    />
+                                ))}
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
 
 
 

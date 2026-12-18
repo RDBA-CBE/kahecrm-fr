@@ -256,7 +256,7 @@ export const getImageSizeIntoKB = async (imageUrl) => {
             return null;
         }
     } catch (error) {
-        console.error('Error fetching the image:', error);
+        console.log('Error fetching the image:', error);
         return null;
     }
 };
@@ -264,7 +264,7 @@ export const getImageSizeIntoKB = async (imageUrl) => {
 export const formatDate = (dateString) => {
     const date: any = new Date(dateString);
     if (isNaN(date)) {
-        console.error('Invalid date format:', dateString);
+        console.log('Invalid date format:', dateString);
         return 'Invalid Date';
     }
     const day = String(date.getDate()).padStart(2, '0');

@@ -549,7 +549,7 @@ export default function DashboardCustomTabs() {
         try {
             const labels = state.salesByCategory.options.labels?.slice(0, validSeries.length) || [];
             const colors = state.salesByCategory.options.colors || ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
-            
+
             return (
                 <div>
                     <ApexChart
@@ -579,7 +579,7 @@ export default function DashboardCustomTabs() {
                 </div>
             );
         } catch (error) {
-            console.error('Error rendering chart:', error);
+            console.log('Error rendering chart:', error);
             return <div className="flex h-80 items-center justify-center text-red-500">Error rendering chart</div>;
         }
     };
@@ -605,17 +605,15 @@ export default function DashboardCustomTabs() {
             <div className="mb-6 flex justify-center pt-5">
                 <div className="flex rounded-xl border-2 border-gray-300 bg-white p-1 dark:border-gray-600 dark:bg-gray-800">
                     <button
-                        className={`rounded-lg px-8 py-3 transition-all duration-200 ${
-                            activeTab === 'summary' ? 'bg-blue-600 font-semibold text-white' : 'text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                        }`}
+                        className={`rounded-lg px-8 py-3 transition-all duration-200 ${activeTab === 'summary' ? 'bg-blue-600 font-semibold text-white' : 'text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                            }`}
                         onClick={() => setActiveTab('summary')}
                     >
                         <span className="font-semibold">Summary</span>
                     </button>
                     <button
-                        className={`rounded-lg px-8 py-3 transition-all duration-200 ${
-                            activeTab === 'charts' ? 'bg-blue-600 font-semibold text-white' : 'text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                        }`}
+                        className={`rounded-lg px-8 py-3 transition-all duration-200 ${activeTab === 'charts' ? 'bg-blue-600 font-semibold text-white' : 'text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                            }`}
                         onClick={() => setActiveTab('charts')}
                     >
                         <span className="font-semibold">Charts</span>

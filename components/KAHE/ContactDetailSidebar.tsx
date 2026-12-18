@@ -463,7 +463,7 @@ const applyContactEmailVars = (text: string, contact: ContactDetailData) =>
         .replace(/\{\{institution\}\}/gi, contact.institution || '')
         .replace(/\{\{record_number\}\}/gi, contact.recordNumber || '')
         .replace(/\{\{enquiry_id\}\}/gi, contact.recordNumber || '')
-        .replace(/\{\{academic_year\}\}/gi, contact.academicYear || 'AY 2026–27')
+        .replace(/\{\{academic_year\}\}/gi, contact.academicYear || 'AY 2027–28')
         .replace(/\{name\}/gi, contact.studentName || '')
         .replace(/\{email\}/gi, contact.email || '')
         .replace(/\{course\}/gi, contact.course || '')
@@ -740,25 +740,25 @@ const resolveWaAttachmentKind = (
 const resolveWaAttachmentUrl = (item: any) =>
     String(
         item?.attachmentUrl ||
-            item?.fileUrl ||
-            item?.mediaUrl ||
-            item?.documentUrl ||
-            item?.file_url ||
-            item?.media_url ||
-            item?.downloadUrl ||
-            item?.localPath ||
-            ''
+        item?.fileUrl ||
+        item?.mediaUrl ||
+        item?.documentUrl ||
+        item?.file_url ||
+        item?.media_url ||
+        item?.downloadUrl ||
+        item?.localPath ||
+        ''
     ).trim();
 
 const resolveWaAttachmentName = (item: any) =>
     String(
         item?.attachmentName ||
-            item?.fileName ||
-            item?.filename ||
-            item?.documentName ||
-            item?.mediaFileName ||
-            (typeof item?.file === 'object' ? item?.file?.name : '') ||
-            ''
+        item?.fileName ||
+        item?.filename ||
+        item?.documentName ||
+        item?.mediaFileName ||
+        (typeof item?.file === 'object' ? item?.file?.name : '') ||
+        ''
     ).trim();
 
 const downloadWaAttachmentFile = async (url: string, fileName: string) => {
@@ -776,7 +776,7 @@ const downloadWaAttachmentFile = async (url: string, fileName: string) => {
         link.remove();
         URL.revokeObjectURL(objectUrl);
     } catch (error) {
-        console.error('WA attachment download error:', error);
+        console.log('WA attachment download error:', error);
         const link = document.createElement('a');
         link.href = url;
         link.download = fileName || 'download';
@@ -882,7 +882,7 @@ const mapWaApiMessage = (item: any): WaChatMessage => {
         WA_MEDIA_TYPES.has(normalizedType);
     const attachmentKind = hasMediaPayload
         ? resolveWaAttachmentKind(messageType, mimeType, attachmentName) ||
-          (normalizedType === 'document' ? 'document' : undefined)
+        (normalizedType === 'document' ? 'document' : undefined)
         : undefined;
 
     return {
@@ -1002,13 +1002,13 @@ const resolveActivityTitle = (item: any) => {
 const resolveActivityBody = (item: any) => {
     const parts = [
         item?.remarks ||
-            item?.notes ||
-            item?.note ||
-            item?.description ||
-            item?.body ||
-            item?.comment ||
-            item?.message ||
-            '',
+        item?.notes ||
+        item?.note ||
+        item?.description ||
+        item?.body ||
+        item?.comment ||
+        item?.message ||
+        '',
         item?.nextActionText || item?.next_action || item?.nextAction || '',
     ]
         .map((part) => String(part || '').trim())
@@ -1075,11 +1075,11 @@ const resolveActivityWhen = (item: any) => {
 const mapCallSessionItem = (item: any, index: number): TimelineItem => {
     const outcome = String(
         (typeof item?.outcome === 'string' ? item.outcome : null) ||
-            item?.outcome?.name ||
-            item?.outcome?.label ||
-            item?.outcomeLabel ||
-            item?.outcome_label ||
-            ''
+        item?.outcome?.name ||
+        item?.outcome?.label ||
+        item?.outcomeLabel ||
+        item?.outcome_label ||
+        ''
     ).trim();
     const remarks = String(item?.remarks || item?.notes || item?.note || '').trim();
     const staffNameRaw = String(item?.staffName || item?.staff_name || '').trim();
@@ -1342,9 +1342,8 @@ const mapCounsellingAppointment = (item: any, index: number): CounsellingAppoint
         item?.counsellorName ||
         item?.counsellor_name ||
         counsellorObj?.name ||
-        `${counsellorObj?.first_name || counsellorObj?.firstName || ''} ${
-            counsellorObj?.last_name || counsellorObj?.lastName || ''
-        }`.trim() ||
+        `${counsellorObj?.first_name || counsellorObj?.firstName || ''} ${counsellorObj?.last_name || counsellorObj?.lastName || ''
+            }`.trim() ||
         (typeof item?.counsellor === 'string' ? item.counsellor : '') ||
         '';
     const dateRaw =
@@ -1464,10 +1463,10 @@ const extractCreatedByName = (source: any): string => {
         } else if (typeof cand === 'object') {
             const name = String(
                 cand.name ||
-                    `${cand.first_name || ''} ${cand.last_name || ''}`.trim() ||
-                    cand.username ||
-                    cand.email ||
-                    ''
+                `${cand.first_name || ''} ${cand.last_name || ''}`.trim() ||
+                cand.username ||
+                cand.email ||
+                ''
             ).trim();
             if (name && name !== '-' && name !== '—') return name;
         }
@@ -1531,11 +1530,10 @@ const SectionCard: React.FC<{
             )}
         </div>
         <div
-            className={`overflow-hidden rounded-md border ${
-                editing
-                    ? 'border-[#bdd0c7] bg-soft-green dark:border-[#246B45]/40'
-                    : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]'
-            }`}
+            className={`overflow-hidden rounded-md border ${editing
+                ? 'border-[#bdd0c7] bg-soft-green dark:border-[#246B45]/40'
+                : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]'
+                }`}
         >
             <div className="p-4">{children}</div>
             {footer}
@@ -1560,13 +1558,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     };
     const visibleTabs = isTelecaller
         ? ([
-              { id: 'overview', label: 'Overview' },
-              { id: 'timeline', label: 'Activity Timeline' },
-              { id: 'calls', label: 'Calls & Follow-ups' },
-              { id: 'counselling', label: 'Counselling' },
-              { id: 'whatsapp', label: 'WhatsApp' },
-              { id: 'emails', label: 'Emails' },
-          ] as const)
+            { id: 'overview', label: 'Overview' },
+            { id: 'timeline', label: 'Activity Timeline' },
+            { id: 'calls', label: 'Calls & Follow-ups' },
+            { id: 'counselling', label: 'Counselling' },
+            { id: 'whatsapp', label: 'WhatsApp' },
+            { id: 'emails', label: 'Emails' },
+        ] as const)
         : TABS;
 
     const resolvedStage =
@@ -1869,7 +1867,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             setState({ fetchedCreatedByName: name });
                         }
                     })
-                    .catch(() => {});
+                    .catch(() => { });
             }
         }
         // Do not clear callFollowUpItems / timelineItems here — they are loaded by
@@ -2133,7 +2131,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ countryLoading: false });
-            console.error('loadCountryList error:', error);
+            console.log('loadCountryList error:', error);
         }
     };
 
@@ -2154,7 +2152,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ countryLoading: false });
-            console.error('loadMoreCountryList error:', error);
+            console.log('loadMoreCountryList error:', error);
         }
     };
 
@@ -2175,7 +2173,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadStateList error:', error);
+            console.log('loadStateList error:', error);
         }
     };
 
@@ -2198,7 +2196,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadMoreStateList error:', error);
+            console.log('loadMoreStateList error:', error);
         }
     };
 
@@ -2226,7 +2224,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadDistrictList error:', error);
+            console.log('loadDistrictList error:', error);
         }
     };
 
@@ -2253,7 +2251,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadMoreDistrictList error:', error);
+            console.log('loadMoreDistrictList error:', error);
         }
     };
 
@@ -2278,7 +2276,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -2306,7 +2304,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -2325,7 +2323,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -2346,7 +2344,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -2482,7 +2480,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
             setState({ courseOptions: [], courseLoading: false });
-            console.error('loadCourseList error:', error);
+            console.log('loadCourseList error:', error);
         }
     };
 
@@ -2512,7 +2510,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ courseLoading: false });
-            console.error('loadMoreCourseList error:', error);
+            console.log('loadMoreCourseList error:', error);
         }
     };
 
@@ -2578,7 +2576,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadLeadSourceList error:', error);
+            console.log('loadLeadSourceList error:', error);
         }
     };
 
@@ -2599,7 +2597,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadMoreLeadSourceList error:', error);
+            console.log('loadMoreLeadSourceList error:', error);
         }
     };
 
@@ -2628,7 +2626,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -2649,7 +2647,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -2703,7 +2701,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 stageHistoryLoading: false,
             });
         } catch (error) {
-            console.error('stage_histories error:', error);
+            console.log('stage_histories error:', error);
             setState({ stageHistory: [], stageHistoryLoading: false });
         }
     };
@@ -2719,11 +2717,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     const value = item?.id ?? item?.code ?? item?.name ?? item?.templateName;
                     const name = String(
                         item?.name ||
-                            item?.watiTemplateName ||
-                            item?.templateName ||
-                            item?.label ||
-                            item?.code ||
-                            ''
+                        item?.watiTemplateName ||
+                        item?.templateName ||
+                        item?.label ||
+                        item?.code ||
+                        ''
                     ).trim();
                     const title = String(item?.title || item?.defaultHeading || item?.heading || '').trim();
                     const label = name || title || '';
@@ -2755,11 +2753,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         defaultHeading: title || undefined,
                         body: String(
                             item?.body ||
-                                item?.content ||
-                                item?.message ||
-                                item?.text ||
-                                item?.description ||
-                                ''
+                            item?.content ||
+                            item?.message ||
+                            item?.text ||
+                            item?.description ||
+                            ''
                         ).trim(),
                         headerType: headerType || undefined,
                         hasAttachment: Boolean(item?.hasAttachment ?? (attachmentUrl || attachmentName)),
@@ -2777,8 +2775,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 waTemplatesLoading: false,
             });
         } catch (error) {
-            console.error('whatsapp.template_list error:', error);
-            Failure('Unable to load WhatsApp templates.');
+            console.log('whatsapp.template_list error:', error);
             setState({ whatsappTemplates: [], waTemplatesLoading: false });
         }
     };
@@ -2830,8 +2827,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             Models.whatsapp.read_msg(contactId).catch(() => null);
             requestAnimationFrame(() => scrollWaToLatest('smooth'));
         } catch (error) {
-            console.error('whatsapp.message_list error:', error);
-            Failure('Unable to load WhatsApp messages.');
+            console.log('whatsapp.message_list error:', error);
             setState({ waMessages: [], waLoading: false, waMessagesLoaded: true });
         }
     };
@@ -2943,7 +2939,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             requestAnimationFrame(() => scrollWaToLatest('smooth'));
             loadWhatsAppMessages(contactId);
         } catch (error) {
-            console.error('whatsapp.send_msg error:', error);
+            console.log('whatsapp.send_msg error:', error);
             Failure(typeof error === 'string' ? error : 'Unable to send WhatsApp message.');
             setState({ waSending: false });
         }
@@ -2970,8 +2966,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 .filter((item): item is ContactEmailTemplate => item !== null);
             setState({ emailTemplates: templates });
         } catch (error) {
-            console.error('email.email_templates error:', error);
-            Failure('Unable to load email templates.');
+            console.log('email.email_templates error:', error);
             setState({ emailTemplates: [] });
         }
     };
@@ -3028,8 +3023,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 emailLoading: false,
             });
         } catch (error) {
-            console.error('email.email_list error:', error);
-            Failure('Unable to load emails.');
+            console.log('email.email_list error:', error);
             setState({ emailMessages: [], emailTotal: 0, emailLoading: false });
         }
     };
@@ -3171,7 +3165,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 loadContactEmails(contactId, 1, state.emailPageSize);
             }
         } catch (error) {
-            console.error('email.send_email error:', error);
+            console.log('email.send_email error:', error);
             Failure(typeof error === 'string' ? error : 'Unable to send email.');
             setState({ emailSending: false });
         }
@@ -3190,7 +3184,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 callFollowUpLoading: false,
             });
         } catch (error) {
-            console.error('call_sessions error:', error);
+            console.log('call_sessions error:', error);
             setState({ callFollowUpItems: [], callFollowUpLoading: false });
         }
     };
@@ -3210,7 +3204,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 timelineLoading: false,
             });
         } catch (error) {
-            console.error('student_activities_list error:', error);
+            console.log('student_activities_list error:', error);
             setState({ timelineItems: [], timelineLoading: false });
         }
     };
@@ -3235,7 +3229,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -3256,16 +3250,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadMoreStageList error:', error);
+            console.log('loadMoreStageList error:', error);
         }
     };
 
     const formatStaffLabel = (item: any) =>
         capitalizeFLetter(
             item?.name ||
-                `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                item?.username ||
-                (item?.id != null ? `Staff #${item.id}` : '')
+            `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+            item?.username ||
+            (item?.id != null ? `Staff #${item.id}` : '')
         );
 
     const loadTelecallerList = async () => {
@@ -3286,7 +3280,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -3310,7 +3304,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -3394,9 +3388,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -3408,7 +3402,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ counsellorLoading: false });
-            console.error('loadCounsellorList error:', error);
+            console.log('loadCounsellorList error:', error);
         }
     };
 
@@ -3423,9 +3417,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -3437,7 +3431,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
         } catch (error) {
             setState({ counsellorLoading: false });
-            console.error('loadMoreCounsellorList error:', error);
+            console.log('loadMoreCounsellorList error:', error);
         }
     };
 
@@ -3469,8 +3463,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             appt.counsellorId != null
                 ? toOption(appt.counsellorId, appt.counsellorLabel || String(appt.counsellorId))
                 : appt.counsellorLabel
-                  ? toOption(appt.counsellorLabel, appt.counsellorLabel)
-                  : null;
+                    ? toOption(appt.counsellorLabel, appt.counsellorLabel)
+                    : null;
         setState({
             upcomingAppointment: appt,
             apptDate: appt.rawDate,
@@ -3512,7 +3506,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             if (upcoming) applyUpcomingAppointmentToForm(upcoming);
             else if (!state.showApptEditor) applyUpcomingAppointmentToForm(null);
         } catch (error) {
-            console.error('counselling_appointments_list error:', error);
+            console.log('counselling_appointments_list error:', error);
             setState({
                 counsellingAppointments: [],
                 counsellingAppointmentsLoading: false,
@@ -3903,7 +3897,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 isNumericStageId &&
                 (currentStageId == null || currentStageId === ''
                     ? String(resolvedStage?.label || '').toLowerCase() !==
-                      String(data.admissionStage || data.statusBadge || '').toLowerCase()
+                    String(data.admissionStage || data.statusBadge || '').toLowerCase()
                     : String(selectedStageId) !== String(currentStageId));
 
             if (state.admissionStage && !isNumericStageId && state.stageOptions.length) {
@@ -4046,9 +4040,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     {
                         id: `act-${Date.now()}`,
                         title: 'Document Uploaded',
-                        body: `Uploaded ${mapped.type || mapped.docType} (${mapped.fileName})${
-                            mapped.notes ? ` — ${mapped.notes}` : ''
-                        }.`,
+                        body: `Uploaded ${mapped.type || mapped.docType} (${mapped.fileName})${mapped.notes ? ` — ${mapped.notes}` : ''
+                            }.`,
                         by: isTelecaller
                             ? `${data.owner || 'Staff'} (telecaller)`
                             : 'Admin',
@@ -4063,8 +4056,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             setState({ isUploadingDoc: false });
             Failure(
                 error?.message ||
-                    error?.error ||
-                    (typeof error === 'string' ? error : 'Failed to upload document')
+                error?.error ||
+                (typeof error === 'string' ? error : 'Failed to upload document')
             );
         }
     };
@@ -4104,8 +4097,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     setState({ isDeletingDocId: null });
                     Failure(
                         error?.message ||
-                            error?.error ||
-                            (typeof error === 'string' ? error : 'Failed to delete document')
+                        error?.error ||
+                        (typeof error === 'string' ? error : 'Failed to delete document')
                     );
                 }
             },
@@ -4151,8 +4144,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         state.academicTrack === '12th Completed / UG Admission'
             ? '12th Result Pending'
             : state.academicTrack === 'UG Completed / PG Admission'
-              ? 'UG Final Result Pending'
-              : 'Diploma Result Pending';
+                ? 'UG Final Result Pending'
+                : 'Diploma Result Pending';
 
     const drawerContent = (
         <div className="modal-drawer-backdrop" onClick={onClose}>
@@ -4195,10 +4188,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </button>
                     </div>
 
-                    {data.nextAction &&  <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                    {data.nextAction && <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                         <p className="text-[13px] leading-snug text-gray-700 dark:text-gray-300">
                             <span className="font-semibold text-gray-900 dark:text-white">Next Action:</span>{' '}
-                           {data.nextAction !== '-' ? data.nextAction : ''}
+                            {data.nextAction !== '-' ? data.nextAction : ''}
                         </p>
                     </div>
                     }
@@ -4373,11 +4366,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     key={tab.id}
                                     type="button"
                                     onClick={() => setState({ activeTab: tab.id })}
-                                    className={`shrink-0 border-b-2 pb-2.5 text-[15px] transition ${
-                                        active
-                                            ? 'border-[#246B45] font-semibold text-dgreen'
-                                            : 'border-transparent font-medium text-gray-500 hover:text-gray-800'
-                                    }`}
+                                    className={`shrink-0 border-b-2 pb-2.5 text-[15px] transition ${active
+                                        ? 'border-[#246B45] font-semibold text-dgreen'
+                                        : 'border-transparent font-medium text-gray-500 hover:text-gray-800'
+                                        }`}
                                 >
                                     {tab.label}
                                     {'count' in tab && tab.count !== undefined ? ` (${tab.count})` : ''}
@@ -4389,11 +4381,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
                 {/* Body */}
                 <div
-                    className={`flex-1 px-5 py-4 ${
-                        state.activeTab === 'whatsapp'
-                            ? 'flex min-h-0 flex-col overflow-hidden'
-                            : 'overflow-y-auto'
-                    }`}
+                    className={`flex-1 px-5 py-4 ${state.activeTab === 'whatsapp'
+                        ? 'flex min-h-0 flex-col overflow-hidden'
+                        : 'overflow-y-auto'
+                        }`}
                 >
                     {state.activeTab === 'calls' ? (
                         <div className="space-y-5">
@@ -4436,14 +4427,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <p className="detail-banner-text mt-1">
                                             {data.nextFollowUpDate
                                                 ? [
-                                                      formatDisplayDate(data.nextFollowUpDate),
-                                                      data.nextFollowUpTime || null,
-                                                  ]
-                                                      .filter(Boolean)
-                                                      .join(' · ')
+                                                    formatDisplayDate(data.nextFollowUpDate),
+                                                    data.nextFollowUpTime || null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')
                                                 : 'No callback scheduled'}
                                             {(data.followUpOwner || data.owner) &&
-                                            (data.followUpOwner || data.owner) !== '-' ? (
+                                                (data.followUpOwner || data.owner) !== '-' ? (
                                                 <>
                                                     {' '}
                                                     · Assigned to{' '}
@@ -4577,9 +4568,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         state.callFollowUpItems.map((item, idx) => (
                                             <div
                                                 key={item.id}
-                                                className={`px-4 py-3.5 ${
-                                                    idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
-                                                }`}
+                                                className={`px-4 py-3.5 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                                                    }`}
                                             >
                                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                                     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -4597,13 +4587,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         ) : null}
                                                         {item.status ? (
                                                             <span
-                                                                className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold capitalize ${
-                                                                    /missed/i.test(item.status)
-                                                                        ? 'badge-soft-warning'
-                                                                        : /ended|completed/i.test(item.status)
-                                                                          ? 'badge-soft-green'
-                                                                          : 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200'
-                                                                }`}
+                                                                className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold capitalize ${/missed/i.test(item.status)
+                                                                    ? 'badge-soft-warning'
+                                                                    : /ended|completed/i.test(item.status)
+                                                                        ? 'badge-soft-green'
+                                                                        : 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200'
+                                                                    }`}
                                                             >
                                                                 {item.status}
                                                             </span>
@@ -4692,9 +4681,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         state.stageHistory.map((stage, idx) => (
                                             <div
                                                 key={stage.id}
-                                                className={`space-y-2.5 px-4 py-3.5 ${
-                                                    idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
-                                                }`}
+                                                className={`space-y-2.5 px-4 py-3.5 ${idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                                                    }`}
                                             >
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className="detail-field-label !mb-0">Changed to</span>
@@ -4780,22 +4768,20 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                                 <div className="absolute bottom-0 left-1/2 top-5 w-px -translate-x-1/2 bg-[#d7e5dd] dark:bg-gray-700" />
                                                             ) : null}
                                                             <div
-                                                                className={`relative z-[1] mt-5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 bg-white dark:bg-[#0e1726] ${
-                                                                    isCall
-                                                                        ? 'border-dgreen'
-                                                                        : isNote
-                                                                          ? 'border-[#b45309]'
-                                                                          : 'border-gray-400'
-                                                                }`}
+                                                                className={`relative z-[1] mt-5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 bg-white dark:bg-[#0e1726] ${isCall
+                                                                    ? 'border-dgreen'
+                                                                    : isNote
+                                                                        ? 'border-[#b45309]'
+                                                                        : 'border-gray-400'
+                                                                    }`}
                                                             >
                                                                 <span
-                                                                    className={`h-1.5 w-1.5 rounded-full ${
-                                                                        isCall
-                                                                            ? 'bg-dgreen'
-                                                                            : isNote
-                                                                              ? 'bg-[#b45309]'
-                                                                              : 'bg-gray-400'
-                                                                    }`}
+                                                                    className={`h-1.5 w-1.5 rounded-full ${isCall
+                                                                        ? 'bg-dgreen'
+                                                                        : isNote
+                                                                            ? 'bg-[#b45309]'
+                                                                            : 'bg-gray-400'
+                                                                        }`}
                                                                 />
                                                             </div>
                                                         </div>
@@ -4866,8 +4852,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 {data.resultPending
                                                     ? ' (Result Pending)'
                                                     : data.resultMarks && data.resultMarks !== '-'
-                                                      ? ` · ${data.resultMarks}`
-                                                      : ''}
+                                                        ? ` · ${data.resultMarks}`
+                                                        : ''}
                                             </span>
                                         </p>
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
@@ -4952,17 +4938,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             <span className="font-semibold text-gray-900 dark:text-white">
                                                 {data.upcomingCounsellingAppointment
                                                     ? [
-                                                          formatDisplayDate(
-                                                              data.upcomingCounsellingAppointment.date
-                                                          ),
-                                                          data.upcomingCounsellingAppointment.time,
-                                                          data.upcomingCounsellingAppointment.mode,
-                                                          data.upcomingCounsellingAppointment
-                                                              .counsellorName,
-                                                          data.upcomingCounsellingAppointment.status,
-                                                      ]
-                                                          .filter(Boolean)
-                                                          .join(' · ')
+                                                        formatDisplayDate(
+                                                            data.upcomingCounsellingAppointment.date
+                                                        ),
+                                                        data.upcomingCounsellingAppointment.time,
+                                                        data.upcomingCounsellingAppointment.mode,
+                                                        data.upcomingCounsellingAppointment
+                                                            .counsellorName,
+                                                        data.upcomingCounsellingAppointment.status,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')
                                                     : '-'}
                                             </span>
                                         </p>
@@ -5004,8 +4990,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             {state.showApptEditor
                                                 ? 'Hide Appointment Editor'
                                                 : state.upcomingAppointment
-                                                  ? 'Reschedule / Update Appointment'
-                                                  : 'Add Appointment'}
+                                                    ? 'Reschedule / Update Appointment'
+                                                    : 'Add Appointment'}
                                         </button>
                                     </div>
 
@@ -5015,20 +5001,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 {state.counsellingAppointmentsLoading
                                                     ? 'Loading appointment…'
                                                     : state.upcomingAppointment
-                                                      ? `Upcoming: ${state.upcomingAppointment.date}${
-                                                            state.upcomingAppointment.time
-                                                                ? ` · ${state.upcomingAppointment.time}`
-                                                                : ''
-                                                        }${
-                                                            state.upcomingAppointment.mode
-                                                                ? ` · ${state.upcomingAppointment.mode}`
-                                                                : ''
-                                                        }${
-                                                            state.upcomingAppointment.counsellorLabel
-                                                                ? ` · ${state.upcomingAppointment.counsellorLabel}`
-                                                                : ''
+                                                        ? `Upcoming: ${state.upcomingAppointment.date}${state.upcomingAppointment.time
+                                                            ? ` · ${state.upcomingAppointment.time}`
+                                                            : ''
+                                                        }${state.upcomingAppointment.mode
+                                                            ? ` · ${state.upcomingAppointment.mode}`
+                                                            : ''
+                                                        }${state.upcomingAppointment.counsellorLabel
+                                                            ? ` · ${state.upcomingAppointment.counsellorLabel}`
+                                                            : ''
                                                         }`
-                                                      : 'No upcoming appointment scheduled'}
+                                                        : 'No upcoming appointment scheduled'}
                                             </p>
                                             <span className="badge-soft-green">
                                                 {displayValue(
@@ -5257,32 +5240,31 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 const isOutgoing = msg.direction === 'outgoing';
                                                 const hasAttachment = Boolean(
                                                     msg.attachmentKind &&
-                                                        (msg.attachmentUrl || msg.attachmentName)
+                                                    (msg.attachmentUrl || msg.attachmentName)
                                                 );
                                                 const AttachmentIcon =
                                                     msg.attachmentKind === 'image'
                                                         ? ImageIcon
                                                         : msg.attachmentKind === 'video'
-                                                          ? Video
-                                                          : msg.attachmentKind === 'audio'
-                                                            ? Music
-                                                            : FileText;
+                                                            ? Video
+                                                            : msg.attachmentKind === 'audio'
+                                                                ? Music
+                                                                : FileText;
                                                 return (
                                                     <div
                                                         key={msg.id}
                                                         className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
                                                     >
                                                         <div
-                                                            className={`max-w-[85%] rounded-md border px-3 py-2.5 sm:max-w-[75%] ${
-                                                                isOutgoing
-                                                                    ? 'border-[#c2d6cd] bg-[#e8f3ee]'
-                                                                    : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-[#0e1726]'
-                                                            }`}
+                                                            className={`max-w-[85%] rounded-md border px-3 py-2.5 sm:max-w-[75%] ${isOutgoing
+                                                                ? 'border-[#c2d6cd] bg-[#e8f3ee]'
+                                                                : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-[#0e1726]'
+                                                                }`}
                                                         >
                                                             {hasAttachment && (
                                                                 <div className="mb-2 space-y-2">
                                                                     {msg.attachmentKind === 'image' &&
-                                                                    msg.attachmentUrl ? (
+                                                                        msg.attachmentUrl ? (
                                                                         <a
                                                                             href={msg.attachmentUrl}
                                                                             target="_blank"
@@ -5301,7 +5283,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                                     ) : null}
 
                                                                     {msg.attachmentKind === 'video' &&
-                                                                    msg.attachmentUrl ? (
+                                                                        msg.attachmentUrl ? (
                                                                         <video
                                                                             src={msg.attachmentUrl}
                                                                             controls
@@ -5310,7 +5292,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                                     ) : null}
 
                                                                     {msg.attachmentKind === 'audio' &&
-                                                                    msg.attachmentUrl ? (
+                                                                        msg.attachmentUrl ? (
                                                                         <audio
                                                                             src={msg.attachmentUrl}
                                                                             controls
@@ -5329,16 +5311,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                                                 type="button"
                                                                                 className="btn-icon-ghost shrink-0"
                                                                                 title="Download"
-                                                                                aria-label={`Download ${
-                                                                                    msg.attachmentName ||
+                                                                                aria-label={`Download ${msg.attachmentName ||
                                                                                     'attachment'
-                                                                                }`}
+                                                                                    }`}
                                                                                 onClick={() =>
                                                                                     downloadWaAttachmentFile(
                                                                                         msg.attachmentUrl ||
-                                                                                            '',
+                                                                                        '',
                                                                                         msg.attachmentName ||
-                                                                                            'download'
+                                                                                        'download'
                                                                                     )
                                                                                 }
                                                                             >
@@ -5351,11 +5332,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
                                                             {msg.text ? (
                                                                 <p
-                                                                    className={`whitespace-pre-line text-[13px] font-medium ${
-                                                                        isOutgoing
-                                                                            ? 'text-gray-900 dark:text-gray-900'
-                                                                            : 'text-gray-900 dark:text-gray-100'
-                                                                    }`}
+                                                                    className={`whitespace-pre-line text-[13px] font-medium ${isOutgoing
+                                                                        ? 'text-gray-900 dark:text-gray-900'
+                                                                        : 'text-gray-900 dark:text-gray-100'
+                                                                        }`}
                                                                 >
                                                                     {formatWaMarkdown(msg.text)}
                                                                 </p>
@@ -5552,7 +5532,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     );
                                     const hasSelectedMedia = Boolean(
                                         selectedMediaKind &&
-                                            (selectedTpl.attachmentUrl || selectedTpl.attachmentName)
+                                        (selectedTpl.attachmentUrl || selectedTpl.attachmentName)
                                     );
 
                                     return (
@@ -5669,11 +5649,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <span>Templates</span>
                                     </button>
                                     <div
-                                        className={`flex min-h-[40px] min-w-0 flex-1 items-center rounded-md border border-gray-200 px-3 dark:border-gray-700 ${
-                                            isWaTemplateOnlyMode
-                                                ? 'bg-gray-100 dark:bg-gray-800/60'
-                                                : 'bg-white dark:bg-[#0e1726]'
-                                        }`}
+                                        className={`flex min-h-[40px] min-w-0 flex-1 items-center rounded-md border border-gray-200 px-3 dark:border-gray-700 ${isWaTemplateOnlyMode
+                                            ? 'bg-gray-100 dark:bg-gray-800/60'
+                                            : 'bg-white dark:bg-[#0e1726]'
+                                            }`}
                                     >
                                         <input
                                             type="text"
@@ -5693,8 +5672,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 isWaTemplateOnlyMode
                                                     ? 'You can only send a template until a student reply message is received...'
                                                     : state.waTemplate
-                                                      ? 'Add another message (optional)...'
-                                                      : `Send WhatsApp message to ${data.studentName}...`
+                                                        ? 'Add another message (optional)...'
+                                                        : `Send WhatsApp message to ${data.studentName}...`
                                             }
                                             className="min-w-[120px] flex-1 border-0 bg-transparent py-1 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-white dark:disabled:text-gray-500"
                                         />
@@ -5707,8 +5686,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             (isWaTemplateOnlyMode
                                                 ? !state.waTemplate
                                                 : !state.waTemplate &&
-                                                  !String(state.waMessage || '').trim() &&
-                                                  !state.waPendingAttachmentFile)
+                                                !String(state.waMessage || '').trim() &&
+                                                !state.waPendingAttachmentFile)
                                         }
                                         onClick={handleSendWhatsAppMessage}
                                     >
@@ -5756,7 +5735,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <TextInput
                                             title="To (Recipient Email)"
                                             value={data.email || ''}
-                                            onChange={() => {}}
+                                            onChange={() => { }}
                                             placeholder="student@email.com"
                                             readOnly
                                         />
@@ -6060,11 +6039,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     label="Parent / Guardian"
                                                     value={
                                                         data.parentName && data.parentName !== '-'
-                                                            ? `${data.parentName}${
-                                                                  data.parentRelation && data.parentRelation !== '-'
-                                                                      ? ` (${data.parentRelation})`
-                                                                      : ''
-                                                              }`
+                                                            ? `${data.parentName}${data.parentRelation && data.parentRelation !== '-'
+                                                                ? ` (${data.parentRelation})`
+                                                                : ''
+                                                            }`
                                                             : '-'
                                                     }
                                                 />
@@ -6302,11 +6280,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         key={track}
                                                         type="button"
                                                         onClick={() => selectAcademicTrack(track)}
-                                                        className={`rounded-md px-3 py-1.5 text-[12px] transition ${
-                                                            state.academicTrack === track
-                                                                ? 'bg-white font-bold text-gray-900 shadow-sm'
-                                                                : 'font-semibold text-gray-500'
-                                                        }`}
+                                                        className={`rounded-md px-3 py-1.5 text-[12px] transition ${state.academicTrack === track
+                                                            ? 'bg-white font-bold text-gray-900 shadow-sm'
+                                                            : 'font-semibold text-gray-500'
+                                                            }`}
                                                     >
                                                         {track}
                                                     </button>
@@ -6322,18 +6299,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => setState({ entryType: 'regular' })}
-                                                        className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                            state.entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
-                                                        }`}
+                                                        className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${state.entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
+                                                            }`}
                                                     >
                                                         Regular
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setState({ entryType: 'lateral' })}
-                                                        className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                            state.entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
-                                                        }`}
+                                                        className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${state.entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
+                                                            }`}
                                                     >
                                                         Lateral Entry – Direct Second Year
                                                     </button>
@@ -6756,11 +6731,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     ) : null}
                                 </div>
                                 <div
-                                    className={`space-y-3 rounded-md border p-4 ${
-                                        state.showUploadDocForm
-                                            ? 'border-[#bdd0c7] bg-soft-green dark:border-[#246B45]/40 dark:bg-[#0e1726]'
-                                            : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]'
-                                    }`}
+                                    className={`space-y-3 rounded-md border p-4 ${state.showUploadDocForm
+                                        ? 'border-[#bdd0c7] bg-soft-green dark:border-[#246B45]/40 dark:bg-[#0e1726]'
+                                        : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]'
+                                        }`}
                                 >
                                     {state.showUploadDocForm ? (
                                         <div className="space-y-4">
@@ -6849,9 +6823,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                                     .filter(Boolean)
                                                                     .join(' · ') ||
                                                                     (doc.uploadedAt
-                                                                        ? `Uploaded ${doc.uploadedAt}${
-                                                                              doc.uploadedBy ? ` by ${doc.uploadedBy}` : ''
-                                                                          }`
+                                                                        ? `Uploaded ${doc.uploadedAt}${doc.uploadedBy ? ` by ${doc.uploadedBy}` : ''
+                                                                        }`
                                                                         : 'Uploaded')}
                                                             </div>
                                                         </div>
@@ -6893,28 +6866,28 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     state.admissionForm.institution ||
                     (data.institutionId != null
                         ? {
-                              value: data.institutionId,
-                              label: data.institution || String(data.institutionId),
-                          }
+                            value: data.institutionId,
+                            label: data.institution || String(data.institutionId),
+                        }
                         : data.institution &&
                             data.institution !== '-' &&
                             data.institution !== '—'
-                          ? { value: data.institution, label: data.institution }
-                          : null)
+                            ? { value: data.institution, label: data.institution }
+                            : null)
                 }
                 initialCourse={
                     state.admissionForm.course ||
                     (data.courseId != null
                         ? {
-                              value: data.courseId,
-                              label:
-                                  data.course && data.course !== '-' && data.course !== '—'
-                                      ? data.course
-                                      : String(data.courseId),
-                          }
+                            value: data.courseId,
+                            label:
+                                data.course && data.course !== '-' && data.course !== '—'
+                                    ? data.course
+                                    : String(data.courseId),
+                        }
                         : data.course && data.course !== '-' && data.course !== '—'
-                          ? { value: data.course, label: data.course }
-                          : null)
+                            ? { value: data.course, label: data.course }
+                            : null)
                 }
                 initialCallOutcome={data.lastOutcome || data.callOutcome || null}
                 initialRemarks={data.remarks || null}

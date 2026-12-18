@@ -366,11 +366,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 ...item,
                 name: String(
                     item?.name ||
-                        item?.statusName ||
-                        item?.status_name ||
-                        item?.outcomeName ||
-                        item?.outcome_name ||
-                        ''
+                    item?.statusName ||
+                    item?.status_name ||
+                    item?.outcomeName ||
+                    item?.outcome_name ||
+                    ''
                 ).trim(),
             }));
             const opts = Dropdown(normalizedList, 'name');
@@ -380,12 +380,12 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 opts.length === 1
                     ? opts[0]
                     : savedNorm
-                      ? opts.find(
+                        ? opts.find(
                             (o: Option) =>
                                 String(o.value).toLowerCase() === savedNorm ||
                                 String(o.label).trim().toLowerCase() === savedNorm
                         ) || null
-                      : null;
+                        : null;
             setState({
                 stageStatusOptions: opts,
                 stageStatusPage: 1,
@@ -403,7 +403,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 stageStatusLoading: false,
                 callOutcome: fallbackOpts.length === 1 ? fallbackOpts[0] : null,
             });
-            console.error('loadStageStatuses error:', error);
+            console.log('loadStageStatuses error:', error);
         }
     };
 
@@ -427,7 +427,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             });
         } catch (error) {
             setState({ stageStatusLoading: false });
-            console.error('loadMoreStageStatuses error:', error);
+            console.log('loadMoreStageStatuses error:', error);
         }
     };
 
@@ -470,7 +470,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             loadStageStatuses(matched?.value ?? null, savedOutcomeSeed, matched);
         } catch (error) {
             setState({ stageLoading: false, stageOptions: [] });
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -496,7 +496,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadMoreStageList error:', error);
+            console.log('loadMoreStageList error:', error);
         }
     };
 
@@ -528,7 +528,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             }
         } catch (error) {
             setState({ institutionLoading: false, institutionOptions: [] });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -549,7 +549,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -588,7 +588,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             });
         } catch (error) {
             setState({ courseOptions: [], courseLoading: false, interestedCourse: null });
-            console.error('loadCourseList error:', error);
+            console.log('loadCourseList error:', error);
         }
     };
 
@@ -613,7 +613,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             });
         } catch (error) {
             setState({ courseLoading: false });
-            console.error('loadMoreCourseList error:', error);
+            console.log('loadMoreCourseList error:', error);
         }
     };
 
@@ -636,9 +636,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 preferCounsellor ||
                 (initialCounsellorId != null || initialCounsellorName
                     ? {
-                          value: initialCounsellorId ?? initialCounsellorName ?? '',
-                          label: initialCounsellorName || String(initialCounsellorId ?? ''),
-                      }
+                        value: initialCounsellorId ?? initialCounsellorName ?? '',
+                        label: initialCounsellorName || String(initialCounsellorId ?? ''),
+                    }
                     : null);
             const matched =
                 resolveOptionByValueOrLabel(
@@ -654,9 +654,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 ...(prefillCounsellorRef.current ? { counsellor: matched } : {}),
             });
         } catch (error) {
-            console.error('loadCounsellorList error:', error);
+            console.log('loadCounsellorList error:', error);
             setState({ counsellorOptions: [], counsellor: null, counsellorLoading: false });
-            Failure('Unable to load counsellors.');
         }
     };
 
@@ -670,9 +669,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         const counsellorSeed =
             initialCounsellorId != null || initialCounsellorName
                 ? {
-                      value: initialCounsellorId ?? initialCounsellorName ?? '',
-                      label: initialCounsellorName || String(initialCounsellorId ?? ''),
-                  }
+                    value: initialCounsellorId ?? initialCounsellorName ?? '',
+                    label: initialCounsellorName || String(initialCounsellorId ?? ''),
+                }
                 : null;
         const currentKey = stageLabelKey({
             label: String(currentStage || ''),
@@ -686,12 +685,12 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             currentStatuses.length === 1
                 ? currentStatuses[0]
                 : (initialCallOutcome &&
-                      currentStatuses.find(
-                          (o) =>
-                              String(o.value).toLowerCase() ===
-                              String(initialCallOutcome).toLowerCase()
-                      )) ||
-                  null;
+                    currentStatuses.find(
+                        (o) =>
+                            String(o.value).toLowerCase() ===
+                            String(initialCallOutcome).toLowerCase()
+                    )) ||
+                null;
         const fields = blankStageInputs();
         fields.callOutcome = callOutcome;
         fields.conversationSummary = summarySeed;
@@ -734,9 +733,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         stageSnapshotRef.current = { currentKey, fields };
         const openingKey = initialTargetStage
             ? stageLabelKey({
-                  label: String(initialTargetStage),
-                  value: String(initialTargetStage),
-              })
+                label: String(initialTargetStage),
+                value: String(initialTargetStage),
+            })
             : currentKey;
         const showSavedOnOpen = !initialTargetStage || openingKey === currentKey;
         prefillInstitutionRef.current =
@@ -788,24 +787,24 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 : {}),
             ...(state.scheduleFollowUp
                 ? {
-                      followUpDate: Yup.mixed().required('Follow-up date is required'),
-                      followUpTime: Yup.string().trim().required('Follow-up time is required'),
-                  }
+                    followUpDate: Yup.mixed().required('Follow-up date is required'),
+                    followUpTime: Yup.string().trim().required('Follow-up time is required'),
+                }
                 : {}),
             ...(requiresCounsellorAssign
                 ? {
-                      counsellor: Yup.mixed().required('Please select a counsellor before saving.'),
-                  }
+                    counsellor: Yup.mixed().required('Please select a counsellor before saving.'),
+                }
                 : {}),
             ...(stageKey === 'applied'
                 ? { applicationNo: Yup.string().trim().required('Application number is required') }
                 : {}),
             ...(stageKey === 'admitted' && !isTelecaller
                 ? {
-                      verificationRef: Yup.string()
-                          .trim()
-                          .required('Fee receipt / verification reference ID is required'),
-                  }
+                    verificationRef: Yup.string()
+                        .trim()
+                        .required('Fee receipt / verification reference ID is required'),
+                }
                 : {}),
         });
         try {
@@ -948,8 +947,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         String(currentStage).toLowerCase() === 'interested'
             ? 'badge-soft-green'
             : String(currentStage).toLowerCase() === 'new'
-              ? 'inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 body-sub-text font-semibold text-secondary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200'
-              : 'badge-soft-green';
+                ? 'inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 body-sub-text font-semibold text-secondary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                : 'badge-soft-green';
 
     const showInstitutionCourse = stageKey === 'interested' || stageKey === 'counselling';
     const isRetryOutcome =
@@ -963,10 +962,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     const followTipText = isRetryOutcome
         ? 'Another call may be needed. Set a date and time below.'
         : isTerminalOutcome
-          ? 'This result usually does not need a callback; schedule only if appropriate.'
-          : stageKey === 'interested'
-            ? 'Interested students can still have follow-up calls.'
-            : '';
+            ? 'This result usually does not need a callback; schedule only if appropriate.'
+            : stageKey === 'interested'
+                ? 'Interested students can still have follow-up calls.'
+                : '';
 
     const startOfToday = () => {
         const d = new Date();
@@ -1023,7 +1022,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         d.setDate(d.getDate() + daysToAdd);
         const nextTime =
             daysToAdd === 0 &&
-            (!state.followUpTime || isPastDateTimeForFollowUp(d, state.followUpTime))
+                (!state.followUpTime || isPastDateTimeForFollowUp(d, state.followUpTime))
                 ? defaultTimeForToday()
                 : state.followUpTime || '10:30';
         setState({
@@ -1036,9 +1035,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     const followUpIsToday = isSameCalendarDay(state.followUpDate, 0);
     const followUpTimeIsPast = Boolean(
         state.scheduleFollowUp &&
-            state.followUpDate &&
-            state.followUpTime &&
-            isPastDateTimeForFollowUp(state.followUpDate, state.followUpTime)
+        state.followUpDate &&
+        state.followUpTime &&
+        isPastDateTimeForFollowUp(state.followUpDate, state.followUpTime)
     );
 
     return (
@@ -1099,8 +1098,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                         loadStageStatuses(
                                             o?.value ?? null,
                                             nextFields.callOutcome?.label ??
-                                                nextFields.callOutcome?.value ??
-                                                null,
+                                            nextFields.callOutcome?.value ??
+                                            null,
                                             o
                                         );
                                     }}
@@ -1124,7 +1123,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                     callOutcome: o,
                                     error: '',
                                     ...(stageKey === 'counselling' &&
-                                    String(o?.label || o?.value || '').trim().toLowerCase() !== 'required'
+                                        String(o?.label || o?.value || '').trim().toLowerCase() !== 'required'
                                         ? { counsellor: null }
                                         : {}),
                                 })
@@ -1133,8 +1132,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 state.stageStatusLoading
                                     ? 'Loading statuses...'
                                     : availableCallStatuses.length
-                                      ? 'Select Status'
-                                      : 'Select a stage first'
+                                        ? 'Select Status'
+                                        : 'Select a stage first'
                             }
                             loading={state.stageStatusLoading}
                             loadMore={loadMoreStageStatuses}
@@ -1306,10 +1305,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                             if (isSameCalendarDay(state.followUpDate, 0)) {
                                                 nextTime =
                                                     !nextTime ||
-                                                    isPastDateTimeForFollowUp(
-                                                        state.followUpDate,
-                                                        nextTime
-                                                    )
+                                                        isPastDateTimeForFollowUp(
+                                                            state.followUpDate,
+                                                            nextTime
+                                                        )
                                                         ? defaultTimeForToday()
                                                         : nextTime;
                                             } else {
@@ -1342,11 +1341,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                                 key={q.label}
                                                 type="button"
                                                 onClick={() => setQuickFollowUpDay(q.days)}
-                                                className={`rounded-md border px-3 py-1.5 body-sub-text font-semibold transition ${
-                                                    active
-                                                        ? 'border-[#246B45] bg-[#eaf5ed] text-dgreen'
-                                                        : 'border-gray-200 bg-white text-primary hover:border-[#246B45] hover:bg-[#eaf5ed] dark:border-gray-700 dark:bg-gray-800 dark:text-white'
-                                                }`}
+                                                className={`rounded-md border px-3 py-1.5 body-sub-text font-semibold transition ${active
+                                                    ? 'border-[#246B45] bg-[#eaf5ed] text-dgreen'
+                                                    : 'border-gray-200 bg-white text-primary hover:border-[#246B45] hover:bg-[#eaf5ed] dark:border-gray-700 dark:bg-gray-800 dark:text-white'
+                                                    }`}
                                             >
                                                 {q.label}
                                             </button>
@@ -1365,9 +1363,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                             }
                                             const nextTime =
                                                 v &&
-                                                isSameCalendarDay(v, 0) &&
-                                                state.followUpTime &&
-                                                isPastDateTimeForFollowUp(v, state.followUpTime)
+                                                    isSameCalendarDay(v, 0) &&
+                                                    state.followUpTime &&
+                                                    isPastDateTimeForFollowUp(v, state.followUpTime)
                                                     ? defaultTimeForToday()
                                                     : state.followUpTime;
                                             setState({

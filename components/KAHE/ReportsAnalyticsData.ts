@@ -38,20 +38,20 @@ export const REPORT_INSTITUTIONS = CONTACT_INSTITUTION_OPTIONS.map((o) =>
     o.value === 'All Institutions'
         ? { value: 'All Institutions', label: 'All Institutions' }
         : {
-              value: o.value,
-              label:
-                  o.value === 'KAHE'
-                      ? 'KAHE — Karpagam Academy of Higher Education'
-                      : o.value === 'KCE'
+            value: o.value,
+            label:
+                o.value === 'KAHE'
+                    ? 'KAHE — Karpagam Academy of Higher Education'
+                    : o.value === 'KCE'
                         ? 'KCE — Karpagam College of Engineering'
                         : o.value === 'KIT'
-                          ? 'KIT — Karpagam Institute of Technology'
-                          : o.value === 'KCP'
-                            ? 'KCP — Karpagam College of Pharmacy'
-                            : o.value === 'KSA'
-                              ? 'KSA — Karpagam School of Architecture'
-                              : o.label,
-          }
+                            ? 'KIT — Karpagam Institute of Technology'
+                            : o.value === 'KCP'
+                                ? 'KCP — Karpagam College of Pharmacy'
+                                : o.value === 'KSA'
+                                    ? 'KSA — Karpagam School of Architecture'
+                                    : o.label,
+        }
 );
 
 export const REPORT_CITIES = CONTACT_CITY_OPTIONS.map((o) =>
@@ -440,8 +440,8 @@ export const INSTITUTION_SUMMARY_ROWS = [
 
 // ── Tab 7: WhatsApp Outreach ────────────────────────────────────────────────
 export const WHATSAPP_CAMPAIGN_BAR_GROUPS: GroupedBarGroup[] = [
-    { label: 'AY 2026–27 Out...', values: { selected: 52, excluded: 0 } },
-    { label: 'AY 2026–27 Bat...', values: { selected: 52, excluded: 0 } },
+    { label: 'AY 2027–28 Out...', values: { selected: 52, excluded: 0 } },
+    { label: 'AY 2027–28 Bat...', values: { selected: 52, excluded: 0 } },
     { label: 'Coimbatore Op...', values: { selected: 7, excluded: 0 } },
     { label: 'Salem & Erode...', values: { selected: 4, excluded: 0 } },
     { label: 'Nov Counsellin...', values: { selected: 4, excluded: 0 } },
@@ -458,8 +458,8 @@ export const WHATSAPP_MIX_SLICES: DonutSliceItem[] = [
 export const WHATSAPP_REPORT_ROWS = [
     {
         id: 'wr-1',
-        campaignName: 'AY 2026–27 Admission Outreach Campaign',
-        subtitle: 'AY 2026–27 · Location: All',
+        campaignName: 'AY 2027–28 Admission Outreach Campaign',
+        subtitle: 'AY 2027–28 · Location: All',
         location: 'All',
         template: 'College Admission Announcement',
         status: 'Sent (Demo)',
@@ -470,8 +470,8 @@ export const WHATSAPP_REPORT_ROWS = [
     },
     {
         id: 'wr-2',
-        campaignName: 'AY 2026–27 Admission Outreach Campaign',
-        subtitle: 'AY 2026–27 · Location: All',
+        campaignName: 'AY 2027–28 Admission Outreach Campaign',
+        subtitle: 'AY 2027–28 · Location: All',
         location: 'All',
         template: 'College Admission Announcement',
         status: 'Sent (Demo)',

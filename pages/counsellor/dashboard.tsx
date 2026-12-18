@@ -599,9 +599,9 @@ function CounsellorDashboard() {
                 queueRows: (state.queueRows as QueueRow[]).map((item) =>
                     item.id === state.actionRow?.id
                         ? {
-                              ...item,
-                              next_action: state.scheduleAgenda.trim() || item.next_action,
-                          }
+                            ...item,
+                            next_action: state.scheduleAgenda.trim() || item.next_action,
+                        }
                         : item
                 ),
                 isOpenSchedule: false,
@@ -622,7 +622,7 @@ function CounsellorDashboard() {
             studentName: row.student_name,
             recordNumber: row.record_number,
             statusBadge: row.admission_stage || row.counselling_status,
-            academicYear: 'AY 2026–27',
+            academicYear: 'AY 2027–28',
             leadSource: row.lead_source,
             owner: row.owner,
             assignedOwner: row.owner,
@@ -812,51 +812,51 @@ function CounsellorDashboard() {
     const rowActionsMenu =
         typeof window !== 'undefined' && menuRow && state.rowMenuPos
             ? ReactDOM.createPortal(
-                  <>
-                      <button
-                          type="button"
-                          className="fixed inset-0 z-[90] cursor-default"
-                          aria-label="Close row menu"
-                          onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
-                      />
-                      <div
-                          className="fixed z-[100] w-52 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-[#0e1726]"
-                          style={{
-                              top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
-                              bottom: state.rowMenuPos.openUp
-                                  ? window.innerHeight - state.rowMenuPos.top
-                                  : undefined,
-                              left: state.rowMenuPos.left,
-                          }}
-                      >
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => openUpdateStage(menuRow)}
-                          >
-                              <ClipboardCheck />
-                              <span>Update Counselling ...</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => handleWhatsApp(menuRow)}
-                          >
-                              <MessageCircle />
-                              <span>WhatsApp Chat</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => handleSendEmail(menuRow)}
-                          >
-                              <Mail />
-                              <span>Send Email</span>
-                          </button>
-                      </div>
-                  </>,
-                  document.body
-              )
+                <>
+                    <button
+                        type="button"
+                        className="fixed inset-0 z-[90] cursor-default"
+                        aria-label="Close row menu"
+                        onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
+                    />
+                    <div
+                        className="fixed z-[100] w-52 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-[#0e1726]"
+                        style={{
+                            top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
+                            bottom: state.rowMenuPos.openUp
+                                ? window.innerHeight - state.rowMenuPos.top
+                                : undefined,
+                            left: state.rowMenuPos.left,
+                        }}
+                    >
+                        <button
+                            type="button"
+                            className="btn-menu-item"
+                            onClick={() => openUpdateStage(menuRow)}
+                        >
+                            <ClipboardCheck />
+                            <span>Update Counselling ...</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-menu-item"
+                            onClick={() => handleWhatsApp(menuRow)}
+                        >
+                            <MessageCircle />
+                            <span>WhatsApp Chat</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-menu-item"
+                            onClick={() => handleSendEmail(menuRow)}
+                        >
+                            <Mail />
+                            <span>Send Email</span>
+                        </button>
+                    </div>
+                </>,
+                document.body
+            )
             : null;
 
     return (
@@ -880,7 +880,7 @@ function CounsellorDashboard() {
                         <div>
                             <h1 className="page-title whitespace-nowrap">Dashboard</h1>
                             <p className="page-subtitle !mt-1">
-                                {state.counsellorName} · AY 2026–27
+                                {state.counsellorName} · AY 2027–28
                             </p>
                         </div>
                     </div>
@@ -913,9 +913,8 @@ function CounsellorDashboard() {
                                 key={period}
                                 type="button"
                                 onClick={() => handlePeriodChange(period)}
-                                className={`contacts-category-tab whitespace-nowrap ${
-                                    state.datePeriod === period ? 'is-active' : ''
-                                }`}
+                                className={`contacts-category-tab whitespace-nowrap ${state.datePeriod === period ? 'is-active' : ''
+                                    }`}
                             >
                                 {period === 'Custom' && <Calendar />}
                                 <span>{period}</span>
@@ -979,15 +978,13 @@ function CounsellorDashboard() {
                             <span className="contacts-filters__active-label">Active filters:</span>
                             <span className="filter-chip">
                                 {state.datePeriod === 'Custom'
-                                    ? `Custom: ${
-                                          state.from_date
-                                              ? moment(state.from_date).format('DD/MM/YYYY')
-                                              : '…'
-                                      } – ${
-                                          state.to_date
-                                              ? moment(state.to_date).format('DD/MM/YYYY')
-                                              : '…'
-                                      }`
+                                    ? `Custom: ${state.from_date
+                                        ? moment(state.from_date).format('DD/MM/YYYY')
+                                        : '…'
+                                    } – ${state.to_date
+                                        ? moment(state.to_date).format('DD/MM/YYYY')
+                                        : '…'
+                                    }`
                                     : `Period: ${state.datePeriod}`}
                                 <button type="button" onClick={clearCustomDates}>
                                     <X className="h-3 w-3" />
@@ -1452,18 +1449,18 @@ function CounsellorDashboard() {
                         queueRows: (state.queueRows as QueueRow[]).map((item) =>
                             item.id === state.actionRow?.id
                                 ? {
-                                      ...item,
-                                      calls_attempted: item.calls_attempted + 1,
-                                      calls_connected: payload.countsConnected
-                                          ? item.calls_connected + 1
-                                          : item.calls_connected,
-                                      last_outcome: payload.outcomeLabel,
-                                      next_action:
-                                          payload.remarks?.trim() ||
-                                          (payload.nextAction === 'schedule'
-                                              ? 'Follow-up counselling scheduled'
-                                              : item.next_action),
-                                  }
+                                    ...item,
+                                    calls_attempted: item.calls_attempted + 1,
+                                    calls_connected: payload.countsConnected
+                                        ? item.calls_connected + 1
+                                        : item.calls_connected,
+                                    last_outcome: payload.outcomeLabel,
+                                    next_action:
+                                        payload.remarks?.trim() ||
+                                        (payload.nextAction === 'schedule'
+                                            ? 'Follow-up counselling scheduled'
+                                            : item.next_action),
+                                }
                                 : item
                         ),
                     });
@@ -1576,19 +1573,19 @@ function CounsellorDashboard() {
                         label === 'Admitted' || label === 'Not Interested'
                             ? 'Completed'
                             : label === 'Applied' ||
-                              label === 'Documents Pending' ||
-                              label === 'Fee Pending'
-                            ? 'In Progress'
-                            : 'Pending';
+                                label === 'Documents Pending' ||
+                                label === 'Fee Pending'
+                                ? 'In Progress'
+                                : 'Pending';
                     if (state.actionRow) {
                         setState({
                             queueRows: (state.queueRows as QueueRow[]).map((item) =>
                                 item.id === state.actionRow?.id
                                     ? {
-                                          ...item,
-                                          admission_stage: label || item.admission_stage,
-                                          counselling_status: nextStatus,
-                                      }
+                                        ...item,
+                                        admission_stage: label || item.admission_stage,
+                                        counselling_status: nextStatus,
+                                    }
                                     : item
                             ),
                         });
