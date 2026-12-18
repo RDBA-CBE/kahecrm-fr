@@ -502,9 +502,7 @@ const ReportsPage = () => {
                         <DataTable
                             className="contacts-data-table table-responsive  no-rounded"
                             records={paginatedCallLogs}
-                            columns={callLogColumns}
                             minHeight={240}
-                            records={paginatedCallLogs}
                             columns={callLogColumns}
 
                             withBorder={false}
