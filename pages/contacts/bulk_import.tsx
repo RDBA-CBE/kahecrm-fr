@@ -1908,7 +1908,6 @@ const BulkImportPage = () => {
             {
                 accessor: 'row_number',
                 title: '#',
-                width: 56,
                 render: (_row: ValidationRecord, index: number) => (
                     <span className="body-sub-text text-secondary font-medium">
                         {(state.validationPage - 1) * state.validationRecordsPerPage + index + 1}
@@ -2583,12 +2582,12 @@ const BulkImportPage = () => {
                             <div className="">
                                 <DataTable
                                     className="contacts-data-table no-rounded table-responsive"
+                                    minHeight={240}
                                     records={paginatedValidationRows}
-                                    columns={previewColumns}
-                                    minHeight={280}
+                                    columns={previewColumns}
                                     withBorder={false}
                                     highlightOnHover
-                                    noRecordsText="No parsed rows to preview."
+                                    noRecordsText="No data found"
                                     sortStatus={state.validationSortStatus}
                                     onSortStatusChange={(s) => setState({ validationSortStatus: s })}
                                 />
@@ -3383,9 +3382,9 @@ const BulkImportPage = () => {
                     <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726] overflow-hidden">
                         <DataTable
                             className="contacts-data-table table-responsive"
-                            records={paginatedReviewRequests}
-                            columns={reviewColumns}
                             minHeight={240}
+                            records={paginatedReviewRequests}
+                            columns={reviewColumns}
                             withBorder={false}
                             highlightOnHover
                             fetching={state.isFetchingReviews}

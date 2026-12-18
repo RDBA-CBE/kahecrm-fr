@@ -594,13 +594,11 @@ const CRMUsersPage = () => {
         {
             accessor: 'employeeId',
             title: 'Employee ID',
-            width: 140,
             render: (row) => <span className="font-bold body-text text-primary">{row.employeeId}</span>,
         },
         {
             accessor: 'name',
             title: 'Employee Name',
-            width: 220,
             render: (row) => (
                 <div>
                     <div className="font-bold body-text text-primary">
@@ -616,7 +614,6 @@ const CRMUsersPage = () => {
         {
             accessor: 'department',
             title: 'Department',
-            width: 170,
             render: (row) => (
                 <span className="body-text text-secondary">{row.department || '—'}</span>
             ),
@@ -624,7 +621,6 @@ const CRMUsersPage = () => {
         {
             accessor: 'role',
             title: 'Role',
-            width: 150,
             render: (row) => (
                 <div className="role-select-pill" onClick={(e) => e.stopPropagation()}>
                     <select
@@ -646,7 +642,6 @@ const CRMUsersPage = () => {
         {
             accessor: 'email',
             title: 'Contact Information',
-            width: 230,
             render: (row) => (
                 <div>
                     <div className="body-text text-primary">{row.email}</div>
@@ -657,7 +652,6 @@ const CRMUsersPage = () => {
         /* {
             accessor: 'permissions',
             title: 'Permissions',
-            width: 130,
             render: (row) => (
                 <button
                     type="button"
@@ -672,7 +666,6 @@ const CRMUsersPage = () => {
         {
             accessor: 'status',
             title: 'Status',
-            width: 100,
             render: (row) => (
                 <span
                     className={
@@ -686,7 +679,6 @@ const CRMUsersPage = () => {
         {
             accessor: 'lastLoginAt',
             title: 'Last Login',
-            width: 170,
             render: (row) => (
                 <span className="body-sub-text text-secondary">{formatLastLogin(row.lastLoginAt)}</span>
             ),
@@ -695,7 +687,6 @@ const CRMUsersPage = () => {
             accessor: 'actions',
             title: 'Actions',
             textAlignment: 'right',
-            width: 205,
             render: (row) => {
                 const isMenuOpen = state.openMenuId === row.id;
                 return (
@@ -947,13 +938,13 @@ const CRMUsersPage = () => {
                     >
                         <DataTable
                             className="contacts-data-table table-responsive"
+                            minHeight={240}
                             records={paginatedRecords}
                             columns={columns}
-                            fetching={state.isLoading}
-                            minHeight={220}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No staff users found matching criteria."
+                            noRecordsText="No data found"
                             sortStatus={state.sortStatus}
                             onSortStatusChange={(s) => setState({ sortStatus: s })}
                         />

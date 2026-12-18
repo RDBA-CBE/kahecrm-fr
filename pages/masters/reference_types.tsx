@@ -505,11 +505,10 @@ const ReferenceTypesPage = () => {
                     highlightOnHover
                     className="table-hover whitespace-nowrap"
                     records={state.data}
-                    fetching={state.isLoading}
-                    minHeight={260}
+                    fetching={state.isLoading}
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(status) => setState({ sortStatus: status, currentPage: 1 })}
-                    noRecordsText="No reference types found."
+                    noRecordsText="No data found"
                     columns={columns}
                     customLoader={
                         <div className="flex flex-col items-center justify-center gap-2 py-12">

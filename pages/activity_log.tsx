@@ -224,7 +224,6 @@ const ActivityLogPage = () => {
         {
             accessor: 'displayTime',
             title: 'Date & Time',
-            width: 190,
             render: (row: AuditEntry) => (
                 <span className="whitespace-nowrap font-mono text-[13.5px] text-secondary">
                     {row.displayTime}
@@ -234,7 +233,6 @@ const ActivityLogPage = () => {
         {
             accessor: 'staff_name',
             title: 'Staff & Role',
-            width: 185,
             render: (row: AuditEntry) => (
                 <div className="flex flex-col">
                     <span className="text-[14px] font-semibold text-primary dark:text-white">
@@ -247,7 +245,6 @@ const ActivityLogPage = () => {
         {
             accessor: 'module',
             title: 'Module',
-            width: 150,
             render: (row: AuditEntry) => (
                 <span className="inline-flex items-center rounded border border-gray-200 bg-[#f8faf9] px-2.5 py-0.5 text-[13px] font-medium text-primary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
                     {row.module}
@@ -257,7 +254,6 @@ const ActivityLogPage = () => {
         {
             accessor: 'action',
             title: 'Action',
-            width: 185,
             render: (row: AuditEntry) => (
                 <span className="whitespace-nowrap text-[14px] font-medium text-primary dark:text-white">
                     {row.action}
@@ -267,7 +263,6 @@ const ActivityLogPage = () => {
         {
             accessor: 'student_name',
             title: 'Student / Record No.',
-            width: 245,
             render: (row: AuditEntry) => {
                 if (!row.student_name) {
                     return <span className="text-[13px] text-secondary">—</span>;
@@ -453,13 +448,13 @@ const ActivityLogPage = () => {
             <div className="overview-panel contacts-data-table-wrap !p-0">
                 <DataTable
                     className="contacts-data-table table-responsive"
+                    minHeight={240}
                     records={filteredRows}
-                    columns={columns as any}
-                    minHeight={220}
+                    columns={columns as any}
                     withBorder={false}
                     highlightOnHover
                     fetching={state.isLoading}
-                    noRecordsText="No audit log entries match your filters."
+                    noRecordsText="No data found"
                     onRowClick={(row: any) => {
                         const entry = (row?.record || row) as AuditEntry;
                         if (entry?.student_name) setState({ selectedEntry: entry });

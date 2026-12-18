@@ -2861,8 +2861,7 @@ const EmailPage = () => {
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
                             records={paginatedInbox}
-                            columns={inboxColumns as any}
-                            minHeight={220}
+                            columns={inboxColumns as any}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No incoming student emails match your filters."
@@ -2898,8 +2897,7 @@ const EmailPage = () => {
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
                             records={paginatedSent}
-                            columns={sentColumns as any}
-                            minHeight={220}
+                            columns={sentColumns as any}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No sent emails match your filters."
@@ -2935,8 +2933,7 @@ const EmailPage = () => {
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
                             records={paginatedDrafts}
-                            columns={draftColumns as any}
-                            minHeight={220}
+                            columns={draftColumns as any}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No saved email drafts."
@@ -3345,8 +3342,7 @@ const EmailPage = () => {
                         <DataTable
                             className="contacts-data-table email-data-table table-responsive no-rounded"
                             records={paginatedHistory}
-                            columns={historyColumns as any}
-                            minHeight={220}
+                            columns={historyColumns as any}
                             withBorder={false}
                             highlightOnHover
                             fetching={state.isLoadingEmails}

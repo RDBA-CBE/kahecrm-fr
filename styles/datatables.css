@@ -66,7 +66,10 @@ table tr .mantine-Checkbox-root {
 .datatables thead tr th .mantine-Group-root.mantine-1d34tqu .mantine-oqxib5 {
     @apply flex-grow-0;
 }
-.mantine-Group-root > .mantine-Text-root {
+/* Hide sort-label Text in header only — do not hide empty-state message text */
+.datatables thead .mantine-Group-root > .mantine-Text-root,
+.contacts-data-table thead .mantine-Group-root > .mantine-Text-root,
+.masters-data-table thead .mantine-Group-root > .mantine-Text-root {
     @apply hidden;
 }
 .mantine-Group-root .mantine-UnstyledButton-root {

@@ -504,9 +504,12 @@ const ReportsPage = () => {
                             records={paginatedCallLogs}
                             columns={callLogColumns}
                             minHeight={240}
+                            records={paginatedCallLogs}
+                            columns={callLogColumns}
+
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No logged calls in this period."
+                            noRecordsText="No data found"
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination

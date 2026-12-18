@@ -3626,7 +3626,6 @@ const MastersPage = () => {
                 {
                     accessor: 'status',
                     title: 'Status',
-                    width: 100,
                     render: (row: MasterRecord) => statusBadge(row.status),
                 },
                 actionsColumn,
@@ -3658,7 +3657,6 @@ const MastersPage = () => {
                     {
                         accessor: 'status',
                         title: 'Status',
-                        width: 100,
                         render: (row: MasterRecord) => statusBadge(row.status),
                     },
                     actionsColumn,
@@ -3681,7 +3679,6 @@ const MastersPage = () => {
                         {
                             accessor: 'degreePrefix',
                             title: 'Short Code',
-                            width: 110,
                             render: (row: MasterRecord) => (
                                 <span className="font-mono text-[13px] font-semibold text-dgreen">
                                     {row.degreePrefix || '—'}
@@ -3691,7 +3688,6 @@ const MastersPage = () => {
                         {
                             accessor: 'streamName',
                             title: 'Stream',
-                            width: 120,
                             render: (row: MasterRecord) => (
                                 <span className="text-[13px] text-secondary">
                                     {row.streamName || getStreamDisplay(row.streamId)}
@@ -3701,7 +3697,6 @@ const MastersPage = () => {
                         {
                             accessor: 'degreeLevelName',
                             title: 'Degree Level',
-                            width: 115,
                             render: (row: MasterRecord) => (
                                 <span className="text-[13px] text-secondary">
                                     {row.degreeLevelName || getDegreeLevelDisplay(row.degreeLevelId || row.col4)}
@@ -3711,7 +3706,6 @@ const MastersPage = () => {
                         {
                             accessor: 'col3',
                             title: 'College',
-                            width: 145,
                             render: (row: MasterRecord) => (
                                 <span className="text-[13px] text-secondary">
                                     {getInstitutionDisplay(row.institutionId || row.col3)}
@@ -3721,7 +3715,6 @@ const MastersPage = () => {
                         {
                             accessor: 'status',
                             title: 'Status',
-                            width: 96,
                             render: (row: MasterRecord) => statusBadge(row.status),
                         },
                         actionsColumn,
@@ -3751,7 +3744,6 @@ const MastersPage = () => {
                             {
                                 accessor: 'col4',
                                 title: 'Institution',
-                                width: 110,
                                 render: (row: MasterRecord) => (
                                     <span className="text-[13px] text-secondary">
                                         {getInstitutionDisplay(row.institutionId || row.col4 || '')}
@@ -3761,7 +3753,6 @@ const MastersPage = () => {
                             {
                                 accessor: 'status',
                                 title: 'Status',
-                                width: 96,
                                 render: (row: MasterRecord) => statusBadge(row.status),
                             },
                             actionsColumn,
@@ -3791,7 +3782,6 @@ const MastersPage = () => {
                                 {
                                     accessor: 'status',
                                     title: 'Status',
-                                    width: 100,
                                     render: (row: MasterRecord) => statusBadge(row.status),
                                 },
                                 actionsColumn,
@@ -3801,7 +3791,6 @@ const MastersPage = () => {
                                     {
                                         accessor: 'name',
                                         title: 'Academic Year',
-                                        width: 120,
                                         render: (row: MasterRecord) => (
                                             <button
                                                 type="button"
@@ -3831,7 +3820,6 @@ const MastersPage = () => {
                                     {
                                         accessor: 'status',
                                         title: 'Status',
-                                        width: 92,
                                         render: (row: MasterRecord) => statusBadge(row.status),
                                     },
                                     actionsColumn,
@@ -3854,7 +3842,6 @@ const MastersPage = () => {
                                         {
                                             accessor: 'code',
                                             title: 'Country Code',
-                                            width: 130,
                                             render: (row: MasterRecord) => (
                                                 <span className="font-mono text-[13px] font-semibold text-dgreen">
                                                     {row.code || '—'}
@@ -3864,7 +3851,6 @@ const MastersPage = () => {
                                         {
                                             accessor: 'status',
                                             title: 'Status',
-                                            width: 100,
                                             render: (row: MasterRecord) => statusBadge(row.status),
                                         },
                                         actionsColumn,
@@ -3896,7 +3882,6 @@ const MastersPage = () => {
                                             {
                                                 accessor: 'status',
                                                 title: 'Status',
-                                                width: 100,
                                                 render: (row: MasterRecord) => statusBadge(row.status),
                                             },
                                             actionsColumn,
@@ -3944,7 +3929,6 @@ const MastersPage = () => {
                                                 {
                                                     accessor: 'status',
                                                     title: 'Status',
-                                                    width: 100,
                                                     render: (row: MasterRecord) => statusBadge(row.status),
                                                 },
                                                 actionsColumn,
@@ -4006,7 +3990,6 @@ const MastersPage = () => {
                                                     {
                                                         accessor: 'status',
                                                         title: 'Status',
-                                                        width: 100,
                                                         render: (row: MasterRecord) => statusBadge(row.status),
                                                     },
                                                     actionsColumn,
@@ -4045,7 +4028,6 @@ const MastersPage = () => {
                                                         {
                                                             accessor: 'status',
                                                             title: 'Status',
-                                                            width: 100,
                                                             render: (row: MasterRecord) => statusBadge(row.status),
                                                         },
                                                         actionsColumn,
@@ -4055,7 +4037,6 @@ const MastersPage = () => {
                                                             {
                                                                 accessor: 'name',
                                                                 title: 'Admission Stage',
-                                                                width: 180,
                                                                 render: (row: MasterRecord) => (
                                                                     <button
                                                                         type="button"
@@ -4076,7 +4057,6 @@ const MastersPage = () => {
                                                             {
                                                                 accessor: 'status',
                                                                 title: 'Status',
-                                                                width: 100,
                                                                 render: (row: MasterRecord) => statusBadge(row.status),
                                                             },
                                                             actionsColumn,
@@ -4099,7 +4079,6 @@ const MastersPage = () => {
                                                                 {
                                                                     accessor: 'stageName',
                                                                     title: 'Admission Stage',
-                                                                    width: 180,
                                                                     render: (row: MasterRecord) => (
                                                                         <span className="text-[13px] text-secondary">
                                                                             {row.stageName || getStageDisplay(row.stageId)}
@@ -4109,7 +4088,6 @@ const MastersPage = () => {
                                                                 {
                                                                     accessor: 'status',
                                                                     title: 'Status',
-                                                                    width: 100,
                                                                     render: (row: MasterRecord) => statusBadge(row.status),
                                                                 },
                                                                 actionsColumn,
@@ -4132,7 +4110,6 @@ const MastersPage = () => {
                                                                     {
                                                                         accessor: 'col4',
                                                                         title: 'Category',
-                                                                        width: 130,
                                                                         render: (row: MasterRecord) => (
                                                                             <span className="text-[13px] text-secondary">{row.col4 || '—'}</span>
                                                                         ),
@@ -4147,7 +4124,6 @@ const MastersPage = () => {
                                                                     {
                                                                         accessor: 'status',
                                                                         title: 'Status',
-                                                                        width: 100,
                                                                         render: (row: MasterRecord) => statusBadge(row.status),
                                                                     },
                                                                     actionsColumn,
@@ -4184,7 +4160,6 @@ const MastersPage = () => {
                                                                         {
                                                                             accessor: 'isApproved',
                                                                             title: 'Approval',
-                                                                            width: 90,
                                                                             render: (row: MasterRecord) => (
                                                                                 <span
                                                                                     className={`text-[13px] font-medium ${row.isApproved !== false ? 'text-dgreen' : 'text-amber-600'
@@ -4197,7 +4172,6 @@ const MastersPage = () => {
                                                                         {
                                                                             accessor: 'status',
                                                                             title: 'Status',
-                                                                            width: 90,
                                                                             render: (row: MasterRecord) => statusBadge(row.status),
                                                                         },
                                                                         actionsColumn,
@@ -4207,7 +4181,6 @@ const MastersPage = () => {
                                                                             {
                                                                                 accessor: 'name',
                                                                                 title: 'Template Name',
-                                                                                width: 185,
                                                                                 render: (row: MasterRecord) => (
                                                                                     <button
                                                                                         type="button"
@@ -4221,7 +4194,6 @@ const MastersPage = () => {
                                                                             {
                                                                                 accessor: 'col3',
                                                                                 title: 'Category',
-                                                                                width: 120,
                                                                                 render: (row: MasterRecord) => (
                                                                                     <span className="text-[13px] text-secondary">{row.col3}</span>
                                                                                 ),
@@ -4238,7 +4210,6 @@ const MastersPage = () => {
                                                                             {
                                                                                 accessor: 'status',
                                                                                 title: 'Status',
-                                                                                width: 90,
                                                                                 render: (row: MasterRecord) => statusBadge(row.status),
                                                                             },
                                                                             actionsColumn,
@@ -4247,7 +4218,6 @@ const MastersPage = () => {
                                                                             {
                                                                                 accessor: 'code',
                                                                                 title: activeConfig.codeLabel,
-                                                                                width: 110,
                                                                                 render: (row: MasterRecord) => (
                                                                                     <span className="font-mono text-[13px] font-semibold text-dgreen">{row.code}</span>
                                                                                 ),
@@ -4279,7 +4249,6 @@ const MastersPage = () => {
                                                                             {
                                                                                 accessor: 'status',
                                                                                 title: 'Status',
-                                                                                width: 100,
                                                                                 render: (row: MasterRecord) => statusBadge(row.status),
                                                                             },
                                                                             actionsColumn,
@@ -4662,9 +4631,9 @@ const MastersPage = () => {
                     {/* Table */}
                     <DataTable
                         className="contacts-data-table masters-data-table table-responsive no-rounded"
+                        minHeight={240}
                         records={paginatedRows}
-                        columns={columns as any}
-                        minHeight={220}
+                        columns={columns as any}
                         withBorder={false}
                         highlightOnHover
                         fetching={
