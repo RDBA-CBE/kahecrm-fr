@@ -7,6 +7,7 @@ import {
     Download,
     FileText,
     Film,
+    Headset,
     Image as ImageIcon,
     Info,
     Loader2,
@@ -23,6 +24,8 @@ import {
     Send,
     Trash2,
     Upload,
+    UserRound,
+    Users,
     Video,
     X,
 } from 'lucide-react';
@@ -219,6 +222,8 @@ export interface ContactDetailData {
     admissionStageId?: string | number | null;
     resultPending?: boolean;
     assignedOwner?: string;
+    assignedToId?: string | number | null;
+    assignedToRole?: string | null;
     followUpOwner?: string;
     assignedDate?: string;
     assignedDateTime?: string;
@@ -255,6 +260,10 @@ export interface ContactDetailData {
     marks10th?: string;
     institution?: string;
     institutionId?: string | number | null;
+    interestStream?: string;
+    interestStreamId?: string | number | null;
+    degreeLevel?: string;
+    degreeLevelId?: string | number | null;
     course?: string;
     courseId?: string | number | null;
     applicationNo?: string;
@@ -309,6 +318,43 @@ const toOption = (value: any, label?: any): Option | null => {
             ? String(value)
             : String(label);
     return { value, label: capitalizeFLetter(resolvedLabel) };
+};
+
+const mapCourseOptions = (list: any[]): Option[] =>
+    (Array.isArray(list) ? list : [])
+        .map((item) => {
+            const id = item?.id;
+            if (id === null || id === undefined || id === '') return null;
+            const label = item?.courseName || item?.course_name || item?.name || String(id);
+            return { value: id, label: capitalizeFLetter(label) } as Option;
+        })
+        .filter(Boolean) as Option[];
+
+const extractStreamOption = (item: any): Option | null => {
+    if (!item) return null;
+    const streamObj = typeof item?.stream === 'object' && item?.stream ? item.stream : null;
+    const id = item?.streamId ?? item?.stream_id ?? streamObj?.id ?? null;
+    const label =
+        item?.streamName ||
+        item?.stream_name ||
+        streamObj?.name ||
+        (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
+        '';
+    return toOption(id, label);
+};
+
+const extractDegreeLevelOption = (item: any): Option | null => {
+    if (!item) return null;
+    const degreeObj = typeof item?.degreeLevel === 'object' && item?.degreeLevel ? item.degreeLevel : null;
+    const id = item?.degreeLevelId ?? item?.degree_level_id ?? degreeObj?.id ?? null;
+    const label =
+        degreeObj?.name ||
+        item?.degreeLevelName ||
+        item?.degree_level_name ||
+        (typeof item?.degreeLevel === 'string' && !/^\d+$/.test(item.degreeLevel) ? item.degreeLevel : '') ||
+        item?.degree_level ||
+        '';
+    return toOption(id, label);
 };
 
 const COUNSELLING_STATUS_OPTIONS: Option[] = CONTACT_FORM_COUNSELLING_STATUS_OPTIONS;
@@ -1145,6 +1191,8 @@ const emptyContact: ContactDetailData = {
     admissionStageId: null,
     resultPending: false,
     assignedOwner: '-',
+    assignedToId: null,
+    assignedToRole: null,
     followUpOwner: '-',
     assignedDate: '-',
     createdDate: '-',
@@ -1170,6 +1218,8 @@ const emptyContact: ContactDetailData = {
     stream: '-',
     marks10th: '-',
     institution: '-',
+    interestStream: '-',
+    degreeLevel: '-',
     course: '-',
     applicationNo: '-',
     hostel: '-',
@@ -1429,6 +1479,14 @@ const buildAdmissionFormFromContact = (c: ContactDetailData) => ({
     institution:
         toOption(c.institutionId, c.institution) ||
         (c.institution && c.institution !== '-' ? toOption(c.institution, c.institution) : null),
+    interestStream:
+        toOption(c.interestStreamId, c.interestStream) ||
+        (c.interestStream && c.interestStream !== '-'
+            ? toOption(c.interestStream, c.interestStream)
+            : null),
+    degreeLevel:
+        toOption(c.degreeLevelId, c.degreeLevel) ||
+        (c.degreeLevel && c.degreeLevel !== '-' ? toOption(c.degreeLevel, c.degreeLevel) : null),
     course:
         toOption(c.courseId, c.course) ||
         (c.course && c.course !== '-' ? toOption(c.course, c.course) : null),
@@ -1495,7 +1553,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     mode = 'admin',
 }) => {
     const isTelecaller = mode === 'telecaller';
-    const isAdmin =  mode === 'telecaller';
+    const isAdmin = mode === 'admin';
     const data: ContactDetailData = {
         ...emptyContact,
         ...(contact || {}),
@@ -1565,6 +1623,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         isAssigningOwner: false,
         assignedOwnerId: null as string | number | null,
         assignedOwnerName: '',
+        assignedOwnerRole: 'telecaller' as 'telecaller' | 'counsellor' | null,
+        assignmentRole: 'telecaller' as 'telecaller' | 'counsellor',
         fetchedCreatedByName: '',
         stageOptions: [] as Option[],
         stagePage: 1,
@@ -1661,6 +1721,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         institutionPage: 1,
         institutionHasNext: null as string | null,
         institutionLoading: false,
+        streamOptions: [] as Option[],
+        streamPage: 1,
+        streamHasNext: null as string | null,
+        streamLoading: false,
+        degreeLevelOptions: [] as Option[],
+        degreeLevelPage: 1,
+        degreeLevelHasNext: null as string | null,
+        degreeLevelLoading: false,
         courseOptions: [] as Option[],
         coursePage: 1,
         courseHasNext: null as string | null,
@@ -1704,11 +1772,23 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             nextAcademic.qualification,
             state.qualificationOptions
         );
+        const initialAssignedRole = String(data.assignedToRole || '').toLowerCase();
+        const initialAssignmentRole: 'telecaller' | 'counsellor' =
+            initialAssignedRole.includes('counsellor') || initialAssignedRole.includes('counselor')
+                ? 'counsellor'
+                : 'telecaller';
+        const initialOwnerName =
+            (data.owner && data.owner !== '-' ? data.owner : '') ||
+            (data.assignedOwner && data.assignedOwner !== '-' ? data.assignedOwner : '') ||
+            '';
+
         setState({
             currentStage: resolvedStage,
             documents: data.documents || [],
-            assignedOwnerId: null,
-            assignedOwnerName: '',
+            assignedOwnerId: data.assignedToId ?? null,
+            assignedOwnerName: initialOwnerName,
+            assignedOwnerRole: data.assignedToId != null ? initialAssignmentRole : null,
+            assignmentRole: initialAssignmentRole,
             fetchedCreatedByName: '',
             isAssigningOwner: false,
             personalForm: buildPersonalFormFromContact(data),
@@ -1756,15 +1836,28 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             uploadFile: null,
             docNote: '',
             docType: DOCUMENT_OPTIONS[0],
+            streamOptions: [],
+            streamPage: 1,
+            streamHasNext: null,
+            degreeLevelOptions: [],
+            degreeLevelPage: 1,
+            degreeLevelHasNext: null,
             courseOptions: [],
             coursePage: 1,
             courseHasNext: null,
         });
         if (open) {
-            loadAdmissionDropdowns(nextAdmission.institution?.value ?? null);
+            loadAdmissionDropdowns(
+                nextAdmission.institution?.value ?? null,
+                nextAdmission.interestStream?.value ?? null,
+                nextAdmission.degreeLevel?.value ?? null,
+                nextAdmission.course?.value ?? null,
+                nextAdmission
+            );
             loadStageHistory(data.id);
-            if (!isTelecaller) {
+            if (isAdmin) {
                 loadTelecallerList();
+                loadCounsellorList();
             }
             if (data.id != null && data.id !== '' && !extractCreatedByName(data)) {
                 Models.contacts
@@ -1837,6 +1930,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             admissionForm: {
                 ...admissionForm,
                 institution: rematchOption(admissionForm.institution, state.institutionOptions),
+                interestStream: rematchOption(admissionForm.interestStream, state.streamOptions),
+                degreeLevel: rematchOption(admissionForm.degreeLevel, state.degreeLevelOptions),
                 course: rematchOption(admissionForm.course, state.courseOptions),
                 leadSource: rematchOption(admissionForm.leadSource, state.leadSourceOptions),
             },
@@ -1849,6 +1944,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         state.districtOptions,
         state.cityOptions,
         state.institutionOptions,
+        state.streamOptions,
+        state.degreeLevelOptions,
         state.courseOptions,
         state.leadSourceOptions,
         state.qualificationOptions,
@@ -2253,16 +2350,134 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
-    const loadCourseList = async (institutionId?: string | number | null) => {
+    const loadStreamList = async (institutionId?: string | number | null) => {
         if (!institutionId) {
-            setState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+            setState({
+                streamOptions: [],
+                streamPage: 1,
+                streamHasNext: null,
+                streamLoading: false,
+                degreeLevelOptions: [],
+                degreeLevelPage: 1,
+                degreeLevelHasNext: null,
+                courseOptions: [],
+                coursePage: 1,
+                courseHasNext: null,
+            });
+            return;
+        }
+        try {
+            setState({ streamLoading: true });
+            const res: any = await Models.masters.stream_list(1, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                streamOptions: opts,
+                streamPage: 1,
+                streamHasNext: hasNext,
+                streamLoading: false,
+            });
+        } catch (error) {
+            setState({ streamOptions: [], streamLoading: false });
+            console.error('loadStreamList error:', error);
+        }
+    };
+
+    const loadMoreStreamList = async () => {
+        if (!state.streamHasNext || state.streamLoading) return;
+        const institutionId = state.admissionForm?.institution?.value;
+        if (!institutionId) return;
+        try {
+            setState({ streamLoading: true });
+            const nextPage = (state.streamPage || 1) + 1;
+            const res: any = await Models.masters.stream_list(nextPage, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                streamOptions: [...state.streamOptions, ...opts],
+                streamPage: nextPage,
+                streamHasNext: hasNext,
+                streamLoading: false,
+            });
+        } catch (error) {
+            setState({ streamLoading: false });
+            console.error('loadMoreStreamList error:', error);
+        }
+    };
+
+    const loadDegreeLevelList = async (streamId?: string | number | null) => {
+        if (!streamId) {
+            setState({
+                degreeLevelOptions: [],
+                degreeLevelPage: 1,
+                degreeLevelHasNext: null,
+                degreeLevelLoading: false,
+                courseOptions: [],
+                coursePage: 1,
+                courseHasNext: null,
+            });
+            return;
+        }
+        try {
+            setState({ degreeLevelLoading: true });
+            const res: any = await Models.masters.degree_level_list(1, { stream_id: streamId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                degreeLevelOptions: opts,
+                degreeLevelPage: 1,
+                degreeLevelHasNext: hasNext,
+                degreeLevelLoading: false,
+            });
+        } catch (error) {
+            setState({ degreeLevelOptions: [], degreeLevelLoading: false });
+            console.error('loadDegreeLevelList error:', error);
+        }
+    };
+
+    const loadMoreDegreeLevelList = async () => {
+        if (!state.degreeLevelHasNext || state.degreeLevelLoading) return;
+        const streamId = state.admissionForm?.interestStream?.value;
+        if (!streamId) return;
+        try {
+            setState({ degreeLevelLoading: true });
+            const nextPage = (state.degreeLevelPage || 1) + 1;
+            const res: any = await Models.masters.degree_level_list(nextPage, { stream_id: streamId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                degreeLevelOptions: [...state.degreeLevelOptions, ...opts],
+                degreeLevelPage: nextPage,
+                degreeLevelHasNext: hasNext,
+                degreeLevelLoading: false,
+            });
+        } catch (error) {
+            setState({ degreeLevelLoading: false });
+            console.error('loadMoreDegreeLevelList error:', error);
+        }
+    };
+
+    const loadCourseList = async (
+        institutionId?: string | number | null,
+        streamId?: string | number | null,
+        degreeLevelId?: string | number | null
+    ) => {
+        if (!institutionId) {
+            setState({ courseOptions: [], coursePage: 1, courseHasNext: null, courseLoading: false });
             return;
         }
         try {
             setState({ courseLoading: true });
-            const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
+            const body: Record<string, any> = { institution_id: institutionId };
+            if (streamId) body.stream_id = streamId;
+            if (degreeLevelId) body.degree_level_id = degreeLevelId;
+            const res: any = await Models.masters.course_list(1, body);
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'courseName');
+            const opts = mapCourseOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
@@ -2278,9 +2493,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         try {
             setState({ courseLoading: true });
             const nextPage = (state.coursePage || 1) + 1;
-            const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionId });
+            const body: Record<string, any> = { institution_id: institutionId };
+            if (state.admissionForm?.interestStream?.value) {
+                body.stream_id = state.admissionForm.interestStream.value;
+            }
+            if (state.admissionForm?.degreeLevel?.value) {
+                body.degree_level_id = state.admissionForm.degreeLevel.value;
+            }
+            const res: any = await Models.masters.course_list(nextPage, body);
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'courseName');
+            const opts = mapCourseOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 courseOptions: [...state.courseOptions, ...opts],
@@ -2291,6 +2513,53 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         } catch (error) {
             setState({ courseLoading: false });
             console.error('loadMoreCourseList error:', error);
+        }
+    };
+
+    const hydrateAdmissionFromCourse = async (
+        courseId?: string | number | null,
+        institutionId?: string | number | null,
+        baseForm?: typeof state.admissionForm | null
+    ) => {
+        const form = baseForm || state.admissionForm;
+        if (!courseId || !institutionId) {
+            if (institutionId) {
+                await loadCourseList(
+                    institutionId,
+                    form?.interestStream?.value,
+                    form?.degreeLevel?.value
+                );
+            }
+            return;
+        }
+        try {
+            const res: any = await Models.masters.course_details(courseId);
+            const item = res?.data ?? res;
+            const streamOpt = extractStreamOption(item) || form?.interestStream || null;
+            const degreeOpt = extractDegreeLevelOption(item) || form?.degreeLevel || null;
+            setState({
+                admissionForm: {
+                    ...form,
+                    interestStream: streamOpt,
+                    degreeLevel: degreeOpt,
+                },
+            });
+            await loadStreamList(institutionId);
+            if (streamOpt?.value) {
+                await loadDegreeLevelList(streamOpt.value);
+            }
+            await loadCourseList(institutionId, streamOpt?.value, degreeOpt?.value);
+        } catch (error) {
+            console.error('hydrateAdmissionFromCourse error:', error);
+            await loadStreamList(institutionId);
+            if (form?.interestStream?.value) {
+                await loadDegreeLevelList(form.interestStream.value);
+            }
+            await loadCourseList(
+                institutionId,
+                form?.interestStream?.value,
+                form?.degreeLevel?.value
+            );
         }
     };
 
@@ -2384,14 +2653,40 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
-    const loadAdmissionDropdowns = (institutionId?: string | number | null) => {
+    const loadAdmissionDropdowns = async (
+        institutionId?: string | number | null,
+        streamId?: string | number | null,
+        degreeLevelId?: string | number | null,
+        courseId?: string | number | null,
+        baseForm?: typeof state.admissionForm | null
+    ) => {
         loadInstitutionList();
         loadLeadSourceList();
         loadQualificationList();
-        if (institutionId) {
-            loadCourseList(institutionId);
-        } else {
-            setState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+        if (!institutionId) {
+            setState({
+                streamOptions: [],
+                streamPage: 1,
+                streamHasNext: null,
+                degreeLevelOptions: [],
+                degreeLevelPage: 1,
+                degreeLevelHasNext: null,
+                courseOptions: [],
+                coursePage: 1,
+                courseHasNext: null,
+            });
+            return;
+        }
+        if (courseId && (!streamId || !degreeLevelId)) {
+            await hydrateAdmissionFromCourse(courseId, institutionId, baseForm);
+            return;
+        }
+        await loadStreamList(institutionId);
+        if (streamId) {
+            await loadDegreeLevelList(streamId);
+        }
+        if (streamId || degreeLevelId) {
+            await loadCourseList(institutionId, streamId, degreeLevelId);
         }
     };
 
@@ -3019,7 +3314,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
-    const assignContactToTelecaller = async (staffId: string | number, staffName: string) => {
+    const assignContactToStaff = async (
+        staffId: string | number,
+        staffName: string,
+        role: 'telecaller' | 'counsellor'
+    ) => {
         const contactId = data.id;
         if (contactId == null || contactId === '') {
             Failure('Contact id not found.');
@@ -3044,6 +3343,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 isAssigningOwner: false,
                 assignedOwnerId: staffId,
                 assignedOwnerName: staffName,
+                assignedOwnerRole: role,
+                assignmentRole: role,
             });
             Success(`Assigned 1 contact to ${staffName}`);
             await Promise.resolve(onContactUpdated?.(contactId));
@@ -3054,28 +3355,33 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
-    const requestAssignTelecaller = (staffId: string | number, staffName: string) => {
+    const requestAssignStaff = (
+        staffId: string | number,
+        staffName: string,
+        role: 'telecaller' | 'counsellor'
+    ) => {
         if (staffId == null || staffId === '') return;
-        const currentOwnerId =
-            state.assignedOwnerId ?? (data as any)?.assignedToId ?? (data as any)?.ownerId ?? null;
+        const currentOwnerId = state.assignedOwnerId ?? data.assignedToId ?? null;
         const currentOwnerLabel = String(
             state.assignedOwnerName || (data.owner && data.owner !== '-' ? data.owner : '')
         ).trim();
         if (
-            (currentOwnerId != null && String(currentOwnerId) === String(staffId)) ||
-            (currentOwnerLabel &&
-                currentOwnerLabel.toLowerCase() !== 'unassigned' &&
-                currentOwnerLabel.toLowerCase() === staffName.trim().toLowerCase())
+            state.assignedOwnerRole === role &&
+            ((currentOwnerId != null && String(currentOwnerId) === String(staffId)) ||
+                (currentOwnerLabel &&
+                    currentOwnerLabel.toLowerCase() !== 'unassigned' &&
+                    currentOwnerLabel.toLowerCase() === staffName.trim().toLowerCase()))
         ) {
             return;
         }
 
+        const roleLabel = role === 'counsellor' ? 'counsellor' : 'telecaller';
         confirmAction({
             title: 'Confirm reassignment?',
-            text: `Are you sure to assign ${staffName}?`,
+            text: `Are you sure to assign ${staffName} as ${roleLabel}?`,
             confirmButtonText: 'Yes, assign',
             cancelButtonText: 'Cancel',
-            onConfirm: () => assignContactToTelecaller(staffId, staffName),
+            onConfirm: () => assignContactToStaff(staffId, staffName, role),
         });
     };
 
@@ -3320,14 +3626,37 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
         if (section === 'admission') {
             const nextAdmission = buildAdmissionFormFromContact(data);
+            const nextPersonal = buildPersonalFormFromContact(data);
             setState({
                 editPersonal: false,
                 editAcademic: false,
                 editAdmission: true,
                 editReference: false,
+                personalForm: {
+                    ...nextPersonal,
+                    // Keep any in-progress personal edits if the user already typed a name/mobile
+                    studentName:
+                        resolveContactText(state.personalForm.studentName, nextPersonal.studentName) ||
+                        nextPersonal.studentName,
+                    mobile:
+                        resolveContactText(state.personalForm.mobile, nextPersonal.mobile) ||
+                        nextPersonal.mobile,
+                    email:
+                        resolveContactText(state.personalForm.email, nextPersonal.email) ||
+                        nextPersonal.email,
+                    parentMobile:
+                        resolveContactText(state.personalForm.parentMobile, nextPersonal.parentMobile) ||
+                        nextPersonal.parentMobile,
+                },
                 admissionForm: nextAdmission,
             });
-            loadAdmissionDropdowns(nextAdmission.institution?.value ?? null);
+            loadAdmissionDropdowns(
+                nextAdmission.institution?.value ?? null,
+                nextAdmission.interestStream?.value ?? null,
+                nextAdmission.degreeLevel?.value ?? null,
+                nextAdmission.course?.value ?? null,
+                nextAdmission
+            );
             return;
         }
         setState({
@@ -3338,6 +3667,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         });
     };
 
+    /** Prefer edited personal form values; fall back to loaded contact when a section save skipped personal edit. */
+    const resolveContactText = (formValue: unknown, dataValue?: unknown) => {
+        const fromForm = String(formValue ?? '').trim();
+        if (fromForm && fromForm !== '-' && fromForm !== '—') return fromForm;
+        const fromData = String(dataValue ?? '').trim();
+        if (fromData && fromData !== '-' && fromData !== '—') return fromData;
+        return '';
+    };
+
     /** Same field mapping as AddStudentContactModal → all_contacts buildContactPayload */
     const buildUpdatePayload = () => {
         const track = String(state.academicTrack || '');
@@ -3346,7 +3684,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         else if (track.includes('Diploma')) educationLevel = 'Diploma';
         else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
 
-        const dob = state.personalForm.dob;
+        const dob = state.personalForm.dob ?? parseDob(data.dob);
         const dateOfBirth =
             dob instanceof Date && !Number.isNaN(dob.getTime())
                 ? `${String(dob.getDate()).padStart(2, '0')}-${String(dob.getMonth() + 1).padStart(2, '0')}-${dob.getFullYear()}`
@@ -3354,28 +3692,38 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
         const activeYearId = getActiveAcademicYearId();
         const activeYearLabel = getActiveAcademicYearLabel();
+        const studentName = resolveContactText(state.personalForm.studentName, data.studentName);
+        const mobile = resolveContactText(state.personalForm.mobile, data.mobile)
+            .replace(/\D/g, '')
+            .slice(0, 10);
+        const email = resolveContactText(state.personalForm.email, data.email);
+        const parentName = resolveContactText(state.personalForm.parentName, data.parentName);
+        const parentMobile = resolveContactText(state.personalForm.parentMobile, data.parentMobile)
+            .replace(/\D/g, '')
+            .slice(0, 10);
+        const address = resolveContactText(state.personalForm.address, data.address);
 
         return {
-            studentName: state.personalForm.studentName?.trim() || '',
-            mobile: String(state.personalForm.mobile || '')
-                .replace(/\D/g, '')
-                .slice(0, 10),
-            email: state.personalForm.email?.trim() || '',
-            parentName: state.personalForm.parentName?.trim() || '',
-            parentRelation: state.personalForm.relation?.value ?? null,
-            parentMobile: String(state.personalForm.parentMobile || '')
-                .replace(/\D/g, '')
-                .slice(0, 10),
-            country: state.personalForm.country?.value ?? null,
-            state: state.personalForm.state?.value ?? null,
-            district: state.personalForm.district?.value ?? null,
-            countryId: state.personalForm.country?.value ?? null,
-            stateId: state.personalForm.state?.value ?? null,
-            districtId: state.personalForm.district?.value ?? null,
-            city: state.personalForm.city?.value ?? null,
-            gender: state.personalForm.gender?.value ?? null,
+            studentName,
+            mobile,
+            email,
+            parentName,
+            parentRelation:
+                state.personalForm.relation?.value ??
+                (data.parentRelation && data.parentRelation !== '-' ? data.parentRelation : null),
+            parentMobile,
+            country: state.personalForm.country?.value ?? data.countryId ?? null,
+            state: state.personalForm.state?.value ?? data.stateId ?? null,
+            district: state.personalForm.district?.value ?? data.districtId ?? null,
+            countryId: state.personalForm.country?.value ?? data.countryId ?? null,
+            stateId: state.personalForm.state?.value ?? data.stateId ?? null,
+            districtId: state.personalForm.district?.value ?? data.districtId ?? null,
+            city: state.personalForm.city?.value ?? data.cityId ?? null,
+            gender:
+                state.personalForm.gender?.value ??
+                (data.gender && data.gender !== '-' ? data.gender : null),
             dateOfBirth,
-            address: state.personalForm.address?.trim() || '',
+            address,
             educationLevel,
             ...buildAcademicContactFields({
                 academicTrack: track,
@@ -3393,6 +3741,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 admissionEntryType: state.entryType,
             }),
             interestedInstitution: state.admissionForm.institution?.value ?? null,
+            interestedStreamId: state.admissionForm.interestStream?.value ?? null,
+            degreeLevelId: state.admissionForm.degreeLevel?.value ?? null,
             interestedCourse: state.admissionForm.course?.value ?? null,
             enquirySource: state.admissionForm.leadSource?.value ?? null,
             hostelRequired: Boolean(state.admissionForm.hostel),
@@ -3854,7 +4204,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     }
 
                     {/* Action buttons — telecaller: primary row only; admin: + owner / verify */}
-                    <div className="mt-3 space-y-2">
+                    <div className="mt-3 space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <button type="button" className="btn-modal-outline !text-gray-900" onClick={() => setState({ showUpdateStage: true })}>
                                 <LogIn className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
@@ -3879,7 +4229,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <Mail className="!text-[#125d3b] !stroke-[#125d3b]" />
                                 Send Email
                             </button>
-                       
+                        </div>
+
                         {isAdmin && (() => {
                             const rawOwnerName =
                                 state.assignedOwnerName ||
@@ -3890,50 +4241,125 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             const hasAssignedOwner =
                                 Boolean(rawOwnerName) &&
                                 rawOwnerName.trim().toLowerCase() !== 'unassigned';
-                            const ownerValue =
-                                (state.assignedOwnerId != null
-                                    ? state.telecallerOptions.find(
-                                          (o) => String(o.value) === String(state.assignedOwnerId)
-                                      )
-                                    : null) ||
-                                (hasAssignedOwner
-                                    ? state.telecallerOptions.find(
-                                          (o) =>
-                                              o.label.trim().toLowerCase() ===
-                                              rawOwnerName.trim().toLowerCase()
-                                      ) || {
-                                          value:
-                                              (data as any)?.assignedToId ??
-                                              (data as any)?.ownerId ??
-                                              'owner',
-                                          label: rawOwnerName,
-                                      }
-                                    : null);
+                            const staffOptions =
+                                state.assignmentRole === 'counsellor'
+                                    ? state.counsellorOptions
+                                    : state.telecallerOptions;
+                            const staffLoading =
+                                state.assignmentRole === 'counsellor'
+                                    ? state.counsellorLoading
+                                    : state.telecallerLoading;
+                            const loadMoreStaff =
+                                state.assignmentRole === 'counsellor'
+                                    ? loadMoreCounsellorList
+                                    : loadMoreTelecallerList;
+                            const roleMatches =
+                                state.assignedOwnerRole == null ||
+                                state.assignedOwnerRole === state.assignmentRole;
+                            const ownerValue = !roleMatches
+                                ? null
+                                : (state.assignedOwnerId != null
+                                      ? staffOptions.find(
+                                            (o) =>
+                                                String(o.value) === String(state.assignedOwnerId)
+                                        )
+                                      : null) ||
+                                  (hasAssignedOwner
+                                      ? staffOptions.find(
+                                            (o) =>
+                                                o.label.trim().toLowerCase() ===
+                                                rawOwnerName.trim().toLowerCase()
+                                        ) || {
+                                            value: data.assignedToId ?? 'owner',
+                                            label: rawOwnerName,
+                                        }
+                                      : null);
+                            const currentRoleLabel =
+                                state.assignedOwnerRole === 'counsellor'
+                                    ? 'Counsellor'
+                                    : state.assignedOwnerRole === 'telecaller'
+                                      ? 'Telecaller'
+                                      : null;
 
                             return (
-                                <div className="w-44">
-                                    <CustomSelect
-                                        options={state.telecallerOptions}
-                                        value={ownerValue}
-                                        onChange={(opt) => {
-                                            if (opt?.value != null) {
-                                                requestAssignTelecaller(
-                                                    opt.value,
-                                                    String(opt.label || '')
-                                                );
+                                <div className="flex flex-wrap items-center gap-2 rounded-md border border-[#c5d8cc] bg-white px-2.5 py-2 dark:border-gray-700 dark:bg-[#121e32]">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                        <Users className="h-3.5 w-3.5 text-dgreen" />
+                                        Assign
+                                    </span>
+                                    <div className="inline-flex rounded-md bg-[#F3F6F4] p-0.5 dark:bg-[#0e1726]">
+                                        <button
+                                            type="button"
+                                            disabled={state.isAssigningOwner}
+                                            onClick={() => setState({ assignmentRole: 'telecaller' })}
+                                            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[12px] font-semibold transition ${
+                                                state.assignmentRole === 'telecaller'
+                                                    ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a3326]'
+                                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
+                                            }`}
+                                        >
+                                            <Headset className="h-3 w-3" />
+                                            Telecaller
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={state.isAssigningOwner}
+                                            onClick={() => setState({ assignmentRole: 'counsellor' })}
+                                            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[12px] font-semibold transition ${
+                                                state.assignmentRole === 'counsellor'
+                                                    ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a3326]'
+                                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
+                                            }`}
+                                        >
+                                            <UserRound className="h-3 w-3" />
+                                            Counsellor
+                                        </button>
+                                    </div>
+                                    <div className="min-w-[160px] flex-1 basis-[160px]">
+                                        <CustomSelect
+                                            options={staffOptions}
+                                            value={ownerValue}
+                                            onChange={(opt) => {
+                                                if (opt?.value != null) {
+                                                    requestAssignStaff(
+                                                        opt.value,
+                                                        String(opt.label || ''),
+                                                        state.assignmentRole
+                                                    );
+                                                }
+                                            }}
+                                            placeholder={
+                                                state.assignmentRole === 'counsellor'
+                                                    ? 'Select counsellor'
+                                                    : 'Select telecaller'
                                             }
-                                        }}
-                                        placeholder="Unassigned"
-                                        isClearable={false}
-                                        isSearchable={false}
-                                        loading={state.telecallerLoading}
-                                        disabled={state.isAssigningOwner}
-                                        loadMore={loadMoreTelecallerList}
-                                    />
+                                            isClearable={false}
+                                            isSearchable={false}
+                                            loading={staffLoading}
+                                            disabled={state.isAssigningOwner}
+                                            loadMore={loadMoreStaff}
+                                        />
+                                    </div>
+                                    <span
+                                        className={`inline-flex max-w-[180px] items-center gap-1 truncate rounded-md px-2 py-1 text-[12px] font-bold ${
+                                            hasAssignedOwner
+                                                ? 'bg-[#EAF5ED] text-dgreen ring-1 ring-[#246B45]/25'
+                                                : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+                                        }`}
+                                        title={
+                                            hasAssignedOwner
+                                                ? `${currentRoleLabel ? `${currentRoleLabel}: ` : ''}${rawOwnerName}`
+                                                : 'Unassigned'
+                                        }
+                                    >
+                                        <UserRound className="h-3 w-3 shrink-0" />
+                                        <span className="truncate">
+                                            {hasAssignedOwner ? rawOwnerName : 'Unassigned'}
+                                        </span>
+                                    </span>
                                 </div>
                             );
                         })()}
-                         </div>
                     </div>
                 </div>
 
@@ -3991,7 +4417,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 </div>
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
-                                    <div className="detail-field-label">Follow-up Status</div>
+                                    <div className="detail-field-label">Scheduled Follow-up Status</div>
                                     <div className="mt-1.5">
                                         <span className="inline-flex rounded-md border border-gray-300 bg-white px-2 py-0.5 text-[12px] font-bold text-gray-900 dark:border-gray-600 dark:bg-[#0e1726] dark:text-white">
                                             {displayValue(data.followUpStatus)}
@@ -5661,7 +6087,23 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <div className="space-y-4">
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <TextInput title="Student Name" required value={state.personalForm.studentName} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, studentName: v }) })} />
-                                            <TextInput title="Mobile Number" required value={state.personalForm.mobile} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, mobile: v }) })} />
+                                            <TextInput
+                                                title="Mobile Number"
+                                                required
+                                                type="tel"
+                                                inputMode="numeric"
+                                                maxLength={10}
+                                                value={state.personalForm.mobile}
+                                                onChange={(v: string) =>
+                                                    setState({
+                                                        personalForm: {
+                                                            ...state.personalForm,
+                                                            mobile: v.replace(/\D/g, '').slice(0, 10),
+                                                        },
+                                                    })
+                                                }
+                                                placeholder="10-digit mobile number"
+                                            />
                                             <CustomeDatePicker
                                                 title="Date of Birth"
                                                 value={state.personalForm.dob}
@@ -5765,7 +6207,21 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <div className="w-28 shrink-0">
                                                         <CustomSelect options={RELATION_OPTIONS} value={state.personalForm.relation} onChange={(o) => setState({ personalForm: ({ ...state.personalForm, relation: o }) })} isClearable />
                                                     </div>
-                                                    <TextInput value={state.personalForm.parentMobile} onChange={(v: string) => setState({ personalForm: ({ ...state.personalForm, parentMobile: v }) })} placeholder="Mobile" />
+                                                    <TextInput
+                                                        type="tel"
+                                                        inputMode="numeric"
+                                                        maxLength={10}
+                                                        value={state.personalForm.parentMobile}
+                                                        onChange={(v: string) =>
+                                                            setState({
+                                                                personalForm: {
+                                                                    ...state.personalForm,
+                                                                    parentMobile: v.replace(/\D/g, '').slice(0, 10),
+                                                                },
+                                                            })
+                                                        }
+                                                        placeholder="10-digit mobile"
+                                                    />
                                                 </div>
                                             </div>
                                         </div>
@@ -6045,8 +6501,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
                                                 <FieldView label="Institution" value={data.institution} />
+                                                <FieldView
+                                                    label="Stream"
+                                                    value={
+                                                        data.interestStream ||
+                                                        state.admissionForm.interestStream?.label ||
+                                                        '-'
+                                                    }
+                                                />
                                             </div>
                                             <div className="space-y-5">
+                                                <FieldView
+                                                    label="Degree Level"
+                                                    value={
+                                                        data.degreeLevel ||
+                                                        state.admissionForm.degreeLevel?.label ||
+                                                        '-'
+                                                    }
+                                                />
                                                 <FieldView label="Course" value={data.course} valueClassName="detail-field-value--accent" />
                                                 <FieldView label="Lead Source" value={data.leadSource} />
                                             </div>
@@ -6065,25 +6537,85 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        <CustomSelect
-                                            title="Preferred Institution"
-                                            options={state.institutionOptions}
-                                            value={state.admissionForm.institution}
-                                            onChange={(o) => {
-                                                setState({
-                                                    admissionForm: {
-                                                        ...state.admissionForm,
-                                                        institution: o,
-                                                        course: null,
-                                                    },
-                                                });
-                                                loadCourseList(o?.value ?? null);
-                                            }}
-                                            isClearable
-                                            loading={state.institutionLoading}
-                                            loadMore={loadMoreInstitutionList}
-                                        />
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            <CustomSelect
+                                                title="Preferred Institution"
+                                                options={state.institutionOptions}
+                                                value={state.admissionForm.institution}
+                                                onChange={(o) => {
+                                                    setState({
+                                                        admissionForm: {
+                                                            ...state.admissionForm,
+                                                            institution: o,
+                                                            interestStream: null,
+                                                            degreeLevel: null,
+                                                            course: null,
+                                                        },
+                                                        streamOptions: [],
+                                                        streamPage: 1,
+                                                        streamHasNext: null,
+                                                        degreeLevelOptions: [],
+                                                        degreeLevelPage: 1,
+                                                        degreeLevelHasNext: null,
+                                                        courseOptions: [],
+                                                        coursePage: 1,
+                                                        courseHasNext: null,
+                                                    });
+                                                    loadStreamList(o?.value ?? null);
+                                                }}
+                                                isClearable
+                                                loading={state.institutionLoading}
+                                                loadMore={loadMoreInstitutionList}
+                                            />
+                                            <CustomSelect
+                                                title="Stream"
+                                                options={state.streamOptions}
+                                                value={state.admissionForm.interestStream}
+                                                onChange={(o) => {
+                                                    setState({
+                                                        admissionForm: {
+                                                            ...state.admissionForm,
+                                                            interestStream: o,
+                                                            degreeLevel: null,
+                                                            course: null,
+                                                        },
+                                                        degreeLevelOptions: [],
+                                                        degreeLevelPage: 1,
+                                                        degreeLevelHasNext: null,
+                                                        courseOptions: [],
+                                                        coursePage: 1,
+                                                        courseHasNext: null,
+                                                    });
+                                                    loadDegreeLevelList(o?.value ?? null);
+                                                }}
+                                                isClearable
+                                                loading={state.streamLoading}
+                                                loadMore={loadMoreStreamList}
+                                                disabled={!state.admissionForm.institution?.value}
+                                            />
+                                            <CustomSelect
+                                                title="Degree Level"
+                                                options={state.degreeLevelOptions}
+                                                value={state.admissionForm.degreeLevel}
+                                                onChange={(o) => {
+                                                    setState({
+                                                        admissionForm: {
+                                                            ...state.admissionForm,
+                                                            degreeLevel: o,
+                                                            course: null,
+                                                        },
+                                                    });
+                                                    loadCourseList(
+                                                        state.admissionForm.institution?.value,
+                                                        state.admissionForm.interestStream?.value,
+                                                        o?.value ?? null
+                                                    );
+                                                }}
+                                                isClearable
+                                                loading={state.degreeLevelLoading}
+                                                loadMore={loadMoreDegreeLevelList}
+                                                disabled={!state.admissionForm.interestStream?.value}
+                                            />
                                             <CustomSelect
                                                 title="Interested Course"
                                                 options={state.courseOptions}
@@ -6099,7 +6631,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 isClearable
                                                 loading={state.courseLoading}
                                                 loadMore={loadMoreCourseList}
-                                                disabled={!state.admissionForm.institution?.value}
+                                                disabled={!state.admissionForm.degreeLevel?.value}
                                             />
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">

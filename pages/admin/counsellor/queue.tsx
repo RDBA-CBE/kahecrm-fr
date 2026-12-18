@@ -1095,7 +1095,7 @@ const CounsellorQueuePage = () => {
         },
         {
             accessor: 'followup_status',
-            title: 'Follow-up',
+            title: 'Scheduled Follow-up',
             width: 215,
             render: (row: QueueItem) => {
                 const hasFollowUpDate =

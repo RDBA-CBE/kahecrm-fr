@@ -104,13 +104,16 @@ const emptyForm = () => ({
     entranceScore: '',
     passingYear: '',
     institution: null as Option | null,
+    interestStream: null as Option | null,
+    degreeLevel: null as Option | null,
     course: null as Option | null,
     reference: null as Option | null,
     documentType: null as Option | null,
     documentFile: null as File | null,
     notes: '',
-    assignment: 'telecaller' as 'telecaller' | 'unassigned',
+    assignment: 'telecaller' as 'telecaller' | 'counsellor' | 'unassigned',
     telecaller: null as Option | null,
+    counsellor: null as Option | null,
     whatsappOptIn: true,
     errors: {} as Record<string, string>,
 });
@@ -119,6 +122,43 @@ const toOption = (value: any, label?: any): Option | null => {
     if (value === null || value === undefined || value === '') return null;
     const resolvedLabel = label === null || label === undefined || label === '' ? String(value) : String(label);
     return { value, label: capitalizeFLetter(resolvedLabel) };
+};
+
+const mapCourseOptions = (list: any[]): Option[] =>
+    (Array.isArray(list) ? list : [])
+        .map((item) => {
+            const id = item?.id;
+            if (id === null || id === undefined || id === '') return null;
+            const label = item?.courseName || item?.course_name || item?.name || String(id);
+            return { value: id, label: capitalizeFLetter(label) } as Option;
+        })
+        .filter(Boolean) as Option[];
+
+const extractStreamOption = (item: any): Option | null => {
+    if (!item) return null;
+    const streamObj = typeof item?.stream === 'object' && item?.stream ? item.stream : null;
+    const id = item?.streamId ?? item?.stream_id ?? streamObj?.id ?? null;
+    const label =
+        item?.streamName ||
+        item?.stream_name ||
+        streamObj?.name ||
+        (typeof item?.stream === 'string' && !/^\d+$/.test(item.stream) ? item.stream : '') ||
+        '';
+    return toOption(id, label);
+};
+
+const extractDegreeLevelOption = (item: any): Option | null => {
+    if (!item) return null;
+    const degreeObj = typeof item?.degreeLevel === 'object' && item?.degreeLevel ? item.degreeLevel : null;
+    const id = item?.degreeLevelId ?? item?.degree_level_id ?? degreeObj?.id ?? null;
+    const label =
+        degreeObj?.name ||
+        item?.degreeLevelName ||
+        item?.degree_level_name ||
+        (typeof item?.degreeLevel === 'string' && !/^\d+$/.test(item.degreeLevel) ? item.degreeLevel : '') ||
+        item?.degree_level ||
+        '';
+    return toOption(id, label);
 };
 
 const educationLevelToTrack = (level: any): (typeof ACADEMIC_TRACKS)[number] | null => {
@@ -197,6 +237,31 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
 
     const institutionId = contact.interestedInstitutionId ?? contact.interested_institution_id ?? null;
     const institutionLabel = contact.interestedInstitution || contact.institution || '';
+    const streamId =
+        contact.interestedStreamId ??
+        contact.interested_stream_id ??
+        contact.streamId ??
+        contact.stream_id ??
+        null;
+    const streamLabel =
+        contact.interestedStream ||
+        contact.interested_stream ||
+        contact.streamName ||
+        contact.stream_name ||
+        '';
+    const degreeLevelId =
+        contact.interestedDegreeLevelId ??
+        contact.interested_degree_level_id ??
+        contact.degreeLevelId ??
+        contact.degree_level_id ??
+        null;
+    const degreeLevelLabel =
+        contact.interestedDegreeLevel ||
+        contact.interested_degree_level ||
+        contact.degreeLevelName ||
+        contact.degree_level_name ||
+        contact.degreeLevel ||
+        '';
     const courseId = contact.interestedCourseId ?? contact.interested_course_id ?? null;
     const courseLabel = contact.interestedCourse || contact.target_course || '';
     const sourceId = contact.enquirySourceId ?? contact.enquiry_source_id ?? null;
@@ -207,6 +272,10 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         contact.assignedToName ||
         contact.assigned_to ||
         (assignedToId ? `Staff #${assignedToId}` : '');
+    const assignedRole = String(
+        contact.assignedToRole || contact.assigned_role || contact.assignedByRole || ''
+    ).toLowerCase();
+    const isAssignedCounsellor = assignedRole.includes('counsellor') || assignedRole.includes('counselor');
     const qualificationId =
         contact.currentQualificationId ??
         contact.current_qualification_id ??
@@ -271,6 +340,8 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
                 : '',
         passingYear: contact.passingYear || contact.passing_year || contact.batch || '',
         institution: toOption(institutionId, institutionLabel),
+        interestStream: toOption(streamId, streamLabel),
+        degreeLevel: toOption(degreeLevelId, degreeLevelLabel),
         course: courseId
             ? toOption(courseId, courseLabel)
             : courseLabel
@@ -278,8 +349,15 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
               : null,
         reference: refRaw ? toOption(refRaw, refRaw) : null,
         notes: contact.notes || contact.admissionNotes || '',
-        assignment: assignedToId ? ('telecaller' as const) : ('unassigned' as const),
-        telecaller: assignedToId ? toOption(assignedToId, assignedLabel) : null,
+        assignment: assignedToId
+            ? isAssignedCounsellor
+                ? ('counsellor' as const)
+                : ('telecaller' as const)
+            : ('unassigned' as const),
+        telecaller:
+            assignedToId && !isAssignedCounsellor ? toOption(assignedToId, assignedLabel) : null,
+        counsellor:
+            assignedToId && isAssignedCounsellor ? toOption(assignedToId, assignedLabel) : null,
         whatsappOptIn: contact.whatsappOptIn ?? true,
         errors: {},
     };
@@ -319,6 +397,14 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         institutionPage: 1,
         institutionHasNext: null as any,
         institutionLoading: false,
+        streamOptions: [] as Option[],
+        streamPage: 1,
+        streamHasNext: null as any,
+        streamLoading: false,
+        degreeLevelOptions: [] as Option[],
+        degreeLevelPage: 1,
+        degreeLevelHasNext: null as any,
+        degreeLevelLoading: false,
         courseOptions: [] as Option[],
         coursePage: 1,
         courseHasNext: null as any,
@@ -335,6 +421,10 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         telecallerPage: 1,
         telecallerHasNext: null as any,
         telecallerLoading: false,
+        counsellorOptions: [] as Option[],
+        counsellorPage: 1,
+        counsellorHasNext: null as any,
+        counsellorLoading: false,
         referenceOptions: [] as Option[],
         referencePage: 1,
         referenceHasNext: null as any,
@@ -604,16 +694,134 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         }
     };
 
-    const loadCourseList = async (institutionId?: string | number | null) => {
+    const loadStreamList = async (institutionId?: string | number | null) => {
         if (!institutionId) {
-            setState({ courseOptions: [], coursePage: 1, courseHasNext: null });
+            setState({
+                streamOptions: [],
+                streamPage: 1,
+                streamHasNext: null,
+                streamLoading: false,
+                degreeLevelOptions: [],
+                degreeLevelPage: 1,
+                degreeLevelHasNext: null,
+                courseOptions: [],
+                coursePage: 1,
+                courseHasNext: null,
+            });
+            return;
+        }
+        try {
+            setState({ streamLoading: true });
+            const res: any = await Models.masters.stream_list(1, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                streamOptions: opts,
+                streamPage: 1,
+                streamHasNext: hasNext,
+                streamLoading: false,
+            });
+        } catch (error) {
+            setState({ streamOptions: [], streamLoading: false });
+            console.error('loadStreamList error:', error);
+        }
+    };
+
+    const loadMoreStreamList = async () => {
+        if (!state.streamHasNext || state.streamLoading) return;
+        const institutionId = state.form?.institution?.value;
+        if (!institutionId) return;
+        try {
+            setState({ streamLoading: true });
+            const nextPage = (state.streamPage || 1) + 1;
+            const res: any = await Models.masters.stream_list(nextPage, { institution_id: institutionId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                streamOptions: [...state.streamOptions, ...opts],
+                streamPage: nextPage,
+                streamHasNext: hasNext,
+                streamLoading: false,
+            });
+        } catch (error) {
+            setState({ streamLoading: false });
+            console.error('loadMoreStreamList error:', error);
+        }
+    };
+
+    const loadDegreeLevelList = async (streamId?: string | number | null) => {
+        if (!streamId) {
+            setState({
+                degreeLevelOptions: [],
+                degreeLevelPage: 1,
+                degreeLevelHasNext: null,
+                degreeLevelLoading: false,
+                courseOptions: [],
+                coursePage: 1,
+                courseHasNext: null,
+            });
+            return;
+        }
+        try {
+            setState({ degreeLevelLoading: true });
+            const res: any = await Models.masters.degree_level_list(1, { stream_id: streamId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                degreeLevelOptions: opts,
+                degreeLevelPage: 1,
+                degreeLevelHasNext: hasNext,
+                degreeLevelLoading: false,
+            });
+        } catch (error) {
+            setState({ degreeLevelOptions: [], degreeLevelLoading: false });
+            console.error('loadDegreeLevelList error:', error);
+        }
+    };
+
+    const loadMoreDegreeLevelList = async () => {
+        if (!state.degreeLevelHasNext || state.degreeLevelLoading) return;
+        const streamId = state.form?.interestStream?.value;
+        if (!streamId) return;
+        try {
+            setState({ degreeLevelLoading: true });
+            const nextPage = (state.degreeLevelPage || 1) + 1;
+            const res: any = await Models.masters.degree_level_list(nextPage, { stream_id: streamId });
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                degreeLevelOptions: [...state.degreeLevelOptions, ...opts],
+                degreeLevelPage: nextPage,
+                degreeLevelHasNext: hasNext,
+                degreeLevelLoading: false,
+            });
+        } catch (error) {
+            setState({ degreeLevelLoading: false });
+            console.error('loadMoreDegreeLevelList error:', error);
+        }
+    };
+
+    const loadCourseList = async (
+        institutionId?: string | number | null,
+        streamId?: string | number | null,
+        degreeLevelId?: string | number | null
+    ) => {
+        if (!institutionId) {
+            setState({ courseOptions: [], coursePage: 1, courseHasNext: null, courseLoading: false });
             return;
         }
         try {
             setState({ courseLoading: true });
-            const res: any = await Models.masters.course_list(1, { institution_id: institutionId });
+            const body: Record<string, any> = { institution_id: institutionId };
+            if (streamId) body.stream_id = streamId;
+            if (degreeLevelId) body.degree_level_id = degreeLevelId;
+            const res: any = await Models.masters.course_list(1, body);
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'courseName');
+            const opts = mapCourseOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
@@ -629,9 +837,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         try {
             setState({ courseLoading: true });
             const nextPage = (state.coursePage || 1) + 1;
-            const res: any = await Models.masters.course_list(nextPage, { institution_id: institutionId });
+            const body: Record<string, any> = { institution_id: institutionId };
+            if (state.form?.interestStream?.value) body.stream_id = state.form.interestStream.value;
+            if (state.form?.degreeLevel?.value) body.degree_level_id = state.form.degreeLevel.value;
+            const res: any = await Models.masters.course_list(nextPage, body);
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'courseName');
+            const opts = mapCourseOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 courseOptions: [...state.courseOptions, ...opts],
@@ -642,6 +853,51 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         } catch (error) {
             setState({ courseLoading: false });
             console.error('loadMoreCourseList error:', error);
+        }
+    };
+
+    const hydrateInterestFromCourse = async (
+        courseId?: string | number | null,
+        institutionId?: string | number | null
+    ) => {
+        if (!courseId || !institutionId) {
+            if (institutionId) {
+                await loadCourseList(
+                    institutionId,
+                    formRef.current.interestStream?.value,
+                    formRef.current.degreeLevel?.value
+                );
+            }
+            return;
+        }
+        try {
+            const res: any = await Models.masters.course_details(courseId);
+            const item = res?.data ?? res;
+            const streamOpt = extractStreamOption(item) || formRef.current.interestStream;
+            const degreeOpt = extractDegreeLevelOption(item) || formRef.current.degreeLevel;
+            setFormState({
+                ...formRef.current,
+                interestStream: streamOpt,
+                degreeLevel: degreeOpt,
+            });
+            if (streamOpt?.value) {
+                await loadStreamList(institutionId);
+                await loadDegreeLevelList(streamOpt.value);
+            } else {
+                await loadStreamList(institutionId);
+            }
+            await loadCourseList(institutionId, streamOpt?.value, degreeOpt?.value);
+        } catch (error) {
+            console.error('hydrateInterestFromCourse error:', error);
+            await loadStreamList(institutionId);
+            if (formRef.current.interestStream?.value) {
+                await loadDegreeLevelList(formRef.current.interestStream.value);
+            }
+            await loadCourseList(
+                institutionId,
+                formRef.current.interestStream?.value,
+                formRef.current.degreeLevel?.value
+            );
         }
     };
 
@@ -781,6 +1037,61 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         }
     };
 
+    const loadCounsellorList = async () => {
+        try {
+            setState({ counsellorLoading: true });
+            const res: any = await Models.user.userList(1, { role: 'counsellor' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                counsellorOptions: opts,
+                counsellorPage: 1,
+                counsellorHasNext: hasNext,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            setState({ counsellorLoading: false });
+            console.error('loadCounsellorList error:', error);
+        }
+    };
+
+    const loadMoreCounsellorList = async () => {
+        if (!state.counsellorHasNext || state.counsellorLoading) return;
+        try {
+            setState({ counsellorLoading: true });
+            const nextPage = (state.counsellorPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: 'counsellor' });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: capitalizeFLetter(
+                    item?.name ||
+                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                        item?.username ||
+                        `Staff #${item?.id}`
+                ),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
+            setState({
+                counsellorOptions: [...state.counsellorOptions, ...opts],
+                counsellorPage: nextPage,
+                counsellorHasNext: hasNext,
+                counsellorLoading: false,
+            });
+        } catch (error) {
+            setState({ counsellorLoading: false });
+            console.error('loadMoreCounsellorList error:', error);
+        }
+    };
 
     
 
@@ -801,7 +1112,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 nextForm.tenthMarks ||
                 nextForm.passingYear
         );
-        const hasInterest = Boolean(nextForm.institution || nextForm.course);
+        const hasInterest = Boolean(
+            nextForm.institution || nextForm.interestStream || nextForm.degreeLevel || nextForm.course
+        );
         const hasReference = Boolean(nextForm.reference);
 
         formRef.current = nextForm;
@@ -809,6 +1122,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             form: nextForm,
             activeAcademicYearLabel: getActiveAcademicYearLabel(),
             activeAcademicYearId: getActiveAcademicYearId(),
+            streamOptions: [],
+            streamPage: 1,
+            streamHasNext: null,
+            degreeLevelOptions: [],
+            degreeLevelPage: 1,
+            degreeLevelHasNext: null,
             courseOptions: [],
             coursePage: 1,
             courseHasNext: null,
@@ -872,8 +1191,29 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         loadLeadSourceList();
         loadQualificationList();
         loadTelecallerList();
+        loadCounsellorList();
         if (nextForm.institution?.value) {
-            loadCourseList(nextForm.institution.value);
+            const initInterest = async () => {
+                if (
+                    nextForm.course?.value &&
+                    (!nextForm.interestStream?.value || !nextForm.degreeLevel?.value)
+                ) {
+                    await hydrateInterestFromCourse(nextForm.course.value, nextForm.institution?.value);
+                    return;
+                }
+                await loadStreamList(nextForm.institution?.value);
+                if (nextForm.interestStream?.value) {
+                    await loadDegreeLevelList(nextForm.interestStream.value);
+                }
+                if (nextForm.degreeLevel?.value || nextForm.interestStream?.value) {
+                    await loadCourseList(
+                        nextForm.institution?.value,
+                        nextForm.interestStream?.value,
+                        nextForm.degreeLevel?.value
+                    );
+                }
+            };
+            initInterest();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, editContact?.id, isEdit]);
@@ -907,9 +1247,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             state.qualificationOptions
         );
         const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
+        const nextInterestStream = rematchOption(state.form.interestStream, state.streamOptions);
+        const nextDegreeLevel = rematchOption(state.form.degreeLevel, state.degreeLevelOptions);
         const nextCourse = rematchOption(state.form.course, state.courseOptions);
         const nextRef = rematchOption(state.form.reference, state.referenceOptions);
         const nextTelecaller = rematchOption(state.form.telecaller, state.telecallerOptions);
+        const nextCounsellor = rematchOption(state.form.counsellor, state.counsellorOptions);
 
         const changed =
             optionChanged(state.form.country, nextCountry) ||
@@ -919,9 +1262,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             optionChanged(state.form.leadSource, nextLead) ||
             optionChanged(state.form.qualifyingBoard, nextQualification) ||
             optionChanged(state.form.institution, nextInstitution) ||
+            optionChanged(state.form.interestStream, nextInterestStream) ||
+            optionChanged(state.form.degreeLevel, nextDegreeLevel) ||
             optionChanged(state.form.course, nextCourse) ||
             optionChanged(state.form.reference, nextRef) ||
-            optionChanged(state.form.telecaller, nextTelecaller);
+            optionChanged(state.form.telecaller, nextTelecaller) ||
+            optionChanged(state.form.counsellor, nextCounsellor);
 
         if (!changed) return;
         setState({
@@ -934,9 +1280,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 leadSource: nextLead,
                 qualifyingBoard: nextQualification,
                 institution: nextInstitution,
+                interestStream: nextInterestStream,
+                degreeLevel: nextDegreeLevel,
                 course: nextCourse,
                 reference: nextRef,
                 telecaller: nextTelecaller,
+                counsellor: nextCounsellor,
             },
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -950,9 +1299,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         state.leadSourceOptions,
         state.qualificationOptions,
         state.institutionOptions,
+        state.streamOptions,
+        state.degreeLevelOptions,
         state.courseOptions,
         state.referenceOptions,
         state.telecallerOptions,
+        state.counsellorOptions,
     ]);
 
     useEffect(() => {
@@ -1001,8 +1353,37 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     };
 
     const handleInstitutionChange = (opt: Option | null) => {
-        setField({ institution: opt, course: null });
-        loadCourseList(opt?.value ?? null);
+        setField({ institution: opt, interestStream: null, degreeLevel: null, course: null });
+        setState({
+            streamOptions: [],
+            streamPage: 1,
+            streamHasNext: null,
+            degreeLevelOptions: [],
+            degreeLevelPage: 1,
+            degreeLevelHasNext: null,
+            courseOptions: [],
+            coursePage: 1,
+            courseHasNext: null,
+        });
+        loadStreamList(opt?.value ?? null);
+    };
+
+    const handleInterestStreamChange = (opt: Option | null) => {
+        setField({ interestStream: opt, degreeLevel: null, course: null });
+        setState({
+            degreeLevelOptions: [],
+            degreeLevelPage: 1,
+            degreeLevelHasNext: null,
+            courseOptions: [],
+            coursePage: 1,
+            courseHasNext: null,
+        });
+        loadDegreeLevelList(opt?.value ?? null);
+    };
+
+    const handleDegreeLevelChange = (opt: Option | null) => {
+        setField({ degreeLevel: opt, course: null });
+        loadCourseList(form.institution?.value, form.interestStream?.value, opt?.value ?? null);
     };
 
     const handleCourseChange = (opt: Option | null) => {
@@ -1018,6 +1399,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             isOpenAddLeadSource: false,
             newLeadSourceName: '',
             newLeadSourceError: '',
+            streamOptions: [],
+            streamPage: 1,
+            streamHasNext: null,
+            degreeLevelOptions: [],
+            degreeLevelPage: 1,
+            degreeLevelHasNext: null,
             courseOptions: [],
             coursePage: 1,
             courseHasNext: null,
@@ -1554,12 +1941,31 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 loading={state.institutionLoading}
                             />
                             <CustomSelect
+                                title="Stream"
+                                options={state.streamOptions}
+                                value={form.interestStream}
+                                onChange={handleInterestStreamChange}
+                                loadMore={loadMoreStreamList}
+                                loading={state.streamLoading}
+                                disabled={!form.institution?.value}
+                            />
+                            <CustomSelect
+                                title="Degree Level"
+                                options={state.degreeLevelOptions}
+                                value={form.degreeLevel}
+                                onChange={handleDegreeLevelChange}
+                                loadMore={loadMoreDegreeLevelList}
+                                loading={state.degreeLevelLoading}
+                                disabled={!form.interestStream?.value}
+                            />
+                            <CustomSelect
                                 title="Course"
                                 options={state.courseOptions}
                                 value={form.course}
                                 onChange={handleCourseChange}
                                 loadMore={loadMoreCourseList}
                                 loading={state.courseLoading}
+                                disabled={!form.degreeLevel?.value}
                             />
                         </div>
                     </CollapsibleSection>
@@ -1618,10 +2024,15 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             <div className="mb-3 text-[14px] font-semibold text-gray-900 dark:text-white">
                                 Assignment Option
                             </div>
-                            <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                                 <button
                                     type="button"
-                                    onClick={() => setField({ assignment: 'telecaller' })}
+                                    onClick={() =>
+                                        setField({
+                                            assignment: 'telecaller',
+                                            counsellor: null,
+                                        })
+                                    }
                                     className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                         form.assignment === 'telecaller'
                                             ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
@@ -1632,7 +2043,29 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setField({ assignment: 'unassigned' })}
+                                    onClick={() =>
+                                        setField({
+                                            assignment: 'counsellor',
+                                            telecaller: null,
+                                        })
+                                    }
+                                    className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
+                                        form.assignment === 'counsellor'
+                                            ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
+                                            : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                    }`}
+                                >
+                                    Assign to Counsellor
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setField({
+                                            assignment: 'unassigned',
+                                            telecaller: null,
+                                            counsellor: null,
+                                        })
+                                    }
                                     className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
                                         form.assignment === 'unassigned'
                                             ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
@@ -1647,9 +2080,19 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     title="Select Telecaller"
                                     options={state.telecallerOptions}
                                     value={form.telecaller}
-                                    onChange={(opt) => setField({ telecaller: opt })}
+                                    onChange={(opt) => setField({ telecaller: opt, counsellor: null })}
                                     loadMore={loadMoreTelecallerList}
                                     loading={state.telecallerLoading}
+                                />
+                            )}
+                            {form.assignment === 'counsellor' && (
+                                <CustomSelect
+                                    title="Select Counsellor"
+                                    options={state.counsellorOptions}
+                                    value={form.counsellor}
+                                    onChange={(opt) => setField({ counsellor: opt, telecaller: null })}
+                                    loadMore={loadMoreCounsellorList}
+                                    loading={state.counsellorLoading}
                                 />
                             )}
                         </div>

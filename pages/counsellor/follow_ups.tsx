@@ -22,7 +22,7 @@ import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
-import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import * as Yup from 'yup';
 import Models from '@/imports/models.import';
 import { PrivateRouter, Validation } from '@/utils/imports.utils';
@@ -68,6 +68,8 @@ export interface FollowUpRecord {
     scheduled_date: string;
     scheduled_time: string;
     assigned_telecaller: string;
+    assigned_to?: string;
+    assigned_role?: string;
     assigned_to_role?: string;
     assigned_to_id?: string | number | null;
     assigned_by?: string;
@@ -132,7 +134,7 @@ const formatPhone = (phone: string) => {
 const normalizeOutcomeRows = (list: any[]) =>
     (list || []).map((item) => ({
         ...item,
-        name: item?.name || item?.outcome_name || '',
+        name: item?.name || item?.statusName || item?.status_name || item?.outcome_name || '',
     }));
 
 const mapUserDropdownOptions = (list: any[]): SelectOption[] =>
@@ -168,6 +170,7 @@ const FollowUpsPage = () => {
         recordType: 'All' as (typeof RecordType)[number],
         search: '',
         institutionFilter: null as SelectOption | null,
+        stageFilter: null as SelectOption | null,
         outcomeFilter: null as SelectOption | null,
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
@@ -189,7 +192,10 @@ const FollowUpsPage = () => {
         institutionHasNext: null as any,
         institutionLoading: false,
 
-        outcomeOptions: [toOpt('All Outcomes')] as SelectOption[],
+        stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }] as SelectOption[],
+        stageHasNext: null as any,
+
+        outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }] as SelectOption[],
         outcomePage: 1,
         outcomeHasNext: null as any,
         outcomeLoading: false,
@@ -231,6 +237,7 @@ const FollowUpsPage = () => {
             activeTab: state.activeTab,
             recordType: state.recordType,
             institutionFilter: state.institutionFilter?.value,
+            stageFilter: state.stageFilter?.value,
             outcomeFilter: state.outcomeFilter?.value,
             datePeriod: state.datePeriod,
             from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
@@ -242,6 +249,7 @@ const FollowUpsPage = () => {
             state.activeTab,
             state.recordType,
             state.institutionFilter,
+            state.stageFilter,
             state.outcomeFilter,
             state.datePeriod,
             state.from_date,
@@ -266,7 +274,7 @@ const FollowUpsPage = () => {
 
     useEffect(() => {
         loadInstitutionList();
-        loadOutcomeList();
+        loadStageList();
         loadTelecallerList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -306,34 +314,80 @@ const FollowUpsPage = () => {
         }
     };
 
-    // ── 2. Call Outcome Dropdown ──────────────────────────────────────────────
-    const loadOutcomeList = async () => {
+    // ── 2. Admission Stage Dropdown ───────────────────────────────────────────
+    const loadStageList = async () => {
         try {
-            setState({ outcomeLoading: true });
-            const res: any = await Models.masters.call_outcome_list(1);
-            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
-            const opts = [toOpt('All Outcomes'), ...Dropdown(list, 'name')];
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Stages', label: 'All Admission Stages' },
+                ...Dropdown(list, 'name'),
+            ];
             const hasNext = res?.meta?.next ?? null;
-            setState({ outcomeOptions: opts, outcomePage: 1, outcomeHasNext: hasNext, outcomeLoading: false });
+            setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
-            setState({ outcomeLoading: false });
-            console.error('loadOutcomeList error:', error);
+            console.error('loadStageList error:', error);
         }
     };
 
-    const loadMoreOutcomeList = async () => {
+    // ── 2b. Call Status (stage status) Dropdown ───────────────────────────────
+    const loadCallOutcomeList = async (stageId?: string | number | null) => {
+        const effectiveStageId =
+            stageId !== undefined ? stageId : state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') {
+            setState({
+                outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }],
+                outcomePage: 1,
+                outcomeHasNext: null,
+                outcomeLoading: false,
+            });
+            return;
+        }
+        try {
+            setState({ outcomeLoading: true });
+            const res: any = await Models.masters.stage_status_list(1, {
+                stage_id: effectiveStageId,
+            });
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = [
+                { value: 'All Call Status', label: 'All Call Status' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ?? null;
+            setState({
+                outcomeOptions: opts,
+                outcomePage: 1,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.error('loadCallOutcomeList error:', error);
+        }
+    };
+
+    const loadMoreCallOutcomeList = async () => {
         if (!state.outcomeHasNext || state.outcomeLoading) return;
+        const effectiveStageId = state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') return;
         try {
             setState({ outcomeLoading: true });
             const nextPage = (state.outcomePage || 1) + 1;
-            const res: any = await Models.masters.call_outcome_list(nextPage);
+            const res: any = await Models.masters.stage_status_list(nextPage, {
+                stage_id: effectiveStageId,
+            });
             const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
             const opts = Dropdown(list, 'name');
             const hasNext = res?.meta?.next ?? null;
-            setState({ outcomeOptions: [...state.outcomeOptions, ...opts], outcomePage: nextPage, outcomeHasNext: hasNext, outcomeLoading: false });
+            setState({
+                outcomeOptions: [...state.outcomeOptions, ...opts],
+                outcomePage: nextPage,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadMoreOutcomeList error:', error);
+            console.error('loadMoreCallOutcomeList error:', error);
         }
     };
 
@@ -384,8 +438,12 @@ const FollowUpsPage = () => {
             body.institution = state.institutionFilter.value;
         }
 
-        if (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes') {
-            body.call_outcome = state.outcomeFilter.value;
+        if (state.stageFilter?.value && state.stageFilter.value !== 'All Stages') {
+            body.stage_id = state.stageFilter.value;
+        }
+
+        if (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Call Status') {
+            body.stage_status_id = state.outcomeFilter.value;
         }
 
         body.team_filter_mode = state.recordType.toLowerCase();
@@ -425,9 +483,21 @@ const FollowUpsPage = () => {
             next_action: item?.nextActionText || '—',
             scheduled_date: item?.nextFollowUpDate || '',
             scheduled_time: item?.nextFollowUpTime || '',
-            assigned_telecaller: item?.assignedToName || 'Unassigned',
-            assigned_to_role: item?.assignedToRole || item?.assigned_role || '',
-            assigned_to_id: item?.assignedToId ?? null,
+            ...(() => {
+                const assignee = resolveAssigneeDisplay(item);
+                const apiAssignedName = String(item?.assignedToName || '').trim();
+                const assignedName = assignee.name || apiAssignedName;
+                const assignedToId = item?.assignedToId ?? item?.assigned_to?.id ?? item?.assignedTo?.id ?? null;
+                return {
+                    assigned_telecaller: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                    assigned_to: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                    assignedToName: apiAssignedName || assignedName,
+                    assignedToId,
+                    assigned_to_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
+                    assigned_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
+                    assigned_to_id: assignedToId,
+                };
+            })(),
             assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
             assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
             created_by_id: item?.createdById ?? item?.created_by_id ?? null,
@@ -722,11 +792,18 @@ const FollowUpsPage = () => {
                 admissionEntryType: payload.admissionEntryType,
             }),
             interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
             interestedCourse: payload.course?.value ?? null,
             interestedSpecialization: payload.specialization?.value ?? null,
             enquirySource: payload.leadSource?.value ?? null,
             refSourceType: payload.reference?.value ?? null,
-            assignedToId: payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
+            assignedToId:
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
         };
     };
@@ -839,7 +916,11 @@ const FollowUpsPage = () => {
         setState({
             search: '',
             institutionFilter: null,
+            stageFilter: null,
             outcomeFilter: null,
+            outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }],
+            outcomePage: 1,
+            outcomeHasNext: null,
             recordType: 'All',
             datePeriod: 'All',
             from_date: null,
@@ -982,7 +1063,7 @@ const FollowUpsPage = () => {
         },
         {
             accessor: 'scheduled_date',
-            title: 'Follow-up',
+            title: 'Scheduled Follow-up',
             render: (row: FollowUpRecord) => {
                 const hasDate = Boolean(row.scheduled_date) && moment(row.scheduled_date).isValid();
                 const status = row.follow_up_status || (hasDate ? 'Scheduled' : 'Not scheduled');
@@ -1002,20 +1083,9 @@ const FollowUpsPage = () => {
             },
         },
         {
-            accessor: 'next_action',
-            title: 'Next Action',
-            render: (row: FollowUpRecord) => (
-                <span className="body-text line-clamp-2 inline-block max-w-[200px] font-medium text-primary">
-                    {row.next_action}
-                </span>
-            ),
-        },
-        {
             accessor: 'assigned_telecaller',
             title: 'Assigned To',
-            render: (row: FollowUpRecord) => (
-                <AssignedToCell value={row.assigned_telecaller} role={row.assigned_to_role} />
-            ),
+            render: (row: FollowUpRecord) => <AssignedToCell row={row} />,
         },
         {
             accessor: 'assigned_by',
@@ -1117,14 +1187,14 @@ const FollowUpsPage = () => {
     return (
         <div className="main-page">
             <Head>
-                <title>Follow-ups - KAHE CRM</title>
+                <title>Scheduled Follow-ups - KAHE CRM</title>
             </Head>
             {rowActionsMenu}
 
             {/* Header */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
-                    <h1 className="page-title">Follow-ups</h1>
+                    <h1 className="page-title">Scheduled Follow-ups</h1>
                     <p className="page-subtitle">Calling &amp; callback queue · AY 2026–27</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
@@ -1163,7 +1233,7 @@ const FollowUpsPage = () => {
 
             {/* Filters */}
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                <div className="contacts-filters__row contacts-filters__row--3 items-center">
+                <div className="contacts-filters__row contacts-filters__row--4 items-center">
                     <TextInput
                         value={state.search}
                         onChange={(val: string) => setState({ search: val, currentPage: 1 })}
@@ -1171,6 +1241,44 @@ const FollowUpsPage = () => {
                         bgColor="#f7f9f7"
                         icon={<Search />}
                         className="!font-medium"
+                    />
+                    <CustomSelect
+                        options={state.stageOptions}
+                        value={
+                            state.stageFilter ??
+                            state.stageOptions.find((o) => o.value === 'All Stages') ??
+                            null
+                        }
+                        onChange={(opt) => {
+                            const nextStage = opt?.value === 'All Stages' ? null : opt;
+                            setState({
+                                stageFilter: nextStage,
+                                outcomeFilter: null,
+                                currentPage: 1,
+                            });
+                            loadCallOutcomeList(nextStage?.value ?? null);
+                        }}
+                        placeholder="All Admission Stages"
+                        isClearable={false}
+                        isSearchable
+                        bgColor="#f7f9f7"
+                    />
+                    <CustomSelect
+                        options={state.outcomeOptions}
+                        value={state.outcomeFilter || state.outcomeOptions[0] || null}
+                        onChange={(opt) =>
+                            setState({
+                                outcomeFilter: opt?.value === 'All Call Status' ? null : opt,
+                                currentPage: 1,
+                            })
+                        }
+                        loadMore={loadMoreCallOutcomeList}
+                        loading={state.outcomeLoading}
+                        placeholder="All Call Status"
+                        isClearable={false}
+                        isSearchable
+                        bgColor="#f7f9f7"
+                        disabled={!state.stageFilter?.value}
                     />
                     <CustomSelect
                         options={state.institutionOptions}
@@ -1183,18 +1291,10 @@ const FollowUpsPage = () => {
                         isSearchable
                         bgColor="#f7f9f7"
                     />
-                    <CustomSelect
-                        options={state.outcomeOptions}
-                        value={state.outcomeFilter || state.outcomeOptions[0] || null}
-                        onChange={(opt) => setState({ outcomeFilter: opt || null, currentPage: 1 })}
-                        loadMore={loadMoreOutcomeList}
-                        loading={state.outcomeLoading}
-                        placeholder="All Outcomes"
-                        isClearable={false}
-                        isSearchable
-                        bgColor="#f7f9f7"
-                    />
                 </div>
+                {/* <div className="contacts-filters__row contacts-filters__row--3 items-center">
+                    
+                </div> */}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-3">
@@ -1256,7 +1356,7 @@ const FollowUpsPage = () => {
                         )}
                     </div>
 
-                    {/* <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
                         {RecordType.map((type) => (
                             <button
                                 key={type}
@@ -1268,12 +1368,13 @@ const FollowUpsPage = () => {
                                 <span>{type}</span>
                             </button>
                         ))}
-                    </div> */}
+                    </div>
                 </div>
 
                 {(state.search.trim() ||
                     (state.institutionFilter?.value && state.institutionFilter.value !== 'All Institutions') ||
-                    (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes') ||
+                    (state.stageFilter?.value && state.stageFilter.value !== 'All Stages') ||
+                    (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Call Status') ||
                     state.recordType !== 'All' ||
                     state.datePeriod !== 'All') && (
                     <div className="contacts-filters__active">
@@ -1290,9 +1391,29 @@ const FollowUpsPage = () => {
                                 <button type="button" onClick={() => setState({ institutionFilter: null, currentPage: 1 })}><X className="h-3 w-3" /></button>
                             </span>
                         )}
-                        {state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes' && (
+                        {state.stageFilter?.value && state.stageFilter.value !== 'All Stages' && (
                             <span className="filter-chip">
-                                Outcome: {state.outcomeFilter.label}
+                                Stage: {state.stageFilter.label}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setState({
+                                            stageFilter: null,
+                                            outcomeFilter: null,
+                                            outcomeOptions: [
+                                                { value: 'All Call Status', label: 'All Call Status' },
+                                            ],
+                                            currentPage: 1,
+                                        });
+                                    }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Call Status' && (
+                            <span className="filter-chip">
+                                Call Status: {state.outcomeFilter.label}
                                 <button type="button" onClick={() => setState({ outcomeFilter: null, currentPage: 1 })}><X className="h-3 w-3" /></button>
                             </span>
                         )}

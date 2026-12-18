@@ -71,6 +71,11 @@ const CustomSelect = (props: SelectProps) => {
     const fontSize = compact ? '0.75rem' : isLg ? '0.875rem' : '0.8125rem';
 
     const customStyles = {
+        container: (provided: any, state: any) => ({
+            ...provided,
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
+            pointerEvents: state.isDisabled ? 'none' : provided.pointerEvents,
+        }),
         control: (provided: any, state: any) => ({
             ...provided,
             borderRadius: radius,
@@ -79,6 +84,7 @@ const CustomSelect = (props: SelectProps) => {
             backgroundColor: state.isDisabled ? '#f3f4f6' : bgColor,
             opacity: state.isDisabled ? 0.65 : 1,
             cursor: state.isDisabled ? 'not-allowed' : 'default',
+            pointerEvents: state.isDisabled ? 'none' : 'auto',
             boxShadow: 'none',
             fontSize,
             fontWeight: isLg ? 600 : 500,
@@ -90,46 +96,52 @@ const CustomSelect = (props: SelectProps) => {
             paddingLeft: isLg ? '0.85rem' : '0.5rem',
             paddingRight: isLg ? '0.5rem' : '0.25rem',
             '&:hover': {
-                borderColor: error ? '#ef4444' : '#246B45',
+                borderColor: error ? '#ef4444' : state.isDisabled ? '#e5e7eb' : '#246B45',
+                cursor: state.isDisabled ? 'not-allowed' : 'default',
             },
         }),
-        valueContainer: (provided: any) => ({
+        valueContainer: (provided: any, state: any) => ({
             ...provided,
             padding: '0',
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
         }),
-        input: (provided: any) => ({
+        input: (provided: any, state: any) => ({
             ...provided,
             margin: '0',
             padding: '0',
             fontSize,
             fontWeight: isLg ? 600 : 500,
+            cursor: state.isDisabled ? 'not-allowed' : 'text',
         }),
-        singleValue: (provided: any) => ({
+        singleValue: (provided: any, state: any) => ({
             ...provided,
             fontSize,
             fontWeight: isLg ? 600 : 500,
             color: '#26332c',
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
         }),
-        placeholder: (provided: any) => ({
+        placeholder: (provided: any, state: any) => ({
             ...provided,
             fontSize,
             fontWeight: 400,
             color: '#9ca3af',
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
         }),
         indicatorSeparator: () => ({ display: 'none' }),
         dropdownIndicator: (provided: any, state: any) => ({
             ...provided,
             padding: isLg ? '0 8px' : '0 4px',
             color: '#9ca3af',
+            cursor: state.isDisabled ? 'not-allowed' : 'pointer',
             // When clearable + has value, show X instead of arrow; otherwise keep chevron
             display: (isClearable ?? true) && state.hasValue ? 'none' : 'flex',
         }),
-        clearIndicator: (provided: any) => ({
+        clearIndicator: (provided: any, state: any) => ({
             ...provided,
             padding: isLg ? '0 8px' : '0 4px',
             color: '#9ca3af',
-            cursor: 'pointer',
-            '&:hover': { color: '#ef4444' },
+            cursor: state.isDisabled ? 'not-allowed' : 'pointer',
+            '&:hover': { color: state.isDisabled ? '#9ca3af' : '#ef4444' },
         }),
         menu: (provided: any) => ({
             ...provided,
@@ -172,9 +184,9 @@ const CustomSelect = (props: SelectProps) => {
     };
 
     return (
-        <div className={`w-full ${className ?? ''}`}>
+        <div className={`w-full ${disabled ? 'cursor-not-allowed' : ''} ${className ?? ''}`}>
             {title && (
-                <label className="field-label">
+                <label className={`field-label ${disabled ? 'cursor-not-allowed' : ''}`}>
                     {title} {required && <span className="text-red-500">*</span>}
                 </label>
             )}

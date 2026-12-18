@@ -26,8 +26,10 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import {
     capitalizeFLetter,
+    Dropdown,
     Failure,
     formatDisplayDate,
     getActiveAcademicYearLabel,
@@ -81,6 +83,13 @@ export interface QueueItem {
     next_action: string;
     current_stage: string;
     assigned_counsellor: string;
+    assigned_to: string;
+    assigned_role: string;
+    assigned_by: string;
+    assigned_by_role: string;
+    assigned_to_id?: string | number | null;
+    created_by_id?: string | number | null;
+    allData?: any;
     notes?: string;
 }
 
@@ -113,8 +122,9 @@ interface AppointmentItem {
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 const RecordType = ['All', 'Created', 'Assigned'] as const;
 const CASES_DATA_TABS = [
-    { key: 'referred', label: 'Referred Data' },
-    { key: 'own', label: 'Own data' },
+    { key: 'own', label: 'Own Data' },
+    { key: 'assigned', label: 'Assigned Data' },
+    { key: 'counselling_allocated', label: 'Counselling Allocated' },
 ] as const;
 type CasesDataTab = (typeof CASES_DATA_TABS)[number]['key'];
 
@@ -206,14 +216,11 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         : '';
     const lastCallAt =
         item.lastCallAt || item.last_call_at || item.lastContactedAt || item.last_contacted_at || '';
-    const assignedTo =
-        typeof item.assigned_to === 'object' && item.assigned_to
-            ? `${item.assigned_to.first_name || ''} ${item.assigned_to.last_name || ''}`.trim() ||
-              item.assigned_to.username ||
-              ''
-            : item.assigned_to || '';
-    const assignedCounsellor =
-        item.referredByStaffName || item.referred_by || item.assignedToName || assignedTo || '';
+    const assignee = resolveAssigneeDisplay(item);
+    const assignedCounsellor = assignee.name;
+    const referredByStaffName = capitalizeFLetter(
+        item.referredByStaffName || item.referred_by || ''
+    );
 
     if (
         !counsellingStatus &&
@@ -235,8 +242,8 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         email: item.email || '',
         institution: item.interestedInstitution || item.institution || '',
         target_programme: item.interestedCourse || item.target_course || item.course || '',
-        referred_by: assignedCounsellor,
-        referred_by_staff_name: item.referredByStaffName || '',
+        referred_by: referredByStaffName || assignedCounsellor,
+        referred_by_staff_name: referredByStaffName,
         last_outcome: item.callOutcome || item.lastOutcome || item.last_outcome || '',
         call_count: callCount,
         last_call_when: lastCallAt ? formatDisplayDate(lastCallAt) : '',
@@ -257,7 +264,14 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         followup_time: item.nextFollowUpTime || item.follow_up_time || '',
         next_action: item.nextActionText || item.next_action || '',
         current_stage: String(admissionStage || ''),
-        assigned_counsellor: assignedCounsellor,
+        assigned_counsellor: assignedCounsellor || referredByStaffName || '',
+        assigned_to: assignedCounsellor || referredByStaffName || '',
+        assigned_role: assignee.role || item.assignedToRole || item.assigned_role || '',
+        assigned_by: capitalizeFLetter(item.assignedByName || item.createdByName || ''),
+        assigned_by_role: item.assignedByRole || item.assignerRole || item.createdByRole || '',
+        assigned_to_id: item.assignedToId ?? item.assigned_to_id ?? item.assigned_to?.id ?? item.assignedTo?.id ?? null,
+        created_by_id: item.createdById ?? item.created_by_id ?? null,
+        allData: item,
         notes: item.remarks || item.notes || '',
     };
 };
@@ -309,9 +323,9 @@ RangeDateButton.displayName = 'RangeDateButton';
 
 const CounsellorQueuePage = () => {
     const [state, setState] = useSetState({
-        activeViewTab: 'appointments' as QueueViewTab,
-        counsellingTab: 'pending' as CounsellingTab,
-        casesDataTab: 'referred' as CasesDataTab,
+        activeViewTab: 'cases' as QueueViewTab,
+        counsellingTab: 'all' as CounsellingTab,
+        casesDataTab: 'own' as CasesDataTab,
         counsellingStageId: null as string | number | null,
         counsellingStageLoaded: false,
         recordType: 'All' as (typeof RecordType)[number],
@@ -319,7 +333,14 @@ const CounsellorQueuePage = () => {
         from_date: null as Date | null,
         to_date: null as Date | null,
         search: '',
-        institutionFilter: 'All Institutions',
+        institutionFilter: null as QueueOption | null,
+        stageFilter: null as QueueOption | null,
+        institutionOptions: [{ value: 'All Institutions', label: 'All Institutions' }] as QueueOption[],
+        institutionPage: 1,
+        institutionHasNext: null as any,
+        institutionLoading: false,
+        stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }] as QueueOption[],
+        stageHasNext: null as any,
         counsellorName: '',
         currentPage: 1,
         recordsPerPage: 10,
@@ -358,20 +379,6 @@ const CounsellorQueuePage = () => {
     });
 
     const debouncedSearch = useDebounce(state.search, 300);
-    const institutionOptions = useMemo<QueueOption[]>(() => {
-        const institutions = Array.from(
-            new Set<string>(
-                [
-                    ...state.items.map((item) => item.institution),
-                    ...state.appointments.map((appt) => appt.institution),
-                ].filter(Boolean)
-            )
-        );
-        return [
-            { value: 'All Institutions', label: 'All Institutions' },
-            ...institutions.map((institution) => ({ value: institution, label: institution })),
-        ];
-    }, [state.items, state.appointments]);
     const followupStaffOptions = useMemo<QueueOption[]>(() => {
         if (state.counsellorName) {
             return [{ value: state.counsellorName, label: state.counsellorName }];
@@ -395,8 +402,16 @@ const CounsellorQueuePage = () => {
                     appointment.city.toLowerCase().includes(q)
             );
         }
-        if (state.institutionFilter !== 'All Institutions') {
-            rows = rows.filter((appointment) => appointment.institution === state.institutionFilter);
+        if (
+            state.institutionFilter?.value &&
+            state.institutionFilter.value !== 'All Institutions'
+        ) {
+            const institutionLabel = String(state.institutionFilter.label || '').toLowerCase();
+            rows = rows.filter(
+                (appointment) =>
+                    appointment.institution.toLowerCase() === institutionLabel ||
+                    appointment.institution === String(state.institutionFilter?.value)
+            );
         }
         rows = rows.filter((appointment) => {
             const date = moment(appointment.date_label, 'YYYY-MM-DD', true);
@@ -434,6 +449,85 @@ const CounsellorQueuePage = () => {
         return range;
     };
 
+    const applyStageAndInstitutionFilters = (payload: Record<string, any>) => {
+        if (
+            state.institutionFilter?.value &&
+            state.institutionFilter.value !== 'All Institutions'
+        ) {
+            payload.institution = state.institutionFilter.value;
+        }
+
+        if (state.stageFilter?.value && state.stageFilter.value !== 'All Stages') {
+            payload.admission_stage_id = state.stageFilter.value;
+            payload.stage_id = state.stageFilter.value;
+        } else if (
+            state.casesDataTab === 'counselling_allocated' &&
+            state.counsellingStageId != null &&
+            state.counsellingStageId !== ''
+        ) {
+            payload.admission_stage_id = state.counsellingStageId;
+            payload.stage_id = state.counsellingStageId;
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            setState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Institutions', label: 'All Institutions' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ?? null;
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            setState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ?? null;
+            setState({
+                institutionOptions: [...state.institutionOptions, ...opts],
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.error('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadStageList = async () => {
+        try {
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Stages', label: 'All Admission Stages' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ?? null;
+            setState({ stageOptions: opts, stageHasNext: hasNext });
+        } catch (error) {
+            console.error('loadStageList error:', error);
+        }
+    };
+
     const getCounsellingCounts = async () => {
         if (!state.counsellingStageLoaded) return;
         const loggedInUser = getLoggedInUser();
@@ -443,16 +537,21 @@ const CounsellorQueuePage = () => {
                 quick_tab: 'counselling',
                 ...getAppointmentDateRangePayload(),
             };
-            if (state.counsellingStageId != null && state.counsellingStageId !== '') {
-                payload.admission_stage_id = state.counsellingStageId;
-            }
-            if (counsellorId != null && counsellorId !== '') {
-                payload.counsellor_id = counsellorId;
-            }
+            applyStageAndInstitutionFilters(payload);
             if (state.casesDataTab === 'own') {
                 payload.own = true;
-            } else {
+                payload.team_filter_mode = 'created';
+            } else if (state.casesDataTab === 'assigned') {
                 payload.team = true;
+                if (counsellorId != null && counsellorId !== '') {
+                    payload.assigned_to_id = counsellorId;
+                }
+            } else {
+                // Counselling Allocated — assigned only for counselling
+                payload.team = true;
+                if (counsellorId != null && counsellorId !== '') {
+                    payload.counsellor_id = counsellorId;
+                }
             }
             const res: any = await Models.contacts.counts(payload);
             const data = res?.data || {};
@@ -498,6 +597,8 @@ const CounsellorQueuePage = () => {
         };
 
         loadCounsellingStageId();
+        loadInstitutionList();
+        loadStageList();
         return () => {
             cancelled = true;
         };
@@ -511,6 +612,8 @@ const CounsellorQueuePage = () => {
         state.casesDataTab,
         state.counsellingStageLoaded,
         state.counsellingStageId,
+        state.stageFilter,
+        state.institutionFilter,
         state.datePeriod,
         state.from_date,
         state.to_date,
@@ -588,16 +691,21 @@ const CounsellorQueuePage = () => {
                     counselling_status: COUNSELLING_STATUS_BY_TAB[state.counsellingTab],
                     ...getAppointmentDateRangePayload(),
                 };
-                if (state.counsellingStageId != null && state.counsellingStageId !== '') {
-                    params.admission_stage_id = state.counsellingStageId;
-                }
-                if (counsellorId != null && counsellorId !== '') {
-                    params.counsellor_id = counsellorId;
-                }
+                applyStageAndInstitutionFilters(params);
                 if (state.casesDataTab === 'own') {
                     params.own = true;
-                } else {
+                    params.team_filter_mode = 'created';
+                } else if (state.casesDataTab === 'assigned') {
                     params.team = true;
+                    if (counsellorId != null && counsellorId !== '') {
+                        params.assigned_to_id = counsellorId;
+                    }
+                } else {
+                    // Counselling Allocated — assigned only for counselling
+                    params.team = true;
+                    if (counsellorId != null && counsellorId !== '') {
+                        params.counsellor_id = counsellorId;
+                    }
                 }
                 const res: any = await Models.contacts.list(1, params);
                 if (cancelled) return;
@@ -623,6 +731,8 @@ const CounsellorQueuePage = () => {
         state.casesDataTab,
         state.counsellingStageLoaded,
         state.counsellingStageId,
+        state.stageFilter,
+        state.institutionFilter,
         state.datePeriod,
         state.from_date,
         state.to_date,
@@ -656,10 +766,6 @@ const CounsellorQueuePage = () => {
             );
         }
 
-        if (state.institutionFilter !== 'All Institutions') {
-            rows = rows.filter((r) => r.institution === state.institutionFilter);
-        }
-
         if (state.from_date || state.to_date) {
             rows = rows.filter((r) => {
                 const d = moment(r.followup_date, 'YYYY-MM-DD', true);
@@ -675,7 +781,6 @@ const CounsellorQueuePage = () => {
         state.items,
         state.counsellingTab,
         debouncedSearch,
-        state.institutionFilter,
         state.from_date,
         state.to_date,
     ]);
@@ -722,7 +827,8 @@ const CounsellorQueuePage = () => {
     const handleResetAllFilters = () => {
         setState({
             search: '',
-            institutionFilter: 'All Institutions',
+            institutionFilter: null,
+            stageFilter: null,
             recordType: 'All',
             datePeriod: 'All',
             from_date: null,
@@ -768,6 +874,13 @@ const CounsellorQueuePage = () => {
             next_action: appt.notes,
             current_stage: appt.admission_stage || 'Counselling',
             assigned_counsellor: appt.counsellor_name,
+            assigned_to: appt.counsellor_name,
+            assigned_role: '',
+            assigned_by: '',
+            assigned_by_role: '',
+            assigned_to_id: appt.counsellor_id || null,
+            created_by_id: null,
+            allData: null,
             notes: appt.notes,
         };
     };
@@ -1061,7 +1174,21 @@ const CounsellorQueuePage = () => {
                 </div>
             ),
         },
-        ...(state.casesDataTab === 'referred'
+        {
+            accessor: 'assigned_to',
+            title: 'Assigned To',
+            width: 175,
+            render: (row: QueueItem) => (
+                <AssignedToCell row={row} />
+            ),
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            width: 175,
+            render: (row: QueueItem) => <AssignedByCell row={row} />,
+        },
+        ...(state.casesDataTab === 'counselling_allocated'
             ? [
                   {
                       accessor: 'referred_by_staff_name',
@@ -1133,7 +1260,7 @@ const CounsellorQueuePage = () => {
         },
         {
             accessor: 'followup_status',
-            title: 'Follow-up',
+            title: 'Scheduled Follow-up',
             width: 215,
             render: (row: QueueItem) => {
                 const hasFollowUpDate =
@@ -1307,8 +1434,8 @@ const CounsellorQueuePage = () => {
             <div className="contacts-category-tabs">
                 {(
                     [
-                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
                         { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
+                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
                     ] as const
                 ).map((tab) => (
                     <button
@@ -1327,7 +1454,7 @@ const CounsellorQueuePage = () => {
 
             {/* Filters card (same UI as follow_ups page) */}
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                <div className="contacts-filters__row items-center">
+                <div className="contacts-filters__row contacts-filters__row--2 items-center">
                     <TextInput
                         value={state.search}
                         onChange={(val: string) =>
@@ -1338,22 +1465,45 @@ const CounsellorQueuePage = () => {
                         icon={<Search />}
                         className="!font-medium"
                     />
-                    <CustomSelect
-                        options={institutionOptions}
+                    {/* <CustomSelect
+                        options={state.stageOptions}
                         value={
-                            institutionOptions.find((o) => o.value === state.institutionFilter) ||
-                            institutionOptions[0]
+                            state.stageFilter ??
+                            state.stageOptions.find((o) => o.value === 'All Stages') ??
+                            null
                         }
                         onChange={(opt) =>
                             setState({
-                                institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                stageFilter: opt?.value === 'All Stages' ? null : opt,
                                 currentPage: 1,
                                 appointmentPage: 1,
                             })
                         }
+                        placeholder="All Admission Stages"
+                        isClearable={false}
+                        isSearchable
+                        bgColor="#f7f9f7"
+                    /> */}
+                    <CustomSelect
+                        options={state.institutionOptions}
+                        value={
+                            state.institutionFilter ??
+                            state.institutionOptions.find((o) => o.value === 'All Institutions') ??
+                            null
+                        }
+                        onChange={(opt) =>
+                            setState({
+                                institutionFilter:
+                                    opt?.value === 'All Institutions' ? null : opt,
+                                currentPage: 1,
+                                appointmentPage: 1,
+                            })
+                        }
+                        loadMore={loadMoreInstitutionList}
+                        loading={state.institutionLoading}
                         placeholder="All Institutions"
                         isClearable={false}
-                        isSearchable={false}
+                        isSearchable
                         bgColor="#f7f9f7"
                     />
                 </div>
@@ -1479,8 +1629,9 @@ const CounsellorQueuePage = () => {
                 </div>
 
                 {(state.search.trim() ||
-                    state.institutionFilter !== 'All Institutions' ||
-                    // (state.activeViewTab === 'appointments' && state.recordType !== 'All') ||
+                    (state.stageFilter?.value && state.stageFilter.value !== 'All Stages') ||
+                    (state.institutionFilter?.value &&
+                        state.institutionFilter.value !== 'All Institutions') ||
                     state.datePeriod !== 'All') && (
                     <div className="contacts-filters__active">
                         <span className="contacts-filters__active-label">Active filters:</span>
@@ -1497,14 +1648,32 @@ const CounsellorQueuePage = () => {
                                 </button>
                             </span>
                         )}
-                        {state.institutionFilter !== 'All Institutions' && (
+                        {state.stageFilter?.value && state.stageFilter.value !== 'All Stages' && (
                             <span className="filter-chip">
-                                Institution: {state.institutionFilter}
+                                Stage: {state.stageFilter.label}
                                 <button
                                     type="button"
                                     onClick={() =>
                                         setState({
-                                            institutionFilter: 'All Institutions',
+                                            stageFilter: null,
+                                            currentPage: 1,
+                                            appointmentPage: 1,
+                                        })
+                                    }
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institutionFilter?.value &&
+                            state.institutionFilter.value !== 'All Institutions' && (
+                            <span className="filter-chip">
+                                Institution: {state.institutionFilter.label}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({
+                                            institutionFilter: null,
                                             currentPage: 1,
                                             appointmentPage: 1,
                                         })

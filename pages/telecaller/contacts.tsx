@@ -42,7 +42,7 @@ import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
@@ -50,7 +50,6 @@ import TableRowActionsMenu, {
 import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
-    CONTACT_OUTREACH_OPTIONS,
     CONTACT_SORT_OPTIONS,
     DEFAULT_CONTACT_SORT,
 } from '@/components/KAHE/ContactsFilterData';
@@ -146,7 +145,11 @@ const CONTACT_CATEGORY_TABS = [
 
 type ContactCategoryKey = (typeof CONTACT_CATEGORY_TABS)[number]['key'];
 
-const OUTREACH_OPTIONS = CONTACT_OUTREACH_OPTIONS;
+const normalizeOutcomeRows = (list: any[]) =>
+    (list || []).map((item) => ({
+        ...item,
+        name: item?.name || item?.statusName || item?.status_name || item?.outcome_name || '',
+    }));
 
 const DEFAULT_ADD_FORM = {
     student_name: '',
@@ -228,6 +231,14 @@ const TelecallerContactsPage = () => {
         stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }],
         stageHasNext: false,
 
+        outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }] as {
+            value: string | number;
+            label: string;
+        }[],
+        outcomePage: 1,
+        outcomeHasNext: null as any,
+        outcomeLoading: false,
+
         leadSourceOptions: [{ value: 'All Lead Sources', label: 'All Lead Sources' }],
         leadSourcePage: 1,
         leadSourceHasNext: false,
@@ -266,7 +277,10 @@ const TelecallerContactsPage = () => {
         const { outreach, stage, category, city, institution } = router.query;
         const updates: Record<string, any> = {};
         if (typeof outreach === 'string' && outreach) updates.outreachFilter = { value: outreach, label: outreach };
-        if (typeof stage === 'string' && stage) updates.stageFilter = { value: stage, label: stage };
+        if (typeof stage === 'string' && stage) {
+            updates.stageFilter = { value: stage, label: stage };
+            loadCallOutcomeList(stage);
+        }
         if (
             typeof category === 'string' &&
             ['all', 'new', 'unassigned', 'assigned', 'overdue', 'counselling'].includes(category)
@@ -503,6 +517,67 @@ const TelecallerContactsPage = () => {
         }
     };
 
+    // ── 4b. Call Status (stage status) Dropdown ──────────────────────────────
+    const loadCallOutcomeList = async (stageId?: string | number | null) => {
+        const effectiveStageId =
+            stageId !== undefined ? stageId : state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') {
+            setState({
+                outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }],
+                outcomePage: 1,
+                outcomeHasNext: null,
+                outcomeLoading: false,
+            });
+            return;
+        }
+        try {
+            setState({ outcomeLoading: true });
+            const res: any = await Models.masters.stage_status_list(1, {
+                stage_id: effectiveStageId,
+            });
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = [
+                { value: 'All Call Status', label: 'All Call Status' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                outcomeOptions: opts,
+                outcomePage: 1,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.error('loadCallOutcomeList error:', error);
+        }
+    };
+
+    const loadMoreCallOutcomeList = async () => {
+        if (!state.outcomeHasNext || state.outcomeLoading) return;
+        const effectiveStageId = state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') return;
+        try {
+            setState({ outcomeLoading: true });
+            const nextPage = (state.outcomePage || 1) + 1;
+            const res: any = await Models.masters.stage_status_list(nextPage, {
+                stage_id: effectiveStageId,
+            });
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                outcomeOptions: [...state.outcomeOptions, ...opts],
+                outcomePage: nextPage,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.error('loadMoreCallOutcomeList error:', error);
+        }
+    };
+
     // ── 5. Lead Source Dropdown API Functions ────────────────────────────────
     const loadLeadSourceList = async () => {
         try {
@@ -547,16 +622,19 @@ const TelecallerContactsPage = () => {
             body.quick_tab = state.activeCategory;
         }
 
-        if (state.outreachFilter?.value) {
+        if (state.outreachFilter?.value && state.outreachFilter.value !== 'All Call Status') {
             const outreachMap: Record<string, string> = {
                 'Newly Assigned (Today)': 'newly_assigned',
                 'Not Contacted': 'not_contacted',
                 Contacted: 'contacted',
-                Interested: 'interested',
                 'Follow-up Required': 'followup_required',
             };
             const key = String(state.outreachFilter.value);
-            body.outreach_filter = outreachMap[key] || key.toLowerCase().replace(/\s+/g, '_');
+            if (outreachMap[key]) {
+                body.outreach_filter = outreachMap[key];
+            } else {
+                body.stage_status_id = state.outreachFilter.value;
+            }
         }
 
         if (state.cityFilter?.value) {
@@ -576,7 +654,7 @@ const TelecallerContactsPage = () => {
         }
 
         if (state.stageFilter?.value) {
-            body.stage = state.stageFilter.value;
+            body.stage_id = state.stageFilter.value;
         }
 
         if (state.leadSourceFilter?.value) {
@@ -623,20 +701,10 @@ const TelecallerContactsPage = () => {
     const tableData = (res: any) => {
         const rawList = extractContactRows(res);
         const data = rawList.map((item: any) => {
-            const assignedName =
-                item?.assignedToName ||
-                item?.assignedByName ||
-                (typeof item?.assigned_to === 'object' && item?.assigned_to
-                    ? (
-                          capitalizeFLetter(item.assigned_to.first_name) +
-                          ' ' +
-                          capitalizeFLetter(item.assigned_to.last_name)
-                      ).trim() ||
-                      capitalizeFLetter(item.assigned_to.username)
-                    : item?.assigned_to) ||
-                (item?.assignmentStatus === 'Unassigned' || !item?.assignedToId
-                    ? 'Unassigned'
-                    : `Staff #${item.assignedToId}`);
+            const assignee = resolveAssigneeDisplay(item);
+            const apiAssignedName = String(item?.assignedToName || '').trim();
+            const assignedName = assignee.name || apiAssignedName;
+            const assignedToId = item?.assignedToId ?? item?.assigned_to?.id ?? item?.assignedTo?.id ?? null;
 
             return {
                 ...item,
@@ -686,12 +754,14 @@ const TelecallerContactsPage = () => {
                     capitalizeFLetter(item?.lead_source?.source) ||
                     capitalizeFLetter(item?.lead_source),
                 outreach_status: item?.callOutcome || item?.outreach_status || '',
-                assigned_to: assignedName,
-                assigned_role: item?.assignedToRole || item?.assigned_role || '',
+                assigned_to: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                assignedToName: apiAssignedName || assignedName,
+                assignedToId,
+                assigned_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
                 assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
                 assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
                 created_by_id: item?.createdById ?? item?.created_by_id ?? null,
-                assigned_to_id: item?.assignedToId ?? null,
+                assigned_to_id: assignedToId,
                 status:
                     item?.admissionStage ||
                     capitalizeFLetter(item?.status?.status) ||
@@ -908,6 +978,10 @@ const TelecallerContactsPage = () => {
             marks10th: dash(contact.tenthPercentage || contact.marks10th),
             institution: dash(contact.institution || contact.interestedInstitution),
             institutionId: contact.interestedInstitutionId ?? null,
+            interestStream: dash(contact.interestedStream || contact.streamName),
+            interestStreamId: contact.interestedStreamId ?? contact.streamId ?? null,
+            degreeLevel: dash(contact.interestedDegreeLevel || contact.degreeLevelName || contact.degreeLevel),
+            degreeLevelId: contact.interestedDegreeLevelId ?? contact.degreeLevelId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
             courseId: contact.interestedCourseId ?? null,
             leadSourceId: contact.enquirySourceId ?? null,
@@ -1027,6 +1101,10 @@ const TelecallerContactsPage = () => {
                 institution: d.interestedInstitution || '',
                 interestedInstitution: d.interestedInstitution || '',
                 interestedInstitutionId: d.interestedInstitutionId ?? null,
+                interestedStream: d.interestedStream || '',
+                interestedStreamId: d.interestedStreamId ?? null,
+                interestedDegreeLevel: d.interestedDegreeLevel || '',
+                interestedDegreeLevelId: d.interestedDegreeLevelId ?? null,
                 target_course: d.interestedCourse || '',
                 interestedCourse: d.interestedCourse || '',
                 interestedCourseId: d.interestedCourseId ?? null,
@@ -1138,12 +1216,18 @@ const TelecallerContactsPage = () => {
                 admissionEntryType: payload.admissionEntryType,
             }),
             interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
             interestedCourse: payload.course?.value ?? null,
             interestedSpecialization: payload.specialization?.value ?? null,
             enquirySource: payload.leadSource?.value ?? null,
             refSourceType: payload.reference?.value ?? null,
             assignedToId:
-                payload.assignment === 'telecaller' ? payload.telecaller?.value ?? null : null,
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
             whatsappOptIn: payload.whatsappOptIn ?? true,
         };
     };
@@ -1336,6 +1420,9 @@ const TelecallerContactsPage = () => {
             stageFilter: null,
             leadSourceFilter: null,
             outreachFilter: null,
+            outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }],
+            outcomePage: 1,
+            outcomeHasNext: null,
             datePeriod: 'All',
             from_date: null,
             to_date: null,
@@ -1590,7 +1677,7 @@ const TelecallerContactsPage = () => {
             accessor: 'assigned_to',
             title: 'Assigned To',
             sortable: true,
-            render: (row: any) => <AssignedToCell value={row.assigned_to} role={row.assigned_role} />,
+            render: (row: any) => <AssignedToCell row={row} />,
         },
         {
             accessor: 'assigned_by',
@@ -1624,7 +1711,7 @@ const TelecallerContactsPage = () => {
             accessor: 'follow_up',
             title: (
                 <span className="inline-flex items-center gap-1">
-                    Follow-up
+                   Scheduled Follow-up
                 </span>
             ),
             render: (row: any) => {
@@ -1983,9 +2070,29 @@ const TelecallerContactsPage = () => {
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
+                            onChange={(e) => {
+                                const nextStage = e?.value === 'All Stages' ? null : e;
+                                setState({
+                                    stageFilter: nextStage,
+                                    outreachFilter: null,
+                                    currentPage: 1,
+                                });
+                                loadCallOutcomeList(nextStage?.value ?? null);
+                            }}
+                        />
+                        <CustomSelect
+                            options={state.outcomeOptions}
+                            value={state.outreachFilter ?? state.outcomeOptions[0]}
+                            loadMore={loadMoreCallOutcomeList}
+                            loading={state.outcomeLoading}
+                            placeholder="All Call Status"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            disabled={!state.stageFilter?.value}
                             onChange={(e) =>
                                 setState({
-                                    stageFilter: e?.value === 'All Stages' ? null : e,
+                                    outreachFilter: e?.value === 'All Call Status' ? null : e,
                                     currentPage: 1,
                                 })
                             }
@@ -2004,24 +2111,6 @@ const TelecallerContactsPage = () => {
                             onChange={(e) =>
                                 setState({
                                     leadSourceFilter: e?.value === 'All Lead Sources' ? null : e,
-                                    currentPage: 1,
-                                })
-                            }
-                        />
-                        <CustomSelect
-                            options={OUTREACH_OPTIONS}
-                            value={
-                                state.outreachFilter ??
-                                OUTREACH_OPTIONS.find((o) => o.value === 'All Outreach Statuses') ??
-                                OUTREACH_OPTIONS[0]
-                            }
-                            placeholder="All Call Status"
-                            isClearable={false}
-                            isSearchable={false}
-                            bgColor="#f7f9f7"
-                            onChange={(e) =>
-                                setState({
-                                    outreachFilter: e?.value === 'All Call Status' ? null : e,
                                     currentPage: 1,
                                 })
                             }
