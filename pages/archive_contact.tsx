@@ -541,7 +541,7 @@ const Contacts = () => {
                     hasMoreData = false;
                 }
             } catch (error) {
-                console.error('Error fetching data for export:', error);
+                console.log('Error fetching data for export:', error);
                 hasMoreData = false;
             }
         }
@@ -787,7 +787,7 @@ const Contacts = () => {
                             recordsPerPage={state.pageSize}
                             minHeight={200}
                             page={null}
-                            onPageChange={(p) => {}}
+                            onPageChange={(p) => { }}
                             withBorder={true}
                             sortStatus={sortStatus}
                             onSortStatusChange={setSortStatus}

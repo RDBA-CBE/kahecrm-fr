@@ -111,7 +111,6 @@ const Sidebar = () => {
             setOpenMenus((prev) => ({ ...prev, my_work: true }));
         }
         getUserDetails();
-        leadList();
     }, [router.pathname]);
 
     const isActive = (href: string) => router.pathname === href || router.pathname.startsWith(href + '/');

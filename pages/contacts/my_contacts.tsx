@@ -263,7 +263,7 @@ const AllContactsPage = () => {
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: !!res?.next, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -280,7 +280,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -293,7 +293,7 @@ const AllContactsPage = () => {
             setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: !!res?.next, institutionLoading: false });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -310,7 +310,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -323,7 +323,7 @@ const AllContactsPage = () => {
             setState({ qualificationOptions: opts, qualificationPage: 1, qualificationHasNext: !!res?.next, qualificationLoading: false });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -340,7 +340,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -353,7 +353,7 @@ const AllContactsPage = () => {
             setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: !!res?.next, telecallerLoading: false });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -370,7 +370,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -387,11 +387,11 @@ const AllContactsPage = () => {
             ];
             setState({ stageOptions: opts, stageHasNext: false });
         } catch (error) {
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
-    
+
     // ── 6. Filter Body Builder (Same pattern as /leads bodyData) ────────────
     const bodyData = () => {
         const body: any = {};
@@ -571,19 +571,19 @@ const AllContactsPage = () => {
                 assigned_to:
                     typeof item?.assigned_to === 'object' && item?.assigned_to
                         ? (
-                              capitalizeFLetter(item.assigned_to.first_name) +
-                              ' ' +
-                              capitalizeFLetter(item.assigned_to.last_name)
-                          ).trim() ||
-                          capitalizeFLetter(item.assigned_to.username) ||
-                          'Unassigned'
+                            capitalizeFLetter(item.assigned_to.first_name) +
+                            ' ' +
+                            capitalizeFLetter(item.assigned_to.last_name)
+                        ).trim() ||
+                        capitalizeFLetter(item.assigned_to.username) ||
+                        'Unassigned'
                         : capitalizeFLetter(item?.assigned_to) || 'Unassigned',
                 assigned_role:
                     typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(1)
                         ? 'Admin'
                         : typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(2)
-                          ? 'Telecaller'
-                          : item?.assigned_role || 'Telecaller',
+                            ? 'Telecaller'
+                            : item?.assigned_role || 'Telecaller',
                 status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
                 date: item?.created_at ? moment(item?.created_at).format('DD/MM/YYYY') : '',
                 updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
@@ -630,7 +630,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
         }
     };
 
@@ -663,7 +663,7 @@ const AllContactsPage = () => {
                     setState({ loadingDetails: false });
                 }
             } catch (err) {
-                console.error('Details fetch error:', err);
+                console.log('Details fetch error:', err);
                 setState({ loadingDetails: false });
             }
         } else {
@@ -774,7 +774,7 @@ const AllContactsPage = () => {
                 const qualStr =
                     typeof (row as any).education_qualification === 'object' && (row as any).education_qualification
                         ? (row as any).education_qualification?.qualification ||
-                          (row as any).education_qualification?.name
+                        (row as any).education_qualification?.name
                         : row.qualification || '12th Standard';
                 const enqId = row.enquiry_id || (row.id ? `ENQ-${String(row.id).padStart(4, '0')}` : '—');
                 return (
@@ -847,8 +847,8 @@ const AllContactsPage = () => {
                     row.target_course && row.target_course !== '—'
                         ? row.target_course
                         : typeof (row as any).education_qualification === 'object'
-                        ? (row as any).education_qualification?.qualification
-                        : row.qualification || '—';
+                            ? (row as any).education_qualification?.qualification
+                            : row.qualification || '—';
                 const instStr =
                     typeof (row as any).preferred_institution === 'object'
                         ? (row as any).preferred_institution?.name
@@ -884,11 +884,10 @@ const AllContactsPage = () => {
                         </span>
                         {row.assigned_role && (
                             <span
-                                className={`mt-0.5 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    row.assigned_role === 'Counsellor'
-                                        ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
-                                        : 'bg-emerald-100 text-[#39854a] dark:bg-emerald-950/50 dark:text-emerald-300'
-                                }`}
+                                className={`mt-0.5 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${row.assigned_role === 'Counsellor'
+                                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
+                                    : 'bg-emerald-100 text-[#39854a] dark:bg-emerald-950/50 dark:text-emerald-300'
+                                    }`}
                             >
                                 {row.assigned_role}
                             </span>
@@ -975,7 +974,7 @@ const AllContactsPage = () => {
                         My Contacts Directory
                     </h1>
                     <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">
-                        My Contacts · Academic Year 2026–27
+                        My Contacts · Academic Year 2027–28
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1016,11 +1015,10 @@ const AllContactsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleToggleContactType('created')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.contactType === 'created'
-                                    ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
-                                    : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${state.contactType === 'created'
+                                ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
+                                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <UserPlus className="h-3.5 w-3.5" />
                             <span>Created</span>
@@ -1028,11 +1026,10 @@ const AllContactsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleToggleContactType('assigned')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.contactType === 'assigned'
-                                    ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
-                                    : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${state.contactType === 'assigned'
+                                ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
+                                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <Users className="h-3.5 w-3.5" />
                             <span>Assigned</span>
@@ -1378,7 +1375,7 @@ const AllContactsPage = () => {
                 onSave: handleSaveCallSubmit,
             })}
 
-           
+
         </div>
     );
 };
@@ -1425,7 +1422,7 @@ const renderStudentDetailsModal = ({
     const assignedStaff =
         typeof c.assigned_to === 'object' && c.assigned_to
             ? `${c.assigned_to.first_name || ''} ${c.assigned_to.last_name || ''}`.trim() ||
-              c.assigned_to.username
+            c.assigned_to.username
             : c.assigned_to || 'Unassigned';
 
     const initials = studentName
@@ -1472,7 +1469,7 @@ const renderStudentDetailsModal = ({
                                 <p className="mt-1 text-sm font-medium text-gray-600 dark:text-gray-300">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2027–28
                                 </p>
                             </div>
                         </div>
@@ -1568,11 +1565,10 @@ const renderStudentDetailsModal = ({
                                     key={key}
                                     type="button"
                                     onClick={() => onTabChange(key)}
-                                    className={`relative flex items-center gap-2 pb-3 pt-2 text-xs font-bold transition sm:text-sm ${
-                                        isSelected
-                                            ? 'text-[#39854a] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#39854a]'
-                                            : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                                    }`}
+                                    className={`relative flex items-center gap-2 pb-3 pt-2 text-xs font-bold transition sm:text-sm ${isSelected
+                                        ? 'text-[#39854a] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#39854a]'
+                                        : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                                        }`}
                                 >
                                     <Icon className="h-4 w-4" />
                                     <span>{label}</span>
@@ -1644,7 +1640,7 @@ const renderStudentDetailsModal = ({
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
                     <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 sm:text-sm">
-                        Contact Record · Academic Year 2026–27
+                        Contact Record · Academic Year 2027–28
                     </span>
                     <div className="flex items-center gap-3">
                         <button
@@ -1761,11 +1757,10 @@ const renderLogCallModal = ({
                                         key={item}
                                         type="button"
                                         onClick={() => onOutcomeChange(item)}
-                                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold transition ${
-                                            isSelected
-                                                ? 'border-[#39854a] bg-[#39854a] font-bold text-white shadow-sm'
-                                                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-                                        }`}
+                                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold transition ${isSelected
+                                            ? 'border-[#39854a] bg-[#39854a] font-bold text-white shadow-sm'
+                                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
+                                            }`}
                                     >
                                         {item}
                                     </button>
@@ -1885,11 +1880,10 @@ const renderLogCallModal = ({
                                                     key={p}
                                                     type="button"
                                                     onClick={() => onPriorityChange(p)}
-                                                    className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
-                                                        isSelected
-                                                            ? 'border-gray-900 bg-gray-900 font-bold text-white dark:border-white dark:bg-white dark:text-gray-900'
-                                                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
-                                                    }`}
+                                                    className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${isSelected
+                                                        ? 'border-gray-900 bg-gray-900 font-bold text-white dark:border-white dark:bg-white dark:text-gray-900'
+                                                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                                                        }`}
                                                 >
                                                     {p}
                                                 </button>

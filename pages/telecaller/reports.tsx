@@ -211,9 +211,9 @@ const ReportsPage = () => {
     const rangeLabel =
         state.period === 'custom'
             ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
-                  state.customTo,
-                  '31/12/2026'
-              )}`
+                state.customTo,
+                '31/12/2026'
+            )}`
             : periodInfo.range;
 
     const scaleValue = (base: number) =>
@@ -236,7 +236,7 @@ const ReportsPage = () => {
             `Tab,${activeMeta?.label || 'Report'}`,
             `Period,${periodInfo.label}`,
             `Range,${rangeLabel}`,
-            `Academic Year,${state.academicYear?.label || 'AY 2026–27'}`,
+            `Academic Year,${state.academicYear?.label || 'AY 2027–28'}`,
             `Scope,${CURRENT_TELECALLER}`,
             `Call Attempts,${callAttempts}`,
             `Successful Contacts,${successfulContacts}`,
@@ -329,9 +329,8 @@ const ReportsPage = () => {
                                 key={item.id}
                                 type="button"
                                 onClick={() => setState({ period: item.id, callLogPage: 1 })}
-                                className={`contacts-period__btn ${
-                                    state.period === item.id ? 'is-active' : ''
-                                }`}
+                                className={`contacts-period__btn ${state.period === item.id ? 'is-active' : ''
+                                    }`}
                                 style={
                                     state.period === item.id ? { backgroundColor: '#ffffff' } : undefined
                                 }
@@ -388,44 +387,44 @@ const ReportsPage = () => {
 
                 {(state.period !== 'year' ||
                     state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
-                    <div className="contacts-filters__active">
-                        <span className="contacts-filters__active-label">Active filters:</span>
-                        {state.period !== 'year' && (
-                            <span className="filter-chip">
-                                {state.period === 'custom'
-                                    ? `Custom: ${rangeLabel}`
-                                    : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
-                                <button type="button" onClick={() => setState({ period: 'year', callLogPage: 1 })}>
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
-                            <span className="filter-chip">
-                                Year: {state.academicYear?.label}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            className="contacts-filters__clear"
-                            onClick={() =>
-                                setState({
-                                    period: 'year',
-                                    academicYear: REPORT_ACADEMIC_YEARS[0],
-                                    callLogPage: 1,
-                                })
-                            }
-                        >
-                            Clear all
-                        </button>
-                    </div>
-                )}
+                        <div className="contacts-filters__active">
+                            <span className="contacts-filters__active-label">Active filters:</span>
+                            {state.period !== 'year' && (
+                                <span className="filter-chip">
+                                    {state.period === 'custom'
+                                        ? `Custom: ${rangeLabel}`
+                                        : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
+                                    <button type="button" onClick={() => setState({ period: 'year', callLogPage: 1 })}>
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
+                                <span className="filter-chip">
+                                    Year: {state.academicYear?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                            <button
+                                type="button"
+                                className="contacts-filters__clear"
+                                onClick={() =>
+                                    setState({
+                                        period: 'year',
+                                        academicYear: REPORT_ACADEMIC_YEARS[0],
+                                        callLogPage: 1,
+                                    })
+                                }
+                            >
+                                Clear all
+                            </button>
+                        </div>
+                    )}
             </div>
 
             <div className="contacts-category-tabs" role="tablist" aria-label="My report categories">
@@ -436,9 +435,8 @@ const ReportsPage = () => {
                         role="tab"
                         aria-selected={state.activeTab === tab.id}
                         onClick={() => setState({ activeTab: tab.id, callLogPage: 1 })}
-                        className={`contacts-category-tab ${
-                            state.activeTab === tab.id ? 'is-active' : ''
-                        }`}
+                        className={`contacts-category-tab ${state.activeTab === tab.id ? 'is-active' : ''
+                            }`}
                     >
                         <span>{tab.label}</span>
                     </button>

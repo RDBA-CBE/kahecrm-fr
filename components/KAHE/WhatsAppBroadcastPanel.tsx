@@ -268,9 +268,8 @@ export const renderTemplateMediaPreview = (tpl?: BroadcastTemplateItem | null, c
                             <img
                                 src={tpl.attachmentUrl}
                                 alt={tpl.attachmentName || tpl.label}
-                                className={`w-auto max-w-full rounded object-contain transition group-hover:scale-[1.01] ${
-                                    compact ? 'max-h-44' : 'max-h-60 sm:max-w-[400px]'
-                                }`}
+                                className={`w-auto max-w-full rounded object-contain transition group-hover:scale-[1.01] ${compact ? 'max-h-44' : 'max-h-60 sm:max-w-[400px]'
+                                    }`}
                             />
                         </a>
                     ) : (
@@ -289,9 +288,8 @@ export const renderTemplateMediaPreview = (tpl?: BroadcastTemplateItem | null, c
                             controls
                             src={tpl.attachmentUrl}
                             onClick={(e) => e.stopPropagation()}
-                            className={`w-full max-w-md rounded-lg border border-[#d1e7da] bg-black dark:border-[#2c4a39] ${
-                                compact ? 'max-h-44' : 'max-h-60'
-                            }`}
+                            className={`w-full max-w-md rounded-lg border border-[#d1e7da] bg-black dark:border-[#2c4a39] ${compact ? 'max-h-44' : 'max-h-60'
+                                }`}
                         />
                     ) : (
                         <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
@@ -341,7 +339,7 @@ export const mapContactToAudienceStudent = (item: any): AudienceStudentOption =>
         ? academicYearRaw.toUpperCase().startsWith('AY')
             ? academicYearRaw
             : `AY ${academicYearRaw}`
-        : 'AY 2026–27';
+        : 'AY 2027–28';
     const qualification = [item?.educationLevel, item?.currentQualification, item?.qualification]
         .map((v) => String(v || '').trim())
         .filter(Boolean)
@@ -375,7 +373,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Campus Outreach',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -389,7 +387,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Digital Marketing',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -403,7 +401,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Website',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -417,7 +415,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Education Fair',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -431,7 +429,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'School Campaign',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -445,7 +443,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Campus Outreach',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -459,7 +457,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'PG · Graduate',
         stage: 'New',
         source: 'Website',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -473,7 +471,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Digital Marketing',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -487,7 +485,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'Education Fair',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
     {
@@ -501,7 +499,7 @@ const LEAD_AUDIENCE_SEEDS: AudienceStudentOption[] = [
         qualification: 'UG · 12th / HSC',
         stage: 'New',
         source: 'School Campaign',
-        academicYear: 'AY 2026–27',
+        academicYear: 'AY 2027–28',
         consent: 'Opted In',
     },
 ];
@@ -552,7 +550,7 @@ const buildAudienceDirectory = (): AudienceStudentOption[] => {
             qualification: qualifications[idx % qualifications.length],
             stage: stages[idx % stages.length],
             source: sources[idx % sources.length],
-            academicYear: 'AY 2026–27',
+            academicYear: 'AY 2027–28',
             consent,
         };
     });
@@ -636,8 +634,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         editingDraftId: null as string | null,
 
         // Step 1: Campaign Details & Location Targeting
-        campaignName: 'AY 2026–27 Admission Outreach Campaign',
-        campaignTitle: 'Karpagam Institutions Admissions 2026–27',
+        campaignName: 'AY 2027–28 Admission Outreach Campaign',
+        campaignTitle: 'Karpagam Institutions Admissions 2027–28',
         campaignLocation: ALL_CITIES_OPTION as any,
         academicYear: ACADEMIC_YEAR_OPTIONS[1] || ACADEMIC_YEAR_OPTIONS[0],
         institution: INSTITUTION_OPTIONS[0],
@@ -814,8 +812,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 audiencePage: page,
             });
         } catch (error) {
-            console.error('getContactList / contacts.list error:', error);
-            Failure('Unable to load target student audience.');
+            console.log('getContactList / contacts.list error:', error);
             setState({ audienceContacts: [], audienceTotal: 0, isLoadingAudience: false });
         }
     };
@@ -832,7 +829,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -850,7 +847,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -866,7 +863,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -887,7 +884,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -903,7 +900,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -921,7 +918,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ stageLoading: false });
-            console.error('loadMoreStageList error:', error);
+            console.log('loadMoreStageList error:', error);
         }
     };
 
@@ -937,7 +934,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ sourceLoading: false });
-            console.error('loadSourceList error:', error);
+            console.log('loadSourceList error:', error);
         }
     };
 
@@ -955,7 +952,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             });
         } catch (error) {
             setState({ sourceLoading: false });
-            console.error('loadMoreSourceList error:', error);
+            console.log('loadMoreSourceList error:', error);
         }
     };
 
@@ -983,8 +980,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 });
             } catch (error) {
                 if (cancelled) return;
-                console.error('whatsapp.template_list error:', error);
-                Failure('Unable to load approved WhatsApp templates.');
+                console.log('whatsapp.template_list error:', error);
                 setState({ apiTemplates: [], isLoadingTemplates: false });
             }
         };
@@ -1028,7 +1024,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 });
             } catch (error) {
                 if (cancelled) return;
-                console.error('step2 template_list error:', error);
+                console.log('step2 template_list error:', error);
                 Failure('Unable to filter WhatsApp templates.');
                 setState({ step2ApiTemplates: [], isLoadingStep2Templates: false });
             }
@@ -1061,7 +1057,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 });
             } catch (error) {
                 if (cancelled) return;
-                console.error('library template_list error:', error);
+                console.log('library template_list error:', error);
                 Failure('Unable to filter WhatsApp templates.');
                 setState({ libraryApiTemplates: [], isLoadingLibraryTemplates: false });
             }
@@ -1488,9 +1484,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                 title,
                 campaignName: state.campaignName,
                 location: locationShortLabel,
-                audience: `${state.campaignLocation?.label || 'All Cities / Districts'} · ${
-                    state.institution?.value === 'All Institutions' ? 'All Institutions' : state.institution?.value
-                }`,
+                audience: `${state.campaignLocation?.label || 'All Cities / Districts'} · ${state.institution?.value === 'All Institutions' ? 'All Institutions' : state.institution?.value
+                    }`,
                 templateName: activeTemplate?.label || 'College Admission Announcement',
                 messageBody: renderedMessagePreview,
                 attachmentName: activeTemplate?.attachmentName,
@@ -1524,7 +1519,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                     : `Bulk message "${title}" sent to ${selectedContacts.length} recipients.`
             );
         } catch (error) {
-            console.error('Bulk message send error:', error);
+            console.log('Bulk message send error:', error);
             Failure(typeof error === 'string' ? error : 'Unable to send bulk messages.');
             setState({ isSendingCampaign: false });
         }
@@ -1534,12 +1529,12 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
         const updated = broadcasts.map((b) =>
             b.id === item.id
                 ? {
-                      ...b,
-                      status: 'Sent (Demo)' as const,
-                      deliveredCount: b.recipientCount,
-                      sentAt: '2026-12-07 · Just now',
-                      period: 'today' as const,
-                  }
+                    ...b,
+                    status: 'Sent (Demo)' as const,
+                    deliveredCount: b.recipientCount,
+                    sentAt: '2026-12-07 · Just now',
+                    period: 'today' as const,
+                }
                 : b
         );
         onUpdateBroadcasts(updated);
@@ -1939,9 +1934,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     key={step}
                                     type="button"
                                     onClick={() => setState({ wizardStep: step })}
-                                    className={`bulk-stepper__item ${isActive ? 'is-active' : ''} ${
-                                        isDone ? 'is-done' : ''
-                                    }`}
+                                    className={`bulk-stepper__item ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''
+                                        }`}
                                 >
                                     <span className="bulk-stepper__num">
                                         {isDone ? <Check className="w-3.5 h-3.5" /> : step}
@@ -2027,9 +2021,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                                         key={tpl.id}
                                                         type="button"
                                                         onClick={() => handleSelectTemplate(tpl)}
-                                                        className={`option-card w-full min-w-0 overflow-hidden ${
-                                                            isSelected ? 'is-selected' : ''
-                                                        }`}
+                                                        className={`option-card w-full min-w-0 overflow-hidden ${isSelected ? 'is-selected' : ''
+                                                            }`}
                                                     >
                                                         <div className="flex w-full min-w-0 flex-col gap-1.5 text-left">
                                                             <div className="flex w-full min-w-0 items-center gap-2">
@@ -2064,7 +2057,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         onChange={(val: string) => setState({ messageHeading: val })}
                                         placeholder="Selected template title"
                                         disabled={true}
-                                    
+
                                     />
 
                                     <div className="preview-callout space-y-2.5">
@@ -2219,81 +2212,81 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     !isAllFilterValue(state.qualificationFilter?.value) ||
                                     !isAllFilterValue(state.stageFilter?.value) ||
                                     !isAllFilterValue(state.sourceFilter?.value)) && (
-                                    <div className="contacts-filters__active mt-3">
-                                        <span className="contacts-filters__active-label">Active filters:</span>
-                                        {!isAllFilterValue(state.campaignLocation?.value) && (
-                                            <span className="filter-chip">
-                                                City: {state.campaignLocation?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setState({
-                                                            campaignLocation: ALL_CITIES_OPTION,
-                                                            audiencePage: 1,
-                                                        })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        {!isAllFilterValue(state.qualificationFilter?.value) && (
-                                            <span className="filter-chip">
-                                                Qualification: {state.qualificationFilter?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setState({
-                                                            qualificationFilter: ALL_QUALIFICATION_OPTION,
-                                                            audiencePage: 1,
-                                                        })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        {!isAllFilterValue(state.stageFilter?.value) && (
-                                            <span className="filter-chip">
-                                                Stage: {state.stageFilter?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setState({
-                                                            stageFilter: ALL_STAGES_OPTION,
-                                                            audiencePage: 1,
-                                                        })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        {!isAllFilterValue(state.sourceFilter?.value) && (
-                                            <span className="filter-chip">
-                                                Source: {state.sourceFilter?.label}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setState({
-                                                            sourceFilter: ALL_SOURCES_OPTION,
-                                                            audiencePage: 1,
-                                                        })
-                                                    }
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
-                                        <button
-                                            type="button"
-                                            className="contacts-filters__clear"
-                                            onClick={handleResetAudienceFilters}
-                                        >
-                                            Clear all
-                                        </button>
-                                    </div>
-                                )}
+                                        <div className="contacts-filters__active mt-3">
+                                            <span className="contacts-filters__active-label">Active filters:</span>
+                                            {!isAllFilterValue(state.campaignLocation?.value) && (
+                                                <span className="filter-chip">
+                                                    City: {state.campaignLocation?.label}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setState({
+                                                                campaignLocation: ALL_CITIES_OPTION,
+                                                                audiencePage: 1,
+                                                            })
+                                                        }
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                </span>
+                                            )}
+                                            {!isAllFilterValue(state.qualificationFilter?.value) && (
+                                                <span className="filter-chip">
+                                                    Qualification: {state.qualificationFilter?.label}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setState({
+                                                                qualificationFilter: ALL_QUALIFICATION_OPTION,
+                                                                audiencePage: 1,
+                                                            })
+                                                        }
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                </span>
+                                            )}
+                                            {!isAllFilterValue(state.stageFilter?.value) && (
+                                                <span className="filter-chip">
+                                                    Stage: {state.stageFilter?.label}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setState({
+                                                                stageFilter: ALL_STAGES_OPTION,
+                                                                audiencePage: 1,
+                                                            })
+                                                        }
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                </span>
+                                            )}
+                                            {!isAllFilterValue(state.sourceFilter?.value) && (
+                                                <span className="filter-chip">
+                                                    Source: {state.sourceFilter?.label}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setState({
+                                                                sourceFilter: ALL_SOURCES_OPTION,
+                                                                audiencePage: 1,
+                                                            })
+                                                        }
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                </span>
+                                            )}
+                                            <button
+                                                type="button"
+                                                className="contacts-filters__clear"
+                                                onClick={handleResetAudienceFilters}
+                                            >
+                                                Clear all
+                                            </button>
+                                        </div>
+                                    )}
                             </div>
 
                             {/* 4 Stat Cards */}
@@ -2565,8 +2558,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         {state.isSendingCampaign
                                             ? `Sending (${selectedContacts.length})...`
                                             : state.scheduleFuture
-                                              ? 'Schedule Bulk Message'
-                                              : `Send Bulk Message (${selectedContacts.length})`}
+                                                ? 'Schedule Bulk Message'
+                                                : `Send Bulk Message (${selectedContacts.length})`}
                                     </span>
                                 </button>
                             </div>
@@ -2685,9 +2678,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
             {/* Broadcast History tab content hidden */}
             {false && (
                 <div
-                    className={`overview-panel contacts-data-table-wrap ${
-                        state.openHistoryMenuId ? 'is-menu-open' : ''
-                    }`}
+                    className={`overview-panel contacts-data-table-wrap ${state.openHistoryMenuId ? 'is-menu-open' : ''
+                        }`}
                 >
                     <div className="px-5 py-3.5 border-b border-[#f3f4f6] flex flex-wrap items-center justify-between gap-3 dark:border-[#1f2937]">
                         <div className="flex flex-wrap items-center gap-3">
@@ -2711,9 +2703,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         onClick={() =>
                                             setState({ historyPeriod: periodItem.id, historyPage: 1 })
                                         }
-                                        className={`contacts-period__btn ${
-                                            state.historyPeriod === periodItem.id ? 'is-active' : ''
-                                        }`}
+                                        className={`contacts-period__btn ${state.historyPeriod === periodItem.id ? 'is-active' : ''
+                                            }`}
                                     >
                                         {periodItem.label}
                                     </button>
@@ -2729,9 +2720,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                             historyPage: 1,
                                         });
                                     }}
-                                    className={`contacts-period__btn ${
-                                        state.historyPeriod === 'custom' ? 'is-active' : ''
-                                    }`}
+                                    className={`contacts-period__btn ${state.historyPeriod === 'custom' ? 'is-active' : ''
+                                        }`}
                                 >
                                     <Calendar />
                                     <span>Custom</span>
@@ -2780,24 +2770,21 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <span className="contacts-filters__active-label">Active filters:</span>
                                 <span className="filter-chip">
                                     {state.historyPeriod === 'custom'
-                                        ? `Custom: ${
-                                              state.historyDateFrom
-                                                  ? state.historyDateFrom.toLocaleDateString('en-GB')
-                                                  : '…'
-                                          } – ${
-                                              state.historyDateTo
-                                                  ? state.historyDateTo.toLocaleDateString('en-GB')
-                                                  : '…'
-                                          }`
-                                        : `Period: ${
-                                              state.historyPeriod === 'today'
-                                                  ? 'Today'
-                                                  : state.historyPeriod === 'week'
-                                                    ? 'This Week'
-                                                    : state.historyPeriod === 'month'
-                                                      ? 'This Month'
-                                                      : 'This Year'
-                                          }`}
+                                        ? `Custom: ${state.historyDateFrom
+                                            ? state.historyDateFrom.toLocaleDateString('en-GB')
+                                            : '…'
+                                        } – ${state.historyDateTo
+                                            ? state.historyDateTo.toLocaleDateString('en-GB')
+                                            : '…'
+                                        }`
+                                        : `Period: ${state.historyPeriod === 'today'
+                                            ? 'Today'
+                                            : state.historyPeriod === 'week'
+                                                ? 'This Week'
+                                                : state.historyPeriod === 'month'
+                                                    ? 'This Month'
+                                                    : 'This Year'
+                                        }`}
                                     <button
                                         type="button"
                                         onClick={() =>
@@ -2941,7 +2928,7 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <p className="m-0 chat-message-text whitespace-pre-line">
                                     {formatWhatsAppMarkdown(
                                         state.viewingBroadcast.messageBody ||
-                                            `Template: ${state.viewingBroadcast.templateName}`
+                                        `Template: ${state.viewingBroadcast.templateName}`
                                     )}
                                 </p>
                                 <div className="mt-2 text-right chat-sub-text">

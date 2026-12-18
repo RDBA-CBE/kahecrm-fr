@@ -8,11 +8,13 @@ import {
     ChevronDown,
     Edit,
     Eye,
+    EyeOff,
     MoreHorizontal,
     Plus,
     Power,
     Search,
     ShieldCheck,
+    Trash2,
     Users,
     X,
 } from 'lucide-react';
@@ -27,17 +29,20 @@ import * as Validation from '@/utils/validation.utils';
 
 export interface StaffMember {
     id: string;
+    apiId?: number | string;
+    employeeId: string;
     name: string;
     isCurrentUser?: boolean;
     designation: string;
+    department?: string;
     role: string;
     mobile: string;
     email: string;
     permissions: string[];
     status: 'Active' | 'Inactive';
-    workload: number;
-    workloadUnit: 'contacts' | 'cases';
-    calls_today: number;
+    lastLoginAt?: string;
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 interface WorkflowRule {
@@ -49,23 +54,55 @@ interface WorkflowRule {
 }
 
 const ALL_PERMISSIONS = [
-    { key: 'contacts_view', label: 'Create Contacts' },
-    { key: 'contacts_edit', label: 'Edit Student Details' },
-    { key: 'bulk_import', label: 'Bulk Import' },
-    { key: 'assign_leads', label: 'Assign Contacts' },
-    { key: 'followups', label: 'Verify Admissions' },
-    { key: 'counselling', label: 'Manage Masters' },
-    { key: 'users_admin', label: 'Manage Users' },
-    { key: 'whatsapp', label: 'WhatsApp Broadcasts' },
-    { key: 'reports', label: 'View Reports' },
+    { key: 'createContacts', label: 'Create Contacts' },
+    { key: 'editContacts', label: 'Edit Student Details' },
+    { key: 'bulkImport', label: 'Bulk Import' },
+    { key: 'assignContacts', label: 'Assign Contacts' },
+    { key: 'verifyAdmission', label: 'Verify Admissions' },
+    { key: 'manageMasters', label: 'Manage Masters' },
+    { key: 'manageUsers', label: 'Manage Users' },
+    { key: 'sendBroadcasts', label: 'WhatsApp Broadcasts' },
+    { key: 'viewReports', label: 'View Reports' },
 ] as const;
 
 const TOTAL_PERMISSIONS = ALL_PERMISSIONS.length;
 
 const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     ADMIN: ALL_PERMISSIONS.map((p) => p.key),
-    TELECALLER: ['contacts_view', 'contacts_edit', 'followups'],
-    COUNSELLOR: ['contacts_view', 'counselling', 'whatsapp'],
+    TELECALLER: ['createContacts', 'editContacts', 'viewReports'],
+    COUNSELLOR: ['createContacts', 'editContacts', 'viewReports'],
+};
+
+const mapPermissionsToKeys = (rawPermissions: any, roleUpper: string): string[] => {
+    if (Array.isArray(rawPermissions)) {
+        return rawPermissions.filter(Boolean);
+    }
+    if (rawPermissions && typeof rawPermissions === 'object') {
+        return Object.entries(rawPermissions)
+            .filter(([, enabled]) => Boolean(enabled))
+            .map(([key]) => key);
+    }
+    return [...(ROLE_DEFAULT_PERMISSIONS[roleUpper] || ROLE_DEFAULT_PERMISSIONS.TELECALLER)];
+};
+
+const permissionsKeysToObject = (keys: string[]): Record<string, boolean> => {
+    return ALL_PERMISSIONS.reduce((acc, perm) => {
+        acc[perm.key] = keys.includes(perm.key);
+        return acc;
+    }, {} as Record<string, boolean>);
+};
+
+const formatLastLogin = (iso?: string) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
 };
 
 const ROLE_OPTIONS = [
@@ -74,91 +111,14 @@ const ROLE_OPTIONS = [
     { value: 'COUNSELLOR', label: 'Counsellor' },
 ];
 
+const STAFF_ROLE_OPTIONS = [
+    { value: 'TELECALLER', label: 'Telecaller' },
+    { value: 'COUNSELLOR', label: 'Counsellor' },
+];
+
 const STATUS_OPTIONS = [
     { value: 'Active', label: 'Active' },
     { value: 'Inactive', label: 'Inactive' },
-];
-
-const DEFAULT_STAFF_LIST: StaffMember[] = [
-    {
-        id: 'KRP-ADM-001',
-        name: 'Dr. Kavitha Rajan',
-        isCurrentUser: true,
-        designation: 'Director of Admissions',
-        role: 'ADMIN',
-        email: 'kavitha.rajan@karpagam.edu.in',
-        mobile: '+91 98422 10400',
-        permissions: [...ROLE_DEFAULT_PERMISSIONS.ADMIN],
-        status: 'Active',
-        workload: 0,
-        workloadUnit: 'contacts',
-        calls_today: 0,
-    },
-    {
-        id: 'KRP-TC-014',
-        name: 'Priya Nair',
-        designation: 'Senior Admission Telecaller',
-        role: 'TELECALLER',
-        email: 'priya.nair@karpagam.edu.in',
-        mobile: '+91 98422 10411',
-        permissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
-        status: 'Active',
-        workload: 21,
-        workloadUnit: 'contacts',
-        calls_today: 8,
-    },
-    {
-        id: 'KRP-TC-019',
-        name: 'Arunachalam S.',
-        designation: 'Admission Telecaller',
-        role: 'TELECALLER',
-        email: 'arunachalam.s@karpagam.edu.in',
-        mobile: '+91 98422 10412',
-        permissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
-        status: 'Active',
-        workload: 15,
-        workloadUnit: 'contacts',
-        calls_today: 6,
-    },
-    {
-        id: 'KRP-TC-023',
-        name: 'Deepika M.',
-        designation: 'Admission Telecaller',
-        role: 'TELECALLER',
-        email: 'deepika.m@karpagam.edu.in',
-        mobile: '+91 98422 10413',
-        permissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
-        status: 'Active',
-        workload: 11,
-        workloadUnit: 'contacts',
-        calls_today: 5,
-    },
-    {
-        id: 'KRP-SC-005',
-        name: 'Prof. Rajesh Kumar',
-        designation: 'Admission Counsellor',
-        role: 'COUNSELLOR',
-        email: 'rajesh.kumar@karpagam.edu.in',
-        mobile: '+91 98422 10421',
-        permissions: [...ROLE_DEFAULT_PERMISSIONS.COUNSELLOR],
-        status: 'Active',
-        workload: 7,
-        workloadUnit: 'cases',
-        calls_today: 4,
-    },
-    {
-        id: 'KRP-SC-008',
-        name: 'Dr. Meenakshi V.',
-        designation: 'Admission Counsellor',
-        role: 'COUNSELLOR',
-        email: 'meenakshi.v@karpagam.edu.in',
-        mobile: '+91 98422 10422',
-        permissions: [...ROLE_DEFAULT_PERMISSIONS.COUNSELLOR],
-        status: 'Active',
-        workload: 4,
-        workloadUnit: 'cases',
-        calls_today: 3,
-    },
 ];
 
 const DEFAULT_WORKFLOW_RULES: WorkflowRule[] = [
@@ -206,12 +166,14 @@ const designationForRole = (role: string) => {
 const CRMUsersPage = () => {
     const [state, setState] = useSetState({
         activeView: 'staff' as 'staff' | 'workflow',
-        staffList: DEFAULT_STAFF_LIST,
+        staffList: [] as StaffMember[],
+        totalApiRecords: 0,
         workflowRules: DEFAULT_WORKFLOW_RULES,
-        isLoading: false,
+        isLoading: true,
         isOpenAddStaff: false,
         isEditMode: false,
-        editingId: null as string | null,
+        editingId: null as string | number | null,
+        editingEmployeeId: '',
         isSubmitting: false,
         errors: {} as Record<string, string>,
         viewingStaff: null as StaffMember | null,
@@ -225,14 +187,17 @@ const CRMUsersPage = () => {
         // Pagination & Sorting
         currentPage: 1,
         recordsPerPage: 10,
-        sortStatus: { columnAccessor: 'id', direction: 'asc' } as DataTableSortStatus,
+        sortStatus: { columnAccessor: 'employeeId', direction: 'asc' } as DataTableSortStatus,
 
         // Modal Form Fields
         fullName: '',
         designation: '',
+        department: '',
         assignedRole: 'TELECALLER',
         mobileNumber: '',
         institutionalEmail: '',
+        password: '',
+        showPassword: false,
         editPermissions: [] as string[],
         editAccountActive: true,
     });
@@ -246,88 +211,103 @@ const CRMUsersPage = () => {
     }, [state.openMenuId]);
 
     useEffect(() => {
-        getStaffList();
-        user_list()
+        const timer = setTimeout(
+            () => {
+                getStaffList(state.currentPage);
+            },
+            state.searchQuery ? 300 : 0
+        );
+        return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [state.currentPage, state.roleFilter, state.searchQuery]);
 
-    const user_list = async () => {
-        try {
-            setState({ isLoading: true });
-            const res: any = await Models.user.userList(1, {}).catch(() => null);
-            console.log("user_list",res);
-            setState({ isLoading: false });
-        } catch (error) {
-            console.error('user_list error:', error);
-            setState({ isLoading: false });
-        }
-    }
-
-    const getStaffList = async () => {
+    const getStaffList = async (page = 1) => {
         try {
             setState({ isLoading: true });
             const body: any = {
-                search: state.searchQuery || undefined,
-                role: state.roleFilter !== 'All Roles' ? state.roleFilter : undefined,
-                status: state.statusFilter !== 'All Statuses' ? state.statusFilter : undefined,
+                search: state.searchQuery.trim() || undefined,
+                role: state.roleFilter !== 'All Roles' ? state.roleFilter.toLowerCase() : undefined,
             };
 
-            const res: any = await Models.user.userList(1, body).catch(() => null);
+            const res: any = await Models.user.userList(page, body);
+            const rawList = Array.isArray(res?.data)
+                ? res.data
+                : Array.isArray(res?.results)
+                    ? res.results
+                    : [];
 
-            if (res && res.results && Array.isArray(res.results) && res.results.length > 0) {
-                const formattedUsers: StaffMember[] = res.results.map((u: any) => {
-                    const role =
-                        u.groups?.[0]?.name?.toUpperCase() || (u.is_superuser ? 'ADMIN' : 'TELECALLER');
-                    return {
-                        id: u.employee_id || u.username || `KRP-${u.id}`,
-                        name: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username,
-                        designation: u.designation || designationForRole(role),
-                        role,
-                        mobile: u.phone_number || u.mobile || '—',
-                        email: u.email || '—',
-                        permissions:
-                            Array.isArray(u.permissions) && u.permissions.length > 0
-                                ? u.permissions
-                                : [...(ROLE_DEFAULT_PERMISSIONS[role] || ROLE_DEFAULT_PERMISSIONS.TELECALLER)],
-                        workload: Number(u.workload || 0),
-                        workloadUnit: role === 'COUNSELLOR' ? 'cases' : 'contacts',
-                        calls_today: Number(u.calls_today || 0),
-                        status: u.is_active === false ? 'Inactive' : 'Active',
-                    };
-                });
-                setState({ staffList: formattedUsers, isLoading: false });
-            } else {
-                setState({ staffList: DEFAULT_STAFF_LIST, isLoading: false });
-            }
+            const formattedUsers: StaffMember[] = rawList.map((u: any) => {
+                const roleUpper = (u.role || u.groups?.[0]?.name || 'TELECALLER').toUpperCase();
+                const isActive =
+                    typeof u.active === 'boolean'
+                        ? u.active
+                        : typeof u.is_active === 'boolean'
+                            ? u.is_active
+                            : true;
+
+                return {
+                    id: String(u.id ?? u.employeeId ?? ''),
+                    apiId: u.id,
+                    employeeId: u.employeeId || u.employee_id || String(u.id ?? '—'),
+                    name:
+                        u.name ||
+                        [u.first_name, u.last_name].filter(Boolean).join(' ').trim() ||
+                        u.username ||
+                        'Staff User',
+                    designation: u.designation || designationForRole(roleUpper),
+                    department: u.department || '',
+                    role: roleUpper,
+                    mobile: u.phone || u.mobile || u.phone_number || '—',
+                    email: u.email || '—',
+                    permissions: mapPermissionsToKeys(u.permissions, roleUpper),
+                    status: isActive ? ('Active' as const) : ('Inactive' as const),
+                    lastLoginAt: u.lastLoginAt || '',
+                    createdAt: u.createdAt || '',
+                    updatedAt: u.updatedAt || '',
+                };
+            });
+
+            const totalFromMeta = Number(res?.meta?.total ?? res?.count ?? formattedUsers.length);
+            setState({
+                staffList: formattedUsers,
+                totalApiRecords: totalFromMeta,
+                isLoading: false,
+            });
         } catch (error) {
-            console.error('getStaffList error:', error);
-            setState({ staffList: DEFAULT_STAFF_LIST, isLoading: false });
+            console.log('getStaffList error:', error);
+            setState({ staffList: [], totalApiRecords: 0, isLoading: false });
         }
     };
 
-    const handleRoleInlineChange = async (staffId: string, nextRole: string) => {
+    const handleRoleInlineChange = async (staff: StaffMember, nextRole: string) => {
         const normalized = nextRole.toUpperCase();
-        await Models.user.updateUser({ role: normalized }, staffId).catch(() => null);
-
-        const updated = (state.staffList as StaffMember[]).map((s) =>
-            s.id === staffId
-                ? {
-                      ...s,
-                      role: normalized,
-                      workloadUnit: normalized === 'COUNSELLOR' ? ('cases' as const) : ('contacts' as const),
-                      permissions: [
-                          ...(ROLE_DEFAULT_PERMISSIONS[normalized] || ROLE_DEFAULT_PERMISSIONS.TELECALLER),
-                      ],
-                  }
-                : s
-        );
-        setState({ staffList: updated });
-        Success(`Role updated to ${capitalizeFLetter(normalized.toLowerCase())}.`);
+        const targetId = staff.apiId ?? staff.id;
+        try {
+            await Models.user.updateUser({ role: normalized.toLowerCase() }, targetId);
+            const updated = (state.staffList as StaffMember[]).map((s) =>
+                s.id === staff.id
+                    ? {
+                        ...s,
+                        role: normalized,
+                        permissions: [
+                            ...(ROLE_DEFAULT_PERMISSIONS[normalized] || ROLE_DEFAULT_PERMISSIONS.TELECALLER),
+                        ],
+                    }
+                    : s
+            );
+            setState({ staffList: updated });
+            Success(`Role updated to ${capitalizeFLetter(normalized.toLowerCase())}.`);
+        } catch (error: any) {
+            console.log('handleRoleInlineChange error:', error);
+            Failure(typeof error === 'string' ? error : error?.message || 'Failed to update role.');
+        }
     };
 
-    const handleToggleStatus = (id: string, currentStatus: 'Active' | 'Inactive') => {
+    const handleToggleStatus = (staff: StaffMember) => {
+        const currentStatus = staff.status;
         const nextStatus: 'Active' | 'Inactive' = currentStatus === 'Active' ? 'Inactive' : 'Active';
         const actionWord = nextStatus === 'Active' ? 'Activate' : 'Deactivate';
+        const targetId = staff.apiId ?? staff.id;
         setState({ openMenuId: null });
         confirmAction({
             title: `${actionWord} this user?`,
@@ -335,15 +315,48 @@ const CRMUsersPage = () => {
             confirmButtonText: `Yes, ${actionWord}`,
             onConfirm: async () => {
                 try {
-                    await Models.user.updateUser({ is_active: nextStatus === 'Active' }, id).catch(() => null);
+                    const res: any = await Models.user.toggleActiveUser(targetId);
+                    const updatedActive =
+                        typeof res?.data?.active === 'boolean'
+                            ? res.data.active
+                            : nextStatus === 'Active';
+                    const resolvedStatus: 'Active' | 'Inactive' = updatedActive ? 'Active' : 'Inactive';
                     const updated = (state.staffList as StaffMember[]).map((s) =>
-                        s.id === id ? { ...s, status: nextStatus } : s
+                        s.id === staff.id ? { ...s, status: resolvedStatus } : s
                     );
                     setState({ staffList: updated });
-                    Success(`User status updated to ${nextStatus}.`);
-                } catch (error) {
-                    console.error('handleToggleStatus error:', error);
-                    Failure('Failed to update status.');
+                    Success(`User status updated to ${resolvedStatus}.`);
+                } catch (error: any) {
+                    console.log('handleToggleStatus error:', error);
+                    Failure(typeof error === 'string' ? error : error?.message || 'Failed to update status.');
+                }
+            },
+        });
+    };
+
+    const handleDeleteStaff = (staff: StaffMember) => {
+        const targetId = staff.apiId ?? staff.id;
+        setState({ openMenuId: null });
+        confirmAction({
+            title: 'Delete this user?',
+            text: `Are you sure you want to delete ${staff.name}? This action cannot be undone.`,
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: async () => {
+                try {
+                    await Models.user.deleteUser(targetId);
+                    const nextPage =
+                        state.staffList.length <= 1 && state.currentPage > 1
+                            ? state.currentPage - 1
+                            : state.currentPage;
+                    if (nextPage !== state.currentPage) {
+                        setState({ currentPage: nextPage });
+                    } else {
+                        await getStaffList(nextPage);
+                    }
+                    Success('User deleted.');
+                } catch (error: any) {
+                    console.log('handleDeleteStaff error:', error);
+                    Failure(typeof error === 'string' ? error : error?.message || 'Failed to delete user.');
                 }
             },
         });
@@ -354,11 +367,15 @@ const CRMUsersPage = () => {
             isOpenAddStaff: true,
             isEditMode: false,
             editingId: null,
+            editingEmployeeId: '',
             fullName: '',
             designation: '',
+            department: '',
             assignedRole: 'TELECALLER',
             mobileNumber: '',
             institutionalEmail: '',
+            password: '',
+            showPassword: false,
             editPermissions: [...ROLE_DEFAULT_PERMISSIONS.TELECALLER],
             editAccountActive: true,
             errors: {},
@@ -369,12 +386,16 @@ const CRMUsersPage = () => {
         const roleNormalized = staff.role.toUpperCase();
         setState({
             isEditMode: true,
-            editingId: staff.id,
+            editingId: staff.apiId ?? staff.id,
+            editingEmployeeId: staff.employeeId,
             fullName: staff.name,
             designation: staff.designation,
+            department: staff.department || '',
             assignedRole: roleNormalized,
-            mobileNumber: staff.mobile.replace(/^\+91\s*/, ''),
-            institutionalEmail: staff.email,
+            mobileNumber: staff.mobile === '—' ? '' : staff.mobile.replace(/^\+91\s*/, ''),
+            institutionalEmail: staff.email === '—' ? '' : staff.email,
+            password: '',
+            showPassword: false,
             editPermissions: [...staff.permissions],
             editAccountActive: staff.status === 'Active',
             errors: {},
@@ -400,45 +421,43 @@ const CRMUsersPage = () => {
             await Validation.crmUserValidation.validate(
                 {
                     fullName: state.fullName,
-                    assignedRole: state.assignedRole,
                     mobileNumber: state.mobileNumber,
                     institutionalEmail: state.institutionalEmail,
                 },
                 { abortEarly: false }
             );
 
-            const formattedMobile = state.mobileNumber.trim().startsWith('+91')
-                ? state.mobileNumber.trim()
-                : `+91 ${state.mobileNumber.trim()}`;
-            const roleUpper = state.assignedRole.toUpperCase();
+            const cleanPhone = state.mobileNumber.trim().replace(/^\+91\s*/, '');
+            const roleUpper = (state.assignedRole || 'TELECALLER').toUpperCase();
 
-            if (state.isEditMode && state.editingId) {
-                const updatedPayload = {
+            if (state.isEditMode && state.editingId !== null) {
+                const updatedPayload: Record<string, any> = {
                     name: state.fullName.trim(),
-                    designation: state.designation.trim() || designationForRole(roleUpper),
-                    role: roleUpper,
-                    mobile: formattedMobile,
                     email: state.institutionalEmail.trim().toLowerCase(),
-                    permissions: state.editPermissions,
-                    is_active: state.editAccountActive,
+                    // permissions: permissionsKeysToObject(state.editPermissions),
+                    active: state.editAccountActive,
                 };
+                if (state.assignedRole) updatedPayload.role = roleUpper.toLowerCase();
+                if (state.designation.trim()) updatedPayload.designation = state.designation.trim();
+                if (cleanPhone) updatedPayload.phone = cleanPhone;
+                if (state.department.trim()) updatedPayload.department = state.department.trim();
+                if (state.password.trim()) updatedPayload.password = state.password.trim();
 
                 await Models.user.updateUser(updatedPayload, state.editingId);
 
                 const updatedList = (state.staffList as StaffMember[]).map((s) =>
-                    s.id === state.editingId
+                    s.id === String(state.editingId) || s.apiId === state.editingId
                         ? {
-                              ...s,
-                              name: updatedPayload.name,
-                              designation: updatedPayload.designation,
-                              role: updatedPayload.role,
-                              mobile: updatedPayload.mobile,
-                              email: updatedPayload.email,
-                              permissions: [...updatedPayload.permissions],
-                              status: updatedPayload.is_active ? 'Active' : 'Inactive',
-                              workloadUnit:
-                                  roleUpper === 'COUNSELLOR' ? ('cases' as const) : ('contacts' as const),
-                          }
+                            ...s,
+                            name: updatedPayload.name,
+                            designation: updatedPayload.designation ?? s.designation,
+                            department: updatedPayload.department ?? s.department,
+                            role: roleUpper,
+                            mobile: cleanPhone || s.mobile,
+                            email: updatedPayload.email,
+                            permissions: [...state.editPermissions],
+                            status: updatedPayload.active ? ('Active' as const) : ('Inactive' as const),
+                        }
                         : s
                 );
 
@@ -448,36 +467,32 @@ const CRMUsersPage = () => {
                     isSubmitting: false,
                     isEditMode: false,
                     editingId: null,
+                    editingEmployeeId: '',
+                    password: '',
                     errors: {},
                 });
                 Success('User details updated.');
             } else {
-                const prefix =
-                    roleUpper === 'ADMIN' ? 'KRP-ADM' : roleUpper === 'COUNSELLOR' ? 'KRP-SC' : 'KRP-TC';
-                const num = String(Math.floor(10 + Math.random() * 89)).padStart(3, '0');
-                const newStaff: StaffMember = {
-                    id: `${prefix}-${num}`,
+                const createPayload: Record<string, any> = {
                     name: state.fullName.trim(),
-                    designation: state.designation.trim() || designationForRole(roleUpper),
-                    role: roleUpper,
-                    mobile: formattedMobile,
                     email: state.institutionalEmail.trim().toLowerCase(),
-                    permissions: [...(ROLE_DEFAULT_PERMISSIONS[roleUpper] || ROLE_DEFAULT_PERMISSIONS.TELECALLER)],
-                    workload: 0,
-                    workloadUnit: roleUpper === 'COUNSELLOR' ? 'cases' : 'contacts',
-                    calls_today: 0,
-                    status: 'Active',
                 };
+                if (state.assignedRole) createPayload.role = roleUpper.toLowerCase();
+                if (state.designation.trim()) createPayload.designation = state.designation.trim();
+                if (cleanPhone) createPayload.phone = cleanPhone;
+                if (state.department.trim()) createPayload.department = state.department.trim();
+                if (state.password.trim()) createPayload.password = state.password.trim();
 
-                await Models.user.addUser(newStaff).catch(() => null);
+                await Models.user.addUser(createPayload);
 
                 setState({
-                    staffList: [newStaff, ...(state.staffList as StaffMember[])],
                     isOpenAddStaff: false,
                     isSubmitting: false,
                     currentPage: 1,
+                    password: '',
                     errors: {},
                 });
+                await getStaffList(1);
                 Success('New staff user added.');
             }
         } catch (error: any) {
@@ -491,9 +506,9 @@ const CRMUsersPage = () => {
                 setState({ errors: validationErrors, isSubmitting: false });
                 return;
             }
-            console.error('handleAddStaffSubmit error:', error);
+            console.log('handleAddStaffSubmit error:', error);
             setState({ isSubmitting: false });
-            Failure(error?.message || 'An error occurred while saving.');
+            Failure(typeof error === 'string' ? error : error?.message || 'An error occurred while saving.');
         }
     };
 
@@ -525,10 +540,11 @@ const CRMUsersPage = () => {
                 const q = state.searchQuery.toLowerCase().trim();
                 const matches =
                     item.name.toLowerCase().includes(q) ||
-                    item.id.toLowerCase().includes(q) ||
+                    item.employeeId.toLowerCase().includes(q) ||
                     item.email.toLowerCase().includes(q) ||
                     item.mobile.toLowerCase().includes(q) ||
-                    item.designation.toLowerCase().includes(q);
+                    item.designation.toLowerCase().includes(q) ||
+                    (item.department || '').toLowerCase().includes(q);
                 if (!matches) return false;
             }
 
@@ -560,11 +576,14 @@ const CRMUsersPage = () => {
         });
     }, [filteredRecords, state.sortStatus]);
 
-    const totalRecords = sortedRecords.length;
+    const isServerPaginated =
+        state.totalApiRecords > staffList.length && state.statusFilter === 'All Statuses';
+    const totalRecords = isServerPaginated ? state.totalApiRecords : sortedRecords.length;
     const startIndex = (state.currentPage - 1) * state.recordsPerPage;
     const paginatedRecords = useMemo(() => {
+        if (isServerPaginated) return sortedRecords;
         return sortedRecords.slice(startIndex, startIndex + state.recordsPerPage);
-    }, [sortedRecords, startIndex, state.recordsPerPage]);
+    }, [isServerPaginated, sortedRecords, startIndex, state.recordsPerPage]);
 
     const hasActiveFilters =
         state.searchQuery !== '' ||
@@ -573,10 +592,10 @@ const CRMUsersPage = () => {
 
     const columns: DataTableColumn<StaffMember>[] = [
         {
-            accessor: 'id',
+            accessor: 'employeeId',
             title: 'Employee ID',
             width: 140,
-            render: (row) => <span className="font-bold body-text text-primary">{row.id}</span>,
+            render: (row) => <span className="font-bold body-text text-primary">{row.employeeId}</span>,
         },
         {
             accessor: 'name',
@@ -595,6 +614,14 @@ const CRMUsersPage = () => {
             ),
         },
         {
+            accessor: 'department',
+            title: 'Department',
+            width: 170,
+            render: (row) => (
+                <span className="body-text text-secondary">{row.department || '—'}</span>
+            ),
+        },
+        {
             accessor: 'role',
             title: 'Role',
             width: 150,
@@ -602,7 +629,7 @@ const CRMUsersPage = () => {
                 <div className="role-select-pill" onClick={(e) => e.stopPropagation()}>
                     <select
                         value={row.role.toUpperCase()}
-                        onChange={(e) => handleRoleInlineChange(row.id, e.target.value)}
+                        onChange={(e) => handleRoleInlineChange(row, e.target.value)}
                         aria-label={`Role for ${row.name}`}
                         className="role-select-pill__select"
                     >
@@ -619,7 +646,7 @@ const CRMUsersPage = () => {
         {
             accessor: 'email',
             title: 'Contact Information',
-            width: 240,
+            width: 230,
             render: (row) => (
                 <div>
                     <div className="body-text text-primary">{row.email}</div>
@@ -627,7 +654,7 @@ const CRMUsersPage = () => {
                 </div>
             ),
         },
-        {
+        /* {
             accessor: 'permissions',
             title: 'Permissions',
             width: 130,
@@ -641,7 +668,7 @@ const CRMUsersPage = () => {
                     {TOTAL_PERMISSIONS} enabled
                 </button>
             ),
-        },
+        }, */
         {
             accessor: 'status',
             title: 'Status',
@@ -657,18 +684,12 @@ const CRMUsersPage = () => {
             ),
         },
         {
-            accessor: 'workload',
-            title: 'Assigned (AY 2026–27)',
-            textAlignment: 'right',
+            accessor: 'lastLoginAt',
+            title: 'Last Login',
             width: 170,
-            render: (row) =>
-                row.role.toUpperCase() === 'ADMIN' && row.workload === 0 ? (
-                    <span className="body-text text-muted">—</span>
-                ) : (
-                    <span className="body-text text-primary font-bold">
-                        {row.workload} <span className="font-semibold">{row.workloadUnit}</span>
-                    </span>
-                ),
+            render: (row) => (
+                <span className="body-sub-text text-secondary">{formatLastLogin(row.lastLoginAt)}</span>
+            ),
         },
         {
             accessor: 'actions',
@@ -716,10 +737,9 @@ const CRMUsersPage = () => {
                             <div className="row-actions-menu">
                                 <button
                                     type="button"
-                                    onClick={() => handleToggleStatus(row.id, row.status)}
-                                    className={`btn-menu-item ${
-                                        row.status === 'Active' ? '!text-[#dc2626]' : '!text-dgreen'
-                                    }`}
+                                    onClick={() => handleToggleStatus(row)}
+                                    className={`btn-menu-item ${row.status === 'Active' ? '!text-[#dc2626]' : '!text-dgreen'
+                                        }`}
                                 >
                                     <Power
                                         className={
@@ -729,6 +749,14 @@ const CRMUsersPage = () => {
                                         }
                                     />
                                     <span>{row.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleDeleteStaff(row)}
+                                    className="btn-menu-item !text-[#dc2626]"
+                                >
+                                    <Trash2 className="!text-[#dc2626]" />
+                                    <span>Delete</span>
                                 </button>
                             </div>
                         )}
@@ -749,22 +777,21 @@ const CRMUsersPage = () => {
             {/* ── PAGE HEADER ───────────────────────────────────────────────── */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="page-title m-0">Users &amp; Workflow Automation</h1>
+                    <h1 className="page-title m-0">Users </h1>
                     <p className="page-subtitle m-0">
-                        Staff accounts, access permissions, and admission notification rules · AY 2026–27
+                        Staff accounts · AY 2027–28
                     </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="contacts-view-toggle" role="tablist" aria-label="Users workspace tabs">
+                    {/* <div className="contacts-view-toggle" role="tablist" aria-label="Users workspace tabs">
                         <button
                             type="button"
                             role="tab"
                             aria-selected={state.activeView === 'staff'}
                             onClick={() => setState({ activeView: 'staff' })}
-                            className={`contacts-view-toggle__btn ${
-                                state.activeView === 'staff' ? 'is-active' : ''
-                            }`}
+                            className={`contacts-view-toggle__btn ${state.activeView === 'staff' ? 'is-active' : ''
+                                }`}
                         >
                             <Users />
                             <span>Staff &amp; Permissions</span>
@@ -774,14 +801,13 @@ const CRMUsersPage = () => {
                             role="tab"
                             aria-selected={state.activeView === 'workflow'}
                             onClick={() => setState({ activeView: 'workflow' })}
-                            className={`contacts-view-toggle__btn ${
-                                state.activeView === 'workflow' ? 'is-active' : ''
-                            }`}
+                            className={`contacts-view-toggle__btn ${state.activeView === 'workflow' ? 'is-active' : ''
+                                }`}
                         >
                             <Bell />
                             <span>Workflow Automation</span>
                         </button>
-                    </div>
+                    </div> */}
 
                     {state.activeView === 'staff' && (
                         <button
@@ -843,7 +869,7 @@ const CRMUsersPage = () => {
                                             state.statusFilter === 'All Statuses'
                                                 ? { value: 'All Statuses', label: 'All Statuses' }
                                                 : STATUS_OPTIONS.find((s) => s.value === state.statusFilter) ||
-                                                  null
+                                                null
                                         }
                                         onChange={(opt) =>
                                             setState({
@@ -858,7 +884,7 @@ const CRMUsersPage = () => {
                             </div>
 
                             <div className="body-sub-text text-secondary whitespace-nowrap">
-                                {totalRecords} of {staffList.length} users
+                                {totalRecords} of {state.totalApiRecords || staffList.length} users
                             </div>
                         </div>
 
@@ -916,9 +942,8 @@ const CRMUsersPage = () => {
 
                     {/* ── STAFF TABLE (Reusing contacts-data-table) ─────────── */}
                     <div
-                        className={`overview-panel contacts-data-table-wrap ${
-                            state.openMenuId ? 'is-menu-open' : ''
-                        }`}
+                        className={`overview-panel contacts-data-table-wrap ${state.openMenuId ? 'is-menu-open' : ''
+                            }`}
                     >
                         <DataTable
                             className="contacts-data-table table-responsive"
@@ -988,11 +1013,10 @@ const CRMUsersPage = () => {
                         {workflowRules.map((rule, index) => (
                             <div
                                 key={rule.id}
-                                className={`flex items-start justify-between gap-5 px-5 py-4 sm:items-center ${
-                                    index < workflowRules.length - 1
-                                        ? 'border-b border-[#dfe5e1] dark:border-[#374151]'
-                                        : ''
-                                }`}
+                                className={`flex items-start justify-between gap-5 px-5 py-4 sm:items-center ${index < workflowRules.length - 1
+                                    ? 'border-b border-[#dfe5e1] dark:border-[#374151]'
+                                    : ''
+                                    }`}
                             >
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1014,14 +1038,12 @@ const CRMUsersPage = () => {
                                     aria-checked={rule.enabled}
                                     aria-label={`${rule.enabled ? 'Disable' : 'Enable'} ${rule.title}`}
                                     onClick={() => handleToggleWorkflowRule(rule.id)}
-                                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#246b45] focus-visible:ring-offset-2 ${
-                                        rule.enabled ? 'bg-[#246b45]' : 'bg-[#cbd5e1]'
-                                    }`}
+                                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#246b45] focus-visible:ring-offset-2 ${rule.enabled ? 'bg-[#246b45]' : 'bg-[#cbd5e1]'
+                                        }`}
                                 >
                                     <span
-                                        className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${
-                                            rule.enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
-                                        }`}
+                                        className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${rule.enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                                            }`}
                                     />
                                 </button>
                             </div>
@@ -1035,7 +1057,7 @@ const CRMUsersPage = () => {
                 open={state.isOpenAddStaff}
                 close={() => setState({ isOpenAddStaff: false, errors: {} })}
                 title={state.isEditMode ? 'Edit User Account' : 'Add New Staff User'}
-                subTitle={state.isEditMode ? undefined : 'Academic Year 2026–27 · Karpagam Admissions CRM'}
+                subTitle={state.isEditMode ? undefined : 'Academic Year 2027–28 · Karpagam Admissions CRM'}
                 maxWidth="max-w-lg"
                 zClass="z-[80]"
             >
@@ -1044,16 +1066,18 @@ const CRMUsersPage = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <TextInput
                                 title="Employee ID"
-                                required
-                                value={state.editingId || ''}
+                                value={state.editingEmployeeId || ''}
                                 readOnly
                                 className="bg-gray-50"
                             />
                             <CustomSelect
-                                title="Role Assignment"
-                                required
-                                options={ROLE_OPTIONS}
-                                value={ROLE_OPTIONS.find((r) => r.value === state.assignedRole) || null}
+                                title="Role"
+                                options={state.assignedRole === 'ADMIN' ? ROLE_OPTIONS : STAFF_ROLE_OPTIONS}
+                                value={
+                                    (state.assignedRole === 'ADMIN' ? ROLE_OPTIONS : STAFF_ROLE_OPTIONS).find(
+                                        (r) => r.value === state.assignedRole
+                                    ) || null
+                                }
                                 onChange={(opt) => {
                                     const updated = { ...state.errors };
                                     delete updated.assignedRole;
@@ -1064,47 +1088,38 @@ const CRMUsersPage = () => {
                                     const nextRole = String(opt.value);
                                     setState({
                                         assignedRole: nextRole,
-                                        designation: designationForRole(nextRole),
+                                        designation: state.designation || designationForRole(nextRole),
                                         errors: updated,
                                     });
                                 }}
                                 placeholder="Select Role"
                                 isSearchable={false}
-                                isClearable
+                                isClearable={state.assignedRole !== 'ADMIN'}
                                 error={state.errors?.assignedRole}
                             />
                         </div>
                     )}
 
-                    <TextInput
-                        title={state.isEditMode ? 'Employee Name' : 'Full Name'}
-                        required
-                        type="text"
-                        value={state.fullName}
-                        onChange={(val: string) => {
-                            const updated = { ...state.errors };
-                            delete updated.fullName;
-                            setState({ fullName: val, errors: updated });
-                        }}
-                        placeholder="e.g. Priya Nair"
-                        error={state.errors?.fullName}
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <TextInput
+                            title={state.isEditMode ? 'Employee Name' : 'Full Name'}
+                            required
+                            type="text"
+                            value={state.fullName}
+                            onChange={(val: string) => {
+                                const updated = { ...state.errors };
+                                delete updated.fullName;
+                                setState({ fullName: val, errors: updated });
+                            }}
+                            placeholder="e.g. Priya Dharshini"
+                            error={state.errors?.fullName}
+                        />
 
-                    {!state.isEditMode && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <TextInput
-                                title="Designation"
-                                type="text"
-                                value={state.designation}
-                                onChange={(val: string) => setState({ designation: val })}
-                                placeholder="e.g. Admission Telecaller"
-                            />
-
+                        {!state.isEditMode ? (
                             <CustomSelect
                                 title="Role"
-                                required
-                                options={ROLE_OPTIONS}
-                                value={ROLE_OPTIONS.find((r) => r.value === state.assignedRole) || null}
+                                options={STAFF_ROLE_OPTIONS}
+                                value={STAFF_ROLE_OPTIONS.find((r) => r.value === state.assignedRole) || null}
                                 onChange={(opt) => {
                                     const updated = { ...state.errors };
                                     delete updated.assignedRole;
@@ -1118,11 +1133,7 @@ const CRMUsersPage = () => {
                                 isClearable
                                 error={state.errors?.assignedRole}
                             />
-                        </div>
-                    )}
-
-                    {state.isEditMode ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ) : (
                             <TextInput
                                 title="Email Address"
                                 required
@@ -1136,9 +1147,31 @@ const CRMUsersPage = () => {
                                 placeholder="name@karpagam.edu.in"
                                 error={state.errors?.institutionalEmail}
                             />
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <TextInput
+                            title="Designation"
+                            type="text"
+                            value={state.designation}
+                            onChange={(val: string) => setState({ designation: val })}
+                            placeholder="e.g. Senior Telecaller"
+                        />
+
+                        <TextInput
+                            title="Department"
+                            type="text"
+                            value={state.department}
+                            onChange={(val: string) => setState({ department: val })}
+                            placeholder="e.g. Admissions Desk"
+                        />
+                    </div>
+
+                    {state.isEditMode ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <TextInput
-                                title="Mobile Number"
-                                required
+                                title="Phone Number"
                                 type="tel"
                                 value={state.mobileNumber}
                                 onChange={(val: string) => {
@@ -1146,45 +1179,90 @@ const CRMUsersPage = () => {
                                     delete updated.mobileNumber;
                                     setState({ mobileNumber: val, errors: updated });
                                 }}
-                                placeholder="+91 98422 XXXXX"
-                                error={state.errors?.mobileNumber}
-                            />
-                        </div>
-                    ) : (
-                        <>
-                            <TextInput
-                                title="Mobile Number"
-                                required
-                                type="tel"
-                                value={state.mobileNumber}
-                                onChange={(val: string) => {
-                                    const updated = { ...state.errors };
-                                    delete updated.mobileNumber;
-                                    setState({ mobileNumber: val, errors: updated });
-                                }}
-                                placeholder="+91 98422 XXXXX"
+                                placeholder="9842200002"
                                 error={state.errors?.mobileNumber}
                             />
 
                             <TextInput
-                                title="Institutional Email"
-                                required
-                                type="email"
-                                value={state.institutionalEmail}
-                                onChange={(val: string) => {
-                                    const updated = { ...state.errors };
-                                    delete updated.institutionalEmail;
-                                    setState({ institutionalEmail: val, errors: updated });
-                                }}
-                                placeholder="name@karpagam.edu.in"
-                                error={state.errors?.institutionalEmail}
+                                title="New Password (Optional)"
+                                type={state.showPassword ? 'text' : 'password'}
+                                value={state.password}
+                                onChange={(val: string) => setState({ password: val })}
+                                placeholder="Leave blank to keep existing"
+                                iconRight={
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ showPassword: !state.showPassword })}
+                                        className="border-0 bg-transparent p-0 text-gray-400 hover:text-gray-600"
+                                        aria-label={state.showPassword ? 'Hide password' : 'Show password'}
+                                    >
+                                        {state.showPassword ? (
+                                            <EyeOff className="h-4 w-4" />
+                                        ) : (
+                                            <Eye className="h-4 w-4" />
+                                        )}
+                                    </button>
+                                }
+                            />
+                        </div>
+                    ) : (
+                        <>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <TextInput
+                                    title="Email Address"
+                                    required
+                                    type="email"
+                                    value={state.institutionalEmail}
+                                    onChange={(val: string) => {
+                                        const updated = { ...state.errors };
+                                        delete updated.institutionalEmail;
+                                        setState({ institutionalEmail: val, errors: updated });
+                                    }}
+                                    placeholder="priya@karpagam.edu.in"
+                                    error={state.errors?.institutionalEmail}
+                                />
+
+                                <TextInput
+                                    title="Phone Number"
+                                    type="tel"
+                                    value={state.mobileNumber}
+                                    onChange={(val: string) => {
+                                        const updated = { ...state.errors };
+                                        delete updated.mobileNumber;
+                                        setState({ mobileNumber: val, errors: updated });
+                                    }}
+                                    placeholder="9842200002"
+                                    error={state.errors?.mobileNumber}
+                                />
+                            </div>
+
+                            <TextInput
+                                title="Password"
+                                type={state.showPassword ? 'text' : 'password'}
+                                value={state.password}
+                                onChange={(val: string) => setState({ password: val })}
+                                placeholder="e.g. Staff@123"
+                                iconRight={
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ showPassword: !state.showPassword })}
+                                        className="border-0 bg-transparent p-0 text-gray-400 hover:text-gray-600"
+                                        aria-label={state.showPassword ? 'Hide password' : 'Show password'}
+                                    >
+                                        {state.showPassword ? (
+                                            <EyeOff className="h-4 w-4" />
+                                        ) : (
+                                            <Eye className="h-4 w-4" />
+                                        )}
+                                    </button>
+                                }
                             />
                         </>
                     )}
 
                     {state.isEditMode && (
                         <>
-                            <div className="border-t border-[#e5e7eb] pt-3">
+                            {/* <div className="border-t border-[#e5e7eb] pt-3">
                                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                     <span className="field-label m-0">Access Permissions</span>
                                     <button
@@ -1221,7 +1299,7 @@ const CRMUsersPage = () => {
                                         </label>
                                     ))}
                                 </div>
-                            </div>
+                            </div> */}
 
                             <label className="flex cursor-pointer items-center gap-2 text-sm text-primary">
                                 <input
@@ -1249,8 +1327,8 @@ const CRMUsersPage = () => {
                                 {state.isSubmitting
                                     ? 'Saving...'
                                     : state.isEditMode
-                                    ? 'Save User'
-                                    : 'Add User'}
+                                        ? 'Save User'
+                                        : 'Add User'}
                             </span>
                         </button>
                     </div>
@@ -1270,11 +1348,19 @@ const CRMUsersPage = () => {
                         <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                             <div>
                                 <div className="detail-field-label">Employee ID</div>
-                                <div className="detail-field-value">{state.viewingStaff.id}</div>
+                                <div className="detail-field-value">{state.viewingStaff.employeeId}</div>
                             </div>
                             <div>
                                 <div className="detail-field-label">Employee Name</div>
                                 <div className="detail-field-value">{state.viewingStaff.name}</div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Designation</div>
+                                <div className="detail-field-value">{state.viewingStaff.designation}</div>
+                            </div>
+                            <div>
+                                <div className="detail-field-label">Department</div>
+                                <div className="detail-field-value">{state.viewingStaff.department || '—'}</div>
                             </div>
                             <div>
                                 <div className="detail-field-label">Role</div>
@@ -1294,9 +1380,15 @@ const CRMUsersPage = () => {
                                 <div className="detail-field-label">Mobile</div>
                                 <div className="detail-field-value">{state.viewingStaff.mobile}</div>
                             </div>
+                            <div>
+                                <div className="detail-field-label">Last Login</div>
+                                <div className="detail-field-value">
+                                    {formatLastLogin(state.viewingStaff.lastLoginAt)}
+                                </div>
+                            </div>
                         </div>
 
-                        <div className="border-t border-[#e5e7eb] pt-3">
+                        {/* <div className="border-t border-[#e5e7eb] pt-3">
                             <div className="mb-2 flex items-center gap-2">
                                 <ShieldCheck className="h-4 w-4 text-dgreen" />
                                 <span className="detail-section-title">Access Permissions</span>
@@ -1318,7 +1410,7 @@ const CRMUsersPage = () => {
                             ) : (
                                 <p className="m-0 body-sub-text text-secondary">No access permissions enabled.</p>
                             )}
-                        </div>
+                        </div> */}
 
                         <div className="flex items-center justify-end gap-2 border-t border-[#f3f4f6] pt-3 dark:border-[#1f2937]">
                             <button

@@ -109,7 +109,7 @@ const Header = () => {
                 });
             }
         } catch (error) {
-            console.error('Failed to parse crmUser / activeAcademicYear:', error);
+            console.log('Failed to parse crmUser / activeAcademicYear:', error);
         }
     }, []);
 
@@ -132,7 +132,7 @@ const Header = () => {
                 await Models.auth.logOut({ refresh: kaheRefreshToken }).catch(() => null);
             }
         } catch (error) {
-            console.error('Logout error:', error);
+            console.log('Logout error:', error);
         } finally {
             localStorage.removeItem('kaheToken');
             localStorage.removeItem('kaheRefreshToken');
@@ -154,8 +154,8 @@ const Header = () => {
     // ── User Display Name & Role ─────────────────────────────────────────────
     const fullName = userInfo
         ? `${capitalizeFLetter(userInfo.first_name || '')} ${userInfo.last_name || ''}`.trim() ||
-          userInfo.username ||
-          'Admissions Staff'
+        userInfo.username ||
+        'Admissions Staff'
         : 'Admissions Staff';
 
     const userEmail = userInfo?.email || 'staff@karpagam.edu';
@@ -185,19 +185,21 @@ const Header = () => {
 
                 <div className="horizontal-logo flex items-center justify-between gap-4 lg:hidden ltr:mr-2 rtl:ml-2">
                     <button
-                            type="button"
-                            className="collapse-icon h-9 w-9 items-center justify-center rounded-xl text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 active:scale-95 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer lg:hidden ltr:ml-2 rtl:mr-2"
-                            onClick={() => dispatch(toggleSidebar())}
-                        >
-                            <Menu className="h-5 w-5" />
-                        </button>
-                        <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <img className="inline w-auto ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.webp" alt="logo" style={{
-                                height: "50px", width: "60px"
-                            }} />
-                        </Link>
-                        
-                    </div>
+                        type="button"
+                        aria-label="Open sidebar menu"
+                        title="Open sidebar menu"
+                        className="collapse-icon h-9 w-9 items-center justify-center rounded-xl border border-[#246b45] bg-[#246b45] text-white shadow-sm ring-2 ring-[#246b45]/20 transition hover:bg-[#1d5738] hover:border-[#1d5738] active:scale-95 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-600 cursor-pointer lg:hidden ltr:ml-2 rtl:mr-2"
+                        onClick={() => dispatch(toggleSidebar())}
+                    >
+                        <Menu className="h-5 w-5" />
+                    </button>
+                    <Link href="/" className="main-logo flex shrink-0 items-center">
+                        <img className="inline w-auto ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.webp" alt="logo" style={{
+                            height: "50px", width: "60px"
+                        }} />
+                    </Link>
+
+                </div>
 
                 <div className="hidden min-w-0 lg:block" suppressHydrationWarning>
                     <p className="flex items-center gap-2 truncate text-[18px] font-semibold text-primary dark:text-white">
@@ -215,7 +217,7 @@ const Header = () => {
                             title="Active academic year"
                             suppressHydrationWarning
                         >
-                            {academicYearLabel}
+                            AY 2027-28
                         </span>
                     ) : null}
 
@@ -256,9 +258,8 @@ const Header = () => {
                                 {notifications.map((item) => (
                                     <div
                                         key={item.id}
-                                        className={`flex items-start gap-3 p-3.5 transition hover:bg-gray-50 dark:hover:bg-[#121e32]/60 cursor-pointer ${
-                                            item.isUnread ? 'bg-emerald-50/20 dark:bg-emerald-950/10' : ''
-                                        }`}
+                                        className={`flex items-start gap-3 p-3.5 transition hover:bg-gray-50 dark:hover:bg-[#121e32]/60 cursor-pointer ${item.isUnread ? 'bg-emerald-50/20 dark:bg-emerald-950/10' : ''
+                                            }`}
                                     >
                                         <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-[#2e7d32] dark:bg-emerald-950 dark:text-emerald-300">
                                             {item.type === 'call' ? (

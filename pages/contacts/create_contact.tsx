@@ -168,7 +168,7 @@ const CreateContact = () => {
             const res: any = await Models.master.lead_cat_List(1);
             setState({ sourceList: Dropdown(res.results, 'name'), sourcePage: 1, sourceHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const sourceLoadMore = async () => {
@@ -176,7 +176,7 @@ const CreateContact = () => {
             const res: any = await Models.master.lead_cat_List(state.sourcePage + 1);
             setState({ sourceList: [...state.sourceList, ...Dropdown(res.results, 'name')], sourcePage: state.sourcePage + 1, sourceHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -185,7 +185,7 @@ const CreateContact = () => {
             const res: any = await Models.master.college_list(1);
             setState({ collegeList: Dropdown(res.results, 'name'), collegePage: 1, collegeHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const collegeLoadMore = async () => {
@@ -193,7 +193,7 @@ const CreateContact = () => {
             const res: any = await Models.master.college_list(state.collegePage + 1);
             setState({ collegeList: [...state.collegeList, ...Dropdown(res.results, 'name')], collegePage: state.collegePage + 1, collegeHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -202,7 +202,7 @@ const CreateContact = () => {
             const res: any = await Models.master.course_list(1);
             setState({ courseList: Dropdown(res.results, 'name'), coursePage: 1, courseHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const courseLoadMore = async () => {
@@ -210,7 +210,7 @@ const CreateContact = () => {
             const res: any = await Models.master.course_list(state.coursePage + 1);
             setState({ courseList: [...state.courseList, ...Dropdown(res.results, 'name')], coursePage: state.coursePage + 1, courseHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -219,7 +219,7 @@ const CreateContact = () => {
             const res: any = await Models.master.lead_education_qua(1);
             setState({ qualificationList: Dropdown(res.results, 'qualification'), qualificationPage: 1, qualificationHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const qualificationLoadMore = async () => {
@@ -227,7 +227,7 @@ const CreateContact = () => {
             const res: any = await Models.master.lead_education_qua(state.qualificationPage + 1);
             setState({ qualificationList: [...state.qualificationList, ...Dropdown(res.results, 'qualification')], qualificationPage: state.qualificationPage + 1, qualificationHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -236,7 +236,7 @@ const CreateContact = () => {
             const res: any = await Models.master.lead_status_list(1);
             setState({ leadStatusList: Dropdown(res.results, 'stage'), leadStatusPage: 1, leadStatusHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const leadStatusLoadMore = async () => {
@@ -244,7 +244,7 @@ const CreateContact = () => {
             const res: any = await Models.master.lead_status_list(state.leadStatusPage + 1);
             setState({ leadStatusList: [...state.leadStatusList, ...Dropdown(res.results, 'stage')], leadStatusPage: state.leadStatusPage + 1, leadStatusHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -253,7 +253,7 @@ const CreateContact = () => {
             const res: any = await Models.master.contact_status_list(1);
             setState({ contactStatusList: Dropdown(res.results, 'status'), contactStatusPage: 1, contactStatusHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const contactStatusLoadMore = async () => {
@@ -261,7 +261,7 @@ const CreateContact = () => {
             const res: any = await Models.master.contact_status_list(state.contactStatusPage + 1);
             setState({ contactStatusList: [...state.contactStatusList, ...Dropdown(res.results, 'status')], contactStatusPage: state.contactStatusPage + 1, contactStatusHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -270,7 +270,7 @@ const CreateContact = () => {
             const res: any = await Models.master.country_list(1);
             setState({ countryList: Dropdown(res?.results, 'country_name'), countryPage: 1, countryHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const countryLoadMore = async () => {
@@ -278,7 +278,7 @@ const CreateContact = () => {
             const res: any = await Models.master.country_list(state.countryPage + 1);
             setState({ countryList: [...state.countryList, ...Dropdown(res?.results, 'country_name')], countryPage: state.countryPage + 1, countryHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -289,7 +289,7 @@ const CreateContact = () => {
             setState({ stateList: Dropdown(res.results, 'state_name'), stateLoading: false, statePage: 1, stateHasNext: !!res?.next });
         } catch (e) {
             setState({ stateLoading: false });
-            console.error(e);
+            console.log(e);
         }
     };
     const stateLoadMore = async (country: any) => {
@@ -297,7 +297,7 @@ const CreateContact = () => {
             const res: any = await Models.master.state_list(country?.value);
             setState({ stateList: [...state.stateList, ...Dropdown(res.results, 'state_name')], statePage: state.statePage + 1, stateHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -307,7 +307,7 @@ const CreateContact = () => {
             const res: any = await Models.master.city_list(stateVal?.value);
             setState({ cityList: Dropdown(res?.results, 'city_name'), cityPage: 1, cityHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const cityLoadMore = async (stateVal: any) => {
@@ -315,7 +315,7 @@ const CreateContact = () => {
             const res: any = await Models.master.city_list(stateVal?.value);
             setState({ cityList: [...state.cityList, ...Dropdown(res?.results, 'city_name')], cityPage: state.cityPage + 1, cityHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -333,7 +333,7 @@ const CreateContact = () => {
             setState({ usersList: list, userloading: false, userPage: 1, userHasNext: !!res?.next });
         } catch (e) {
             setState({ userloading: false });
-            console.error(e);
+            console.log(e);
         }
     };
     const usersListLoadMore = async () => {
@@ -349,7 +349,7 @@ const CreateContact = () => {
             setState({ usersList: [...state.usersList, ...list], leadStatusloadMore: false, userPage: state.userPage + 1, userHasNext: !!res?.next });
         } catch (e) {
             setState({ leadStatusloadMore: false });
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -471,7 +471,7 @@ const CreateContact = () => {
             const res: any = await Models.lead.create(leadBody);
             if (res) await createOpportunity(res?.id);
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -485,7 +485,7 @@ const CreateContact = () => {
             Success('Lead created successfully');
             router.push('/my_leads');
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -530,7 +530,7 @@ const CreateContact = () => {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="page-title text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-3xl">Create New Contact</h1>
-                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">Academic Year 2026–27 · Karpagam Group</p>
+                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">Academic Year 2027–28 · Karpagam Group</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <button
@@ -596,7 +596,7 @@ const CreateContact = () => {
                         onChange={(e) => setState({ phone_number: e, errors: { ...state.errors, phone_number: '' } })}
                         error={state.errors?.phone_number}
                     />
-                    
+
                     <CustomeDatePicker title="Date of Birth" placeholder="DD/MM/YYYY" value={state.dob} onChange={(e) => setState({ dob: e })} error={state.errors?.dob} />
                     <TextInput
                         title="Email"
@@ -666,7 +666,7 @@ const CreateContact = () => {
                 <SectionHeader label="Family Details" />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {/* <TextInput title="Parent Name" value={state.parent_name} onChange={(e) => setState({ parent_name: e })} placeholder="Parent Name" error={state.errors?.parent_name} /> */}
-                   
+
                     <TextInput title="Father's Name" value={state.father_name} onChange={(e) => setState({ father_name: e })} placeholder="Father's Name" error={state.errors?.father_name} />
                     <TextInput title="Mother's Name" value={state.mother_name} onChange={(e) => setState({ mother_name: e })} placeholder="Mother's Name" error={state.errors?.mother_name} />
                     <CustomPhoneInput

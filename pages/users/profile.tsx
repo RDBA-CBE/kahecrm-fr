@@ -87,7 +87,7 @@ const UserProfilePage = () => {
                 const userStr = localStorage.getItem('crmUser');
                 if (userStr) cachedUser = JSON.parse(userStr);
             } catch (e) {
-                console.error('Error reading crmUser:', e);
+                console.log('Error reading crmUser:', e);
             }
 
             // Attempt API fetch
@@ -130,7 +130,7 @@ const UserProfilePage = () => {
                 isLoading: false,
             });
         } catch (error) {
-            console.error('fetchUserDetails error:', error);
+            console.log('fetchUserDetails error:', error);
             setState({ isLoading: false });
         }
     };
@@ -203,7 +203,7 @@ const UserProfilePage = () => {
             try {
                 localStorage.setItem('crmUser', JSON.stringify(updatedUser));
             } catch (err) {
-                console.error('Failed to update crmUser in localStorage:', err);
+                console.log('Failed to update crmUser in localStorage:', err);
             }
 
             setState({
@@ -214,7 +214,7 @@ const UserProfilePage = () => {
 
             Success('Profile information updated successfully');
         } catch (error: any) {
-            console.error('handleUpdateProfile error:', error);
+            console.log('handleUpdateProfile error:', error);
             Failure(error?.message || 'Failed to update profile');
             setState({ isSubmittingProfile: false });
         }
@@ -254,7 +254,7 @@ const UserProfilePage = () => {
                 isSubmittingPassword: false,
             });
         } catch (error: any) {
-            console.error('handleUpdatePassword error:', error);
+            console.log('handleUpdatePassword error:', error);
             Failure('Failed to change password. Please verify current password.');
             setState({ isSubmittingPassword: false });
         }
@@ -269,7 +269,7 @@ const UserProfilePage = () => {
                 await Models.auth.logOut({ refresh: kaheRefreshToken }).catch(() => null);
             }
         } catch (error) {
-            console.error('Logout error:', error);
+            console.log('Logout error:', error);
         } finally {
             localStorage.clear();
             dispatch(resetAll());
@@ -305,7 +305,7 @@ const UserProfilePage = () => {
                     <div className="absolute top-4 right-4 flex items-center gap-2">
                         <span className="rounded-full bg-white/20 backdrop-blur-md px-3 py-1 text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow-xs">
                             <Sparkles className="w-3.5 h-3.5" />
-                            <span>KAHE Admissions 2026–27</span>
+                            <span>KAHE Admissions 2027–28</span>
                         </span>
                     </div>
                 </div> */}
@@ -369,11 +369,10 @@ const UserProfilePage = () => {
                         <button
                             type="button"
                             onClick={() => setActiveTab('overview')}
-                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${
-                                activeTab === 'overview'
-                                    ? 'border-[#39854a] text-[#39854a]'
-                                    : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${activeTab === 'overview'
+                                ? 'border-[#39854a] text-[#39854a]'
+                                : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <User className="w-4 h-4" />
                             <span>Overview & Contact</span>
@@ -382,11 +381,10 @@ const UserProfilePage = () => {
                         <button
                             type="button"
                             onClick={() => setActiveTab('performance')}
-                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${
-                                activeTab === 'performance'
-                                    ? 'border-[#39854a] text-[#39854a]'
-                                    : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${activeTab === 'performance'
+                                ? 'border-[#39854a] text-[#39854a]'
+                                : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <Target className="w-4 h-4" />
                             <span>Admissions KPIs</span>
@@ -395,11 +393,10 @@ const UserProfilePage = () => {
                         <button
                             type="button"
                             onClick={() => setActiveTab('security')}
-                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${
-                                activeTab === 'security'
-                                    ? 'border-[#39854a] text-[#39854a]'
-                                    : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`py-3.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${activeTab === 'security'
+                                ? 'border-[#39854a] text-[#39854a]'
+                                : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <ShieldCheck className="w-4 h-4" />
                             <span>Security & Password</span>
@@ -499,7 +496,7 @@ const UserProfilePage = () => {
                                 <div className="flex items-center gap-2.5 p-3 rounded-xl border border-emerald-100 bg-emerald-50/40 dark:border-emerald-950 dark:bg-emerald-950/20">
                                     <CheckCircle2 className="w-4 h-4 text-[#39854a] shrink-0" />
                                     <span className="font-bold text-gray-800 dark:text-gray-200">
-                                        Academic Year 2026–27 Master Configurations
+                                        Academic Year 2027–28 Master Configurations
                                     </span>
                                 </div>
                             </div>
@@ -619,7 +616,7 @@ const UserProfilePage = () => {
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                                    Academic Year 2026–27 Monthly Admissions Target
+                                    Academic Year 2027–28 Monthly Admissions Target
                                 </h3>
                                 <p className="text-xs text-gray-400 mt-0.5">
                                     Track confirmed seat bookings and spot admissions against assigned quota.

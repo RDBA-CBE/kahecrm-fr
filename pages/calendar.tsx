@@ -152,13 +152,13 @@ const Calendar = () => {
             const data = res
                 ?.map((item) => {
                     if (!item?.task_date_time) {
-                        console.error('Invalid task_date_time for item:', item);
+                        console.log('Invalid task_date_time for item:', item);
                         return null;
                     }
 
                     const taskDate = new Date(item.task_date_time);
                     if (isNaN(taskDate.getTime())) {
-                        console.error('Invalid date parsed from task_date_time:', item.task_date_time);
+                        console.log('Invalid date parsed from task_date_time:', item.task_date_time);
                         return null;
                     }
 

@@ -222,7 +222,7 @@
   "academic_years": [
     {
       "id": "AY-01",
-      "year_name": "Academic Year 2026–27",
+      "year_name": "Academic Year 2027–28",
       "code": "AY-2026-27",
       "cycle_status": "Current Open Intake",
       "start_date": "2026-04-01",
@@ -492,4 +492,3 @@
     }
   ]
 }
-

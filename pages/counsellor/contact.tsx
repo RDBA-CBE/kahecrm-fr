@@ -377,7 +377,7 @@ const CounsellorContactsPage = () => {
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -397,7 +397,7 @@ const CounsellorContactsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -420,7 +420,7 @@ const CounsellorContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -440,7 +440,7 @@ const CounsellorContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -463,7 +463,7 @@ const CounsellorContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -483,7 +483,7 @@ const CounsellorContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -499,7 +499,7 @@ const CounsellorContactsPage = () => {
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
@@ -522,7 +522,7 @@ const CounsellorContactsPage = () => {
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadLeadSourceList error:', error);
+            console.log('loadLeadSourceList error:', error);
         }
     };
 
@@ -628,11 +628,11 @@ const CounsellorContactsPage = () => {
                 item?.assignedByName ||
                 (typeof item?.assigned_to === 'object' && item?.assigned_to
                     ? (
-                          capitalizeFLetter(item.assigned_to.first_name) +
-                          ' ' +
-                          capitalizeFLetter(item.assigned_to.last_name)
-                      ).trim() ||
-                      capitalizeFLetter(item.assigned_to.username)
+                        capitalizeFLetter(item.assigned_to.first_name) +
+                        ' ' +
+                        capitalizeFLetter(item.assigned_to.last_name)
+                    ).trim() ||
+                    capitalizeFLetter(item.assigned_to.username)
                     : item?.assigned_to) ||
                 (item?.assignmentStatus === 'Unassigned' || !item?.assignedToId
                     ? 'Unassigned'
@@ -765,7 +765,7 @@ const CounsellorContactsPage = () => {
             setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
         }
     };
 
@@ -784,7 +784,7 @@ const CounsellorContactsPage = () => {
                 },
             });
         } catch (error) {
-            console.error('getContactCounts error:', error);
+            console.log('getContactCounts error:', error);
         }
     };
 
@@ -854,13 +854,13 @@ const CounsellorContactsPage = () => {
                 (typeof contact.createdBy === 'string'
                     ? contact.createdBy
                     : contact.createdBy?.name ||
-                      `${contact.createdBy?.first_name || ''} ${contact.createdBy?.last_name || ''}`.trim() ||
-                      contact.createdBy?.username) ||
+                    `${contact.createdBy?.first_name || ''} ${contact.createdBy?.last_name || ''}`.trim() ||
+                    contact.createdBy?.username) ||
                 (typeof contact.created_by === 'string'
                     ? contact.created_by
                     : contact.created_by?.name ||
-                      `${contact.created_by?.first_name || ''} ${contact.created_by?.last_name || ''}`.trim() ||
-                      contact.created_by?.username) ||
+                    `${contact.created_by?.first_name || ''} ${contact.created_by?.last_name || ''}`.trim() ||
+                    contact.created_by?.username) ||
                 null,
             assignedDate: contact.assignedDateTime
                 ? moment(contact.assignedDateTime).format('DD/MM/YYYY')
@@ -1093,7 +1093,7 @@ const CounsellorContactsPage = () => {
                 viewingContact: detailedContact,
             });
         } catch (error) {
-            console.error('contacts.details error:', error);
+            console.log('contacts.details error:', error);
         }
     };
 
@@ -1363,9 +1363,8 @@ const CounsellorContactsPage = () => {
 
     const periodChipLabel =
         state.datePeriod === 'Custom'
-            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
-                  state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
-              }`
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
+            }`
             : `Period: ${state.datePeriod}`;
 
     const clearCustomDates = () => {
@@ -1551,11 +1550,10 @@ const CounsellorContactsPage = () => {
                         </span>
                         {showDetail ? (
                             <span
-                                className={`body-sub-text mt-0.5 truncate ${
-                                    detail.toLowerCase().includes('pending')
+                                className={`body-sub-text mt-0.5 truncate ${detail.toLowerCase().includes('pending')
                                         ? 'italic text-secondary'
                                         : 'font-normal text-secondary'
-                                }`}
+                                    }`}
                             >
                                 {detail}
                             </span>
@@ -1578,9 +1576,8 @@ const CounsellorContactsPage = () => {
                             {inst}
                         </span>
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${
-                                isPending ? 'italic text-secondary' : 'font-normal text-secondary'
-                            }`}
+                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
+                                }`}
                         >
                             {course}
                         </span>
@@ -1747,8 +1744,8 @@ const CounsellorContactsPage = () => {
 
     const menuRow = state.openRowMenuId
         ? pagedContactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
-          state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
-          null
+        state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+        null
         : null;
 
     const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
@@ -2101,7 +2098,7 @@ const CounsellorContactsPage = () => {
                             )}
                         </div>
 
-                       {/* <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                        {/* <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
                             {RecordType.map((type) => (
                                 <button
                                     key={type}
@@ -2345,9 +2342,9 @@ const CounsellorContactsPage = () => {
                                 ...c,
                                 ...(payload.nextAction === 'refer'
                                     ? {
-                                          status: 'Counselling',
-                                          referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
-                                      }
+                                        status: 'Counselling',
+                                        referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
+                                    }
                                     : {}),
                                 ...(payload.nextAction === 'schedule' && payload.followUpDate
                                     ? { follow_up_date: moment(payload.followUpDate).format('YYYY-MM-DD') }

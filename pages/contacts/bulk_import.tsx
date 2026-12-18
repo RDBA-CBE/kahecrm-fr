@@ -65,13 +65,13 @@ export interface ValidationRecord {
     parent_phone?: string;
     academic_year: string;
     issue_type:
-        | 'Exact Duplicate'
-        | 'Duplicate Found'
-        | 'Possible Sibling'
-        | 'Previous Year Record Found'
-        | 'Invalid Contact'
-        | 'Error'
-        | 'Clean Lead';
+    | 'Exact Duplicate'
+    | 'Duplicate Found'
+    | 'Possible Sibling'
+    | 'Previous Year Record Found'
+    | 'Invalid Contact'
+    | 'Error'
+    | 'Clean Lead';
     issue_desc: string;
     error_message?: string;
     suggested_correction?: string;
@@ -475,7 +475,7 @@ const BulkImportPage = () => {
                 });
             }
         } catch (e) {
-            console.error('Failed to read activeAcademicYear:', e);
+            console.log('Failed to read activeAcademicYear:', e);
             setState({ activeAcademicYear: null });
         }
         loadLeadSourceList();
@@ -492,7 +492,7 @@ const BulkImportPage = () => {
                 const headers = parseCsvHeader(firstLine);
                 if (headers.length) setState({ sheetHeaders: headers });
             } catch (error) {
-                console.error('Failed to read enquiry import template headers:', error);
+                console.log('Failed to read enquiry import template headers:', error);
             }
         };
         loadSheetHeaders();
@@ -537,7 +537,7 @@ const BulkImportPage = () => {
                 defaultLeadSource: null,
                 leadSourceHasNext: null,
             });
-            console.error('loadLeadSourceList error:', error);
+            console.log('loadLeadSourceList error:', error);
         }
     };
 
@@ -558,7 +558,7 @@ const BulkImportPage = () => {
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadMoreLeadSourceList error:', error);
+            console.log('loadMoreLeadSourceList error:', error);
         }
     };
 
@@ -566,7 +566,7 @@ const BulkImportPage = () => {
     const loadImportTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {role: 'telecaller'});
+            const res: any = await Models.user.userList(1, { role: 'telecaller' });
             const list = res?.data ?? res?.results ?? [];
             const telecallers = (list || []).map((item: any) => ({
                 id: item?.id,
@@ -587,7 +587,7 @@ const BulkImportPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false, importTelecallers: [], selectedTelecallerIds: [] });
-            console.error('loadImportTelecallerList error:', error);
+            console.log('loadImportTelecallerList error:', error);
         }
     };
 
@@ -629,8 +629,8 @@ const BulkImportPage = () => {
                     typeof rowNum === 'number'
                         ? `Row ${rowNum}`
                         : String(rowNum).startsWith('Row')
-                          ? String(rowNum)
-                          : `Row ${rowNum}`,
+                            ? String(rowNum)
+                            : `Row ${rowNum}`,
                 field:
                     item?.field ||
                     item?.error_field ||
@@ -654,20 +654,20 @@ const BulkImportPage = () => {
                 course:
                     capitalizeFLetter(
                         item?.interestedCourse ||
-                            item?.interested_course ||
-                            item?.course ||
-                            item?.target_course
+                        item?.interested_course ||
+                        item?.course ||
+                        item?.target_course
                     ) || '',
                 target_course:
                     capitalizeFLetter(item?.interestedCourse || item?.target_course || item?.course) || '—',
                 college:
                     capitalizeFLetter(
                         (typeof item?.interestedInstitution === 'string' ? item.interestedInstitution : '') ||
-                            (typeof item?.institution === 'string' ? item.institution : '') ||
-                            item?.college ||
-                            item?.institutionName ||
-                            item?.institution_name ||
-                            item?.preferred_institution?.name
+                        (typeof item?.institution === 'string' ? item.institution : '') ||
+                        item?.college ||
+                        item?.institutionName ||
+                        item?.institution_name ||
+                        item?.preferred_institution?.name
                     ) || 'KAHE',
                 lead_source:
                     item?.enquirySource ||
@@ -697,9 +697,9 @@ const BulkImportPage = () => {
                 existing_match_name:
                     capitalizeFLetter(
                         item?.matchedStudentName ||
-                            item?.matched_student_name ||
-                            item?.existing_match_name ||
-                            item?.existingMatchName
+                        item?.matched_student_name ||
+                        item?.existing_match_name ||
+                        item?.existingMatchName
                     ) || '',
                 existing_match_id:
                     item?.matchedEnquiryId ||
@@ -758,13 +758,13 @@ const BulkImportPage = () => {
             ...(matchedSource
                 ? { defaultLeadSource: matchedSource }
                 : batchSourceLabel
-                  ? {
+                    ? {
                         defaultLeadSource: {
                             value: batchSourceId ?? state.defaultLeadSource?.value,
                             label: batchSourceLabel,
                         },
                     }
-                  : {}),
+                    : {}),
             ...stats,
             validationPage: 1,
             importSummary: null,
@@ -826,12 +826,12 @@ const BulkImportPage = () => {
                     capitalizeFLetter(item?.existing_college) || capitalizeFLetter(item?.college) || 'KAHE',
                 submitted_by: item?.submitted_by
                     ? (
-                          capitalizeFLetter(item?.submitted_by?.first_name) +
-                          ' ' +
-                          capitalizeFLetter(item?.submitted_by?.last_name)
-                      ).trim() ||
-                      capitalizeFLetter(item?.submitted_by?.username) ||
-                      item?.submitted_by
+                        capitalizeFLetter(item?.submitted_by?.first_name) +
+                        ' ' +
+                        capitalizeFLetter(item?.submitted_by?.last_name)
+                    ).trim() ||
+                    capitalizeFLetter(item?.submitted_by?.username) ||
+                    item?.submitted_by
                     : 'Bulk Import Validation Engine',
                 submitted_on:
                     item?.submitted_on ||
@@ -842,10 +842,10 @@ const BulkImportPage = () => {
                     item?.status === 'Approved'
                         ? 'Approved'
                         : item?.status === 'Linked Sibling'
-                          ? 'Linked Sibling'
-                          : item?.status === 'Rejected'
-                            ? 'Rejected'
-                            : 'Pending Decision',
+                            ? 'Linked Sibling'
+                            : item?.status === 'Rejected'
+                                ? 'Rejected'
+                                : 'Pending Decision',
                 internal_notes: item?.internal_notes || item?.remark || '',
                 decision_reason: item?.decision_reason || item?.personal_remarks || '',
                 is_verified: Boolean(item?.is_verified),
@@ -888,7 +888,7 @@ const BulkImportPage = () => {
                 reviewTableData(res);
             }
         } catch (error) {
-            console.error('getReviewList error:', error);
+            console.log('getReviewList error:', error);
         } finally {
             setState({ isFetchingReviews: false });
         }
@@ -973,7 +973,7 @@ const BulkImportPage = () => {
             });
             Success(
                 res?.message ||
-                    `Spreadsheet validated — ${batch?.totalRows ?? rows.length} row(s) ready for preview.`
+                `Spreadsheet validated — ${batch?.totalRows ?? rows.length} row(s) ready for preview.`
             );
         } catch (error: any) {
             setState({ isValidating: false });
@@ -1264,8 +1264,8 @@ const BulkImportPage = () => {
             setState({ isFetchingStudent: false });
             Failure(
                 error?.message ||
-                    error?.error ||
-                    'Failed to load existing contact details.'
+                error?.error ||
+                'Failed to load existing contact details.'
             );
         }
     };
@@ -1378,10 +1378,10 @@ const BulkImportPage = () => {
                 action === 'Approved'
                     ? 'Approved'
                     : action === 'Linked Sibling'
-                    ? 'Linked Sibling'
-                    : action === 'Keep Pending'
-                    ? 'Pending Decision'
-                    : 'Rejected',
+                        ? 'Linked Sibling'
+                        : action === 'Keep Pending'
+                            ? 'Pending Decision'
+                            : 'Rejected',
             action_type: action,
         };
 
@@ -1415,10 +1415,10 @@ const BulkImportPage = () => {
                 action === 'Approved'
                     ? 'Approved'
                     : action === 'Linked Sibling'
-                    ? 'Linked Sibling'
-                    : action === 'Keep Pending'
-                    ? 'Pending Decision'
-                    : 'Rejected';
+                        ? 'Linked Sibling'
+                        : action === 'Keep Pending'
+                            ? 'Pending Decision'
+                            : 'Rejected';
 
             if (action === 'Keep Pending') {
                 setState({
@@ -1470,12 +1470,12 @@ const BulkImportPage = () => {
                 action === 'Approved'
                     ? 'Approved as New Student'
                     : action === 'Linked Sibling'
-                    ? 'Linked as Sibling'
-                    : action === 'Confirm Duplicate'
-                    ? 'Confirmed Duplicate'
-                    : action === 'Reject Import'
-                    ? 'Import Rejected'
-                    : action;
+                        ? 'Linked as Sibling'
+                        : action === 'Confirm Duplicate'
+                            ? 'Confirmed Duplicate'
+                            : action === 'Reject Import'
+                                ? 'Import Rejected'
+                                : action;
 
             Success(`Review decision saved: ${actionLabel}`);
         } catch (error: any) {
@@ -1498,11 +1498,11 @@ const BulkImportPage = () => {
                 validationRows: state.validationRows.map((r) =>
                     String(r.id) === String(rowId)
                         ? {
-                              ...r,
-                              status: 'Ready' as const,
-                              issue_type: 'Clean Lead' as const,
-                              review_status: 'approved_sibling',
-                          }
+                            ...r,
+                            status: 'Ready' as const,
+                            issue_type: 'Clean Lead' as const,
+                            review_status: 'approved_sibling',
+                        }
                         : r
                 ),
                 siblingsCount: Math.max(0, state.siblingsCount - 1),
@@ -1542,11 +1542,11 @@ const BulkImportPage = () => {
                 validationRows: state.validationRows.map((r) =>
                     pendingIdSet.has(String(r.id))
                         ? {
-                              ...r,
-                              status: 'Ready' as const,
-                              issue_type: 'Clean Lead' as const,
-                              review_status: 'approved_sibling',
-                          }
+                            ...r,
+                            status: 'Ready' as const,
+                            issue_type: 'Clean Lead' as const,
+                            review_status: 'approved_sibling',
+                        }
                         : r
                 ),
                 siblingsCount: Math.max(0, state.siblingsCount - pendingRows.length),
@@ -1573,11 +1573,11 @@ const BulkImportPage = () => {
                 validationRows: state.validationRows.map((r) =>
                     String(r.id) === String(rowId)
                         ? {
-                              ...r,
-                              status: 'Excluded' as const,
-                              issue_type: 'Exact Duplicate' as const,
-                              review_status: 'blocked_duplicate',
-                          }
+                            ...r,
+                            status: 'Excluded' as const,
+                            issue_type: 'Exact Duplicate' as const,
+                            review_status: 'blocked_duplicate',
+                        }
                         : r
                 ),
                 needReviewCount: Math.max(0, state.needReviewCount - 1),
@@ -1702,9 +1702,9 @@ const BulkImportPage = () => {
             setState({ isImporting: false });
             Failure(
                 error?.response?.data?.message ||
-                    error?.message ||
-                    error?.error ||
-                    'Failed to commit import batch.'
+                error?.message ||
+                error?.error ||
+                'Failed to commit import batch.'
             );
         }
     };
@@ -1956,10 +1956,10 @@ const BulkImportPage = () => {
                         (row.issue_type === 'Error'
                             ? 'Mobile'
                             : row.issue_type === 'Possible Sibling'
-                            ? 'Department'
-                            : row.issue_type === 'Previous Year Record Found'
-                            ? 'Academic Year'
-                            : 'Batch');
+                                ? 'Department'
+                                : row.issue_type === 'Previous Year Record Found'
+                                    ? 'Academic Year'
+                                    : 'Batch');
                     return (
                         <span className="lead-source-badge body-sub-text whitespace-nowrap">
                             {fieldName}
@@ -2424,9 +2424,8 @@ const BulkImportPage = () => {
                                         onClick={() => {
                                             if (step <= state.wizardStep) setState({ wizardStep: step });
                                         }}
-                                        className={`bulk-stepper__item ${isActive ? 'is-active' : ''} ${
-                                            isDone ? 'is-done' : ''
-                                        }`}
+                                        className={`bulk-stepper__item ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''
+                                            }`}
                                     >
                                         <span className="bulk-stepper__num">{step}</span>
                                         <span>{label}</span>
@@ -2715,18 +2714,18 @@ const BulkImportPage = () => {
                                             <span>Back to Preview</span>
                                         </button>
                                         <button
-                                                type="button"
-                                                className="btn-action-outline"
-                                                disabled={state.isValidating}
-                                                onClick={handleReset}
-                                            >
-                                                <X className="h-4 w-4" />
-                                                <span>Change File</span>
-                                            </button>
+                                            type="button"
+                                            className="btn-action-outline"
+                                            disabled={state.isValidating}
+                                            onClick={handleReset}
+                                        >
+                                            <X className="h-4 w-4" />
+                                            <span>Change File</span>
+                                        </button>
                                     </div>
                                 </div>
 
-                        {/* review-list */}
+                                {/* review-list */}
 
                                 <div className="review-list">
                                     {state.validationRows.map((row, idx) => {
@@ -2826,13 +2825,11 @@ const BulkImportPage = () => {
                                                                 fallback={
                                                                     isBlockedInvalid
                                                                         ? 'This row failed validation and cannot be imported.'
-                                                                        : `Duplicate student mobile — already in ${
-                                                                              row.existing_match_id || '—'
-                                                                          }${
-                                                                              row.existing_match_name
-                                                                                  ? ` (${row.existing_match_name})`
-                                                                                  : ''
-                                                                          }`
+                                                                        : `Duplicate student mobile — already in ${row.existing_match_id || '—'
+                                                                        }${row.existing_match_name
+                                                                            ? ` (${row.existing_match_name})`
+                                                                            : ''
+                                                                        }`
                                                                 }
                                                             />
                                                         </div>
@@ -2842,13 +2839,11 @@ const BulkImportPage = () => {
                                                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                                                             <ReviewErrorLines
                                                                 message={row.issue_desc}
-                                                                fallback={`Possible sibling — parent mobile matches ${
-                                                                    row.existing_match_id || '—'
-                                                                }${
-                                                                    row.existing_match_name
+                                                                fallback={`Possible sibling — parent mobile matches ${row.existing_match_id || '—'
+                                                                    }${row.existing_match_name
                                                                         ? ` (${row.existing_match_name})`
                                                                         : ''
-                                                                }`}
+                                                                    }`}
                                                             />
                                                         </div>
                                                     )}
@@ -3084,7 +3079,7 @@ const BulkImportPage = () => {
                                         )}
                                         <button
                                             type="button"
-                                            className={`btn-action-solid !w-full rounded-md` }
+                                            className={`btn-action-solid !w-full rounded-md`}
                                             disabled={
                                                 pendingSiblingCount > 0 ||
                                                 state.isImporting ||
@@ -3113,105 +3108,105 @@ const BulkImportPage = () => {
                     {state.wizardStep === 4 && (
                         <div className="overview-panel">
                             <div className='max-w-4xl mx-auto'>
-                            <div className="summary-hero">
-                                <div className="summary-hero__icon">
-                                    <CheckCircle2 className="h-5 w-5" />
+                                <div className="summary-hero">
+                                    <div className="summary-hero__icon">
+                                        <CheckCircle2 className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <h2 className="summary-hero__title">
+                                            Import Complete
+                                            {state.activeAcademicYear?.label
+                                                ? ` — ${state.activeAcademicYear.label}`
+                                                : ''}
+                                        </h2>
+                                        <p className="body-text text-secondary mt-1 mb-0">
+                                            Default Lead Source: <strong>{summaryData.leadSource}</strong> · Assigned
+                                            records are now visible in each Telecaller&apos;s Newly Assigned Contacts list.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h2 className="summary-hero__title">
-                                        Import Complete
-                                        {state.activeAcademicYear?.label
-                                            ? ` — ${state.activeAcademicYear.label}`
-                                            : ''}
-                                    </h2>
-                                    <p className="body-text text-secondary mt-1 mb-0">
-                                        Default Lead Source: <strong>{summaryData.leadSource}</strong> · Assigned
-                                        records are now visible in each Telecaller&apos;s Newly Assigned Contacts list.
-                                    </p>
-                                </div>
-                            </div>
 
-                            <div className="stat-grid stat-grid--5 mb-5">
-                                <div className="stat-card is-muted">
-                                    <span className="stat-card-title is-muted">Total Rows</span>
-                                    <div className="stat-card-value is-compact">{summaryData.totalRows}</div>
-                                </div>
-                                <div className="stat-card is-muted">
-                                    <span className="stat-card-title is-muted">Valid Imported</span>
-                                    <div className="stat-card-value is-compact is-success">
-                                        {summaryData.validImported}
+                                <div className="stat-grid stat-grid--5 mb-5">
+                                    <div className="stat-card is-muted">
+                                        <span className="stat-card-title is-muted">Total Rows</span>
+                                        <div className="stat-card-value is-compact">{summaryData.totalRows}</div>
+                                    </div>
+                                    <div className="stat-card is-muted">
+                                        <span className="stat-card-title is-muted">Valid Imported</span>
+                                        <div className="stat-card-value is-compact is-success">
+                                            {summaryData.validImported}
+                                        </div>
+                                    </div>
+                                    <div className="stat-card is-muted">
+                                        <span className="stat-card-title is-muted">Duplicate / Excluded</span>
+                                        <div className="stat-card-value is-compact is-danger">
+                                            {summaryData.duplicateExcluded}
+                                        </div>
+                                    </div>
+                                    <div className="stat-card is-soft-green">
+                                        <span className="stat-card-title is-success">Assigned</span>
+                                        <div className="stat-card-value is-compact is-success">
+                                            {summaryData.assignedCount}
+                                        </div>
+                                    </div>
+                                    <div className="stat-card is-soft-amber">
+                                        <span className="stat-card-title is-warning">Unassigned</span>
+                                        <div className="stat-card-value is-compact is-warning">
+                                            {summaryData.unassignedCount}
+                                        </div>
                                     </div>
                                 </div>
-                                <div className="stat-card is-muted">
-                                    <span className="stat-card-title is-muted">Duplicate / Excluded</span>
-                                    <div className="stat-card-value is-compact is-danger">
-                                        {summaryData.duplicateExcluded}
-                                    </div>
-                                </div>
-                                <div className="stat-card is-soft-green">
-                                    <span className="stat-card-title is-success">Assigned</span>
-                                    <div className="stat-card-value is-compact is-success">
-                                        {summaryData.assignedCount}
-                                    </div>
-                                </div>
-                                <div className="stat-card is-soft-amber">
-                                    <span className="stat-card-title is-warning">Unassigned</span>
-                                    <div className="stat-card-value is-compact is-warning">
-                                        {summaryData.unassignedCount}
-                                    </div>
-                                </div>
-                            </div>
 
-                            <div className="summary-table-box mb-5">
-                                <div className="summary-table-box__head">
-                                    <span>Telecaller Allocation Breakdown</span>
-                                </div>
-                                {summaryData.allocations.length > 0 ? (
-                                    summaryData.allocations.map((item) => (
-                                        <div key={item.id} className="summary-table-box__row">
-                                            <span className="font-medium">{item.name}</span>
-                                            <span className="body-text font-bold text-green">
-                                                {item.count} {item.count === 1 ? 'contact' : 'contacts'} assigned
+                                <div className="summary-table-box mb-5">
+                                    <div className="summary-table-box__head">
+                                        <span>Telecaller Allocation Breakdown</span>
+                                    </div>
+                                    {summaryData.allocations.length > 0 ? (
+                                        summaryData.allocations.map((item) => (
+                                            <div key={item.id} className="summary-table-box__row">
+                                                <span className="font-medium">{item.name}</span>
+                                                <span className="body-text font-bold text-green">
+                                                    {item.count} {item.count === 1 ? 'contact' : 'contacts'} assigned
+                                                </span>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="summary-table-box__row">
+                                            <span className="font-medium">Unassigned Bucket</span>
+                                            <span className="text-secondary font-semibold">
+                                                {summaryData.unassignedCount}{' '}
+                                                {summaryData.unassignedCount === 1 ? 'contact' : 'contacts'} unassigned
                                             </span>
                                         </div>
-                                    ))
-                                ) : (
-                                    <div className="summary-table-box__row">
-                                        <span className="font-medium">Unassigned Bucket</span>
-                                        <span className="text-secondary font-semibold">
-                                            {summaryData.unassignedCount}{' '}
-                                            {summaryData.unassignedCount === 1 ? 'contact' : 'contacts'} unassigned
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
+                                    )}
+                                </div>
 
-                            <div className="flex flex-wrap items-center gap-2.5">
-                                <button
-                                    type="button"
-                                    className="btn-action-solid rounded-md"
-                                    onClick={() => router.push('/contacts/assign_contact')}
-                                >
-                                    <span>Contact Assignments</span>
-                                    <ArrowRight />
-                                </button>
-                                <button
-                                    type="button"
-                                    className="btn-action-outline rounded-md"
-                                    onClick={() => router.push('/contacts/all_contacts')}
-                                >
-                                    View Contacts Directory
-                                </button>
-                            </div>
-                            <div className="mt-3">
-                                <button
-                                    type="button"
-                                    className="btn-action-outline rounded-md"
-                                    onClick={handleReset}
-                                >
-                                    Import Another Batch
-                                </button>
-                            </div>
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                    <button
+                                        type="button"
+                                        className="btn-action-solid rounded-md"
+                                        onClick={() => router.push('/contacts/assign_contact')}
+                                    >
+                                        <span>Contact Assignments</span>
+                                        <ArrowRight />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-action-outline rounded-md"
+                                        onClick={() => router.push('/contacts/all_contacts')}
+                                    >
+                                        View Contacts Directory
+                                    </button>
+                                </div>
+                                <div className="mt-3">
+                                    <button
+                                        type="button"
+                                        className="btn-action-outline rounded-md"
+                                        onClick={handleReset}
+                                    >
+                                        Import Another Batch
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )}
@@ -3290,20 +3285,18 @@ const BulkImportPage = () => {
                                     setState({ reviewFilter: 'Pending Review', reviewPage: 1 });
                                     getReviewList(1, 'Pending Review');
                                 }}
-                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
-                                    state.reviewFilter === 'Pending Review'
+                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${state.reviewFilter === 'Pending Review'
                                         ? 'bg-amber-500 text-white shadow-xs'
                                         : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
-                                }`}
+                                    }`}
                             >
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 <span>Pending Review</span>
                                 <span
-                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${
-                                        state.reviewFilter === 'Pending Review'
+                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${state.reviewFilter === 'Pending Review'
                                             ? 'bg-white text-amber-600'
                                             : 'bg-amber-100 text-amber-700'
-                                    }`}
+                                        }`}
                                 >
                                     {pendingReviewCount}
                                 </span>
@@ -3315,20 +3308,18 @@ const BulkImportPage = () => {
                                     setState({ reviewFilter: 'Approved Records', reviewPage: 1 });
                                     getReviewList(1, 'Approved Records');
                                 }}
-                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
-                                    state.reviewFilter === 'Approved Records'
+                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${state.reviewFilter === 'Approved Records'
                                         ? 'bg-green text-white shadow-xs'
                                         : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
-                                }`}
+                                    }`}
                             >
                                 <CheckCircle2 className="h-3.5 w-3.5 text-green" />
                                 <span>Approved Records</span>
                                 <span
-                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${
-                                        state.reviewFilter === 'Approved Records'
+                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${state.reviewFilter === 'Approved Records'
                                             ? 'bg-white text-green'
                                             : 'bg-emerald-100 text-green'
-                                    }`}
+                                        }`}
                                 >
                                     {approvedCount}
                                 </span>
@@ -3340,20 +3331,18 @@ const BulkImportPage = () => {
                                     setState({ reviewFilter: 'Rejected / Skipped', reviewPage: 1 });
                                     getReviewList(1, 'Rejected / Skipped');
                                 }}
-                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
-                                    state.reviewFilter === 'Rejected / Skipped'
+                                className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${state.reviewFilter === 'Rejected / Skipped'
                                         ? 'bg-rose-600 text-white shadow-xs'
                                         : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
-                                }`}
+                                    }`}
                             >
                                 <XCircle className="h-3.5 w-3.5 text-rose-500" />
                                 <span>Rejected / Skipped</span>
                                 <span
-                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${
-                                        state.reviewFilter === 'Rejected / Skipped'
+                                    className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${state.reviewFilter === 'Rejected / Skipped'
                                             ? 'bg-white text-rose-600'
                                             : 'bg-rose-100 text-rose-700'
-                                    }`}
+                                        }`}
                                 >
                                     {rejectedCount}
                                 </span>

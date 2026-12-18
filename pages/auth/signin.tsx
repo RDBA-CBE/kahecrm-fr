@@ -51,7 +51,7 @@ const LoginBoxed = () => {
 
             const res: any = await Models.auth.login(body);
 
-            
+
             const { user, accessToken, refreshToken } = res.data;
 
             if (accessToken) {
@@ -91,7 +91,7 @@ const LoginBoxed = () => {
                     localStorage.removeItem('activeAcademicYear');
                 }
             } catch (yearErr) {
-                console.error('academic_year_list error:', yearErr);
+                console.log('academic_year_list error:', yearErr);
             }
 
             setState({ loading: false, error: {} });
@@ -105,7 +105,7 @@ const LoginBoxed = () => {
                 router.replace('/own_dashboard');
             }
         } catch (error: any) {
-            console.error('Login error:', error);
+            console.log('Login error:', error);
             if (error?.inner && Array.isArray(error.inner) && error.inner.length > 0) {
                 const validationErrors: Record<string, string> = {};
                 error.inner.forEach((err: any) => {
@@ -137,7 +137,7 @@ const LoginBoxed = () => {
                 );
             }
         }
-        
+
     };
 
     return (
@@ -245,7 +245,7 @@ const LoginBoxed = () => {
                         </div>
 
                         {/* Support Link */}
-                        <div className="flex items-center justify-end pt-1">
+                        {/* <div className="flex items-center justify-end pt-1">
                             <a
                                 href="#"
                                 onClick={(e) => {
@@ -256,7 +256,7 @@ const LoginBoxed = () => {
                             >
                                 Forgot Password?
                             </a>
-                        </div>
+                        </div> */}
 
                         {/* Submit Button */}
                         <div className="pt-2">

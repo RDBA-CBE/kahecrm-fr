@@ -147,7 +147,7 @@ function DashboardCustomTabs() {
                             Central Admissions Overview
                         </div>
                         <p className="page-subtitle">
-                            Academic Year 2026–27 · Karpagam Group of Institutions
+                            Academic Year 2027–28 · Karpagam Group of Institutions
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">

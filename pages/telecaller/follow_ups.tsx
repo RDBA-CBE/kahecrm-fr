@@ -286,7 +286,7 @@ const FollowUpsPage = () => {
             setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: hasNext, institutionLoading: false });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -302,7 +302,7 @@ const FollowUpsPage = () => {
             setState({ institutionOptions: [...state.institutionOptions, ...opts], institutionPage: nextPage, institutionHasNext: hasNext, institutionLoading: false });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -317,7 +317,7 @@ const FollowUpsPage = () => {
             setState({ outcomeOptions: opts, outcomePage: 1, outcomeHasNext: hasNext, outcomeLoading: false });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadOutcomeList error:', error);
+            console.log('loadOutcomeList error:', error);
         }
     };
 
@@ -333,7 +333,7 @@ const FollowUpsPage = () => {
             setState({ outcomeOptions: [...state.outcomeOptions, ...opts], outcomePage: nextPage, outcomeHasNext: hasNext, outcomeLoading: false });
         } catch (error) {
             setState({ outcomeLoading: false });
-            console.error('loadMoreOutcomeList error:', error);
+            console.log('loadMoreOutcomeList error:', error);
         }
     };
 
@@ -348,7 +348,7 @@ const FollowUpsPage = () => {
             setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: hasNext, telecallerLoading: false });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -364,7 +364,7 @@ const FollowUpsPage = () => {
             setState({ telecallerOptions: [...state.telecallerOptions, ...opts], telecallerPage: nextPage, telecallerHasNext: hasNext, telecallerLoading: false });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -449,7 +449,7 @@ const FollowUpsPage = () => {
             setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
             Failure('Failed to load follow-ups');
         }
     };
@@ -473,7 +473,7 @@ const FollowUpsPage = () => {
             );
             setState({ tabCounts: { all, overdue, due_today, upcoming, retry_new: retry, completed } });
         } catch (error) {
-            console.error('getContactCounts error:', error);
+            console.log('getContactCounts error:', error);
         }
     };
 
@@ -592,7 +592,7 @@ const FollowUpsPage = () => {
             };
             setState({ viewingContact: detailedContact });
         } catch (error) {
-            console.error('handleViewContact error:', error);
+            console.log('handleViewContact error:', error);
         }
     };
 
@@ -617,7 +617,7 @@ const FollowUpsPage = () => {
             id: contact.id ?? contact.contact_id,
             studentName: dash(contact.student_name || contact.studentName) || 'Student',
             recordNumber: dash(contact.record_number || contact.enquiry_id || contact.enquiryId),
-            academicYear: dash(contact.academicYear) || getActiveAcademicYearLabel() || 'AY 2026–27',
+            academicYear: dash(contact.academicYear) || getActiveAcademicYearLabel() || 'AY 2027–28',
             statusBadge: dash(contact.outreach_status || contact.callOutcome || contact.outcome) || 'New',
             admissionStage: dash(contact.admissionStage || contact.stage),
             admissionStageId: contact.admissionStageId ?? null,
@@ -920,7 +920,7 @@ const FollowUpsPage = () => {
             await getContactCounts();
         } catch (error: any) {
             setState({ isSubmittingReschedule: false });
-            console.error('submitReschedule error:', error);
+            console.log('submitReschedule error:', error);
             Failure(typeof error === 'string' ? error : error?.message || error?.error || 'Failed to update follow-up');
         }
     };
@@ -1070,45 +1070,45 @@ const FollowUpsPage = () => {
     const rowActionsMenu =
         typeof window !== 'undefined' && menuRow && state.rowMenuPos
             ? ReactDOM.createPortal(
-                  <>
-                      <button
-                          type="button"
-                          className="fixed inset-0 z-[90] cursor-default"
-                          aria-label="Close row menu"
-                          onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
-                      />
-                      <div
-                          className="fixed z-[100] w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
-                          style={{
-                              top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
-                              bottom: state.rowMenuPos.openUp ? window.innerHeight - state.rowMenuPos.top : undefined,
-                              left: state.rowMenuPos.left,
-                          }}
-                      >
-                          {/* <button type="button" className="btn-menu-item" onClick={() => openReschedule(menuRow)}>
+                <>
+                    <button
+                        type="button"
+                        className="fixed inset-0 z-[90] cursor-default"
+                        aria-label="Close row menu"
+                        onClick={() => setState({ openRowMenuId: null, rowMenuPos: null })}
+                    />
+                    <div
+                        className="fixed z-[100] w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+                        style={{
+                            top: state.rowMenuPos.openUp ? undefined : state.rowMenuPos.top,
+                            bottom: state.rowMenuPos.openUp ? window.innerHeight - state.rowMenuPos.top : undefined,
+                            left: state.rowMenuPos.left,
+                        }}
+                    >
+                        {/* <button type="button" className="btn-menu-item" onClick={() => openReschedule(menuRow)}>
                               <Calendar />
                               <span>Schedule Follow-up</span>
                           </button> */}
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => { setState({ openRowMenuId: null, rowMenuPos: null }); handleWhatsApp(menuRow.contact_number); }}
-                          >
-                              <MessageCircle />
-                              <span>WhatsApp Chat</span>
-                          </button>
-                          <button
-                              type="button"
-                              className="btn-menu-item"
-                              onClick={() => { setState({ openRowMenuId: null, rowMenuPos: null }); handleSendEmail(menuRow); }}
-                          >
-                              <Mail />
-                              <span>Send Email</span>
-                          </button>
-                      </div>
-                  </>,
-                  document.body
-              )
+                        <button
+                            type="button"
+                            className="btn-menu-item"
+                            onClick={() => { setState({ openRowMenuId: null, rowMenuPos: null }); handleWhatsApp(menuRow.contact_number); }}
+                        >
+                            <MessageCircle />
+                            <span>WhatsApp Chat</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-menu-item"
+                            onClick={() => { setState({ openRowMenuId: null, rowMenuPos: null }); handleSendEmail(menuRow); }}
+                        >
+                            <Mail />
+                            <span>Send Email</span>
+                        </button>
+                    </div>
+                </>,
+                document.body
+            )
             : null;
 
     // =========================================================================
@@ -1125,7 +1125,7 @@ const FollowUpsPage = () => {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
                     <h1 className="page-title">Follow-ups</h1>
-                    <p className="page-subtitle">Calling &amp; callback queue · AY 2026–27</p>
+                    <p className="page-subtitle">Calling &amp; callback queue · AY 2027–28</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                     {/*<div className="flex flex-wrap items-center gap-4 text-[13px] font-medium text-gray-700">
@@ -1276,43 +1276,43 @@ const FollowUpsPage = () => {
                     (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes') ||
                     state.recordType !== 'All' ||
                     state.datePeriod !== 'All') && (
-                    <div className="contacts-filters__active">
-                        <span className="contacts-filters__active-label">Active filters:</span>
-                        {state.search.trim() && (
-                            <span className="filter-chip">
-                                Search: &ldquo;{state.search.trim()}&rdquo;
-                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}><X className="h-3 w-3" /></button>
-                            </span>
-                        )}
-                        {state.institutionFilter?.value && state.institutionFilter.value !== 'All Institutions' && (
-                            <span className="filter-chip">
-                                Institution: {state.institutionFilter.label}
-                                <button type="button" onClick={() => setState({ institutionFilter: null, currentPage: 1 })}><X className="h-3 w-3" /></button>
-                            </span>
-                        )}
-                        {state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes' && (
-                            <span className="filter-chip">
-                                Outcome: {state.outcomeFilter.label}
-                                <button type="button" onClick={() => setState({ outcomeFilter: null, currentPage: 1 })}><X className="h-3 w-3" /></button>
-                            </span>
-                        )}
-                        {state.recordType !== 'All' && (
-                            <span className="filter-chip">
-                                Type: {state.recordType}
-                                <button type="button" onClick={() => setState({ recordType: 'All', currentPage: 1 })}><X className="h-3 w-3" /></button>
-                            </span>
-                        )}
-                        {state.datePeriod !== 'All' && (
-                            <span className="filter-chip">
-                                {periodChipLabel}
-                                <button type="button" onClick={clearCustomDates}><X className="h-3 w-3" /></button>
-                            </span>
-                        )}
-                        <button type="button" className="contacts-filters__clear" onClick={handleResetAllFilters}>
-                            Clear all
-                        </button>
-                    </div>
-                )}
+                        <div className="contacts-filters__active">
+                            <span className="contacts-filters__active-label">Active filters:</span>
+                            {state.search.trim() && (
+                                <span className="filter-chip">
+                                    Search: &ldquo;{state.search.trim()}&rdquo;
+                                    <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}><X className="h-3 w-3" /></button>
+                                </span>
+                            )}
+                            {state.institutionFilter?.value && state.institutionFilter.value !== 'All Institutions' && (
+                                <span className="filter-chip">
+                                    Institution: {state.institutionFilter.label}
+                                    <button type="button" onClick={() => setState({ institutionFilter: null, currentPage: 1 })}><X className="h-3 w-3" /></button>
+                                </span>
+                            )}
+                            {state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes' && (
+                                <span className="filter-chip">
+                                    Outcome: {state.outcomeFilter.label}
+                                    <button type="button" onClick={() => setState({ outcomeFilter: null, currentPage: 1 })}><X className="h-3 w-3" /></button>
+                                </span>
+                            )}
+                            {state.recordType !== 'All' && (
+                                <span className="filter-chip">
+                                    Type: {state.recordType}
+                                    <button type="button" onClick={() => setState({ recordType: 'All', currentPage: 1 })}><X className="h-3 w-3" /></button>
+                                </span>
+                            )}
+                            {state.datePeriod !== 'All' && (
+                                <span className="filter-chip">
+                                    {periodChipLabel}
+                                    <button type="button" onClick={clearCustomDates}><X className="h-3 w-3" /></button>
+                                </span>
+                            )}
+                            <button type="button" className="contacts-filters__clear" onClick={handleResetAllFilters}>
+                                Clear all
+                            </button>
+                        </div>
+                    )}
             </div>
 
             {/* Table */}

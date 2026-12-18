@@ -54,8 +54,8 @@ const mapApiActivityToEntry = (item: any): AuditEntry => {
     const parsed = timestamp
         ? moment(timestamp)
         : displayTime
-          ? moment(displayTime, ['DD/MM/YYYY, hh:mm A', 'DD/MM/YYYY HH:mm', 'DD MMM YYYY, hh:mm A', 'YYYY-MM-DD HH:mm', 'YYYY-MM-DD'], true)
-          : null;
+            ? moment(displayTime, ['DD/MM/YYYY, hh:mm A', 'DD/MM/YYYY HH:mm', 'DD MMM YYYY, hh:mm A', 'YYYY-MM-DD HH:mm', 'YYYY-MM-DD'], true)
+            : null;
     const date = parsed?.isValid() ? parsed.format('YYYY-MM-DD') : '';
     const time = parsed?.isValid() ? parsed.format('hh:mm A') : displayTime;
 
@@ -111,7 +111,7 @@ const ActivityLogPage = () => {
                     isLoading: false,
                 });
             } catch (error) {
-                console.error('activity_log error:', error);
+                console.log('activity_log error:', error);
                 Failure(typeof error === 'string' ? error : 'Unable to load activity log.');
                 setState({ entries: [], totalEntries: 0, isLoading: false });
             }
@@ -170,8 +170,8 @@ const ActivityLogPage = () => {
             const rowMoment = row.timestamp
                 ? moment(row.timestamp)
                 : row.date
-                  ? moment(row.date, 'YYYY-MM-DD')
-                  : null;
+                    ? moment(row.date, 'YYYY-MM-DD')
+                    : null;
 
             if (rowMoment?.isValid()) {
                 if (state.datePeriod === 'Today' && !rowMoment.isSame(now, 'day')) return false;
@@ -307,8 +307,8 @@ const ActivityLogPage = () => {
 
     const displayTotal =
         state.staffFilter !== 'All Members' ||
-        state.moduleFilter !== 'All' ||
-        state.datePeriod !== 'All'
+            state.moduleFilter !== 'All' ||
+            state.datePeriod !== 'All'
             ? filteredRows.length
             : state.totalEntries;
 
@@ -390,9 +390,8 @@ const ActivityLogPage = () => {
                                 key={period}
                                 type="button"
                                 onClick={() => handlePeriodChange(period)}
-                                className={`contacts-period__btn whitespace-nowrap ${
-                                    state.datePeriod === period ? 'is-active' : ''
-                                }`}
+                                className={`contacts-period__btn whitespace-nowrap ${state.datePeriod === period ? 'is-active' : ''
+                                    }`}
                             >
                                 {period === 'Custom' && <Calendar />}
                                 <span>{period}</span>

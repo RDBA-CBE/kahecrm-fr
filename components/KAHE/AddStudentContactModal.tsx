@@ -172,7 +172,7 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         contact.district_id ??
         districtObj?.id ??
         (typeof contact.district === 'number' ||
-        (typeof contact.district === 'string' && /^\d+$/.test(contact.district))
+            (typeof contact.district === 'string' && /^\d+$/.test(contact.district))
             ? contact.district
             : null);
 
@@ -192,7 +192,7 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
             : null);
     const relationRaw = contact.parentRelation || contact.parent_relation || '';
     const relation =
-        RELATION_OPTIONS.find((o : any) => o.value.toLowerCase() === String(relationRaw).toLowerCase()) ||
+        RELATION_OPTIONS.find((o: any) => o.value.toLowerCase() === String(relationRaw).toLowerCase()) ||
         (relationRaw ? toOption(relationRaw, relationRaw) : null);
 
     const institutionId = contact.interestedInstitutionId ?? contact.interested_institution_id ?? null;
@@ -234,8 +234,8 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         district: districtId
             ? toOption(districtId, districtName)
             : districtName
-              ? toOption(districtName, districtName)
-              : null,
+                ? toOption(districtName, districtName)
+                : null,
         city: cityId ? toOption(cityId, cityName) : cityName ? toOption(cityName, cityName) : null,
         parentName: contact.parentName || contact.parent_name || '',
         relation,
@@ -248,8 +248,8 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         qualifyingBoard: qualificationId
             ? toOption(qualificationId, qualificationLabel)
             : qualificationLabel
-              ? toOption(qualificationLabel, qualificationLabel)
-              : null,
+                ? toOption(qualificationLabel, qualificationLabel)
+                : null,
         schoolName: contact.schoolOrCollege || contact.school || '',
         board: contact.boardOrUniversity || contact.board || '',
         stream: contact.streamOrDegree || contact.stream || '',
@@ -261,12 +261,12 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
                 : contact.cutoffScore || contact.cutoff_score || '',
         degreeMarks:
             academicTrack === 'UG Completed / PG Admission' ||
-            academicTrack === 'Diploma / Lateral Entry'
+                academicTrack === 'Diploma / Lateral Entry'
                 ? contact.marksPercentage || contact.degreeMarks || contact.degree_marks || ''
                 : '',
         entranceScore:
             academicTrack === 'UG Completed / PG Admission' ||
-            academicTrack === 'Diploma / Lateral Entry'
+                academicTrack === 'Diploma / Lateral Entry'
                 ? contact.cutoffScore || contact.entranceScore || contact.entrance_score || ''
                 : '',
         passingYear: contact.passingYear || contact.passing_year || contact.batch || '',
@@ -274,8 +274,8 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         course: courseId
             ? toOption(courseId, courseLabel)
             : courseLabel
-              ? toOption(courseLabel, courseLabel)
-              : null,
+                ? toOption(courseLabel, courseLabel)
+                : null,
         reference: refRaw ? toOption(refRaw, refRaw) : null,
         notes: contact.notes || contact.admissionNotes || '',
         assignment: assignedToId ? ('telecaller' as const) : ('unassigned' as const),
@@ -384,7 +384,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             return opts;
         } catch (error) {
             setState({ countryLoading: false });
-            console.error('loadCountryList error:', error);
+            console.log('loadCountryList error:', error);
             return [];
         }
     };
@@ -406,7 +406,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ countryLoading: false });
-            console.error('loadMoreCountryList error:', error);
+            console.log('loadMoreCountryList error:', error);
         }
     };
 
@@ -428,7 +428,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             return opts;
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadStateList error:', error);
+            console.log('loadStateList error:', error);
             return [];
         }
     };
@@ -452,7 +452,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ stateLoading: false });
-            console.error('loadMoreStateList error:', error);
+            console.log('loadMoreStateList error:', error);
         }
     };
 
@@ -480,7 +480,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadDistrictList error:', error);
+            console.log('loadDistrictList error:', error);
         }
     };
 
@@ -507,7 +507,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ districtLoading: false });
-            console.error('loadMoreDistrictList error:', error);
+            console.log('loadMoreDistrictList error:', error);
         }
     };
 
@@ -532,7 +532,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -560,7 +560,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -579,7 +579,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -600,7 +600,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -618,7 +618,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             setState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
             setState({ courseOptions: [], courseLoading: false });
-            console.error('loadCourseList error:', error);
+            console.log('loadCourseList error:', error);
         }
     };
 
@@ -641,7 +641,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ courseLoading: false });
-            console.error('loadMoreCourseList error:', error);
+            console.log('loadMoreCourseList error:', error);
         }
     };
 
@@ -660,7 +660,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadLeadSourceList error:', error);
+            console.log('loadLeadSourceList error:', error);
         }
     };
 
@@ -681,7 +681,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ leadSourceLoading: false });
-            console.error('loadMoreLeadSourceList error:', error);
+            console.log('loadMoreLeadSourceList error:', error);
         }
     };
 
@@ -700,7 +700,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -721,22 +721,22 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
     const loadTelecallerList = async () => {
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, {role: 'telecaller'});
+            const res: any = await Models.user.userList(1, { role: 'telecaller' });
             const list = res?.data ?? res?.results ?? [];
             const opts = (list || []).map((item: any) => ({
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -748,7 +748,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -757,15 +757,15 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, {role:"telecaller"});
+            const res: any = await Models.user.userList(nextPage, { role: "telecaller" });
             const list = res?.data ?? res?.results ?? [];
             const opts = (list || []).map((item: any) => ({
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -777,12 +777,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
 
-    
+
 
     useEffect(() => {
         if (!open) return;
@@ -794,12 +794,12 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         const hasParent = Boolean(nextForm.parentName || nextForm.parentMobile || nextForm.relation);
         const hasAcademic = Boolean(
             nextForm.academicTrack ||
-                nextForm.qualifyingBoard ||
-                nextForm.schoolName ||
-                nextForm.board ||
-                nextForm.stream ||
-                nextForm.tenthMarks ||
-                nextForm.passingYear
+            nextForm.qualifyingBoard ||
+            nextForm.schoolName ||
+            nextForm.board ||
+            nextForm.stream ||
+            nextForm.tenthMarks ||
+            nextForm.passingYear
         );
         const hasInterest = Boolean(nextForm.institution || nextForm.course);
         const hasReference = Boolean(nextForm.reference);
@@ -1090,21 +1090,21 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             };
             const payload = isTelecaller
                 ? (() => {
-                      let selfId: string | number | null = null;
-                      try {
-                          const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
-                          selfId = u?.id ?? null;
-                      } catch {
-                          selfId = null;
-                      }
-                      return {
-                          ...basePayload,
-                          assignment: 'telecaller' as const,
-                          assignToSelf: true,
-                          saveTo: 'my_contacts',
-                          ...(selfId != null ? { assignedToId: selfId, telecaller: { value: selfId, label: 'Self' } } : {}),
-                      };
-                  })()
+                    let selfId: string | number | null = null;
+                    try {
+                        const u = JSON.parse(localStorage.getItem('crmUser') || '{}');
+                        selfId = u?.id ?? null;
+                    } catch {
+                        selfId = null;
+                    }
+                    return {
+                        ...basePayload,
+                        assignment: 'telecaller' as const,
+                        assignToSelf: true,
+                        saveTo: 'my_contacts',
+                        ...(selfId != null ? { assignedToId: selfId, telecaller: { value: selfId, label: 'Self' } } : {}),
+                    };
+                })()
                 : basePayload;
 
             await Promise.resolve(onSave?.(payload));
@@ -1145,582 +1145,577 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
     return (
         <>
-        <Modal
-            open={open}
-            close={() => {
-                if (state.isOpenAddLeadSource) return;
-                resetAndClose();
-            }}
-            maxWidth="max-w-3xl"
-            zClass="z-[80]"
-            addHeader={
-                <div className="flex items-start gap-3 py-1">
-                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#EAF5ED] text-dgreen">
-                        {isEdit ? <Pencil className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
-                    </div>
-                    <div>
-                        <div className="section-title !text-[16px] sm:!text-[18px]">
-                            {isEdit ? 'Edit Student Contact' : 'Add Student Contact'}
+            <Modal
+                open={open}
+                close={() => {
+                    if (state.isOpenAddLeadSource) return;
+                    resetAndClose();
+                }}
+                maxWidth="max-w-3xl"
+                zClass="z-[80]"
+                addHeader={
+                    <div className="flex items-start gap-3 py-1">
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#EAF5ED] text-dgreen">
+                            {isEdit ? <Pencil className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
                         </div>
-                        <p className="page-subtitle !mt-0.5">
-                            {isEdit
-                                ? `${editContact?.enquiryId || editContact?.enquiry_id || editContact?.record_number || 'Contact'} · Update enquiry details`
-                                : `${state.activeAcademicYearLabel || getActiveAcademicYearLabel('Academic Year')} · A unique Record Number will be generated automatically`}
-                        </p>
-                    </div>
-                </div>
-            }
-            renderComponent={() => (
-                <>
-                <form onSubmit={handleSave} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1" noValidate>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <TextInput
-                            title="Student Name"
-                            required
-                            value={form.studentName}
-                            onChange={(v: string) => setField({ studentName: v, errors: { ...form.errors, studentName: '' } })}
-                            placeholder="e.g. Karthik Subramanian"
-                            error={form.errors.studentName}
-                        />
-                        <TextInput
-                            title="Mobile Number"
-                            required
-                            type="tel"
-                            inputMode="numeric"
-                            maxLength={10}
-                            value={form.mobile}
-                            onChange={handleMobileChange}
-                            placeholder="10-digit mobile number"
-                            error={form.errors.mobile}
-                        />
-                    </div>
-
-                    <div className="rounded-md border border-gray-200 bg-[#F8F9F8] p-4 dark:border-gray-700 dark:bg-gray-800/50">
-                        <div className="mb-2 flex items-center justify-between gap-3">
-                            <span className="field-label !mb-0">Lead Source Category</span>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setState({
-                                        newLeadSourceName: '',
-                                        newLeadSourceError: '',
-                                        isOpenAddLeadSource: true,
-                                    });
-                                }}
-                                className="inline-flex items-center gap-1 text-[13px] font-medium text-dgreen hover:text-[#1a5234]"
-                            >
-                                <Plus className="h-3.5 w-3.5" />
-                                Add New Source
-                            </button>
-                        </div>
-                        <CustomSelect
-                            options={state.leadSourceOptions}
-                            value={form.leadSource}
-                            onChange={(opt) => setField({ leadSource: opt })}
-                            placeholder="Select lead source"
-                            isClearable
-                            loadMore={loadMoreLeadSourceList}
-                            loading={state.leadSourceLoading}
-                        />
-                    </div>
-
-                    <CollapsibleSection title="Email & City / District" open={sections.emailCity} onToggle={() => toggleSection('emailCity')}>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="sm:col-span-2">
-                                <TextInput
-                                    title="Email Address"
-                                    value={form.email}
-                                    onChange={(v: string) =>
-                                        setField({ email: v, errors: { ...form.errors, email: '' } })
-                                    }
-                                    placeholder="student@email.com"
-                                    error={form.errors.email}
-                                />
+                        <div>
+                            <div className="section-title !text-[16px] sm:!text-[18px]">
+                                {isEdit ? 'Edit Student Contact' : 'Add Student Contact'}
                             </div>
-                            <CustomSelect
-                                title="Country"
-                                options={state.countryOptions}
-                                value={form.country}
-                                onChange={handleCountryChange}
-                                placeholder="Select country"
-                                isClearable
-                                isSearchable
-                                loadMore={loadMoreCountryList}
-                                loading={state.countryLoading}
-                            />
-                            <CustomSelect
-                                title="State"
-                                options={state.stateOptions}
-                                value={form.state}
-                                onChange={handleStateChange}
-                                placeholder="Select state"
-                                isClearable
-                                isSearchable
-                                loadMore={loadMoreStateList}
-                                loading={state.stateLoading}
-                            />
-                            <CustomSelect
-                                title="District"
-                                options={state.districtOptions}
-                                value={form.district}
-                                onChange={handleDistrictChange}
-                                placeholder="Select district"
-                                isClearable
-                                isSearchable
-                                loadMore={loadMoreDistrictList}
-                                loading={state.districtLoading}
-                            />
-                            <CustomSelect
-                                title="City"
-                                options={state.cityOptions}
-                                value={form.city}
-                                onChange={(opt) => setField({ city: opt })}
-                                placeholder="Select or type city"
-                                isClearable
-                                isSearchable
-                                loadMore={loadMoreCityList}
-                                loading={state.cityLoading}
-                            />
-                        </div>
-                    </CollapsibleSection>
-
-                    <CollapsibleSection title="Parent / Guardian Details" open={sections.parent} onToggle={() => toggleSection('parent')}>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <TextInput
-                                title="Parent Name"
-                                value={form.parentName}
-                                onChange={(v: string) => setField({ parentName: v })}
-                                placeholder="Father / Mother / Guardian"
-                            />
-                            <CustomSelect
-                                title="Relation"
-                                options={RELATION_OPTIONS}
-                                value={form.relation}
-                                onChange={(opt) => setField({ relation: opt })}
-                            />
-                            <TextInput
-                                title="Parent Mobile"
-                                type="tel"
-                                inputMode="numeric"
-                                maxLength={10}
-                                value={form.parentMobile}
-                                onChange={(v: string) =>
-                                    setField({
-                                        parentMobile: v.replace(/\D/g, '').slice(0, 10),
-                                        errors: { ...form.errors, parentMobile: '' },
-                                    })
-                                }
-                                placeholder="10-digit mobile"
-                                error={form.errors.parentMobile}
-                            />
-                        </div>
-                    </CollapsibleSection>
-
-                    <CollapsibleSection
-                        title="Academic Details"
-                        badge="Optional · Editable later"
-                        open={sections.academic}
-                        onToggle={() => toggleSection('academic')}
-                    >
-                        <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-[#F1F5F3] p-1 dark:bg-gray-800">
-                            {ACADEMIC_TRACKS.map((track) => {
-                                const active = form.academicTrack === track;
-                                return (
-                                    <button
-                                        key={track}
-                                        type="button"
-                                        onClick={() => handleAcademicTrack(track)}
-                                        className={`rounded-md px-3 py-1.5 text-[12px] transition sm:text-[13px] ${
-                                            active
-                                                ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
-                                                : 'font-semibold text-gray-500 hover:text-gray-800'
-                                        }`}
-                                    >
-                                        {track}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-                        {form.academicTrack && (
-                        <CheckboxInput
-                            checked={form.resultPending}
-                            onChange={(checked) => setField({ resultPending: checked })}
-                            label={
-                                form.academicTrack === 'UG Completed / PG Admission'
-                                    ? 'UG Final Result Pending'
-                                    : form.academicTrack === 'Diploma / Lateral Entry'
-                                    ? 'Diploma Result Pending'
-                                    : '12th Result Pending'
-                            }
-                        />
-                        )}
-
-                        {form.academicTrack === 'Diploma / Lateral Entry' && (
-                            <div className="rounded-lg border border-gray-200 bg-[#F8FAF9] p-3.5 dark:border-gray-700 dark:bg-gray-800/40">
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <span className="text-[13px] font-bold text-gray-900 dark:text-white">
-                                        Admission Entry Type
-                                    </span>
-                                    <div className="inline-flex items-center rounded-md bg-[#EEF2EF] p-0.5 dark:bg-gray-800">
-                                        <button
-                                            type="button"
-                                            onClick={() => setField({ admissionEntryType: 'regular' })}
-                                            className={`rounded px-3 py-1.5 text-[12px] font-semibold transition ${
-                                                form.admissionEntryType === 'regular'
-                                                    ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a2942]'
-                                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
-                                            }`}
-                                        >
-                                            Regular
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setField({ admissionEntryType: 'lateral' })}
-                                            className={`rounded px-3 py-1.5 text-[12px] font-semibold transition ${
-                                                form.admissionEntryType === 'lateral'
-                                                    ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a2942]'
-                                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
-                                            }`}
-                                        >
-                                            Lateral Entry – Direct Second Year
-                                        </button>
-                                    </div>
-                                </div>
-                                {form.admissionEntryType === 'lateral' && (
-                                    <p className="mt-2.5 text-[12px] font-medium leading-relaxed text-dgreen">
-                                        Eligible for direct 2nd-year B.E. / B.Tech. lateral entry admission across KCE, KIT, and KAHE engineering programmes.
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        {form.academicTrack && (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <CustomSelect
-                                title={
-                                    form.academicTrack === 'UG Completed / PG Admission'
-                                        ? 'UG Qualification / Degree'
-                                        : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'Diploma Course / Programme'
-                                        : 'Qualifying Board / Exam'
-                                }
-                                options={qualificationOptionsForTrack(form.academicTrack, state.qualificationOptions)}
-                                value={form.qualifyingBoard}
-                                onChange={(opt) => setField({ qualifyingBoard: opt })}
-                                placeholder="Select qualification"
-                                loadMore={loadMoreQualificationList}
-                                loading={state.qualificationLoading}
-                            />
-                            <TextInput
-                                title={
-                                    form.academicTrack === 'UG Completed / PG Admission'
-                                        ? 'UG Institution / College'
-                                        : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'Diploma Institution / Polytechnic'
-                                        : 'School Name'
-                                }
-                                value={form.schoolName}
-                                onChange={(v: string) => setField({ schoolName: v })}
-                                placeholder={
-                                    form.academicTrack === 'UG Completed / PG Admission'
-                                        ? 'Optional UG college name'
-                                        : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'Optional polytechnic college'
-                                        : 'Optional school name'
-                                }
-                            />
-                            <TextInput
-                                title={
-                                    form.academicTrack === 'UG Completed / PG Admission'
-                                        ? 'University'
-                                        : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'Board (e.g. DOTE)'
-                                        : 'Board'
-                                }
-                                value={form.board}
-                                onChange={(v: string) => setField({ board: v })}
-                                placeholder={
-                                    form.academicTrack === 'UG Completed / PG Admission'
-                                        ? 'e.g. Anna University / Bharathiar'
-                                        : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'e.g. DOTE Tamil Nadu'
-                                        : 'e.g. Tamil Nadu State Board / CBSE'
-                                }
-                            />
-                            <TextInput
-                                title={
-                                    form.academicTrack === '12th Completed / UG Admission'
-                                        ? 'Stream / Subjects'
-                                        : 'Branch / Specialization'
-                                }
-                                value={form.stream}
-                                onChange={(v: string) => setField({ stream: v })}
-                                placeholder={
-                                    form.academicTrack === '12th Completed / UG Admission'
-                                        ? 'e.g. Maths, Physics, Chemistry, CS'
-                                        : 'e.g. Mechanical / Computer Science'
-                                }
-                            />
-                            <TextInput
-                                title={
-                                    form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? '10th Marks / Percentage (Optional)'
-                                        : '10th Marks / Percentage'
-                                }
-                                value={form.tenthMarks}
-                                onChange={(v: string) => setField({ tenthMarks: v })}
-                                placeholder="e.g. 91.4% (optional)"
-                            />
-                            {form.academicTrack === 'UG Completed / PG Admission' && (
-                                <TextInput
-                                    title="12th Marks / Percentage (Optional)"
-                                    value={form.twelfthMarks}
-                                    onChange={(v: string) => setField({ twelfthMarks: v })}
-                                    placeholder="e.g. 86.2% (optional)"
-                                />
-                            )}
-                            <TextInput
-                                title="Passing / Appearing Year"
-                                value={form.passingYear}
-                                onChange={(v: string) => setField({ passingYear: v })}
-                            />
-                            {form.academicTrack === '12th Completed / UG Admission' && !form.resultPending && (
-                                <>
-                                    <TextInput
-                                        title="12th Marks (%)"
-                                        value={form.twelfthMarks}
-                                        onChange={(v: string) => setField({ twelfthMarks: v })}
-                                        placeholder="e.g. 89.5%"
-                                    />
-                                    <TextInput
-                                        title="Cutoff / Entrance Score"
-                                        value={form.cutoffScore}
-                                        onChange={(v: string) => setField({ cutoffScore: v })}
-                                        placeholder="e.g. 178.5 / 200"
-                                    />
-                                </>
-                            )}
-                            {form.academicTrack === 'UG Completed / PG Admission' && !form.resultPending && (
-                                <>
-                                    <TextInput
-                                        title="Degree Marks / CGPA"
-                                        value={form.degreeMarks}
-                                        onChange={(v: string) => setField({ degreeMarks: v })}
-                                        placeholder="e.g. 8.2 CGPA or 82%"
-                                    />
-                                    <div className="sm:col-span-2">
-                                        <TextInput
-                                            title="Entrance Exam Score (TANCET / MAT / GATE)"
-                                            value={form.entranceScore}
-                                            onChange={(v: string) => setField({ entranceScore: v })}
-                                            placeholder="e.g. TANCET 58"
-                                        />
-                                    </div>
-                                </>
-                            )}
-                            {form.academicTrack === 'Diploma / Lateral Entry' && !form.resultPending && (
-                                <>
-                                    <TextInput
-                                        title="Diploma Marks / CGPA"
-                                        value={form.degreeMarks}
-                                        onChange={(v: string) => setField({ degreeMarks: v })}
-                                        placeholder="e.g. 8.2 CGPA or 82%"
-                                    />
-                                    <TextInput
-                                        title="Cutoff / Entrance Score"
-                                        value={form.entranceScore}
-                                        onChange={(v: string) => setField({ entranceScore: v })}
-                                        placeholder="e.g. 87.5%"
-                                    />
-                                </>
-                            )}
-                        </div>
-                        )}
-                    </CollapsibleSection>
-
-                    <CollapsibleSection
-                        title="Interested Institution & Course"
-                        open={sections.interest}
-                        onToggle={() => toggleSection('interest')}
-                    >
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <CustomSelect
-                                title="Institution / College"
-                                options={state.institutionOptions}
-                                value={form.institution}
-                                onChange={handleInstitutionChange}
-                                loadMore={loadMoreInstitutionList}
-                                loading={state.institutionLoading}
-                            />
-                            <CustomSelect
-                                title="Course"
-                                options={state.courseOptions}
-                                value={form.course}
-                                onChange={handleCourseChange}
-                                loadMore={loadMoreCourseList}
-                                loading={state.courseLoading}
-                            />
-                        </div>
-                    </CollapsibleSection>
-
-
-                    <CollapsibleSection
-                        title="Documents"
-                        badge="Optional · Can upload later"
-                        open={sections.documents}
-                        onToggle={() => toggleSection('documents')}
-                    >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                            <div className="min-w-0 flex-1">
-                                <CustomSelect
-                                    options={DOCUMENT_OPTIONS}
-                                    value={form.documentType}
-                                    onChange={(opt) => setField({ documentType: opt })}
-                                />
-                            </div>
-                            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 text-[13px] font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200">
-                                <Upload className="h-4 w-4 text-dgreen" />
-                                Attach File
-                                <input
-                                    type="file"
-                                    className="hidden"
-                                    onChange={(e) => setField({ documentFile: e.target.files?.[0] || null })}
-                                />
-                            </label>
-                        </div>
-                        {form.documentFile && (
-                            <p className="text-[12px] font-medium text-gray-600 dark:text-gray-300">{form.documentFile.name}</p>
-                        )}
-                        <p className="text-[12px] font-normal leading-snug text-gray-500">
-                            Supports 10th/12th Marksheet, Diploma Certificate, UG Marksheet/Degree, Aadhaar Card, Transfer Certificate, and Other
-                            Documents. Not required to create the record.
-                        </p>
-                    </CollapsibleSection>
-
-                    <TextArea
-                        title="Notes (Optional)"
-                        value={form.notes}
-                        onChange={(v: string) => setField({ notes: v })}
-                        placeholder="Initial enquiry remark..."
-                        rows={2}
-                    />
-
-                    {isTelecaller ? (
-                        <div className="rounded-md border border-gray-200 bg-[#F4F7F5] px-4 py-3 dark:border-gray-700 dark:bg-gray-800/50">
-                            <p className="body-text text-secondary">
-                                This contact will be saved directly to{' '}
-                                <span className="font-semibold text-primary">My Contacts</span>.
+                            <p className="page-subtitle !mt-0.5">
+                                {isEdit
+                                    ? `${editContact?.enquiryId || editContact?.enquiry_id || editContact?.record_number || 'Contact'} · Update enquiry details`
+                                    : `${state.activeAcademicYearLabel || getActiveAcademicYearLabel('Academic Year')} · A unique Record Number will be generated automatically`}
                             </p>
                         </div>
-                    ) : (
-                        <div className="rounded-md border border-gray-200 p-4 dark:border-gray-700">
-                            <div className="mb-3 text-[14px] font-semibold text-gray-900 dark:text-white">
-                                Assignment Option
-                            </div>
-                            <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setField({ assignment: 'telecaller' })}
-                                    className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                        form.assignment === 'telecaller'
-                                            ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
-                                            : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
-                                    }`}
-                                >
-                                    Assign to Telecaller
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setField({ assignment: 'unassigned' })}
-                                    className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                        form.assignment === 'unassigned'
-                                            ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
-                                            : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
-                                    }`}
-                                >
-                                    Keep Unassigned
-                                </button>
-                            </div>
-                            {form.assignment === 'telecaller' && (
-                                <CustomSelect
-                                    title="Select Telecaller"
-                                    options={state.telecallerOptions}
-                                    value={form.telecaller}
-                                    onChange={(opt) => setField({ telecaller: opt })}
-                                    loadMore={loadMoreTelecallerList}
-                                    loading={state.telecallerLoading}
-                                />
-                            )}
-                        </div>
-                    )}
-
-                    <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-                        <button type="button" onClick={resetAndClose} className="btn-modal-outline">
-                            Cancel
-                        </button>
-                        <button type="submit" className="btn-modal-solid">
-                            {isEdit ? 'Update Contact' : 'Save Contact'}
-                        </button>
                     </div>
-                </form>
-
-                    <Modal
-                        open={state.isOpenAddLeadSource}
-                        close={() => {
-                            setState({
-                                isOpenAddLeadSource: false,
-                                newLeadSourceName: '',
-                                newLeadSourceError: '',
-                            });
-                        }}
-                        maxWidth="max-w-md"
-                        zClass="z-[90]"
-                        addHeader={
-                            <div className="py-1">
-                                <div className="section-title !text-[16px]">Add New Lead Source Category</div>
-                                <p className="page-subtitle !mt-0.5">Saves to Lead Source Masters and selects it immediately.</p>
-                            </div>
-                        }
-                        renderComponent={() => (
-                            <form onSubmit={handleSaveLeadSource} className="space-y-5" noValidate>
+                }
+                renderComponent={() => (
+                    <>
+                        <form onSubmit={handleSave} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1" noValidate>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <TextInput
-                                    title="Lead Source Category Name"
+                                    title="Student Name"
                                     required
-                                    value={state.newLeadSourceName}
-                                    onChange={(v: string) => {
-                                        setState({ newLeadSourceName: v, newLeadSourceError: '' });
-                                    }}
-                                    placeholder="e.g. Digital Marketing, School Campaign, Instagram Ads"
-                                    error={state.newLeadSourceError}
-                                    className="!border-[#246B45] focus:!border-[#246B45]"
-                                    autoFocus
+                                    value={form.studentName}
+                                    onChange={(v: string) => setField({ studentName: v, errors: { ...form.errors, studentName: '' } })}
+                                    placeholder="e.g. Karthik Subramanian"
+                                    error={form.errors.studentName}
                                 />
-                                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                                <TextInput
+                                    title="Mobile Number"
+                                    required
+                                    type="tel"
+                                    inputMode="numeric"
+                                    maxLength={10}
+                                    value={form.mobile}
+                                    onChange={handleMobileChange}
+                                    placeholder="10-digit mobile number"
+                                    error={form.errors.mobile}
+                                />
+                            </div>
+
+                            <div className="rounded-md border border-gray-200 bg-[#F8F9F8] p-4 dark:border-gray-700 dark:bg-gray-800/50">
+                                <div className="mb-2 flex items-center justify-between gap-3">
+                                    <span className="field-label !mb-0">Lead Source Category</span>
                                     <button
                                         type="button"
                                         onClick={() => {
                                             setState({
-                                                isOpenAddLeadSource: false,
                                                 newLeadSourceName: '',
                                                 newLeadSourceError: '',
+                                                isOpenAddLeadSource: true,
                                             });
                                         }}
-                                        className="btn-modal-outline"
+                                        className="inline-flex items-center gap-1 text-[13px] font-medium text-dgreen hover:text-[#1a5234]"
                                     >
-                                        Cancel
-                                    </button>
-                                    <button type="submit" className="btn-modal-solid">
-                                        <Plus />
-                                        <span>Save &amp; Select</span>
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Add New Source
                                     </button>
                                 </div>
-                            </form>
-                        )}
-                    />
-                </>
-            )}
-        />
+                                <CustomSelect
+                                    options={state.leadSourceOptions}
+                                    value={form.leadSource}
+                                    onChange={(opt) => setField({ leadSource: opt })}
+                                    placeholder="Select lead source"
+                                    isClearable
+                                    loadMore={loadMoreLeadSourceList}
+                                    loading={state.leadSourceLoading}
+                                />
+                            </div>
+
+                            <CollapsibleSection title="Email & City / District" open={sections.emailCity} onToggle={() => toggleSection('emailCity')}>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div className="sm:col-span-2">
+                                        <TextInput
+                                            title="Email Address"
+                                            value={form.email}
+                                            onChange={(v: string) =>
+                                                setField({ email: v, errors: { ...form.errors, email: '' } })
+                                            }
+                                            placeholder="student@email.com"
+                                            error={form.errors.email}
+                                        />
+                                    </div>
+                                    <CustomSelect
+                                        title="Country"
+                                        options={state.countryOptions}
+                                        value={form.country}
+                                        onChange={handleCountryChange}
+                                        placeholder="Select country"
+                                        isClearable
+                                        isSearchable
+                                        loadMore={loadMoreCountryList}
+                                        loading={state.countryLoading}
+                                    />
+                                    <CustomSelect
+                                        title="State"
+                                        options={state.stateOptions}
+                                        value={form.state}
+                                        onChange={handleStateChange}
+                                        placeholder="Select state"
+                                        isClearable
+                                        isSearchable
+                                        loadMore={loadMoreStateList}
+                                        loading={state.stateLoading}
+                                    />
+                                    <CustomSelect
+                                        title="District"
+                                        options={state.districtOptions}
+                                        value={form.district}
+                                        onChange={handleDistrictChange}
+                                        placeholder="Select district"
+                                        isClearable
+                                        isSearchable
+                                        loadMore={loadMoreDistrictList}
+                                        loading={state.districtLoading}
+                                    />
+                                    <CustomSelect
+                                        title="City"
+                                        options={state.cityOptions}
+                                        value={form.city}
+                                        onChange={(opt) => setField({ city: opt })}
+                                        placeholder="Select or type city"
+                                        isClearable
+                                        isSearchable
+                                        loadMore={loadMoreCityList}
+                                        loading={state.cityLoading}
+                                    />
+                                </div>
+                            </CollapsibleSection>
+
+                            <CollapsibleSection title="Parent / Guardian Details" open={sections.parent} onToggle={() => toggleSection('parent')}>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                    <TextInput
+                                        title="Parent Name"
+                                        value={form.parentName}
+                                        onChange={(v: string) => setField({ parentName: v })}
+                                        placeholder="Father / Mother / Guardian"
+                                    />
+                                    <CustomSelect
+                                        title="Relation"
+                                        options={RELATION_OPTIONS}
+                                        value={form.relation}
+                                        onChange={(opt) => setField({ relation: opt })}
+                                    />
+                                    <TextInput
+                                        title="Parent Mobile"
+                                        type="tel"
+                                        inputMode="numeric"
+                                        maxLength={10}
+                                        value={form.parentMobile}
+                                        onChange={(v: string) =>
+                                            setField({
+                                                parentMobile: v.replace(/\D/g, '').slice(0, 10),
+                                                errors: { ...form.errors, parentMobile: '' },
+                                            })
+                                        }
+                                        placeholder="10-digit mobile"
+                                        error={form.errors.parentMobile}
+                                    />
+                                </div>
+                            </CollapsibleSection>
+
+                            <CollapsibleSection
+                                title="Academic Details"
+                                badge="Optional · Editable later"
+                                open={sections.academic}
+                                onToggle={() => toggleSection('academic')}
+                            >
+                                <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-[#F1F5F3] p-1 dark:bg-gray-800">
+                                    {ACADEMIC_TRACKS.map((track) => {
+                                        const active = form.academicTrack === track;
+                                        return (
+                                            <button
+                                                key={track}
+                                                type="button"
+                                                onClick={() => handleAcademicTrack(track)}
+                                                className={`rounded-md px-3 py-1.5 text-[12px] transition sm:text-[13px] ${active
+                                                        ? 'bg-white font-bold text-gray-900 shadow-sm dark:bg-[#1a2942] dark:text-white'
+                                                        : 'font-semibold text-gray-500 hover:text-gray-800'
+                                                    }`}
+                                            >
+                                                {track}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {form.academicTrack && (
+                                    <CheckboxInput
+                                        checked={form.resultPending}
+                                        onChange={(checked) => setField({ resultPending: checked })}
+                                        label={
+                                            form.academicTrack === 'UG Completed / PG Admission'
+                                                ? 'UG Final Result Pending'
+                                                : form.academicTrack === 'Diploma / Lateral Entry'
+                                                    ? 'Diploma Result Pending'
+                                                    : '12th Result Pending'
+                                        }
+                                    />
+                                )}
+
+                                {form.academicTrack === 'Diploma / Lateral Entry' && (
+                                    <div className="rounded-lg border border-gray-200 bg-[#F8FAF9] p-3.5 dark:border-gray-700 dark:bg-gray-800/40">
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <span className="text-[13px] font-bold text-gray-900 dark:text-white">
+                                                Admission Entry Type
+                                            </span>
+                                            <div className="inline-flex items-center rounded-md bg-[#EEF2EF] p-0.5 dark:bg-gray-800">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setField({ admissionEntryType: 'regular' })}
+                                                    className={`rounded px-3 py-1.5 text-[12px] font-semibold transition ${form.admissionEntryType === 'regular'
+                                                            ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a2942]'
+                                                            : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
+                                                        }`}
+                                                >
+                                                    Regular
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setField({ admissionEntryType: 'lateral' })}
+                                                    className={`rounded px-3 py-1.5 text-[12px] font-semibold transition ${form.admissionEntryType === 'lateral'
+                                                            ? 'bg-white text-dgreen shadow-sm dark:bg-[#1a2942]'
+                                                            : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
+                                                        }`}
+                                                >
+                                                    Lateral Entry – Direct Second Year
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {form.admissionEntryType === 'lateral' && (
+                                            <p className="mt-2.5 text-[12px] font-medium leading-relaxed text-dgreen">
+                                                Eligible for direct 2nd-year B.E. / B.Tech. lateral entry admission across KCE, KIT, and KAHE engineering programmes.
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {form.academicTrack && (
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <CustomSelect
+                                            title={
+                                                form.academicTrack === 'UG Completed / PG Admission'
+                                                    ? 'UG Qualification / Degree'
+                                                    : form.academicTrack === 'Diploma / Lateral Entry'
+                                                        ? 'Diploma Course / Programme'
+                                                        : 'Qualifying Board / Exam'
+                                            }
+                                            options={qualificationOptionsForTrack(form.academicTrack, state.qualificationOptions)}
+                                            value={form.qualifyingBoard}
+                                            onChange={(opt) => setField({ qualifyingBoard: opt })}
+                                            placeholder="Select qualification"
+                                            loadMore={loadMoreQualificationList}
+                                            loading={state.qualificationLoading}
+                                        />
+                                        <TextInput
+                                            title={
+                                                form.academicTrack === 'UG Completed / PG Admission'
+                                                    ? 'UG Institution / College'
+                                                    : form.academicTrack === 'Diploma / Lateral Entry'
+                                                        ? 'Diploma Institution / Polytechnic'
+                                                        : 'School Name'
+                                            }
+                                            value={form.schoolName}
+                                            onChange={(v: string) => setField({ schoolName: v })}
+                                            placeholder={
+                                                form.academicTrack === 'UG Completed / PG Admission'
+                                                    ? 'Optional UG college name'
+                                                    : form.academicTrack === 'Diploma / Lateral Entry'
+                                                        ? 'Optional polytechnic college'
+                                                        : 'Optional school name'
+                                            }
+                                        />
+                                        <TextInput
+                                            title={
+                                                form.academicTrack === 'UG Completed / PG Admission'
+                                                    ? 'University'
+                                                    : form.academicTrack === 'Diploma / Lateral Entry'
+                                                        ? 'Board (e.g. DOTE)'
+                                                        : 'Board'
+                                            }
+                                            value={form.board}
+                                            onChange={(v: string) => setField({ board: v })}
+                                            placeholder={
+                                                form.academicTrack === 'UG Completed / PG Admission'
+                                                    ? 'e.g. Anna University / Bharathiar'
+                                                    : form.academicTrack === 'Diploma / Lateral Entry'
+                                                        ? 'e.g. DOTE Tamil Nadu'
+                                                        : 'e.g. Tamil Nadu State Board / CBSE'
+                                            }
+                                        />
+                                        <TextInput
+                                            title={
+                                                form.academicTrack === '12th Completed / UG Admission'
+                                                    ? 'Stream / Subjects'
+                                                    : 'Branch / Specialization'
+                                            }
+                                            value={form.stream}
+                                            onChange={(v: string) => setField({ stream: v })}
+                                            placeholder={
+                                                form.academicTrack === '12th Completed / UG Admission'
+                                                    ? 'e.g. Maths, Physics, Chemistry, CS'
+                                                    : 'e.g. Mechanical / Computer Science'
+                                            }
+                                        />
+                                        <TextInput
+                                            title={
+                                                form.academicTrack === 'Diploma / Lateral Entry'
+                                                    ? '10th Marks / Percentage (Optional)'
+                                                    : '10th Marks / Percentage'
+                                            }
+                                            value={form.tenthMarks}
+                                            onChange={(v: string) => setField({ tenthMarks: v })}
+                                            placeholder="e.g. 91.4% (optional)"
+                                        />
+                                        {form.academicTrack === 'UG Completed / PG Admission' && (
+                                            <TextInput
+                                                title="12th Marks / Percentage (Optional)"
+                                                value={form.twelfthMarks}
+                                                onChange={(v: string) => setField({ twelfthMarks: v })}
+                                                placeholder="e.g. 86.2% (optional)"
+                                            />
+                                        )}
+                                        <TextInput
+                                            title="Passing / Appearing Year"
+                                            value={form.passingYear}
+                                            onChange={(v: string) => setField({ passingYear: v })}
+                                        />
+                                        {form.academicTrack === '12th Completed / UG Admission' && !form.resultPending && (
+                                            <>
+                                                <TextInput
+                                                    title="12th Marks (%)"
+                                                    value={form.twelfthMarks}
+                                                    onChange={(v: string) => setField({ twelfthMarks: v })}
+                                                    placeholder="e.g. 89.5%"
+                                                />
+                                                <TextInput
+                                                    title="Cutoff / Entrance Score"
+                                                    value={form.cutoffScore}
+                                                    onChange={(v: string) => setField({ cutoffScore: v })}
+                                                    placeholder="e.g. 178.5 / 200"
+                                                />
+                                            </>
+                                        )}
+                                        {form.academicTrack === 'UG Completed / PG Admission' && !form.resultPending && (
+                                            <>
+                                                <TextInput
+                                                    title="Degree Marks / CGPA"
+                                                    value={form.degreeMarks}
+                                                    onChange={(v: string) => setField({ degreeMarks: v })}
+                                                    placeholder="e.g. 8.2 CGPA or 82%"
+                                                />
+                                                <div className="sm:col-span-2">
+                                                    <TextInput
+                                                        title="Entrance Exam Score (TANCET / MAT / GATE)"
+                                                        value={form.entranceScore}
+                                                        onChange={(v: string) => setField({ entranceScore: v })}
+                                                        placeholder="e.g. TANCET 58"
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+                                        {form.academicTrack === 'Diploma / Lateral Entry' && !form.resultPending && (
+                                            <>
+                                                <TextInput
+                                                    title="Diploma Marks / CGPA"
+                                                    value={form.degreeMarks}
+                                                    onChange={(v: string) => setField({ degreeMarks: v })}
+                                                    placeholder="e.g. 8.2 CGPA or 82%"
+                                                />
+                                                <TextInput
+                                                    title="Cutoff / Entrance Score"
+                                                    value={form.entranceScore}
+                                                    onChange={(v: string) => setField({ entranceScore: v })}
+                                                    placeholder="e.g. 87.5%"
+                                                />
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </CollapsibleSection>
+
+                            <CollapsibleSection
+                                title="Interested Institution & Course"
+                                open={sections.interest}
+                                onToggle={() => toggleSection('interest')}
+                            >
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <CustomSelect
+                                        title="Institution / College"
+                                        options={state.institutionOptions}
+                                        value={form.institution}
+                                        onChange={handleInstitutionChange}
+                                        loadMore={loadMoreInstitutionList}
+                                        loading={state.institutionLoading}
+                                    />
+                                    <CustomSelect
+                                        title="Course"
+                                        options={state.courseOptions}
+                                        value={form.course}
+                                        onChange={handleCourseChange}
+                                        loadMore={loadMoreCourseList}
+                                        loading={state.courseLoading}
+                                    />
+                                </div>
+                            </CollapsibleSection>
+
+
+                            <CollapsibleSection
+                                title="Documents"
+                                badge="Optional · Can upload later"
+                                open={sections.documents}
+                                onToggle={() => toggleSection('documents')}
+                            >
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                                    <div className="min-w-0 flex-1">
+                                        <CustomSelect
+                                            options={DOCUMENT_OPTIONS}
+                                            value={form.documentType}
+                                            onChange={(opt) => setField({ documentType: opt })}
+                                        />
+                                    </div>
+                                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2.5 text-[13px] font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200">
+                                        <Upload className="h-4 w-4 text-dgreen" />
+                                        Attach File
+                                        <input
+                                            type="file"
+                                            className="hidden"
+                                            onChange={(e) => setField({ documentFile: e.target.files?.[0] || null })}
+                                        />
+                                    </label>
+                                </div>
+                                {form.documentFile && (
+                                    <p className="text-[12px] font-medium text-gray-600 dark:text-gray-300">{form.documentFile.name}</p>
+                                )}
+                                <p className="text-[12px] font-normal leading-snug text-gray-500">
+                                    Supports 10th/12th Marksheet, Diploma Certificate, UG Marksheet/Degree, Aadhaar Card, Transfer Certificate, and Other
+                                    Documents. Not required to create the record.
+                                </p>
+                            </CollapsibleSection>
+
+                            <TextArea
+                                title="Notes (Optional)"
+                                value={form.notes}
+                                onChange={(v: string) => setField({ notes: v })}
+                                placeholder="Initial enquiry remark..."
+                                rows={2}
+                            />
+
+                            {isTelecaller ? (
+                                <div className="rounded-md border border-gray-200 bg-[#F4F7F5] px-4 py-3 dark:border-gray-700 dark:bg-gray-800/50">
+                                    <p className="body-text text-secondary">
+                                        This contact will be saved directly to{' '}
+                                        <span className="font-semibold text-primary">My Contacts</span>.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="rounded-md border border-gray-200 p-4 dark:border-gray-700">
+                                    <div className="mb-3 text-[14px] font-semibold text-gray-900 dark:text-white">
+                                        Assignment Option
+                                    </div>
+                                    <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setField({ assignment: 'telecaller' })}
+                                            className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${form.assignment === 'telecaller'
+                                                    ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
+                                                    : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                                }`}
+                                        >
+                                            Assign to Telecaller
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setField({ assignment: 'unassigned' })}
+                                            className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${form.assignment === 'unassigned'
+                                                    ? 'border-[#246B45] bg-[#EAF5ED] text-dgreen'
+                                                    : 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#121e32] dark:text-gray-200'
+                                                }`}
+                                        >
+                                            Keep Unassigned
+                                        </button>
+                                    </div>
+                                    {form.assignment === 'telecaller' && (
+                                        <CustomSelect
+                                            title="Select Telecaller"
+                                            options={state.telecallerOptions}
+                                            value={form.telecaller}
+                                            onChange={(opt) => setField({ telecaller: opt })}
+                                            loadMore={loadMoreTelecallerList}
+                                            loading={state.telecallerLoading}
+                                        />
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                                <button type="button" onClick={resetAndClose} className="btn-modal-outline">
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn-modal-solid">
+                                    {isEdit ? 'Update Contact' : 'Save Contact'}
+                                </button>
+                            </div>
+                        </form>
+
+                        <Modal
+                            open={state.isOpenAddLeadSource}
+                            close={() => {
+                                setState({
+                                    isOpenAddLeadSource: false,
+                                    newLeadSourceName: '',
+                                    newLeadSourceError: '',
+                                });
+                            }}
+                            maxWidth="max-w-md"
+                            zClass="z-[90]"
+                            addHeader={
+                                <div className="py-1">
+                                    <div className="section-title !text-[16px]">Add New Lead Source Category</div>
+                                    <p className="page-subtitle !mt-0.5">Saves to Lead Source Masters and selects it immediately.</p>
+                                </div>
+                            }
+                            renderComponent={() => (
+                                <form onSubmit={handleSaveLeadSource} className="space-y-5" noValidate>
+                                    <TextInput
+                                        title="Lead Source Category Name"
+                                        required
+                                        value={state.newLeadSourceName}
+                                        onChange={(v: string) => {
+                                            setState({ newLeadSourceName: v, newLeadSourceError: '' });
+                                        }}
+                                        placeholder="e.g. Digital Marketing, School Campaign, Instagram Ads"
+                                        error={state.newLeadSourceError}
+                                        className="!border-[#246B45] focus:!border-[#246B45]"
+                                        autoFocus
+                                    />
+                                    <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setState({
+                                                    isOpenAddLeadSource: false,
+                                                    newLeadSourceName: '',
+                                                    newLeadSourceError: '',
+                                                });
+                                            }}
+                                            className="btn-modal-outline"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button type="submit" className="btn-modal-solid">
+                                            <Plus />
+                                            <span>Save &amp; Select</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
+                        />
+                    </>
+                )}
+            />
         </>
     );
 };

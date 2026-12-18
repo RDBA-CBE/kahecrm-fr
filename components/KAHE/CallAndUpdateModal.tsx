@@ -348,7 +348,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ outcomeLoading: false });
-            console.error('loadCallOutcomeList error:', error);
+            console.log('loadCallOutcomeList error:', error);
         }
     };
 
@@ -370,7 +370,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ outcomeLoading: false });
-            console.error('loadMoreCallOutcomeList error:', error);
+            console.log('loadMoreCallOutcomeList error:', error);
         }
     };
 
@@ -383,9 +383,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -397,7 +397,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ counsellorLoading: false });
-            console.error('loadCounsellorList error:', error);
+            console.log('loadCounsellorList error:', error);
         }
     };
 
@@ -412,9 +412,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                 value: item?.id,
                 label: capitalizeFLetter(
                     item?.name ||
-                        `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
-                        item?.username ||
-                        `Staff #${item?.id}`
+                    `${item?.first_name || ''} ${item?.last_name || ''}`.trim() ||
+                    item?.username ||
+                    `Staff #${item?.id}`
                 ),
             }));
             const hasNext = res?.meta?.next ? res?.meta?.next : res?.next || null;
@@ -426,7 +426,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ counsellorLoading: false });
-            console.error('loadMoreCounsellorList error:', error);
+            console.log('loadMoreCounsellorList error:', error);
         }
     };
 
@@ -445,7 +445,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -466,7 +466,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -484,7 +484,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             setListState({ courseOptions: opts, coursePage: 1, courseHasNext: hasNext, courseLoading: false });
         } catch (error) {
             setListState({ courseOptions: [], courseLoading: false });
-            console.error('loadCourseList error:', error);
+            console.log('loadCourseList error:', error);
         }
     };
 
@@ -507,7 +507,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ courseLoading: false });
-            console.error('loadMoreCourseList error:', error);
+            console.log('loadMoreCourseList error:', error);
         }
     };
 
@@ -526,7 +526,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ referenceOptions: REFERENCE_OPTIONS, referenceLoading: false });
-            console.error('loadReferenceList error:', error);
+            console.log('loadReferenceList error:', error);
         }
     };
 
@@ -547,7 +547,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ referenceLoading: false });
-            console.error('loadMoreReferenceList error:', error);
+            console.log('loadMoreReferenceList error:', error);
         }
     };
 
@@ -566,7 +566,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -587,7 +587,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             });
         } catch (error) {
             setListState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -901,8 +901,8 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         if (!open || !listState.counsellorOptions.length) return;
         const matched = referredCounsellor
             ? listState.counsellorOptions.find((c) =>
-                  c.label.toLowerCase().includes(String(referredCounsellor).toLowerCase())
-              ) || { value: referredCounsellor, label: referredCounsellor }
+                c.label.toLowerCase().includes(String(referredCounsellor).toLowerCase())
+            ) || { value: referredCounsellor, label: referredCounsellor }
             : listState.counsellorOptions[0] || null;
         setCounsellor(matched);
     }, [open, referredCounsellor, listState.counsellorOptions]);
@@ -924,8 +924,8 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         academicTrack === '12th Completed / UG Admission'
             ? '12th Result Pending'
             : academicTrack === 'UG Completed / PG Admission'
-              ? 'UG Result Pending'
-              : 'Diploma Result Pending';
+                ? 'UG Result Pending'
+                : 'Diploma Result Pending';
 
     const institutionOpts = listState.institutionOptions.length > 0 ? listState.institutionOptions : [];
     const courseOpts = listState.courseOptions.length > 0 ? listState.courseOptions : [];
@@ -1023,11 +1023,10 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                     key={track}
                                                     type="button"
                                                     onClick={() => setAcademicTrack(track)}
-                                                    className={`rounded-md px-3 py-1.5 text-[12px] transition ${
-                                                        academicTrack === track
+                                                    className={`rounded-md px-3 py-1.5 text-[12px] transition ${academicTrack === track
                                                             ? 'border border-gray-300 bg-white font-bold text-gray-900 shadow-sm'
                                                             : 'font-semibold text-gray-500'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     {track}
                                                 </button>
@@ -1043,18 +1042,16 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 <button
                                                     type="button"
                                                     onClick={() => setEntryType('regular')}
-                                                    className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                        entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
-                                                    }`}
+                                                    className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${entryType === 'regular' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
+                                                        }`}
                                                 >
                                                     Regular
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => setEntryType('lateral')}
-                                                    className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-                                                        entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
-                                                    }`}
+                                                    className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${entryType === 'lateral' ? 'border border-[#246B45] bg-white text-dgreen' : 'text-gray-500'
+                                                        }`}
                                                 >
                                                     Lateral Entry – Direct Second Year
                                                 </button>
@@ -1231,11 +1228,10 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 );
                                                 setErrors((prev) => ({ ...prev, outcome: undefined }));
                                             }}
-                                            className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                                active
+                                            className={`rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${active
                                                     ? 'border-[#246B45] bg-[#e8f3ee] text-dgreen'
                                                     : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
-                                            }`}
+                                                }`}
                                         >
                                             {item.label}
                                         </button>
@@ -1279,11 +1275,10 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                 return (
                                     <label
                                         key={action.id}
-                                        className={`flex cursor-pointer select-none items-center gap-2 rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${
-                                            active
+                                        className={`flex cursor-pointer select-none items-center gap-2 rounded-md border px-3 py-2.5 text-[13px] font-semibold transition ${active
                                                 ? 'border-[#246B45] bg-[#e8f3ee] text-dgreen'
                                                 : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
-                                        }`}
+                                            }`}
                                     >
                                         <input
                                             type="checkbox"
@@ -1326,9 +1321,8 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 setErrors((prev) => ({ ...prev, followUpDate: undefined }));
                                             }
                                         }}
-                                        className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:bg-gray-800 dark:text-white ${
-                                            errors.followUpDate ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
-                                        }`}
+                                        className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:bg-gray-800 dark:text-white ${errors.followUpDate ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
+                                            }`}
                                     />
                                     {errors.followUpDate && (
                                         <p className="mt-1.5 text-xs text-red-600">{errors.followUpDate}</p>
@@ -1380,11 +1374,10 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                     setErrors((prev) => ({ ...prev, followUpDate: undefined }));
                                                 }
                                             }}
-                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:bg-gray-800 dark:text-white ${
-                                                errors.followUpDate
+                                            className={`w-full rounded-md border bg-white p-2.5 text-[13px] font-medium text-gray-800 focus:border-[#246B45] focus:outline-none focus:ring-1 focus:ring-[#246B45] dark:bg-gray-800 dark:text-white ${errors.followUpDate
                                                     ? 'border-red-500'
                                                     : 'border-gray-200 dark:border-gray-700'
-                                            }`}
+                                                }`}
                                         />
                                         {errors.followUpDate && (
                                             <p className="mt-1.5 text-xs text-red-600">{errors.followUpDate}</p>

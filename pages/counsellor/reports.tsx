@@ -1,29 +1,51 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
-import { Calendar, Download, X } from 'lucide-react';
+import moment from 'moment';
+import { Calendar, Download, Loader2, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
 import {
+    AreaTrendPoint,
+    DonutSliceItem,
+    GroupedBarGroup,
+    HorizontalBarItem,
     ReportAreaTrendChart,
     ReportDonutChart,
     ReportGroupedBarChart,
     ReportHorizontalBars,
 } from '@/components/KAHE/ReportCharts';
-import { REPORT_ACADEMIC_YEARS, ReportPeriodKey } from '@/components/KAHE/ReportsAnalyticsData';
-import { Success, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    Dropdown,
+    formatDisplayDate,
+    getActiveAcademicYearLabel,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
 
 // =============================================================================
 // TYPES & CONSTANTS — Counsellor My Reports (Analytics - Report)
 // =============================================================================
 
-type CounsellorReportTab =
-    | 'counselling'
-    | 'calling'
-    | 'admission'
-    | 'followup';
+type CounsellorReportTab = 'counselling' | 'calling' | 'admission' | 'followup';
+type PeriodFilterKey = 'all' | 'today' | 'week' | 'month' | 'year' | 'custom';
+type SelectOption = { value: string | number; label: string };
+
+const toOpt = (label: string, value?: string | number): SelectOption => ({
+    value: value ?? label,
+    label,
+});
+
+const ALL_YEARS_OPT = toOpt('All Academic Years', 'All Academic Years');
+const ALL_INSTITUTIONS_OPT = toOpt('All Institutions', 'All Institutions');
+const ALL_CITIES_OPT = toOpt('All Cities / Districts', 'All Cities');
+const ALL_COURSES_OPT = toOpt('All Courses', 'All Courses');
+const ALL_STAGES_OPT = toOpt('All Admission Stages', 'All Stages');
+const ALL_SOURCES_OPT = toOpt('All Lead Sources', 'All Sources');
 
 const COUNSELLOR_REPORT_TABS: { id: CounsellorReportTab; label: string }[] = [
     { id: 'counselling', label: 'Counselling Activity' },
@@ -32,207 +54,71 @@ const COUNSELLOR_REPORT_TABS: { id: CounsellorReportTab; label: string }[] = [
     { id: 'followup', label: 'Follow-up Performance' },
 ];
 
-const COUNSELLOR_SCOPE = 'Prof. Rajesh Kumar';
-
-const PERIOD_META: Record<ReportPeriodKey, { label: string; range: string; multiplier: number }> = {
-    today: { label: 'Today (07/12/2026)', range: '07/12/2026 – 07/12/2026', multiplier: 0.25 },
-    week: { label: 'This Week', range: '01/12/2026 – 07/12/2026', multiplier: 0.55 },
-    month: { label: 'This Month (Dec 2026)', range: '01/12/2026 – 31/12/2026', multiplier: 0.8 },
-    year: { label: 'This Year (2026)', range: '01/01/2026 – 31/12/2026', multiplier: 1 },
-    custom: { label: 'Custom Range', range: 'Custom selection', multiplier: 1 },
+type TabFilterVisibility = {
+    institution: boolean;
+    city: boolean;
+    course: boolean;
+    stage: boolean;
+    source: boolean;
 };
 
-const CASE_STATUS_SLICES = [
-    { id: 'completed', label: 'Completed', value: 4, pct: 50, color: '#246b45' },
-    { id: 'in_progress', label: 'In Progress', value: 1, pct: 13, color: '#2b547e' },
-    { id: 'pending', label: 'Pending', value: 3, pct: 38, color: '#b45309' },
+const TAB_FILTER_CONFIG: Record<CounsellorReportTab, TabFilterVisibility> = {
+    counselling: { institution: true, city: false, course: true, stage: true, source: false },
+    calling: { institution: true, city: false, course: false, stage: true, source: false },
+    admission: { institution: true, city: true, course: true, stage: true, source: true },
+    followup: { institution: true, city: false, course: false, stage: true, source: false },
+};
+
+const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'today', label: 'Today', preset: 'today' },
+    { id: 'week', label: 'This Week', preset: 'this_week' },
+    { id: 'month', label: 'This Month', preset: 'this_month' },
+    { id: 'year', label: 'This Year', preset: 'this_year' },
 ];
 
-const SESSION_MODE_ITEMS = [
-    { id: 'campus', label: 'On-Campus', value: 5, pct: 63, color: '#246b45' },
-    { id: 'video', label: 'Video Call', value: 1, pct: 13, color: '#63a983' },
-    { id: 'direct', label: 'Direct Review', value: 1, pct: 13, color: '#2b547e' },
-    { id: 'phone', label: 'Phone', value: 1, pct: 13, color: '#b45309' },
+const CHART_PALETTE = [
+    '#246b45',
+    '#2f7a51',
+    '#408f65',
+    '#3b5998',
+    '#b45309',
+    '#0f766e',
+    '#64748b',
+    '#b91c1c',
+    '#15803d',
+    '#475569',
 ];
 
-const COUNSELLING_CASE_ROWS = [
-    {
-        id: 'cc-1',
-        student: 'Harishankar Balasubramanian',
-        course: 'KCE · B.E. Computer Science & Engineering',
-        sessionMode: 'On-Campus',
-        counsellingStatus: 'Pending',
-        admissionStage: 'Counselling',
-    },
-    {
-        id: 'cc-2',
-        student: 'Sneha Parameswaran',
-        course: 'KSA · B.Arch. Bachelor of Architecture',
-        sessionMode: 'Video Call',
-        counsellingStatus: 'Completed',
-        admissionStage: 'Applied',
-    },
-    {
-        id: 'cc-3',
-        student: 'Sanjay Vigneshwar',
-        course: 'KCE · B.E. Mechanical Engineering',
-        sessionMode: 'On-Campus',
-        counsellingStatus: 'Pending',
-        admissionStage: 'Counselling',
-    },
-    {
-        id: 'cc-4',
-        student: 'Shruthi Narayanan',
-        course: 'KAHE · B.E. Computer Science & Engineering',
-        sessionMode: '—',
-        counsellingStatus: 'Completed',
-        admissionStage: 'Applied',
-    },
-    {
-        id: 'cc-5',
-        student: 'Yogeshwaran K.',
-        course: 'KCE · B.E. Computer Science & Engineering',
-        sessionMode: 'Phone',
-        counsellingStatus: 'Pending',
-        admissionStage: 'Counselling',
-    },
-    {
-        id: 'cc-6',
-        student: 'Sivakumar Palanisamy',
-        course: 'KCE · B.E. Computer Science & Engineering',
-        sessionMode: 'On-Campus',
-        counsellingStatus: 'Completed',
-        admissionStage: 'Admitted',
-    },
-    {
-        id: 'cc-7',
-        student: 'Meena Ramesh',
-        course: 'KAHE · B.Tech Information Technology',
-        sessionMode: 'On-Campus',
-        counsellingStatus: 'Completed',
-        admissionStage: 'Admitted',
-    },
-    {
-        id: 'cc-8',
-        student: 'Praveen Kumar Venkatesh',
-        course: 'KAHE · MBA Finance & Analytics',
-        sessionMode: 'Video Call',
-        counsellingStatus: 'In Progress',
-        admissionStage: 'Applied',
-    },
-];
+const FUNNEL_STAGE_COLORS: Record<string, string> = {
+    all: '#246b45',
+    contacted: '#246b45',
+    interested: '#2f7a51',
+    counselling: '#408f65',
+    applied: '#63a983',
+    admitted: '#14532d',
+};
 
-const CALL_ATTEMPT_GROUPS = [
-    { label: 'Q1 Jan–Mar', values: { attempts: 0, successful: 0 } },
-    { label: 'Q2 Apr–Jun', values: { attempts: 0, successful: 0 } },
-    { label: 'Q3 Jul–Sep', values: { attempts: 0, successful: 0 } },
-    { label: 'Q4 Oct–Dec', values: { attempts: 5, successful: 4 } },
-];
+const OUTCOME_BAR_COLORS: Record<string, string> = {
+    interested: '#246b45',
+    callback: '#2b547e',
+    'call back': '#2b547e',
+    'counselling needed': '#0f766e',
+    busy: '#6b7280',
+    'no answer': '#64748b',
+    'not interested': '#b91c1c',
+    'wrong number': '#b45309',
+};
 
-const CALL_OUTCOME_ITEMS = [
-    { id: 'interested', label: 'Interested', value: 3, pct: 60, color: '#246b45' },
-    { id: 'callback', label: 'Callback', value: 1, pct: 20, color: '#408f65' },
-    { id: 'no_answer', label: 'No Answer', value: 1, pct: 20, color: '#2b547e' },
-];
-
-const LOGGED_CALL_ROWS = [
-    {
-        id: 'cl-1',
-        recordNumber: 'REC-2026-00101',
-        student: 'Harishankar Balasubramanian',
-        dateTime: 'Today · 9:20 AM',
-        outcome: 'Callback',
-        counsellingStatus: 'Pending',
-        remarks: 'Spoke with father to confirm 11:00 AM campus visit and CSE lab review...',
-    },
-    {
-        id: 'cl-2',
-        recordNumber: 'REC-2026-00106',
-        student: 'Sneha Parameswaran',
-        dateTime: 'Today · 9:30 AM',
-        outcome: 'Interested',
-        counsellingStatus: 'Completed',
-        remarks: 'Confirmed B.Arch application APP-2026-441 documents with parent...',
-    },
-    {
-        id: 'cl-3',
-        recordNumber: 'REC-2026-00110',
-        student: 'Sanjay Vigneshwar',
-        dateTime: 'Today · 10:05 AM',
-        outcome: 'No Answer',
-        counsellingStatus: 'Pending',
-        remarks: 'Called to confirm tomorrow 10:30 AM campus counselling; schedule...',
-    },
-    {
-        id: 'cl-4',
-        recordNumber: 'REC-2026-00115',
-        student: 'Shruthi Narayanan',
-        dateTime: '2 days ago · 2:40 PM',
-        outcome: 'Interested',
-        counsellingStatus: 'Completed',
-        remarks: 'Confirmed Chancellor Merit Scholarship eligibility documents with pa...',
-    },
-    {
-        id: 'cl-5',
-        recordNumber: 'REC-2026-00104',
-        student: 'Yogeshwaran K.',
-        dateTime: 'Today · 10:15 AM',
-        outcome: 'Interested',
-        counsellingStatus: 'Pending',
-        remarks: 'Phone counselling with parent regarding AI & ML track preference...',
-    },
-];
-
-const ADMISSION_FUNNEL_ITEMS = [
-    { id: 'referred', label: 'Referred Cases', value: 8, pct: 100, color: '#246b45' },
-    {
-        id: 'completed',
-        label: 'Counselling Completed',
-        value: 4,
-        pct: 50,
-        stepLabel: 'step 50%',
-        color: '#246b45',
-    },
-    {
-        id: 'applied',
-        label: 'Applied+',
-        value: 4,
-        pct: 50,
-        stepLabel: 'step 100%',
-        color: '#2f7a51',
-    },
-    {
-        id: 'admitted',
-        label: 'Verified Admitted',
-        subLabel: 'Admin verified',
-        value: 2,
-        pct: 25,
-        stepLabel: 'step 50%',
-        color: '#14532d',
-    },
-];
-
-const ADMISSION_INSTITUTION_GROUPS = [
-    { label: 'KCE', values: { applied: 0, admitted: 1 } },
-    { label: 'KSA', values: { applied: 1, admitted: 0 } },
-    { label: 'KAHE', values: { applied: 1, admitted: 1 } },
-];
-
-const FOLLOWUP_STATUS_SLICES = [
-    { id: 'fu-completed', label: 'Completed', value: 5, pct: 63, color: '#246b45' },
-    { id: 'fu-due', label: 'Due / Scheduled', value: 3, pct: 38, color: '#2b547e' },
-    { id: 'fu-overdue', label: 'Overdue', value: 0, pct: 0, color: '#b91c1c' },
-];
-
-const FOLLOWUP_TREND_POINTS = [
-    { label: 'Q1 Jan–Mar', value: 0 },
-    { label: 'Q2 Apr–Jun', value: 0 },
-    { label: 'Q3 Jul–Sep', value: 0 },
-    { label: 'Q4 Oct–Dec', value: 63 },
-];
+const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
+    'due today': '#b45309',
+    upcoming: '#2b547e',
+    overdue: '#dc2626',
+    completed: '#246b45',
+};
 
 const stagePillClass = (stage: string) => {
-    const normalized = stage.toLowerCase();
+    const normalized = String(stage || '').toLowerCase();
     if (normalized === 'admitted') return 'btn-sm-solid !py-0.5 !px-2.5 !text-[12px] cursor-default';
     if (normalized === 'interested' || normalized === 'applied') return 'badge-soft-green';
     if (normalized === 'counselling') return 'badge-stage-warning badge-stage-warning--compact';
@@ -240,9 +126,8 @@ const stagePillClass = (stage: string) => {
 };
 
 const outcomeTextClass = (outcome: string) => {
-    const lower = outcome.toLowerCase();
-    if (lower === 'interested') return 'text-dgreen font-semibold';
-    if (lower === 'callback') return 'text-dgreen font-semibold';
+    const lower = String(outcome || '').toLowerCase();
+    if (lower === 'interested' || lower === 'callback') return 'text-dgreen font-semibold';
     return 'text-secondary font-semibold';
 };
 
@@ -253,6 +138,51 @@ const formatDateShort = (date: Date | null, fallback: string) => {
     return `${day}/${month}/${date.getFullYear()}`;
 };
 
+const shortBarName = (name: string) => {
+    const clean = String(name || '').trim();
+    if (!clean) return '—';
+    return clean.length > 16 ? `${clean.slice(0, 15)}…` : clean;
+};
+
+interface StageSnapshotRow {
+    id: string;
+    stage: string;
+    students: number;
+    share: string;
+    topCity: string;
+}
+
+interface CounsellorCallLogRow {
+    id: string;
+    recordNumber: string;
+    student: string;
+    counsellor: string;
+    dateTime: string;
+    outcome: string;
+    remarks: string;
+}
+
+interface InstitutionSummaryRow {
+    id: string;
+    institution: string;
+    code: string;
+    enquiries: number;
+    counselling: number;
+    appliedPlus: number;
+    admitted: number;
+    conversion: string;
+}
+
+interface StaffComplianceRow {
+    id: string;
+    staff: string;
+    roleTag: string;
+    totalTasks: number;
+    completed: number;
+    dueScheduled: number;
+    overdue: number;
+}
+
 // =============================================================================
 // PAGE
 // =============================================================================
@@ -260,46 +190,672 @@ const formatDateShort = (date: Date | null, fallback: string) => {
 const CounsellorAnalyticsReportPage = () => {
     const [state, setState] = useSetState({
         activeTab: 'counselling' as CounsellorReportTab,
-        period: 'year' as ReportPeriodKey,
-        customFrom: new Date(2026, 0, 1) as Date | null,
-        customTo: new Date(2026, 11, 31) as Date | null,
-        academicYear: REPORT_ACADEMIC_YEARS[0],
-        casesPage: 1,
+        period: 'all' as PeriodFilterKey,
+        customFrom: moment().startOf('year').toDate() as Date | null,
+        customTo: moment().endOf('year').toDate() as Date | null,
+
+        academicYear: ALL_YEARS_OPT as SelectOption | null,
+        institution: ALL_INSTITUTIONS_OPT as SelectOption | null,
+        city: ALL_CITIES_OPT as SelectOption | null,
+        course: ALL_COURSES_OPT as SelectOption | null,
+        stage: ALL_STAGES_OPT as SelectOption | null,
+        source: ALL_SOURCES_OPT as SelectOption | null,
+
+        academicYearOptions: [ALL_YEARS_OPT] as SelectOption[],
+        institutionOptions: [ALL_INSTITUTIONS_OPT] as SelectOption[],
+        institutionPage: 1,
+        institutionHasNext: null as any,
+        institutionLoading: false,
+
+        cityOptions: [ALL_CITIES_OPT] as SelectOption[],
+        cityPage: 1,
+        cityHasNext: null as any,
+        cityLoading: false,
+
+        courseOptions: [ALL_COURSES_OPT] as SelectOption[],
+        coursePage: 1,
+        courseHasNext: null as any,
+        courseLoading: false,
+
+        stageOptions: [ALL_STAGES_OPT] as SelectOption[],
+        stagePage: 1,
+        stageHasNext: null as any,
+        stageLoading: false,
+
+        sourceOptions: [ALL_SOURCES_OPT] as SelectOption[],
+        sourcePage: 1,
+        sourceHasNext: null as any,
+        sourceLoading: false,
+
+        reportData: null as any,
+        isLoading: false,
+        counsellorScope: '',
         callsPage: 1,
     });
 
-    const periodInfo = PERIOD_META[state.period as ReportPeriodKey] || PERIOD_META.year;
-    const rangeLabel =
-        state.period === 'custom'
-            ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
-                  state.customTo,
-                  '31/12/2026'
-              )}`
-            : periodInfo.range;
+    const isInitialLoad = useRef(true);
+    const prevDeps = useRef<string | null>(null);
 
-    const scaleValue = (base: number) =>
-        periodInfo.multiplier === 1 ? base : Math.max(0, Math.round(base * periodInfo.multiplier));
+    const activeFilterConfig = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.counselling;
 
-    const casesPageSize = 6;
+    const filterDeps = useMemo(
+        () => ({
+            activeTab: state.activeTab,
+            period: state.period,
+            customFrom: state.customFrom ? moment(state.customFrom).format('YYYY-MM-DD') : null,
+            customTo: state.customTo ? moment(state.customTo).format('YYYY-MM-DD') : null,
+            academicYear: state.academicYear?.value ?? null,
+            institution: activeFilterConfig.institution ? state.institution?.value ?? null : null,
+            city: activeFilterConfig.city ? state.city?.value ?? null : null,
+            course: activeFilterConfig.course ? state.course?.value ?? null : null,
+            stage: activeFilterConfig.stage ? state.stage?.value ?? null : null,
+            source: activeFilterConfig.source ? state.source?.value ?? null : null,
+        }),
+        [
+            state.activeTab,
+            state.period,
+            state.customFrom,
+            state.customTo,
+            state.academicYear,
+            state.institution,
+            state.city,
+            state.course,
+            state.stage,
+            state.source,
+            activeFilterConfig.institution,
+            activeFilterConfig.city,
+            activeFilterConfig.course,
+            activeFilterConfig.stage,
+            activeFilterConfig.source,
+        ]
+    );
+
+    const buildReportParams = () => {
+        const body: Record<string, any> = {};
+        const cfg = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.counselling;
+
+        if (state.period && state.period !== 'all') {
+            if (state.period === 'custom') {
+                body.date_preset = 'custom';
+                if (state.customFrom) body.date_from = moment(state.customFrom).format('YYYY-MM-DD');
+                if (state.customTo) body.date_to = moment(state.customTo).format('YYYY-MM-DD');
+            } else {
+                const pill = PERIOD_PILLS.find((p) => p.id === state.period);
+                if (pill?.preset) body.date_preset = pill.preset;
+            }
+        }
+
+        if (state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value) {
+            body.academic_year_id = state.academicYear.value;
+            body.academic_year = state.academicYear.label;
+        }
+        if (cfg.institution && state.institution?.value && state.institution.value !== ALL_INSTITUTIONS_OPT.value) {
+            body.institution_id = state.institution.value;
+        }
+        if (cfg.city && state.city?.value && state.city.value !== ALL_CITIES_OPT.value) {
+            body.city_id = state.city.value;
+        }
+        if (cfg.course && state.course?.value && state.course.value !== ALL_COURSES_OPT.value) {
+            body.course_id = state.course.value;
+        }
+        if (cfg.stage && state.stage?.value && state.stage.value !== ALL_STAGES_OPT.value) {
+            body.stage_id = state.stage.value;
+        }
+        if (cfg.source && state.source?.value && state.source.value !== ALL_SOURCES_OPT.value) {
+            body.source_id = state.source.value;
+        }
+
+        return body;
+    };
+
+    const fetchReports = async () => {
+        try {
+            setState({ isLoading: true });
+            const res: any = await Models.report.reports(buildReportParams());
+            const payload = res?.data ?? res ?? {};
+            setState({
+                reportData: payload,
+                isLoading: false,
+                callsPage: 1,
+            });
+        } catch (error) {
+            console.log('fetchReports error:', error);
+            setState({ isLoading: false });
+        }
+    };
+
+    useEffect(() => {
+        const currentDeps = JSON.stringify(filterDeps);
+        if (isInitialLoad.current) {
+            isInitialLoad.current = false;
+            prevDeps.current = currentDeps;
+            fetchReports();
+            return;
+        }
+        if (prevDeps.current !== currentDeps) {
+            prevDeps.current = currentDeps;
+            fetchReports();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filterDeps]);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const raw = localStorage.getItem('crmUser');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed?.name) setState({ counsellorScope: parsed.name });
+                }
+            } catch {
+                // ignore storage parse issues
+            }
+        }
+        loadAcademicYearList();
+        loadInstitutionList();
+        loadCityList();
+        loadCourseList();
+        loadStageList();
+        loadSourceList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const loadAcademicYearList = async () => {
+        try {
+            const res: any = await Models.masters.academic_year_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const opts: SelectOption[] = [
+                ALL_YEARS_OPT,
+                ...(Array.isArray(list) ? list : [])
+                    .map((y: any) => ({
+                        value: y?.id ?? y?.label ?? y?.name ?? '',
+                        label: String(y?.label || y?.name || '').trim(),
+                    }))
+                    .filter((o) => o.label),
+            ];
+            setState({ academicYearOptions: opts });
+        } catch (error) {
+            console.log('loadAcademicYearList error:', error);
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            setState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                institutionOptions: [ALL_INSTITUTIONS_OPT, ...Dropdown(list, 'name')],
+                institutionPage: 1,
+                institutionHasNext: res?.meta?.next || null,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.log('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            setState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                institutionOptions: [...state.institutionOptions, ...Dropdown(list, 'name')],
+                institutionPage: nextPage,
+                institutionHasNext: res?.meta?.next || null,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            setState({ institutionLoading: false });
+            console.log('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadCityList = async () => {
+        try {
+            setState({ cityLoading: true });
+            const res: any = await Models.masters.city_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                cityOptions: [ALL_CITIES_OPT, ...Dropdown(list, 'name')],
+                cityPage: 1,
+                cityHasNext: res?.meta?.next || null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.log('loadCityList error:', error);
+        }
+    };
+
+    const loadMoreCityList = async () => {
+        if (!state.cityHasNext || state.cityLoading) return;
+        try {
+            setState({ cityLoading: true });
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                cityOptions: [...state.cityOptions, ...Dropdown(list, 'name')],
+                cityPage: nextPage,
+                cityHasNext: res?.meta?.next || null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            setState({ cityLoading: false });
+            console.log('loadMoreCityList error:', error);
+        }
+    };
+
+    const loadCourseList = async () => {
+        try {
+            setState({ courseLoading: true });
+            const res: any = await Models.masters.course_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'name')],
+                coursePage: 1,
+                courseHasNext: res?.meta?.next || null,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.log('loadCourseList error:', error);
+        }
+    };
+
+    const loadMoreCourseList = async () => {
+        if (!state.courseHasNext || state.courseLoading) return;
+        try {
+            setState({ courseLoading: true });
+            const nextPage = (state.coursePage || 1) + 1;
+            const res: any = await Models.masters.course_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                courseOptions: [...state.courseOptions, ...Dropdown(list, 'name')],
+                coursePage: nextPage,
+                courseHasNext: res?.meta?.next || null,
+                courseLoading: false,
+            });
+        } catch (error) {
+            setState({ courseLoading: false });
+            console.log('loadMoreCourseList error:', error);
+        }
+    };
+
+    const loadStageList = async () => {
+        try {
+            setState({ stageLoading: true });
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                stageOptions: [ALL_STAGES_OPT, ...Dropdown(list, 'name')],
+                stagePage: 1,
+                stageHasNext: res?.meta?.next || null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.log('loadStageList error:', error);
+        }
+    };
+
+    const loadMoreStageList = async () => {
+        if (!state.stageHasNext || state.stageLoading) return;
+        try {
+            setState({ stageLoading: true });
+            const nextPage = (state.stagePage || 1) + 1;
+            const res: any = await Models.masters.stage_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                stageOptions: [...state.stageOptions, ...Dropdown(list, 'name')],
+                stagePage: nextPage,
+                stageHasNext: res?.meta?.next || null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            setState({ stageLoading: false });
+            console.log('loadMoreStageList error:', error);
+        }
+    };
+
+    const loadSourceList = async () => {
+        try {
+            setState({ sourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                sourceOptions: [ALL_SOURCES_OPT, ...Dropdown(list, 'name')],
+                sourcePage: 1,
+                sourceHasNext: res?.meta?.next || null,
+                sourceLoading: false,
+            });
+        } catch (error) {
+            setState({ sourceLoading: false });
+            console.log('loadSourceList error:', error);
+        }
+    };
+
+    const loadMoreSourceList = async () => {
+        if (!state.sourceHasNext || state.sourceLoading) return;
+        try {
+            setState({ sourceLoading: true });
+            const nextPage = (state.sourcePage || 1) + 1;
+            const res: any = await Models.masters.source_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            setState({
+                sourceOptions: [...state.sourceOptions, ...Dropdown(list, 'name')],
+                sourcePage: nextPage,
+                sourceHasNext: res?.meta?.next || null,
+                sourceLoading: false,
+            });
+        } catch (error) {
+            setState({ sourceLoading: false });
+            console.log('loadMoreSourceList error:', error);
+        }
+    };
+
+    // =========================================================================
+    // DERIVED METRICS & CHARTS (from reportData)
+    // =========================================================================
+    const report = state.reportData || {};
+    const activeAcademicLabel =
+        state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value
+            ? state.academicYear.label
+            : getActiveAcademicYearLabel() || 'All Academic Years';
+
+    const periodLabelMap: Record<PeriodFilterKey, string> = {
+        all: 'All Time',
+        today: `Today (${moment().format('DD/MM/YYYY')})`,
+        week: 'This Week',
+        month: `This Month (${moment().format('MMM YYYY')})`,
+        year: `This Year (${moment().format('YYYY')})`,
+        custom: 'Custom Range',
+    };
+
+    const rangeLabel = useMemo(() => {
+        if (state.period === 'today') {
+            const d = moment().format('DD/MM/YYYY');
+            return `${d} – ${d}`;
+        }
+        if (state.period === 'week') {
+            return `${moment().startOf('week').format('DD/MM/YYYY')} – ${moment().endOf('week').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'month') {
+            return `${moment().startOf('month').format('DD/MM/YYYY')} – ${moment().endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'year') {
+            return `${moment().startOf('year').format('DD/MM/YYYY')} – ${moment().endOf('year').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'custom') {
+            return `${formatDateShort(state.customFrom, 'DD/MM/YYYY')} – ${formatDateShort(
+                state.customTo,
+                'DD/MM/YYYY'
+            )}`;
+        }
+        return 'Complete Dataset';
+    }, [state.period, state.customFrom, state.customTo]);
+
+    const periodLabel = periodLabelMap[state.period as PeriodFilterKey] || 'All Time';
+
+    const admissionPipeline = report.admissionPipeline || {};
+    const counsellorActivity = report.counsellorActivity || {};
+    const followUpAnalytics = report.followUpAnalytics || {};
+    const institutionAdmissions = report.institutionAdmissions || {};
+
+    const scopeLabel =
+        state.counsellorScope ||
+        counsellorActivity.counsellorBreakdown?.[0]?.name ||
+        'Counsellor';
+
+    // Tab 1: Counselling Activity
+    const myCounsellingCases = Number(
+        report.counsellingActive ?? admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0
+    );
+    const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
+    const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
+    const counsellorPendingFollowUps = Number(
+        counsellorActivity.pendingFollowUps ?? report.counsellingActive ?? 0
+    );
+
+    const enquirySourcesSlices: DonutSliceItem[] = useMemo(() => {
+        const list = Array.isArray(admissionPipeline.enquirySources)
+            ? admissionPipeline.enquirySources
+            : [];
+        return list.map((s: any, idx: number) => ({
+            id: `${String(s?.source || 'source')}-${idx}`,
+            label: String(s?.source || 'Unknown'),
+            value: Number(s?.count ?? 0),
+            pct: Number(s?.percent ?? 0),
+            color: CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
+    }, [admissionPipeline.enquirySources]);
+
+    const topRequestedCourseItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(institutionAdmissions.topRequestedCourses)
+            ? institutionAdmissions.topRequestedCourses
+            : [];
+        return list.map((c: any, idx: number) => ({
+            id: `course-${String(c?.course || idx)}`,
+            label: String(c?.course || '—'),
+            value: Number(c?.count ?? 0),
+            pct: Number(c?.percent ?? 0),
+            color: CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
+    }, [institutionAdmissions.topRequestedCourses]);
+
+    const stageSnapshotRows: StageSnapshotRow[] = useMemo(() => {
+        const list = Array.isArray(admissionPipeline.currentStageSnapshot)
+            ? admissionPipeline.currentStageSnapshot
+            : [];
+        return list.map((row: any, idx: number) => ({
+            id: `snap-${String(row?.stage || idx)}`,
+            stage: String(row?.stage || '—'),
+            students: Number(row?.students ?? 0),
+            share: `${Number(row?.sharePercent ?? 0)}%`,
+            topCity: String(row?.topCity || '—'),
+        }));
+    }, [admissionPipeline.currentStageSnapshot]);
+
+    // Tab 2: Calling Activity
+    const counsellorStudentsContacted = Number(counsellorActivity.studentsContacted ?? 0);
+    const counsellorConnectRate = Number(counsellorActivity.connectRatePercent ?? 0);
+
+    const counsellorCallGroups: GroupedBarGroup[] = useMemo(() => {
+        const list = Array.isArray(counsellorActivity.counsellorBreakdown)
+            ? counsellorActivity.counsellorBreakdown
+            : [];
+        return list.map((c: any) => ({
+            label: shortBarName(c?.name || 'Counsellor'),
+            values: {
+                callsMade: Number(c?.callsMade ?? 0),
+                studentsContacted: Number(c?.studentsContacted ?? 0),
+            },
+        }));
+    }, [counsellorActivity.counsellorBreakdown]);
+
+    const counsellorOutcomeItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(counsellorActivity.callStatusDistribution)
+            ? counsellorActivity.callStatusDistribution
+            : [];
+        return list.map((item: any, idx: number) => {
+            const label = String(item?.outcome || item?.status || 'Other');
+            return {
+                id: `cns-outcome-${label}-${idx}`,
+                label,
+                value: Number(item?.count ?? 0),
+                pct: Number(item?.percent ?? 0),
+                color:
+                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [counsellorActivity.callStatusDistribution]);
+
+    const loggedCallRows: CounsellorCallLogRow[] = useMemo(() => {
+        const list = Array.isArray(counsellorActivity.callLog) ? counsellorActivity.callLog : [];
+        return list.map((item: any, idx: number) => ({
+            id: `cns-log-${item?.id ?? idx}`,
+            recordNumber: String(item?.recordNumber || item?.enquiryId || '—'),
+            student: capitalizeFLetter(item?.student || item?.studentName) || '—',
+            counsellor: String(item?.counsellorName || item?.counsellor || item?.staffName || 'Counsellor'),
+            dateTime: item?.dateTime
+                ? String(item.dateTime)
+                : item?.timestamp || item?.calledAt || item?.createdAt
+                    ? moment(item.timestamp || item.calledAt || item.createdAt).format('DD MMM YYYY, hh:mm A')
+                    : '—',
+            outcome: capitalizeFLetter(item?.outcome || item?.callOutcome) || '—',
+            remarks: String(item?.remarks || item?.notes || '—'),
+        }));
+    }, [counsellorActivity.callLog]);
+
     const callsPageSize = 5;
-
-    const paginatedCases = useMemo(() => {
-        const start = (state.casesPage - 1) * casesPageSize;
-        return COUNSELLING_CASE_ROWS.slice(start, start + casesPageSize);
-    }, [state.casesPage]);
-
     const paginatedCalls = useMemo(() => {
         const start = (state.callsPage - 1) * callsPageSize;
-        return LOGGED_CALL_ROWS.slice(start, start + callsPageSize);
-    }, [state.callsPage]);
+        return loggedCallRows.slice(start, start + callsPageSize);
+    }, [loggedCallRows, state.callsPage]);
+
+    // Tab 3: Admission Progress
+    const totalEnquiries = Number(admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0);
+    const outreachReachPercent = Number(admissionPipeline.outreachReachPercent ?? 0);
+    const applicationsSubmitted = Number(
+        admissionPipeline.applicationsSubmitted ?? institutionAdmissions.totalApplied ?? 0
+    );
+    const verifiedAdmitted = Number(
+        admissionPipeline.verifiedAdmitted ?? report.admittedCount ?? 0
+    );
+    const enquiryToAdmissionPercent = Number(admissionPipeline.enquiryToAdmissionPercent ?? 0);
+
+    const admissionFunnelItems: HorizontalBarItem[] = useMemo(() => {
+        const list = Array.isArray(admissionPipeline.conversionFunnel)
+            ? admissionPipeline.conversionFunnel
+            : [];
+        return list.map((item: any, idx: number) => {
+            const stageKey = String(item?.stage || '').toLowerCase();
+            const showStep = stageKey && stageKey !== 'all';
+            return {
+                id: `${stageKey || 'stage'}-${idx}`,
+                label: String(item?.label || item?.stage || 'Stage'),
+                subLabel: stageKey === 'admitted' ? 'Admin verified' : undefined,
+                value: Number(item?.count ?? 0),
+                pct: Number(item?.percentOfTotal ?? 0),
+                stepLabel: showStep
+                    ? `step ${Number(item?.stepConversionPercent ?? 0)}%`
+                    : undefined,
+                color: FUNNEL_STAGE_COLORS[stageKey] || CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [admissionPipeline.conversionFunnel]);
+
+    const institutionSummaryRows: InstitutionSummaryRow[] = useMemo(() => {
+        const raw =
+            institutionAdmissions.institutionSummary ?? report.institutionStats ?? [];
+        const list = Array.isArray(raw) ? raw : [];
+        return list.map((item: any, idx: number) => ({
+            id: `inst-${String(item?.code || item?.institution || idx)}`,
+            institution: String(item?.fullName || item?.institution || '—'),
+            code: String(item?.code || item?.institution || '—'),
+            enquiries: Number(item?.enquiries ?? 0),
+            counselling: Number(item?.counselling ?? 0),
+            appliedPlus: Number(item?.appliedPlus ?? item?.applied ?? 0),
+            admitted: Number(item?.admitted ?? 0),
+            conversion: `${Number(item?.conversionRate ?? 0)}%`,
+        }));
+    }, [institutionAdmissions.institutionSummary, report.institutionStats]);
+
+    const institutionBarGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            institutionSummaryRows.map((inst) => ({
+                label: shortBarName(inst.code || inst.institution),
+                values: {
+                    enquiries: inst.enquiries,
+                    applied: inst.appliedPlus,
+                    admitted: inst.admitted,
+                },
+            })),
+        [institutionSummaryRows]
+    );
+
+    // Tab 4: Follow-up Performance
+    const totalFollowUpTasks = Number(followUpAnalytics.totalFollowUpTasks ?? 0);
+    const completedFollowUps = Number(followUpAnalytics.completed ?? 0);
+    const completionRatePercent = Number(followUpAnalytics.completionRatePercent ?? 0);
+    const dueAndScheduledFollowUps = Number(followUpAnalytics.dueAndScheduled ?? 0);
+    const overdueFollowUps = Number(
+        followUpAnalytics.overdueFollowUps ?? report.overdueFollowUps ?? 0
+    );
+    const dueTodayFollowUps = Number(report.dueTodayFollowUps ?? 0);
+
+    const followUpStatusSlices: DonutSliceItem[] = useMemo(() => {
+        const list = Array.isArray(followUpAnalytics.statusDistribution)
+            ? followUpAnalytics.statusDistribution
+            : [];
+        return list.map((s: any, idx: number) => {
+            const label = String(s?.status || 'Other');
+            return {
+                id: `flw-st-${label}-${idx}`,
+                label,
+                value: Number(s?.count ?? 0),
+                pct: Number(s?.percent ?? 0),
+                color:
+                    FOLLOWUP_STATUS_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [followUpAnalytics.statusDistribution]);
+
+    const followUpTrendPoints: AreaTrendPoint[] = useMemo(() => {
+        const list = Array.isArray(followUpAnalytics.completionRateTrend)
+            ? followUpAnalytics.completionRateTrend
+            : [];
+        return list.map((pt: any) => ({
+            label: String(pt?.label || ''),
+            value: Number(pt?.completionRatePercent ?? 0),
+        }));
+    }, [followUpAnalytics.completionRateTrend]);
+
+    const staffComplianceRows: StaffComplianceRow[] = useMemo(() => {
+        const list = Array.isArray(followUpAnalytics.staffCompliance)
+            ? followUpAnalytics.staffCompliance
+            : [];
+        return list.map((s: any, idx: number) => ({
+            id: `comp-${s?.staffId ?? idx}`,
+            staff: String(s?.name || 'Staff'),
+            roleTag: capitalizeFLetter(s?.role) || 'Staff',
+            totalTasks: Number(s?.totalTasks ?? 0),
+            completed: Number(s?.completed ?? 0),
+            dueScheduled: Number(s?.dueOrScheduled ?? 0),
+            overdue: Number(s?.overdue ?? 0),
+        }));
+    }, [followUpAnalytics.staffCompliance]);
+
+    const hasActiveFilters =
+        state.period !== 'all' ||
+        state.academicYear?.value !== ALL_YEARS_OPT.value ||
+        (activeFilterConfig.institution &&
+            state.institution?.value !== ALL_INSTITUTIONS_OPT.value) ||
+        (activeFilterConfig.city && state.city?.value !== ALL_CITIES_OPT.value) ||
+        (activeFilterConfig.course && state.course?.value !== ALL_COURSES_OPT.value) ||
+        (activeFilterConfig.stage && state.stage?.value !== ALL_STAGES_OPT.value) ||
+        (activeFilterConfig.source && state.source?.value !== ALL_SOURCES_OPT.value);
 
     const handleExportSummary = () => {
         const activeMeta = COUNSELLOR_REPORT_TABS.find((t) => t.id === state.activeTab);
         const csvLines = [
             `Report,${activeMeta?.label || 'Counselling Activity'}`,
-            `Academic Year,${state.academicYear?.value || 'AY 2026–27'}`,
-            `Reporting Period,${periodInfo.label} (${rangeLabel})`,
-            `Scope,${COUNSELLOR_SCOPE}`,
+            `Academic Year,${activeAcademicLabel}`,
+            `Reporting Period,${periodLabel} (${rangeLabel})`,
+            `Scope,${scopeLabel}`,
+            `Total Cases,${myCounsellingCases}`,
+            `Calls Made,${counsellorCallsMade}`,
+            `Students Contacted,${counsellorStudentsContacted}`,
+            `Pending Follow-ups,${counsellorPendingFollowUps}`,
+            `Follow-up Tasks,${totalFollowUpTasks}`,
+            `Follow-up Completed,${completedFollowUps} (${completionRatePercent}%)`,
         ].join('\n');
 
         if (typeof window !== 'undefined') {
@@ -314,42 +870,36 @@ const CounsellorAnalyticsReportPage = () => {
         Success(`Exported "${activeMeta?.label || 'Report'}" summary CSV.`);
     };
 
-    const caseColumns: DataTableColumn<(typeof COUNSELLING_CASE_ROWS)[number]>[] = [
+    const snapshotColumns: DataTableColumn<StageSnapshotRow>[] = [
         {
-            accessor: 'student',
-            title: 'Student',
-            width: 220,
-            render: (row) => <span className="body-text font-semibold text-primary">{row.student}</span>,
-        },
-        {
-            accessor: 'course',
-            title: 'Course',
-            render: (row) => <span className="body-sub-text text-primary">{row.course}</span>,
-        },
-        {
-            accessor: 'sessionMode',
-            title: 'Session Mode',
-            width: 130,
-            render: (row) => <span className="body-sub-text text-primary">{row.sessionMode}</span>,
-        },
-        {
-            accessor: 'counsellingStatus',
-            title: 'Counselling Status',
-            width: 150,
-            render: (row) => <span className="body-sub-text font-medium text-primary">{row.counsellingStatus}</span>,
-        },
-        {
-            accessor: 'admissionStage',
+            accessor: 'stage',
             title: 'Admission Stage',
-            width: 140,
-            render: (row) => <span className={stagePillClass(row.admissionStage)}>{row.admissionStage}</span>,
+            width: 170,
+            render: (row) => <span className={stagePillClass(row.stage)}>{row.stage}</span>,
+        },
+        {
+            accessor: 'students',
+            title: 'Students',
+            width: 120,
+            render: (row) => <span className="body-text font-bold text-primary">{row.students}</span>,
+        },
+        {
+            accessor: 'share',
+            title: 'Share %',
+            width: 120,
+            render: (row) => <span className="body-sub-text text-secondary">{row.share}</span>,
+        },
+        {
+            accessor: 'topCity',
+            title: 'Top City / District',
+            render: (row) => <span className="body-sub-text text-primary">{row.topCity}</span>,
         },
     ];
 
-    const callColumns: DataTableColumn<(typeof LOGGED_CALL_ROWS)[number]>[] = [
+    const callColumns: DataTableColumn<CounsellorCallLogRow>[] = [
         {
             accessor: 'recordNumber',
-            title: 'Record Number',
+            title: 'Enquiry ID',
             width: 150,
             render: (row) => (
                 <span className="body-sub-text font-semibold text-dgreen">{row.recordNumber}</span>
@@ -358,13 +908,19 @@ const CounsellorAnalyticsReportPage = () => {
         {
             accessor: 'student',
             title: 'Student',
-            width: 200,
+            width: 190,
             render: (row) => <span className="body-text font-semibold text-primary">{row.student}</span>,
+        },
+        {
+            accessor: 'counsellor',
+            title: 'Counsellor',
+            width: 180,
+            render: (row) => <span className="body-sub-text text-primary">{row.counsellor}</span>,
         },
         {
             accessor: 'dateTime',
             title: 'Date & Time',
-            width: 160,
+            width: 180,
             render: (row) => <span className="body-sub-text text-primary">{row.dateTime}</span>,
         },
         {
@@ -372,12 +928,6 @@ const CounsellorAnalyticsReportPage = () => {
             title: 'Call Status',
             width: 130,
             render: (row) => <span className={`body-sub-text ${outcomeTextClass(row.outcome)}`}>{row.outcome}</span>,
-        },
-        {
-            accessor: 'counsellingStatus',
-            title: 'Counselling Status',
-            width: 150,
-            render: (row) => <span className="body-sub-text font-medium text-primary">{row.counsellingStatus}</span>,
         },
         {
             accessor: 'remarks',
@@ -388,23 +938,122 @@ const CounsellorAnalyticsReportPage = () => {
         },
     ];
 
+    const institutionSummaryColumns: DataTableColumn<InstitutionSummaryRow>[] = [
+        {
+            accessor: 'institution',
+            title: 'Institution',
+            render: (row) => (
+                <div>
+                    <div className="body-text font-semibold text-primary">{row.institution}</div>
+                    {row.code && row.code !== row.institution && (
+                        <div className="body-sub-text text-secondary">{row.code}</div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            accessor: 'enquiries',
+            title: 'Enquiries',
+            textAlignment: 'right',
+            width: 110,
+            render: (row) => <span className="body-text font-bold text-primary">{row.enquiries}</span>,
+        },
+        {
+            accessor: 'counselling',
+            title: 'Counselling',
+            textAlignment: 'right',
+            width: 110,
+            render: (row) => <span className="body-sub-text text-primary">{row.counselling}</span>,
+        },
+        {
+            accessor: 'appliedPlus',
+            title: 'Applied+',
+            textAlignment: 'right',
+            width: 110,
+            render: (row) => <span className="body-sub-text text-primary">{row.appliedPlus}</span>,
+        },
+        {
+            accessor: 'admitted',
+            title: 'Admitted',
+            textAlignment: 'right',
+            width: 110,
+            render: (row) => <span className="body-sub-text font-semibold text-dgreen">{row.admitted}</span>,
+        },
+        {
+            accessor: 'conversion',
+            title: 'Conversion',
+            textAlignment: 'right',
+            width: 110,
+            render: (row) => <span className="body-sub-text text-secondary">{row.conversion}</span>,
+        },
+    ];
+
+    const staffComplianceColumns: DataTableColumn<StaffComplianceRow>[] = [
+        {
+            accessor: 'staff',
+            title: 'Staff Member',
+            render: (row) => <span className="body-text font-semibold text-primary">{row.staff}</span>,
+        },
+        {
+            accessor: 'roleTag',
+            title: 'Role',
+            width: 130,
+            render: (row) => <span className="lead-source-badge">{row.roleTag}</span>,
+        },
+        {
+            accessor: 'totalTasks',
+            title: 'Total Tasks',
+            textAlignment: 'right',
+            width: 120,
+            render: (row) => <span className="body-text font-bold text-primary">{row.totalTasks}</span>,
+        },
+        {
+            accessor: 'completed',
+            title: 'Completed',
+            textAlignment: 'right',
+            width: 120,
+            render: (row) => <span className="body-sub-text font-semibold text-dgreen">{row.completed}</span>,
+        },
+        {
+            accessor: 'dueScheduled',
+            title: 'Due / Scheduled',
+            textAlignment: 'right',
+            width: 140,
+            render: (row) => <span className="body-sub-text text-primary">{row.dueScheduled}</span>,
+        },
+        {
+            accessor: 'overdue',
+            title: 'Overdue',
+            textAlignment: 'right',
+            width: 110,
+            render: (row) => (
+                <span className={`body-sub-text font-semibold ${row.overdue > 0 ? 'text-[#dc2626]' : 'text-secondary'}`}>
+                    {row.overdue}
+                </span>
+            ),
+        },
+    ];
+
     return (
         <div className="main-page space-y-5">
             <Head>
-                <title>Analytics - Report · Counsellor CRM</title>
+                <title>My Reports · Counsellor CRM</title>
             </Head>
 
             {/* Header */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="page-title m-0">My Reports</h1>
-                    <p className="page-subtitle m-0">Academic Year {state.academicYear?.label}</p>
+                    <p className="page-subtitle m-0">Academic Year {activeAcademicLabel}</p>
                 </div>
 
-                <button type="button" onClick={handleExportSummary} className="btn-modal-outline">
-                    <Download />
-                    <span>Export Report Summary</span>
-                </button>
+                <div className="flex items-center gap-2">
+                    {state.isLoading && <Loader2 className="w-4 h-4 animate-spin text-green" />}
+                    <button type="button" onClick={handleExportSummary} className="btn-modal-outline">
+                        <Download />
+                        <span>Export Report Summary</span>
+                    </button>
+                </div>
             </div>
 
             {/* Period strip */}
@@ -412,34 +1061,24 @@ const CounsellorAnalyticsReportPage = () => {
                 <div className="flex flex-wrap items-center gap-2 body-sub-text text-secondary">
                     <Calendar className="w-4 h-4 text-green shrink-0" />
                     <span>Selected Reporting Period:</span>
-                    <span className="font-bold text-primary">{periodInfo.label}</span>
+                    <span className="font-bold text-primary">{periodLabel}</span>
                     <span>({rangeLabel})</span>
-                    <span>· {state.academicYear?.label}</span>
                 </div>
                 <span className="body-sub-text text-secondary whitespace-nowrap">
-                    Scope: {COUNSELLOR_SCOPE}
+                    Scope: {scopeLabel}
                 </span>
             </div>
 
-            {/* Period + AY filters */}
+            {/* Filters Toolbar */}
             <div className="contacts-filters">
                 <div className="flex flex-wrap items-center gap-2.5">
                     <div className="contacts-period">
-                        {(
-                            [
-                                { id: 'today', label: 'Today' },
-                                { id: 'week', label: 'This Week' },
-                                { id: 'month', label: 'This Month' },
-                                { id: 'year', label: 'This Year' },
-                            ] as const
-                        ).map((item) => (
+                        {PERIOD_PILLS.map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
-                                onClick={() => setState({ period: item.id, casesPage: 1, callsPage: 1 })}
-                                className={`contacts-period__btn ${
-                                    state.period === item.id ? 'is-active' : ''
-                                }`}
+                                onClick={() => setState({ period: item.id, callsPage: 1 })}
+                                className={`contacts-period__btn ${state.period === item.id ? 'is-active' : ''}`}
                             >
                                 {item.label}
                             </button>
@@ -476,43 +1115,153 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                     )}
 
-                    <div className="w-36">
+                    <div className="w-40">
                         <CustomSelect
-                            options={REPORT_ACADEMIC_YEARS}
+                            options={state.academicYearOptions}
                             value={state.academicYear}
-                            onChange={(opt) => setState({ academicYear: opt })}
+                            onChange={(opt) => setState({ academicYear: opt || ALL_YEARS_OPT })}
                             isSearchable={false}
                             isClearable={false}
                         />
                     </div>
+
+                    {activeFilterConfig.institution && (
+                        <div className="w-48">
+                            <CustomSelect
+                                options={state.institutionOptions}
+                                value={state.institution}
+                                onChange={(opt) =>
+                                    setState({ institution: opt || ALL_INSTITUTIONS_OPT })
+                                }
+                                loadMore={loadMoreInstitutionList}
+                                loading={state.institutionLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.city && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.cityOptions}
+                                value={state.city}
+                                onChange={(opt) => setState({ city: opt || ALL_CITIES_OPT })}
+                                loadMore={loadMoreCityList}
+                                loading={state.cityLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.course && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.courseOptions}
+                                value={state.course}
+                                onChange={(opt) => setState({ course: opt || ALL_COURSES_OPT })}
+                                loadMore={loadMoreCourseList}
+                                loading={state.courseLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.stage && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.stageOptions}
+                                value={state.stage}
+                                onChange={(opt) => setState({ stage: opt || ALL_STAGES_OPT })}
+                                loadMore={loadMoreStageList}
+                                loading={state.stageLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
+
+                    {activeFilterConfig.source && (
+                        <div className="w-44">
+                            <CustomSelect
+                                options={state.sourceOptions}
+                                value={state.source}
+                                onChange={(opt) => setState({ source: opt || ALL_SOURCES_OPT })}
+                                loadMore={loadMoreSourceList}
+                                loading={state.sourceLoading}
+                                isSearchable
+                                isClearable={false}
+                            />
+                        </div>
+                    )}
                 </div>
 
-                {(state.period !== 'year' ||
-                    state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
+                {hasActiveFilters && (
                     <div className="contacts-filters__active">
                         <span className="contacts-filters__active-label">Active filters:</span>
-                        {state.period !== 'year' && (
+                        {state.period !== 'all' && (
                             <span className="filter-chip">
                                 {state.period === 'custom'
                                     ? `Custom: ${rangeLabel}`
-                                    : `Period: ${
-                                          PERIOD_META[state.period as ReportPeriodKey]?.label || state.period
-                                      }`}
+                                    : `Period: ${periodLabel}`}
+                                <button type="button" onClick={() => setState({ period: 'all', callsPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.academicYear?.value !== ALL_YEARS_OPT.value && (
+                            <span className="filter-chip">
+                                Year: {state.academicYear?.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ period: 'year', casesPage: 1, callsPage: 1 })}
+                                    onClick={() => setState({ academicYear: ALL_YEARS_OPT })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
+                        {activeFilterConfig.institution &&
+                            state.institution?.value !== ALL_INSTITUTIONS_OPT.value && (
+                                <span className="filter-chip">
+                                    Institution: {state.institution?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ institution: ALL_INSTITUTIONS_OPT })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {activeFilterConfig.city && state.city?.value !== ALL_CITIES_OPT.value && (
                             <span className="filter-chip">
-                                Year: {state.academicYear?.label}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
-                                >
+                                City: {state.city?.label}
+                                <button type="button" onClick={() => setState({ city: ALL_CITIES_OPT })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {activeFilterConfig.course && state.course?.value !== ALL_COURSES_OPT.value && (
+                            <span className="filter-chip">
+                                Course: {state.course?.label}
+                                <button type="button" onClick={() => setState({ course: ALL_COURSES_OPT })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {activeFilterConfig.stage && state.stage?.value !== ALL_STAGES_OPT.value && (
+                            <span className="filter-chip">
+                                Stage: {state.stage?.label}
+                                <button type="button" onClick={() => setState({ stage: ALL_STAGES_OPT })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {activeFilterConfig.source && state.source?.value !== ALL_SOURCES_OPT.value && (
+                            <span className="filter-chip">
+                                Source: {state.source?.label}
+                                <button type="button" onClick={() => setState({ source: ALL_SOURCES_OPT })}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
@@ -522,9 +1271,13 @@ const CounsellorAnalyticsReportPage = () => {
                             className="contacts-filters__clear"
                             onClick={() =>
                                 setState({
-                                    period: 'year',
-                                    academicYear: REPORT_ACADEMIC_YEARS[0],
-                                    casesPage: 1,
+                                    period: 'all',
+                                    academicYear: ALL_YEARS_OPT,
+                                    institution: ALL_INSTITUTIONS_OPT,
+                                    city: ALL_CITIES_OPT,
+                                    course: ALL_COURSES_OPT,
+                                    stage: ALL_STAGES_OPT,
+                                    source: ALL_SOURCES_OPT,
                                     callsPage: 1,
                                 })
                             }
@@ -544,10 +1297,8 @@ const CounsellorAnalyticsReportPage = () => {
                             type="button"
                             role="tab"
                             aria-selected={state.activeTab === tab.id}
-                            onClick={() => setState({ activeTab: tab.id, casesPage: 1, callsPage: 1 })}
-                            className={`contacts-category-tab ${
-                                state.activeTab === tab.id ? 'is-active' : ''
-                            }`}
+                            onClick={() => setState({ activeTab: tab.id, callsPage: 1 })}
+                            className={`contacts-category-tab ${state.activeTab === tab.id ? 'is-active' : ''}`}
                         >
                             <span>{tab.label}</span>
                         </button>
@@ -561,64 +1312,55 @@ const CounsellorAnalyticsReportPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">My Counselling Cases</span>
-                            <div className="stat-card-value is-compact">{scaleValue(8)}</div>
+                            <div className="stat-card-value is-compact">{myCounsellingCases}</div>
+                            <p className="stat-card-subtitle m-0">Active cases in selected period</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Completed Sessions</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(4)}</div>
+                            <span className="stat-card-title is-muted">Counselling Completed</span>
+                            <div className="stat-card-value is-compact is-success">{counsellingCompleted}</div>
+                            <p className="stat-card-subtitle m-0">Sessions completed</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Calls Made</span>
-                            <div className="stat-card-value is-compact">{scaleValue(5)}</div>
+                            <div className="stat-card-value is-compact">{counsellorCallsMade}</div>
+                            <p className="stat-card-subtitle m-0">{counsellorConnectRate}% connect rate</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Pending Review</span>
-                            <div className="stat-card-value is-compact">{scaleValue(3)}</div>
+                            <span className="stat-card-title is-muted">Pending Follow-ups</span>
+                            <div className="stat-card-value is-compact">{counsellorPendingFollowUps}</div>
+                            <p className="stat-card-subtitle m-0">Active follow-up queue</p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <ReportDonutChart
-                            title="Counselling Case Status"
-                            centerValue={scaleValue(8)}
+                            title="Enquiry Sources Breakdown"
+                            subtitle="Distribution of assigned cases by intake channel"
+                            centerValue={myCounsellingCases}
                             centerLabel="Cases"
-                            slices={CASE_STATUS_SLICES.map((s) => ({
-                                ...s,
-                                value: scaleValue(s.value),
-                            }))}
+                            slices={enquirySourcesSlices}
                         />
                         <ReportHorizontalBars
-                            title="Counselling Session Modes"
-                            items={SESSION_MODE_ITEMS.map((item) => ({
-                                ...item,
-                                value: scaleValue(item.value),
-                            }))}
+                            title="Top Requested Courses"
+                            subtitle="Most requested courses across counselling cases"
+                            items={topRequestedCourseItems}
                             compact
                         />
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
                         <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
-                            <h3 className="section-title m-0">Counselling Cases in Selected Period</h3>
+                            <h3 className="section-title m-0">Current Stage Snapshot ({periodLabel})</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
-                            records={paginatedCases}
-                            columns={caseColumns}
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={stageSnapshotRows}
+                            columns={snapshotColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No counselling cases in this period."
+                            noRecordsText="No stage snapshot data available."
                         />
-                        <div className="contacts-data-table-footer">
-                            <Pagination
-                                totalPage={COUNSELLING_CASE_ROWS.length}
-                                pageSize={casesPageSize}
-                                currentPages={state.casesPage}
-                                activeNumber={(page: number) => setState({ casesPage: page })}
-                                infoLabel="cases"
-                                showInfo
-                            />
-                        </div>
                     </div>
                 </div>
             )}
@@ -628,45 +1370,43 @@ const CounsellorAnalyticsReportPage = () => {
                 <div className="space-y-5">
                     <div className="stat-grid">
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Calls Made</span>
-                            <div className="stat-card-value is-compact">{scaleValue(5)}</div>
-                        </div>
-                        <div className="stat-card">
-                            <span className="stat-card-title is-muted">Successful Contacts</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(4)}</div>
+                            <span className="stat-card-title is-muted">Counsellor Calls Made</span>
+                            <div className="stat-card-value is-compact">{counsellorCallsMade}</div>
+                            <p className="stat-card-subtitle m-0">Logged call attempts</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Students Contacted</span>
-                            <div className="stat-card-value is-compact">{scaleValue(5)}</div>
+                            <div className="stat-card-value is-compact is-success">
+                                {counsellorStudentsContacted}
+                            </div>
+                            <p className="stat-card-subtitle m-0">Unique students reached</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Follow-ups Due</span>
-                            <div className="stat-card-value is-compact">{scaleValue(3)}</div>
+                            <span className="stat-card-title is-muted">Connect Rate</span>
+                            <div className="stat-card-value is-compact">{counsellorConnectRate}%</div>
+                            <p className="stat-card-subtitle m-0">Successful contact ratio</p>
+                        </div>
+                        <div className="stat-card">
+                            <span className="stat-card-title is-muted">Pending Follow-ups</span>
+                            <div className="stat-card-value is-compact">{counsellorPendingFollowUps}</div>
+                            <p className="stat-card-subtitle m-0">Awaiting next follow-up</p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <ReportGroupedBarChart
-                            title="My Call Attempts vs Successful Contacts"
+                            title="Calls Made vs Students Contacted"
+                            subtitle="Counsellor calling outreach in selected period"
                             series={[
-                                { key: 'attempts', label: 'Calls Made', color: '#8fa399' },
-                                { key: 'successful', label: 'Successful', color: '#246b45' },
+                                { key: 'callsMade', label: 'Calls Made', color: '#8fa399' },
+                                { key: 'studentsContacted', label: 'Students Contacted', color: '#246b45' },
                             ]}
-                            groups={CALL_ATTEMPT_GROUPS.map((g) => ({
-                                ...g,
-                                values: {
-                                    attempts: scaleValue(g.values.attempts),
-                                    successful: scaleValue(g.values.successful),
-                                },
-                            }))}
-                            yMaxOverride={6}
+                            groups={counsellorCallGroups}
                         />
                         <ReportHorizontalBars
                             title="My Call Status Distribution"
-                            items={CALL_OUTCOME_ITEMS.map((item) => ({
-                                ...item,
-                                value: scaleValue(item.value),
-                            }))}
+                            subtitle="Outcomes logged during counsellor calls"
+                            items={counsellorOutcomeItems}
                             compact
                         />
                     </div>
@@ -676,16 +1416,17 @@ const CounsellorAnalyticsReportPage = () => {
                             <h3 className="section-title m-0">Logged Calls in Selected Period</h3>
                         </div>
                         <DataTable
-                            className="contacts-data-table table-responsive  no-rounded"
+                            className="contacts-data-table table-responsive no-rounded"
                             records={paginatedCalls}
                             columns={callColumns}
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No logged calls in this period."
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination
-                                totalPage={LOGGED_CALL_ROWS.length}
+                                totalPage={loggedCallRows.length}
                                 pageSize={callsPageSize}
                                 currentPages={state.callsPage}
                                 activeNumber={(page: number) => setState({ callsPage: page })}
@@ -702,46 +1443,59 @@ const CounsellorAnalyticsReportPage = () => {
                 <div className="space-y-5">
                     <div className="stat-grid">
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Referred Cases</span>
-                            <div className="stat-card-value is-compact">{scaleValue(8)}</div>
+                            <span className="stat-card-title is-muted">Total Enquiries</span>
+                            <div className="stat-card-value is-compact">{totalEnquiries}</div>
+                            <p className="stat-card-subtitle m-0">{outreachReachPercent}% outreach reach</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Counselling Completed</span>
-                            <div className="stat-card-value is-compact">{scaleValue(4)}</div>
+                            <div className="stat-card-value is-compact">{counsellingCompleted}</div>
+                            <p className="stat-card-subtitle m-0">Sessions completed in period</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Applied (Pending Verification)</span>
-                            <div className="stat-card-value is-compact">{scaleValue(2)}</div>
+                            <span className="stat-card-title is-muted">Applications Submitted</span>
+                            <div className="stat-card-value is-compact">{applicationsSubmitted}</div>
+                            <p className="stat-card-subtitle m-0">Applied + Verified Admitted</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Verified Admitted</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(2)}</div>
-                            <p className="stat-card-subtitle m-0">Verified by Admin only</p>
+                            <div className="stat-card-value is-compact is-success">{verifiedAdmitted}</div>
+                            <p className="stat-card-subtitle m-0">
+                                {enquiryToAdmissionPercent}% enquiry-to-admission
+                            </p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <ReportHorizontalBars
-                            title="Counselling-to-Admission Funnel"
-                            items={ADMISSION_FUNNEL_ITEMS.map((item) => ({
-                                ...item,
-                                value: scaleValue(item.value),
-                            }))}
+                            title="Admission Conversion Funnel"
+                            subtitle="Cumulative progression across verified admission stages"
+                            items={admissionFunnelItems}
                         />
                         <ReportGroupedBarChart
-                            title="Applied vs Verified Admitted by Institution"
+                            title="Enquiries vs Applied vs Verified Admitted by Institution"
+                            subtitle="Comparison across Karpagam Institutions"
                             series={[
-                                { key: 'applied', label: 'Applied (Pending)', color: '#2b547e' },
+                                { key: 'enquiries', label: 'Enquiries', color: '#8fa399' },
+                                { key: 'applied', label: 'Applied+', color: '#2b547e' },
                                 { key: 'admitted', label: 'Verified Admitted', color: '#246b45' },
                             ]}
-                            groups={ADMISSION_INSTITUTION_GROUPS.map((g) => ({
-                                ...g,
-                                values: {
-                                    applied: scaleValue(g.values.applied),
-                                    admitted: scaleValue(g.values.admitted),
-                                },
-                            }))}
-                            yMaxOverride={4}
+                            groups={institutionBarGroups}
+                        />
+                    </div>
+
+                    <div className="overview-panel contacts-data-table-wrap">
+                        <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
+                            <h3 className="section-title m-0">Institution-wise Admission Summary</h3>
+                        </div>
+                        <DataTable
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={institutionSummaryRows}
+                            columns={institutionSummaryColumns}
+                            fetching={state.isLoading}
+                            withBorder={false}
+                            highlightOnHover
+                            noRecordsText="No institution admission summary available."
                         />
                     </div>
                 </div>
@@ -752,37 +1506,54 @@ const CounsellorAnalyticsReportPage = () => {
                 <div className="space-y-5">
                     <div className="stat-grid">
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Cases with Follow-ups</span>
-                            <div className="stat-card-value is-compact">{scaleValue(8)}</div>
+                            <span className="stat-card-title is-muted">Total Follow-up Tasks</span>
+                            <div className="stat-card-value is-compact">{totalFollowUpTasks}</div>
+                            <p className="stat-card-subtitle m-0">Active or completed in period</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Completed</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(5)}</div>
+                            <div className="stat-card-value is-compact is-success">{completedFollowUps}</div>
+                            <p className="stat-card-subtitle m-0">{completionRatePercent}% completion rate</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Due / Scheduled</span>
-                            <div className="stat-card-value is-compact">{scaleValue(3)}</div>
+                            <div className="stat-card-value is-compact">{dueAndScheduledFollowUps}</div>
+                            <p className="stat-card-subtitle m-0">{dueTodayFollowUps} due today</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Overdue</span>
-                            <div className="stat-card-value is-compact">{scaleValue(0)}</div>
+                            <span className="stat-card-title is-muted">Overdue Follow-ups</span>
+                            <div className="stat-card-value is-compact is-danger">{overdueFollowUps}</div>
+                            <p className="stat-card-subtitle m-0">Requires immediate follow-up</p>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <ReportDonutChart
-                            title="Counsellor Follow-up Status"
-                            centerValue={scaleValue(8)}
-                            centerLabel="Cases"
-                            slices={FOLLOWUP_STATUS_SLICES.map((s) => ({
-                                ...s,
-                                value: scaleValue(s.value),
-                            }))}
+                            title="Follow-up Status Distribution"
+                            subtitle="Operational status split across period tasks"
+                            centerValue={totalFollowUpTasks}
+                            centerLabel="Tasks"
+                            slices={followUpStatusSlices}
                         />
                         <ReportAreaTrendChart
-                            title="Follow-up Completion Trend"
+                            title="Follow-up Completion Rate Trend"
                             subtitle="Percentage of follow-ups completed across period intervals"
-                            points={FOLLOWUP_TREND_POINTS}
+                            points={followUpTrendPoints}
+                        />
+                    </div>
+
+                    <div className="overview-panel contacts-data-table-wrap">
+                        <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
+                            <h3 className="section-title m-0">Staff Follow-up Compliance</h3>
+                        </div>
+                        <DataTable
+                            className="contacts-data-table table-responsive no-rounded"
+                            records={staffComplianceRows}
+                            columns={staffComplianceColumns}
+                            fetching={state.isLoading}
+                            withBorder={false}
+                            highlightOnHover
+                            noRecordsText="No staff compliance data available."
                         />
                     </div>
                 </div>
