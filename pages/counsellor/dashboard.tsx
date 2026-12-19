@@ -74,6 +74,7 @@ interface QueueRow {
     lead_source: string;
     owner: string;
     date: string;
+    allData?: any;
 }
 
 interface TodayCallRow {
@@ -519,7 +520,7 @@ function CounsellorDashboard() {
         };
     };
 
-    const openViewDetails = (row: QueueRow, tab: ContactDetailTab = 'overview') =>
+    const openViewDetails = async (row: QueueRow, tab: ContactDetailTab = 'overview') => {
         setState({
             actionRow: row,
             detailsInitialTab: tab,
@@ -527,6 +528,34 @@ function CounsellorDashboard() {
             openRowMenuId: null,
             rowMenuPos: null,
         });
+
+        if (!row?.id) return;
+        try {
+            const res: any = await Models.contacts.details(row.id);
+            const d = res?.data;
+            if (!d) return;
+            setState({
+                actionRow: {
+                    ...row,
+                    ...d,
+                    id: String(d.id ?? row.id),
+                    record_number: d.enquiryId || row.record_number,
+                    student_name: d.studentName || row.student_name,
+                    mobile: d.mobile || row.mobile,
+                    email: d.email || row.email,
+                    city: d.city || row.city,
+                    qualification: d.educationLevel || d.currentQualification || row.qualification,
+                    institution: d.interestedInstitution || row.institution,
+                    course: d.interestedCourse || row.course,
+                    admission_stage: d.admissionStage || row.admission_stage,
+                    counselling_status: d.counsellingStatus || row.counselling_status,
+                    allData: { ...(row.allData || {}), ...d },
+                },
+            });
+        } catch (error) {
+            console.error('Failed to load counselling contact details', error);
+        }
+    };
 
     const openCallUpdate = (row: QueueRow) =>
         setState({
@@ -617,6 +646,7 @@ function CounsellorDashboard() {
 
     const mapToSidebar = (row: QueueRow | null): ContactDetailData | null => {
         if (!row) return null;
+        const d = row.allData || row as any;
         return {
             id: row.id,
             studentName: row.student_name,
@@ -633,10 +663,26 @@ function CounsellorDashboard() {
             mobile: row.mobile,
             email: row.email,
             city: row.city,
-            qualification: row.qualification,
-            resultMarks: row.qualification_note,
-            institution: row.institution,
-            course: row.course,
+            parentName: d.parentName,
+            parentMobile: d.parentMobile,
+            parentRelation: d.parentRelation,
+            educationLevel: d.educationLevel,
+            qualification: d.currentQualification || d.qualification || row.qualification,
+            resultPending: Boolean(d.resultPending),
+            resultMarks: d.resultMarks || row.qualification_note,
+            institution: d.interestedInstitution || row.institution,
+            course: d.interestedCourse || row.course,
+            interestStream: d.interestedStream,
+            degreeLevel: d.degreeLevel || d.interestedDegreeLevel,
+            counsellingStatus: d.counsellingStatus || d.counselling_status || row.counselling_status,
+            counsellingRemark: d.counsellingRemark || d.counselling_remark,
+            counsellingFollowUpDate: d.counsellingFollowUpDate || d.counselling_followUpDate,
+            counsellingFollowUpTime: d.counsellingFollowUpTime || d.counselling_followUpTime,
+            referredByStaffName: d.referredByStaffName,
+            referralReason: d.referralReason,
+            upcomingCounsellingAppointment: d.upcomingCounsellingAppointment,
+            admissionStage: d.admissionStage || row.admission_stage,
+            remarks: d.remarks,
         };
     };
 

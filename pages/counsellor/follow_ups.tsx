@@ -505,7 +505,16 @@ const FollowUpsPage = () => {
                 };
             })(),
             assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
-            assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+            assigned_by_role:
+                item?.assignedByRole ||
+                item?.assignerRole ||
+                item?.createdByRole ||
+                item?.created_by_role ||
+                item?.assignedBy?.role ||
+                item?.assigned_by?.role ||
+                item?.createdBy?.role ||
+                item?.created_by?.role ||
+                '',
             created_by_id: item?.createdById ?? item?.created_by_id ?? null,
             status: state.activeTab,
             stage:
@@ -1160,11 +1169,12 @@ const FollowUpsPage = () => {
                 );
             },
         },
-        {
-            accessor: 'assigned_telecaller',
-            title: 'Assigned To',
-            render: (row: FollowUpRecord) => <AssignedToCell row={row} />,
-        },
+        // {
+        //     accessor: 'assigned_to',
+        //     title: 'Assigned To',
+        //     sortable: false,
+        //     render: (row: FollowUpRecord) => <AssignedToCell row={row} />,
+        // },
         {
             accessor: 'assigned_by',
             title: 'Assigned By',

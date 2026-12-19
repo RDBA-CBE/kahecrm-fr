@@ -71,15 +71,17 @@ export const parseSiblingConflict = (error: unknown): SiblingConflictInfo | null
 
     if (!isSibling) return null;
 
-    const matchedContact =
-        (nested?.matchedContact as SiblingMatchedContact | undefined) ||
-        (payload?.matchedContact as SiblingMatchedContact | undefined) ||
-        null;
-    const matchedContacts = Array.isArray(nested?.matchedContacts)
-        ? (nested.matchedContacts as SiblingMatchedContact[])
-        : matchedContact
-          ? [matchedContact]
-          : [];
+    let matchedContacts = normalizeMatchedContacts(
+        nested?.matchedContacts ?? payload?.matchedContacts
+    );
+    const rawMatchedContact =
+        nested?.matchedContact || payload?.matchedContact || matchedContacts[0] || null;
+    const matchedContact = rawMatchedContact
+        ? normalizeMatchedContacts([rawMatchedContact])[0] || null
+        : null;
+    if (!matchedContacts.length && matchedContact) {
+        matchedContacts = [matchedContact];
+    }
 
     return {
         message:

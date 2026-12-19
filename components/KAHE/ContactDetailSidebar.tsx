@@ -1584,6 +1584,82 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const data: ContactDetailData = {
         ...emptyContact,
         ...(contact || {}),
+        qualification:
+            (contact as any)?.qualification ||
+            (contact as any)?.currentQualification ||
+            (contact as any)?.educationLevel ||
+            '-',
+        educationLevel: (contact as any)?.educationLevel || '',
+        resultPending: Boolean((contact as any)?.resultPending),
+        resultMarks:
+            (contact as any)?.resultMarks ||
+            ((contact as any)?.resultPending ? 'Result Pending' : '') ||
+            '-',
+        parentName:
+            (contact as any)?.parentName ||
+            (contact as any)?.parent_name ||
+            '-',
+        parentMobile:
+            (contact as any)?.parentMobile ||
+            (contact as any)?.parent_phone ||
+            '-',
+        parentRelation:
+            (contact as any)?.parentRelation ||
+            (contact as any)?.parent_relation ||
+            '-',
+        institution:
+            (contact as any)?.institution ||
+            (contact as any)?.interestedInstitution ||
+            '-',
+        course:
+            (contact as any)?.course ||
+            (contact as any)?.target_course ||
+            (contact as any)?.interestedCourse ||
+            '-',
+        interestStream:
+            (contact as any)?.interestStream ||
+            (contact as any)?.interestedStream ||
+            '-',
+        degreeLevel:
+            (contact as any)?.degreeLevel ||
+            (contact as any)?.interestedDegreeLevel ||
+            '-',
+        counsellingStatus:
+            (contact as any)?.counsellingStatus ||
+            (contact as any)?.counselling_status ||
+            null,
+        counsellingRemark:
+            (contact as any)?.counsellingRemark ||
+            (contact as any)?.counselling_remark ||
+            null,
+        counsellingFollowUpDate:
+            (contact as any)?.counsellingFollowUpDate ||
+            (contact as any)?.counselling_followUpDate ||
+            null,
+        counsellingFollowUpTime:
+            (contact as any)?.counsellingFollowUpTime ||
+            (contact as any)?.counselling_followUpTime ||
+            null,
+        referredByStaffName:
+            (contact as any)?.referredByStaffName ||
+            (contact as any)?.referred_by_staff_name ||
+            null,
+        referralReason:
+            (contact as any)?.referralReason ||
+            (contact as any)?.referral_reason ||
+            null,
+        upcomingCounsellingAppointment:
+            (contact as any)?.upcomingCounsellingAppointment ||
+            (contact as any)?.upcoming_counselling_appointment ||
+            null,
+        admissionStage:
+            (contact as any)?.admissionStage ||
+            (contact as any)?.status ||
+            null,
+        remarks:
+            (contact as any)?.remarks ??
+            (contact as any)?.remark ??
+            null,
     };
     const visibleTabs = isTelecaller
         ? ([
@@ -1631,6 +1707,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         siblingApproving: false,
         pendingSiblingSection: null as 'personal' | 'academic' | 'admission' | null,
         matchedContacts: [] as SiblingMatchedContact[],
+        siblingApproved: false,
         viewSiblingMatch: null as SiblingMatchedContact | null,
         timelineNote: '',
         timelineNoteSaving: false,
@@ -1784,6 +1861,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const waMessagesEndRef = useRef<HTMLDivElement | null>(null);
     const waMessagesScrollRef = useRef<HTMLDivElement | null>(null);
     const emailAttachmentInputRef = useRef<HTMLInputElement | null>(null);
+    const siblingApprovedRef = useRef(false);
+    const siblingContactIdRef = useRef<string | number | null>(null);
 
     const scrollWaToLatest = (behavior: ScrollBehavior = 'smooth') => {
         const end = waMessagesEndRef.current;
@@ -1904,12 +1983,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 loadTelecallerList();
                 loadCounsellorList();
             }
+            if (String(siblingContactIdRef.current ?? '') !== String(data.id ?? '')) {
+                siblingContactIdRef.current = data.id ?? null;
+                siblingApprovedRef.current = false;
+                setState({ matchedContacts: [], siblingApproved: false });
+            }
             if (data.id != null && data.id !== '') {
                 const seedMatches = normalizeMatchedContacts(
                     data.matchedContacts || (contact as any)?.matchedContacts
                 );
                 if (seedMatches.length) {
-                    setState({ matchedContacts: seedMatches });
+                    siblingApprovedRef.current = true;
+                    setState({ matchedContacts: seedMatches, siblingApproved: true });
                 }
                 Models.contacts
                     .details(data.id)
@@ -1919,14 +2004,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         const matches = normalizeMatchedContacts(
                             d?.matchedContacts || d?.matched_contacts
                         );
+                        if (matches.length) siblingApprovedRef.current = true;
                         setState({
                             ...(name ? { fetchedCreatedByName: name } : {}),
-                            matchedContacts: matches,
+                            ...(matches.length
+                                ? { matchedContacts: matches, siblingApproved: true }
+                                : {}),
                         });
                     })
                     .catch(() => { });
             } else {
-                setState({ matchedContacts: [] });
+                setState({ matchedContacts: [], siblingApproved: false });
             }
         }
         // Do not clear callFollowUpItems / timelineItems here — they are loaded by
@@ -3813,6 +3901,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     const pendingSiblingSectionRef = useRef<'personal' | 'academic' | 'admission' | null>(null);
 
+    const alreadyLinkedAsSibling = () =>
+        siblingApprovedRef.current ||
+        state.matchedContacts.length > 0 ||
+        normalizeMatchedContacts(data.matchedContacts).length > 0;
+
     const clearSiblingConflict = () => {
         pendingSiblingSectionRef.current = null;
         setState({
@@ -3836,6 +3929,27 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         });
     };
 
+    const saveSectionPayload = async (
+        contactId: string | number,
+        approveSibling: boolean
+    ) => {
+        const body = {
+            ...buildUpdatePayload(),
+            ...(approveSibling ? { approveSibling: true } : {}),
+        };
+        await Validation.createStudentContactValidation.validate(
+            {
+                studentName: body.studentName,
+                mobile: body.mobile,
+                email: body.email,
+                parentMobile: body.parentMobile,
+            },
+            { abortEarly: false }
+        );
+        await Models.contacts.update(body, contactId);
+        return body;
+    };
+
     const handleSaveSection = async (section: 'personal' | 'academic' | 'admission') => {
         const contactId = data.id;
         if (contactId == null || contactId === '') {
@@ -3845,18 +3959,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
         try {
             setState({ isSavingSection: true });
-            const body = buildUpdatePayload();
-            await Validation.createStudentContactValidation.validate(
-                {
-                    studentName: body.studentName,
-                    mobile: body.mobile,
-                    email: body.email,
-                    parentMobile: body.parentMobile,
-                },
-                { abortEarly: false }
-            );
-
-            await Models.contacts.update(body, contactId);
+            const skipSiblingPrompt = alreadyLinkedAsSibling();
+            try {
+                await saveSectionPayload(contactId, skipSiblingPrompt);
+            } catch (error: any) {
+                const sibling = parseSiblingConflict(error);
+                if (sibling && skipSiblingPrompt) {
+                    await saveSectionPayload(contactId, true);
+                } else {
+                    throw error;
+                }
+            }
             applySectionSaveSuccess(section);
             Success('Contact updated successfully');
             await Promise.resolve(onContactUpdated?.(contactId));
@@ -3867,7 +3980,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 return;
             }
             const sibling = parseSiblingConflict(error);
-            if (sibling) {
+            if (sibling && !alreadyLinkedAsSibling()) {
                 pendingSiblingSectionRef.current = section;
                 setState({
                     siblingConflict: sibling,
@@ -3901,13 +4014,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 approveSibling: true,
             };
             await Models.contacts.update(body, contactId);
+            const linked = normalizeMatchedContacts(
+                state.siblingConflict?.matchedContacts ||
+                    (state.siblingConflict?.matchedContact
+                        ? [state.siblingConflict.matchedContact]
+                        : [])
+            );
+            siblingApprovedRef.current = true;
             applySectionSaveSuccess(section);
+            setState({
+                siblingApproved: true,
+                matchedContacts: linked.length ? linked : state.matchedContacts,
+            });
             Success('Contact updated as sibling');
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
             setState({ siblingApproving: false, isSavingSection: false });
             const sibling = parseSiblingConflict(error);
-            if (sibling) {
+            if (sibling && !alreadyLinkedAsSibling()) {
                 pendingSiblingSectionRef.current = section;
                 setState({
                     siblingConflict: sibling,
@@ -4346,7 +4470,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const drawerContent = (
         <div className="modal-drawer-backdrop" onClick={handleCloseAttempt}>
             <div
-                className="flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl dark:bg-[#0b1220]"
+                className="flex h-full w-full max-w-6xl flex-col bg-white shadow-2xl dark:bg-[#0b1220]"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
@@ -4864,12 +4988,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </div>
                     ) : state.activeTab === 'timeline' ? (
                         <div className="space-y-5">
-                            <div className="detail-strip flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
+                            {/* <div className="detail-strip flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                 <p className="detail-banner-text">
                                     Activity Timeline for <span className="detail-meta-strong">{data.studentName}</span>
                                 </p>
                                 <span className="detail-banner-record">Record No. {data.recordNumber}</span>
-                            </div>
+                            </div> */}
 
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <div className="min-w-0 flex-1">
@@ -5080,7 +5204,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <p className="text-[13px] text-gray-700 dark:text-gray-300">
                                             <span className="detail-field-label inline">Academics:</span>{' '}
                                             <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.qualification)}
+                                                {[
+                                                    data.educationLevel && data.educationLevel !== '-'
+                                                        ? data.educationLevel
+                                                        : null,
+                                                    data.qualification && data.qualification !== '-'
+                                                        ? data.qualification
+                                                        : null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ') || '-'}
                                                 {data.resultPending
                                                     ? ' (Result Pending)'
                                                     : data.resultMarks && data.resultMarks !== '-'
@@ -6241,7 +6374,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     value={formatDisplayDate(data.assignedDate || data.assignedDateTime) || '-'}
                                 />
                                 <FieldView
-                                    label="Created "
+                                    label="Created Date"
                                     value={`${formatDisplayDate(data.createdDate) || '-'}`}
                                 />
                             </div>
@@ -6946,9 +7079,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="space-y-2">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div>
-                                        <h3 className="detail-section-title">Documents ({state.documents.length})</h3>
+                                        <h3 className="detail-section-title">Documents ({state.documents.length}) <span className="!text-sm text-secondary !font-medium">(Optional)</span></h3>
                                         <p className="detail-section-helper">
-                                            Optional · Upload 10th/12th/Diploma/UG Marksheet, Aadhaar Card, Transfer Certificate, or Other Documents
+                                             Upload 10th/12th/Diploma/UG Marksheet, Aadhaar Card, Transfer Certificate, or Other Documents
                                         </p>
                                     </div>
                                     {!state.showUploadDocForm ? (

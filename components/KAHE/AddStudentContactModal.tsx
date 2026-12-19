@@ -18,6 +18,7 @@ import {
     useSetState,
 } from '@/utils/functions.utils';
 import {
+    normalizeMatchedContacts,
     parseSiblingConflict,
     type SiblingConflictInfo,
 } from '@/utils/siblingConflict.utils';
@@ -452,6 +453,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
     const form = state.form;
     const pendingSiblingPayloadRef = useRef<Record<string, any> | null>(null);
+    const alreadyLinkedSiblingRef = useRef(false);
     const sections = state.sections;
     const formRef = useRef(state.form);
     formRef.current = state.form;
@@ -1108,6 +1110,25 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         if (!open) return;
 
         const nextForm = isEdit ? formFromContact(editContact) : emptyForm();
+        alreadyLinkedSiblingRef.current =
+            isEdit &&
+            (normalizeMatchedContacts(
+                editContact?.matchedContacts || editContact?.matched_contacts
+            ).length > 0 ||
+                Number(editContact?.siblings_count || editContact?.siblingsCount || 0) > 0);
+
+        if (isEdit && editContact?.id) {
+            Models.contacts
+                .details(editContact.id)
+                .then((res: any) => {
+                    const d = res?.data ?? res;
+                    const matches = normalizeMatchedContacts(
+                        d?.matchedContacts || d?.matched_contacts
+                    );
+                    if (matches.length) alreadyLinkedSiblingRef.current = true;
+                })
+                .catch(() => { });
+        }
         const hasEmailCity = Boolean(
             nextForm.email || nextForm.country || nextForm.state || nextForm.district || nextForm.city
         );
@@ -1542,7 +1563,20 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                   })()
                 : basePayload;
 
-            await Promise.resolve(onSave?.(payload));
+            const savePayload =
+                alreadyLinkedSiblingRef.current && payload
+                    ? { ...payload, approveSibling: true }
+                    : payload;
+            try {
+                await Promise.resolve(onSave?.(savePayload));
+            } catch (saveError) {
+                const siblingOnSave = parseSiblingConflict(saveError);
+                if (siblingOnSave && alreadyLinkedSiblingRef.current && payload) {
+                    await Promise.resolve(onSave?.({ ...payload, approveSibling: true }));
+                } else {
+                    throw saveError;
+                }
+            }
             finishSaveSuccess();
         } catch (error) {
             if (error instanceof Yup.ValidationError) {
@@ -1555,7 +1589,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 return;
             }
             const sibling = parseSiblingConflict(error);
-            if (sibling && payload) {
+            if (sibling && payload && !alreadyLinkedSiblingRef.current) {
                 pendingSiblingPayloadRef.current = payload;
                 setState({
                     siblingConflict: sibling,
@@ -1589,13 +1623,14 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                     approveSibling: true,
                 })
             );
+            alreadyLinkedSiblingRef.current = true;
             setState({ siblingApproving: false });
             clearSiblingConflict();
             finishSaveSuccess();
         } catch (error) {
             setState({ siblingApproving: false });
             const sibling = parseSiblingConflict(error);
-            if (sibling) {
+            if (sibling && !alreadyLinkedSiblingRef.current) {
                 pendingSiblingPayloadRef.current = payload;
                 setState({ siblingConflict: sibling, pendingSiblingPayload: payload });
                 return;
@@ -1615,7 +1650,7 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         <Modal
             open={open}
             close={() => {
-                if (state.isOpenAddLeadSource) return;
+                if (state.isOpenAddLeadSource || state.siblingConflict) return;
                 resetAndClose();
             }}
             maxWidth="max-w-3xl"

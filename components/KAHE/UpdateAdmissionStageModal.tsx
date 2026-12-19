@@ -1183,7 +1183,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 .replace(/\s*\(.*?\)\s*/g, '')
                                 .trim();
                             const stageStatusTitle = stageName
-                                ? `${stageName} Stage`
+                                ? `${stageName} Stage's Status`
                                 : 'Stage Status';
                             return (
                                 <CustomSelect
