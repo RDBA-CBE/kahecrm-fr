@@ -878,7 +878,7 @@ const CounsellorQueuePage = () => {
     const mapToSidebar = (row: QueueItem | null): ContactDetailData | null => {
         if (!row) return null;
         return {
-            id: row.enquiry_id,
+            id: String(row.id || (row as any).allData?.id || row.enquiry_id || ''),
             studentName: row.student_name,
             recordNumber: row.record_number,
             statusBadge: row.current_stage || row.counselling_status,

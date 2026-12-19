@@ -1712,6 +1712,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         timelineNote: '',
         timelineNoteSaving: false,
         showUpdateStage: false,
+        resolvedContactId: null as string | number | null,
         contactUpdatedPendingStage: false,
         showCallUpdate: false,
         showReschedule: false,
@@ -1986,7 +1987,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             if (String(siblingContactIdRef.current ?? '') !== String(data.id ?? '')) {
                 siblingContactIdRef.current = data.id ?? null;
                 siblingApprovedRef.current = false;
-                setState({ matchedContacts: [], siblingApproved: false });
+                setState({
+                    matchedContacts: [],
+                    siblingApproved: false,
+                    resolvedContactId: /^\d+$/.test(String(data.id ?? '')) ? data.id : null,
+                });
             }
             if (data.id != null && data.id !== '') {
                 const seedMatches = normalizeMatchedContacts(
@@ -2005,16 +2010,20 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             d?.matchedContacts || d?.matched_contacts
                         );
                         if (matches.length) siblingApprovedRef.current = true;
+                        const numericId = d?.id;
                         setState({
                             ...(name ? { fetchedCreatedByName: name } : {}),
                             ...(matches.length
                                 ? { matchedContacts: matches, siblingApproved: true }
                                 : {}),
+                            ...(numericId != null && /^\d+$/.test(String(numericId))
+                                ? { resolvedContactId: numericId }
+                                : {}),
                         });
                     })
                     .catch(() => { });
             } else {
-                setState({ matchedContacts: [], siblingApproved: false });
+                setState({ matchedContacts: [], siblingApproved: false, resolvedContactId: null });
             }
         }
         // Do not clear callFollowUpItems / timelineItems here — they are loaded by
@@ -7230,7 +7239,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             <UpdateAdmissionStageModal
                 open={state.showUpdateStage}
                 onClose={() => setState({ showUpdateStage: false })}
-                contactId={data.id}
+                contactId={
+                    state.resolvedContactId ??
+                    (/^\d+$/.test(String(data.id ?? '')) ? data.id : null)
+                }
                 studentName={data.studentName}
                 recordNumber={data.recordNumber}
                 institutionShort={

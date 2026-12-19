@@ -962,7 +962,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             payloadBody.verificationReferenceId = state.verificationRef.trim() || null;
         }
 
-        if (contactId == null || contactId === '') {
+        if (contactId == null || contactId === '' || !/^\d+$/.test(String(contactId))) {
             setState({ error: 'Contact id not found' });
             return;
         }
