@@ -907,7 +907,7 @@ const CounsellorQueuePage = () => {
                     ...row,
                     ...d,
                     id: String(d.id ?? row.id),
-                    enquiry_id: d.enquiryId || row.enquiry_id,
+                    enquiry_id: String(d.id ?? row.id ?? row.enquiry_id),
                     record_number: d.enquiryId || row.record_number,
                     student_name: d.studentName || row.student_name,
                     mobile: d.mobile || row.mobile,
@@ -976,7 +976,7 @@ const CounsellorQueuePage = () => {
             const nextFollowupStatus: FollowUpStatus = isToday ? 'Due Today' : isPast ? 'Overdue' : 'Upcoming';
 
             await (Models.contact as any).counsellor
-                ?.schedule_followup(state.actionRow.enquiry_id || state.actionRow.id, {
+                ?.schedule_followup(state.actionRow.id || state.actionRow.enquiry_id, {
                     followup_date: dateStr,
                     followup_time: state.scheduleTime,
                     agenda_notes: state.scheduleAgenda.trim(),
@@ -1013,7 +1013,7 @@ const CounsellorQueuePage = () => {
         if (!row) return null;
         const d = row.allData || row as any;
         return {
-            id: row.enquiry_id,
+            id: String(row.id || (row as any).allData?.id || ''),
             studentName: row.student_name,
             recordNumber: row.record_number,
             statusBadge: row.current_stage || row.counselling_status,
