@@ -2077,14 +2077,14 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                 <div />
 
                                 <div className="flex items-center gap-2.5">
-                                    <button
+                                    {/* <button
                                         type="button"
                                         onClick={handleSaveDraft}
                                         className="btn-modal-outline"
                                     >
                                         <Save />
                                         <span>Save Draft</span>
-                                    </button>
+                                    </button> */}
                                     <button
                                         type="button"
                                         onClick={() => setState({ wizardStep: 3 })}
@@ -2331,7 +2331,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                     className="contacts-data-table table-responsive no-rounded"
                                     minHeight={240}
                                     records={paginatedAudience}
-                                    columns={audienceColumns}
+                                    columns={audienceColumns}
+
                                     withBorder={false}
                                     highlightOnHover
                                     noRecordsText={
@@ -2478,7 +2479,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                                         className="contacts-data-table table-responsive"
                                         minHeight={240}
                                         records={selectedContacts}
-                                        columns={recipientPreviewColumns}
+                                        columns={recipientPreviewColumns}
+
                                         withBorder={false}
                                         highlightOnHover
                                         noRecordsText="No data found"
@@ -2802,7 +2804,8 @@ const WhatsAppBroadcastPanel: React.FC<WhatsAppBroadcastPanelProps> = ({
                         className="contacts-data-table table-responsive  no-rounded"
                         minHeight={240}
                         records={paginatedHistory}
-                        columns={historyColumns}
+                        columns={historyColumns}
+
                         withBorder={false}
                         highlightOnHover
                         noRecordsText="No data found"

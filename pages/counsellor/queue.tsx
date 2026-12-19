@@ -887,7 +887,7 @@ const CounsellorQueuePage = () => {
     const openCallUpdate = (row: QueueItem) =>
         setState({ actionRow: row, isOpenCallUpdate: true, openRowMenuId: null, rowMenuPos: null });
 
-    const openViewDetails = (row: QueueItem) =>
+    const openViewDetails = async (row: QueueItem) => {
         setState({
             actionRow: row,
             detailsInitialTab: 'overview',
@@ -896,14 +896,39 @@ const CounsellorQueuePage = () => {
             rowMenuPos: null,
         });
 
-    const openUpdateStage = (row: QueueItem) =>
-        setState({
-            actionRow: row,
-            detailsInitialTab: 'counselling',
-            isOpenViewDetails: true,
-            openRowMenuId: null,
-            rowMenuPos: null,
-        });
+        const contactId = row.id || row.enquiry_id;
+        if (!contactId) return;
+        try {
+            const res: any = await Models.contacts.details(contactId);
+            const d = res?.data;
+            if (!d) return;
+            setState({
+                actionRow: {
+                    ...row,
+                    ...d,
+                    id: String(d.id ?? row.id),
+                    enquiry_id: d.enquiryId || row.enquiry_id,
+                    record_number: d.enquiryId || row.record_number,
+                    student_name: d.studentName || row.student_name,
+                    mobile: d.mobile || row.mobile,
+                    email: d.email || row.email,
+                    city: d.city || row.city,
+                    institution: d.interestedInstitution || row.institution,
+                    target_programme: d.interestedCourse || row.target_programme,
+                    counselling_status: d.counsellingStatus || row.counselling_status,
+                    current_stage: d.admissionStage || row.current_stage,
+                    allData: { ...(row.allData || {}), ...d },
+                },
+            });
+        } catch (error) {
+            console.error('Failed to load counselling contact details', error);
+        }
+    };
+
+    const openUpdateStage = async (row: QueueItem) => {
+        await openViewDetails(row);
+        setState({ detailsInitialTab: 'counselling' });
+    };
 
     const openScheduleModal = (row: QueueItem) =>
         setState({
@@ -986,6 +1011,7 @@ const CounsellorQueuePage = () => {
 
     const mapToSidebar = (row: QueueItem | null): ContactDetailData | null => {
         if (!row) return null;
+        const d = row.allData || row as any;
         return {
             id: row.enquiry_id,
             studentName: row.student_name,
@@ -994,12 +1020,28 @@ const CounsellorQueuePage = () => {
             mobile: row.mobile,
             email: row.email,
             city: row.city,
+            parentName: d.parentName,
+            parentMobile: d.parentMobile,
+            parentRelation: d.parentRelation,
+            educationLevel: d.educationLevel,
+            qualification: d.qualification || d.currentQualification,
+            resultPending: Boolean(d.resultPending),
+            resultMarks: d.resultMarks,
             institution: row.institution,
             course: row.target_programme,
             lastOutcome: row.last_outcome,
             nextAction: row.next_action,
             assignedOwner: row.assigned_counsellor,
             followUpOwner: row.referred_by,
+            remarks: d.remarks,
+            counsellingStatus: d.counsellingStatus,
+            counsellingRemark: d.counsellingRemark || d.counselling_remark,
+            counsellingFollowUpDate: d.counsellingFollowUpDate || d.counselling_followUpDate,
+            counsellingFollowUpTime: d.counsellingFollowUpTime || d.counselling_followUpTime,
+            referredByStaffName: d.referredByStaffName,
+            referralReason: d.referralReason,
+            upcomingCounsellingAppointment: d.upcomingCounsellingAppointment,
+            admissionStage: d.admissionStage || row.current_stage,
             callsAttempted: row.call_count,
             callsConnected: Math.max(0, row.call_count - 1),
             academicYear: getActiveAcademicYearLabel(),
@@ -1171,13 +1213,12 @@ const CounsellorQueuePage = () => {
                 </div>
             ),
         },
-        {
-            accessor: 'assigned_to',
-            title: 'Assigned To',
-            render: (row: QueueItem) => (
-                <AssignedToCell row={row} />
-            ),
-        },
+        // {
+        //     accessor: 'assigned_to',
+        //     title: 'Assigned To',
+        //     sortable: false,
+        //     render: (row: QueueItem) => <AssignedToCell row={row} />,
+        // },
         {
             accessor: 'assigned_by',
             title: 'Assigned By',

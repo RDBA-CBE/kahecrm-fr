@@ -1646,12 +1646,12 @@ const TelecallerContactsPage = () => {
                 );
             },
         },
-        {
-            accessor: 'assigned_to',
-            title: 'Assigned To',
-            sortable: true,
-            render: (row: any) => <AssignedToCell row={row} />,
-        },
+        // {
+        //     accessor: 'assigned_to',
+        //     title: 'Assigned To',
+        //     sortable: true,
+        //     render: (row: any) => <AssignedToCell row={row} />,
+        // },
         {
             accessor: 'assigned_by',
             title: 'Assigned By',

@@ -395,7 +395,7 @@ const UserProfilePage = () => {
                         </div>
 
                         {/* Admissions Responsibilities */}
-                        <div className="overview-panel space-y-4">
+                        {/* <div className="overview-panel space-y-4">
                             <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100 dark:border-gray-800">
                                 <span className="h-4 w-1 rounded-full bg-[#39854a]" />
                                 <h2 className="text-sm font-extrabold text-gray-900 dark:text-white">
@@ -432,7 +432,7 @@ const UserProfilePage = () => {
                                     </span>
                                 </div>
                             </div>
-                        </div>
+                        </div> */}
                     </div>
 
                     {/* Right Col: Account & Employee Info Card */}
@@ -493,14 +493,14 @@ const UserProfilePage = () => {
                         </div>
 
                         {/* Quick Action Box */}
-                        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 dark:border-emerald-950 dark:bg-emerald-950/20 text-xs space-y-2">
+                        {/* <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 dark:border-emerald-950 dark:bg-emerald-950/20 text-xs space-y-2">
                             <p className="font-bold text-[#1e5429] dark:text-emerald-300">
                                 Karpagam Admissions CRM 2.0
                             </p>
                             <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
                                 Need higher role privileges or CRM master permissions? Contact your admissions super administrator.
                             </p>
-                        </div>
+                        </div> */}
                     </div>
                 </div>
 

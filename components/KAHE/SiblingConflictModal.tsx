@@ -26,13 +26,28 @@ const SiblingConflictModal: React.FC<SiblingConflictModalProps> = ({
     }, [open]);
 
     return (
-        <>
-            <Modal
-                open={open && !showOverview}
-                close={onCancel}
-                maxWidth="max-w-md"
-                zClass="z-[90]"
-                addHeader={
+        <Modal
+            open={open}
+            close={() => {
+                if (showOverview) {
+                    setShowOverview(false);
+                    return;
+                }
+                onCancel();
+            }}
+            maxWidth={showOverview ? 'max-w-lg' : 'max-w-md'}
+            zClass="z-[90]"
+            addHeader={
+                showOverview ? (
+                    <div className="py-1 pr-6">
+                        <div className="section-title !text-[16px] sm:!text-[17px]">
+                            Existing contact record
+                        </div>
+                        <p className="page-subtitle !mt-1">
+                            Review the matching contact before approving this as a sibling.
+                        </p>
+                    </div>
+                ) : (
                     <div className="py-1 pr-6">
                         <div className="section-title !text-[16px] sm:!text-[17px]">
                             Parent number found in existing contact
@@ -41,8 +56,23 @@ const SiblingConflictModal: React.FC<SiblingConflictModalProps> = ({
                             A possible sibling match was detected. Choose how to proceed.
                         </p>
                     </div>
-                }
-                renderComponent={() => (
+                )
+            }
+            renderComponent={() =>
+                showOverview ? (
+                    <SiblingOverviewModal
+                        embedded
+                        open={showOverview}
+                        match={match}
+                        onClose={() => setShowOverview(false)}
+                        primaryActionLabel="Approve it as sibling"
+                        primaryActionLoading={approving}
+                        onPrimaryAction={() => {
+                            setShowOverview(false);
+                            onApproveSibling();
+                        }}
+                    />
+                ) : (
                     <div className="space-y-4">
                         {match && (
                             <div className="rounded-md border border-[#c9dfd0] bg-[#f0f7f2] px-3.5 py-3 dark:border-green-900/40 dark:bg-green-950/30">
@@ -87,21 +117,9 @@ const SiblingConflictModal: React.FC<SiblingConflictModalProps> = ({
                             </button>
                         </div>
                     </div>
-                )}
-            />
-
-            <SiblingOverviewModal
-                open={showOverview}
-                match={match}
-                onClose={() => setShowOverview(false)}
-                primaryActionLabel="Approve it as sibling"
-                primaryActionLoading={approving}
-                onPrimaryAction={() => {
-                    setShowOverview(false);
-                    onApproveSibling();
-                }}
-            />
-        </>
+                )
+            }
+        />
     );
 };
 

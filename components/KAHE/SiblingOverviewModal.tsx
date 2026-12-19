@@ -12,6 +12,8 @@ export interface SiblingOverviewModalProps {
     primaryActionLabel?: string;
     primaryActionLoading?: boolean;
     onPrimaryAction?: () => void;
+    /** Render overview body only, for use inside another modal. */
+    embedded?: boolean;
 }
 
 const dash = (value: unknown) => {
@@ -69,6 +71,7 @@ const SiblingOverviewModal: React.FC<SiblingOverviewModalProps> = ({
     primaryActionLabel,
     primaryActionLoading = false,
     onPrimaryAction,
+    embedded = false,
 }) => {
     const [loading, setLoading] = useState(false);
     const [detail, setDetail] = useState<(SiblingMatchedContact & Record<string, any>) | null>(
@@ -104,6 +107,62 @@ const SiblingOverviewModal: React.FC<SiblingOverviewModalProps> = ({
         };
     }, [open, match?.id]);
 
+    const overviewBody = (
+        <div className="space-y-4">
+            {embedded && (
+                <p className="page-subtitle !mt-0">
+                    {dash(detail?.enquiryId)}
+                    {detail?.studentName ? ` · ${detail.studentName}` : ''}
+                </p>
+            )}
+            {loading && (
+                <div className="flex items-center gap-2 text-[13px] text-gray-500">
+                    <Loader2 className="h-4 w-4 animate-spin text-dgreen" />
+                    Loading contact details…
+                </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <OverviewRow label="Student Name" value={dash(detail?.studentName)} />
+                <OverviewRow label="Record Number" value={dash(detail?.enquiryId)} />
+                <OverviewRow label="Mobile" value={dash(detail?.mobile)} />
+                <OverviewRow label="Email" value={dash(detail?.email)} />
+                <OverviewRow label="Parent Name" value={dash(detail?.parentName)} />
+                <OverviewRow label="Parent Mobile" value={dash(detail?.parentMobile)} />
+                <OverviewRow label="Admission Stage" value={dash(detail?.admissionStage)} />
+                <OverviewRow label="City" value={dash(detail?.city)} />
+                <OverviewRow
+                    label="Institution"
+                    value={dash(detail?.interestedInstitution)}
+                />
+                <OverviewRow
+                    label="Interested Course"
+                    value={dash(detail?.interestedCourse)}
+                />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <button type="button" className="btn-modal-outline" onClick={onClose}>
+                    {onPrimaryAction ? 'Back' : 'Close'}
+                </button>
+                {onPrimaryAction && (
+                    <button
+                        type="button"
+                        className="btn-modal-solid"
+                        onClick={onPrimaryAction}
+                        disabled={primaryActionLoading}
+                    >
+                        {primaryActionLoading
+                            ? 'Approving…'
+                            : primaryActionLabel || 'Approve it as sibling'}
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+
+    if (embedded) return overviewBody;
+
     return (
         <Modal
             open={open}
@@ -121,53 +180,7 @@ const SiblingOverviewModal: React.FC<SiblingOverviewModalProps> = ({
                     </p>
                 </div>
             }
-            renderComponent={() => (
-                <div className="space-y-4">
-                    {loading && (
-                        <div className="flex items-center gap-2 text-[13px] text-gray-500">
-                            <Loader2 className="h-4 w-4 animate-spin text-dgreen" />
-                            Loading contact details…
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <OverviewRow label="Student Name" value={dash(detail?.studentName)} />
-                        <OverviewRow label="Record Number" value={dash(detail?.enquiryId)} />
-                        <OverviewRow label="Mobile" value={dash(detail?.mobile)} />
-                        <OverviewRow label="Email" value={dash(detail?.email)} />
-                        <OverviewRow label="Parent Name" value={dash(detail?.parentName)} />
-                        <OverviewRow label="Parent Mobile" value={dash(detail?.parentMobile)} />
-                        <OverviewRow label="Admission Stage" value={dash(detail?.admissionStage)} />
-                        <OverviewRow label="City" value={dash(detail?.city)} />
-                        <OverviewRow
-                            label="Institution"
-                            value={dash(detail?.interestedInstitution)}
-                        />
-                        <OverviewRow
-                            label="Interested Course"
-                            value={dash(detail?.interestedCourse)}
-                        />
-                    </div>
-
-                    <div className="flex justify-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
-                        <button type="button" className="btn-modal-outline" onClick={onClose}>
-                            {onPrimaryAction ? 'Back' : 'Close'}
-                        </button>
-                        {onPrimaryAction && (
-                            <button
-                                type="button"
-                                className="btn-modal-solid"
-                                onClick={onPrimaryAction}
-                                disabled={primaryActionLoading}
-                            >
-                                {primaryActionLoading
-                                    ? 'Approving…'
-                                    : primaryActionLabel || 'Approve it as sibling'}
-                            </button>
-                        )}
-                    </div>
-                </div>
-            )}
+            renderComponent={() => overviewBody}
         />
     );
 };
