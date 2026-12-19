@@ -263,10 +263,10 @@ const contacts = {
         return promise;
     },
 
-    /** POST /contacts/assign-bulk — assign multiple contacts to one staff */
+    /** POST /contacts/assign-bulk — assign or unassign multiple contacts */
     assignBulk: (data: {
         contactIds: Array<string | number>;
-        assigneeId: string | number;
+        assigneeId: string | number | null;
         note?: string;
     }) => {
         let promise = new Promise((resolve, reject) => {
@@ -472,6 +472,30 @@ const contacts = {
     call_sessions: (contactId: string | number, body?: { pagination?: boolean | string }) => {
         let promise = new Promise((resolve, reject) => {
             let url = `call-sessions?contact_id=${encodeURIComponent(String(contactId))}`;
+            if (body?.pagination !== undefined) {
+                url += `&pagination=${encodeURIComponent(String(body.pagination))}`;
+            } else {
+                url += `&pagination=false`;
+            }
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    counselling_histories: (contactId: string | number, body?: { pagination?: boolean | string }) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `counselling-histories?contact_id=${encodeURIComponent(String(contactId))}`;
             if (body?.pagination !== undefined) {
                 url += `&pagination=${encodeURIComponent(String(body.pagination))}`;
             } else {

@@ -27,7 +27,7 @@ import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/compon
 import * as Yup from 'yup';
 import Models from '@/imports/models.import';
 import { PrivateRouter, Validation } from '@/utils/imports.utils';
-import { buildAcademicContactFields } from '@/utils/academicContact.utils';
+import { buildAcademicContactFields, extractMajorGroup, extractSchoolType } from '@/utils/academicContact.utils';
 import {
     capitalizeFLetter,
     confirmAction,
@@ -739,7 +739,11 @@ const FollowUpsPage = () => {
             school: dash(contact.schoolOrCollege || contact.school),
             board: dash(contact.boardOrUniversity || contact.board),
             stream: dash(contact.streamOrDegree || contact.stream),
+            majorGroup: dash(extractMajorGroup(contact).name),
+            majorGroupId: extractMajorGroup(contact).id,
             marks10th: dash(contact.tenthPercentage),
+            schoolType: dash(extractSchoolType(contact).name),
+            schoolTypeId: extractSchoolType(contact).id,
             institution: dash(contact.institution || contact.interestedInstitution),
             institutionId: contact.interestedInstitutionId ?? null,
             course: dash(contact.target_course || contact.interestedCourse),
@@ -803,6 +807,7 @@ const FollowUpsPage = () => {
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
+                majorGroupId: payload.majorGroup?.value ?? payload.majorGroupId ?? null,
                 tenthPercentage: payload.tenthMarks,
                 twelfthPercentage: payload.twelfthMarks,
                 passingYear: payload.passingYear,
@@ -811,6 +816,7 @@ const FollowUpsPage = () => {
                 entranceScore: payload.entranceScore,
                 admissionEntryType: payload.admissionEntryType,
             }),
+            schoolTypeId: payload.schoolType?.value ?? payload.schoolTypeId ?? null,
             interestedInstitution: payload.institution?.value ?? null,
             interestedStreamId: payload.interestStream?.value ?? null,
             degreeLevelId: payload.degreeLevel?.value ?? null,

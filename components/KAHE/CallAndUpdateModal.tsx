@@ -1073,7 +1073,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 />
                                                 <TextInput title="School Name" value={form.school} onChange={(v: string) => setForm((p) => ({ ...p, school: v }))} />
                                                 <TextInput title="Board" value={form.board} onChange={(v: string) => setForm((p) => ({ ...p, board: v }))} />
-                                                <TextInput title="Stream / Subjects" value={form.stream} onChange={(v: string) => setForm((p) => ({ ...p, stream: v }))} />
+                                                <TextInput title="Group" value={form.stream} onChange={(v: string) => setForm((p) => ({ ...p, stream: v }))} />
                                                 <TextInput title="10th Marks (%)" value={form.marks10th} onChange={(v: string) => setForm((p) => ({ ...p, marks10th: v }))} placeholder="e.g. 88.5%" />
                                                 <TextInput title="Passing / Appearing Year" value={form.year} onChange={(v: string) => setForm((p) => ({ ...p, year: v }))} />
                                                 {!resultPending && (

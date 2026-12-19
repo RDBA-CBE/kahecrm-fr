@@ -991,6 +991,7 @@ function TelecallerDashboard() {
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
+                contactId={state.actionRow?.id}
                 studentName={state.actionRow?.studentName}
                 recordNumber={state.actionRow?.recordNumber}
                 institutionShort={state.actionRow?.institution || 'KAHE'}

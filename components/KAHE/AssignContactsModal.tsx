@@ -6,6 +6,7 @@ import TextArea from '@/components/TextArea';
 import Models from '@/imports/models.import';
 import {
     capitalizeFLetter,
+    confirmAction,
     Failure,
     Success,
     useSetState,
@@ -40,6 +41,7 @@ export interface AssignContactsModalProps {
     /** Prefill staff by id or display name */
     initialAssigneeId?: string | number | null;
     initialStaffName?: string;
+    initialRole?: string | null;
     /** Called after successful assign-bulk (parent refreshes list) */
     onSuccess?: (payload: {
         contactIds: Array<string | number>;
@@ -51,6 +53,16 @@ export interface AssignContactsModalProps {
 // =============================================================================
 // HELPERS
 // =============================================================================
+
+const ROLE_OPTIONS: Option[] = [
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
+];
+
+const SELECT_USER_VALUE = 'Select User';
+const SELECT_USER_OPTION: Option = { value: SELECT_USER_VALUE, label: 'Select User' };
+
+const isSelectUserValue = (value: unknown) => String(value) === SELECT_USER_VALUE;
 
 const formatPhone = (phone: string) => {
     const digits = String(phone || '').replace(/\D/g, '');
@@ -96,6 +108,9 @@ const mapUnassignedRows = (res: any): AssignableContact[] => {
         .filter(isUnassignedContact);
 };
 
+const resolveRoleOption = (role?: string | null): Option =>
+    ROLE_OPTIONS.find((o) => String(o.value) === String(role || '')) || ROLE_OPTIONS[0];
+
 // =============================================================================
 // COMPONENT
 // =============================================================================
@@ -106,6 +121,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     initialSelectedIds = [],
     initialAssigneeId = null,
     initialStaffName,
+    initialRole = 'telecaller',
     onSuccess,
 }) => {
     // ── Unified State ────────────────────────────────────────────────────────
@@ -113,12 +129,13 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
         contacts: [] as AssignableContact[],
         contactsLoading: false,
         selectedIds: [] as string[],
-        assignee: null as Option | null,
+        assignmentRole: ROLE_OPTIONS[0] as Option,
+        assignee: SELECT_USER_OPTION as Option | null,
         note: '',
         error: '',
         isSubmitting: false,
 
-        telecallerOptions: [] as Option[],
+        telecallerOptions: [SELECT_USER_OPTION] as Option[],
         telecallerPage: 1,
         telecallerHasNext: null as any,
         telecallerLoading: false,
@@ -127,22 +144,24 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     // ── Open / reset ─────────────────────────────────────────────────────────
     useEffect(() => {
         if (!open) return;
-        resetForm();
-        loadTelecallerList();
+        const nextRole = resolveRoleOption(initialRole);
+        resetForm(nextRole);
+        loadTelecallerList(String(nextRole.value), true);
         loadUnassignedContacts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
-    const resetForm = () => {
+    const resetForm = (role: Option = ROLE_OPTIONS[0]) => {
         setState({
             contacts: [],
             contactsLoading: false,
             selectedIds: [],
-            assignee: null,
+            assignmentRole: role,
+            assignee: SELECT_USER_OPTION,
             note: '',
             error: '',
             isSubmitting: false,
-            telecallerOptions: [],
+            telecallerOptions: [SELECT_USER_OPTION],
             telecallerPage: 1,
             telecallerHasNext: null,
             telecallerLoading: false,
@@ -153,26 +172,28 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     // API FUNCTIONS
     // =========================================================================
 
-    const loadTelecallerList = async () => {
+    const loadTelecallerList = async (role?: string | null, prefill = false) => {
+        const roleValue = role ?? state.assignmentRole?.value ?? ROLE_OPTIONS[0].value;
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, { role: 'telecaller' });
+            const res: any = await Models.user.userList(1, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
-            const opts: Option[] = (list || []).map((item: any) => ({
+            const userOpts: Option[] = (list || []).map((item: any) => ({
                 value: item?.id,
                 label: formatStaffLabel(item),
             }));
+            const opts: Option[] = [SELECT_USER_OPTION, ...userOpts];
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
 
-            const matched =
-                opts.find((o) => String(o.value) === String(initialAssigneeId)) ||
-                opts.find(
-                    (o) =>
-                        initialStaffName &&
-                        String(o.label).toLowerCase() === String(initialStaffName).toLowerCase()
-                ) ||
-                opts[0] ||
-                null;
+            const matched = prefill
+                ? userOpts.find((o) => String(o.value) === String(initialAssigneeId)) ||
+                  userOpts.find(
+                      (o) =>
+                          initialStaffName &&
+                          String(o.label).toLowerCase() === String(initialStaffName).toLowerCase()
+                  ) ||
+                  SELECT_USER_OPTION
+                : SELECT_USER_OPTION;
 
             setState({
                 telecallerOptions: opts,
@@ -182,17 +203,23 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                 assignee: matched,
             });
         } catch (error) {
-            setState({ telecallerLoading: false, telecallerOptions: [] });
+            setState({
+                telecallerLoading: false,
+                telecallerOptions: [SELECT_USER_OPTION],
+                assignee: SELECT_USER_OPTION,
+            });
             console.log('loadTelecallerList error:', error);
         }
     };
 
     const loadMoreTelecallerList = async () => {
         if (!state.telecallerHasNext || state.telecallerLoading) return;
+        const roleValue = state.assignmentRole?.value;
+        if (!roleValue) return;
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, { role: "telecaller" });
+            const res: any = await Models.user.userList(nextPage, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts: Option[] = (list || []).map((item: any) => ({
                 value: item?.id,
@@ -262,7 +289,10 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
 
     const bodyData = () => {
         const contactIds = state.selectedIds.map(toNumericId);
-        const assigneeId = state.assignee?.value != null ? toNumericId(state.assignee.value) : null;
+        const assigneeId =
+            state.assignee?.value != null && !isSelectUserValue(state.assignee.value)
+                ? toNumericId(state.assignee.value)
+                : null;
         return {
             contactIds,
             assigneeId,
@@ -270,21 +300,10 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
         };
     };
 
-    const handleAssign = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (!state.assignee?.value && state.assignee?.value !== 0) {
-            setState({ error: 'Please select a telecaller' });
-            return;
-        }
-        if (state.selectedIds.length === 0) {
-            setState({ error: 'Select at least one contact' });
-            return;
-        }
-
+    const submitAssign = async () => {
         const payload = bodyData();
         if (payload.assigneeId == null || payload.assigneeId === '') {
-            setState({ error: 'Please select a telecaller' });
+            setState({ error: 'Please select a user' });
             return;
         }
 
@@ -314,7 +333,40 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
         }
     };
 
+    const handleAssign = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!state.assignee?.value || isSelectUserValue(state.assignee.value)) {
+            setState({ error: 'Please select a user' });
+            return;
+        }
+        if (state.selectedIds.length === 0) {
+            setState({ error: 'Select at least one contact' });
+            return;
+        }
+
+        const payload = bodyData();
+        if (payload.assigneeId == null || payload.assigneeId === '') {
+            setState({ error: 'Please select a user' });
+            return;
+        }
+
+        const count = payload.contactIds.length;
+        confirmAction({
+            title: 'Confirm assignment?',
+            text: `Are you sure to assign ${count} contact${count === 1 ? '' : 's'} to ${
+                state.assignee?.label || 'the selected user'
+            }?`,
+            confirmButtonText: 'Yes, assign',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => {
+                void submitAssign();
+            },
+        });
+    };
+
     const selectedCount = state.selectedIds.length;
+    const hasSelectedUser = Boolean(state.assignee?.value) && !isSelectUserValue(state.assignee?.value);
 
     // =========================================================================
     // RENDER
@@ -333,21 +385,52 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
             }
             renderComponent={() => (
                 <form onSubmit={handleAssign} className="space-y-4" noValidate>
-                    <div>
-                        <label className="field-label">
-                            Assign To Telecaller <span className="text-red-500">*</span>
-                        </label>
-                        <CustomSelect
-                            options={state.telecallerOptions}
-                            value={state.assignee}
-                            onChange={(opt) => setState({ assignee: opt, error: '' })}
-                            placeholder="Select telecaller"
-                            isClearable
-                            isSearchable
-                            bgColor="#ffffff"
-                            loading={state.telecallerLoading}
-                            loadMore={loadMoreTelecallerList}
-                        />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label className="field-label">
+                                User Role <span className="text-red-500">*</span>
+                            </label>
+                            <CustomSelect
+                                options={ROLE_OPTIONS}
+                                value={state.assignmentRole}
+                                onChange={(opt) => {
+                                    const nextRole = opt
+                                        ? { value: String(opt.value), label: String(opt.label || '') }
+                                        : ROLE_OPTIONS[0];
+                                    setState({
+                                        assignmentRole: nextRole,
+                                        assignee: SELECT_USER_OPTION,
+                                        error: '',
+                                    });
+                                    loadTelecallerList(String(nextRole.value));
+                                }}
+                                placeholder="Choose Role"
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#ffffff"
+                            />
+                        </div>
+                        <div>
+                            <label className="field-label">
+                                Assign To <span className="text-red-500">*</span>
+                            </label>
+                            <CustomSelect
+                                options={state.telecallerOptions}
+                                value={state.assignee || SELECT_USER_OPTION}
+                                onChange={(opt) =>
+                                    setState({
+                                        assignee: opt || SELECT_USER_OPTION,
+                                        error: '',
+                                    })
+                                }
+                                placeholder="Select User"
+                                isClearable={false}
+                                isSearchable
+                                bgColor="#ffffff"
+                                loading={state.telecallerLoading}
+                                loadMore={loadMoreTelecallerList}
+                            />
+                        </div>
                     </div>
 
                     <div>
@@ -445,7 +528,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                             className="btn-action-solid !py-2"
                             disabled={
                                 selectedCount === 0 ||
-                                !state.assignee ||
+                                !hasSelectedUser ||
                                 state.isSubmitting ||
                                 state.contactsLoading
                             }

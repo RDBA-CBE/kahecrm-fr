@@ -138,7 +138,7 @@ const resolveLoggedInUser = (): {
                 ''
         ).toLowerCase();
         return {
-            id: parsed?.id ?? null,
+            id: parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? null,
             name: fullName || parsed?.name || parsed?.username || '',
             role,
         };
@@ -214,6 +214,58 @@ const resolveOptionByValueOrLabel = (
         value: raw,
         label: fallbackLabel || String(raw),
     };
+};
+
+const extractCounsellorOption = (raw: any): Option | null => {
+    if (!raw || typeof raw !== 'object') return null;
+    const data =
+        raw?.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : raw;
+    const counsellorObj =
+        data?.counsellor && typeof data.counsellor === 'object' ? data.counsellor : null;
+    const appointment =
+        data?.upcomingCounsellingAppointment || data?.upcoming_counselling_appointment || null;
+    const assignedRole = String(
+        data?.assignedToRole ||
+            data?.assigned_role ||
+            data?.assignedTo?.role ||
+            data?.assigned_to?.role ||
+            ''
+    ).toLowerCase();
+    const assignedId =
+        data?.assignedToId ??
+        data?.assigned_to_id ??
+        data?.assignedTo?.id ??
+        data?.assigned_to?.id ??
+        null;
+    const id =
+        data?.counsellor_id ??
+        data?.counsellorId ??
+        counsellorObj?.id ??
+        (typeof data?.counsellor === 'number' || typeof data?.counsellor === 'string'
+            ? data.counsellor
+            : null) ??
+        appointment?.counsellorId ??
+        appointment?.counsellor_id ??
+        data?.referToCounsellorId ??
+        data?.refer_to_counsellor_id ??
+        ((assignedRole.includes('counsellor') || assignedRole.includes('counselor'))
+            ? assignedId
+            : null);
+    if (id == null || id === '') return null;
+    const name = String(
+        data?.counsellorName ||
+            data?.counsellor_name ||
+            counsellorObj?.name ||
+            `${counsellorObj?.first_name || counsellorObj?.firstName || ''} ${
+                counsellorObj?.last_name || counsellorObj?.lastName || ''
+            }`.trim() ||
+            appointment?.counsellorName ||
+            appointment?.counsellor_name ||
+            data?.referredByStaffName ||
+            data?.referred_by_staff_name ||
+            ''
+    ).trim();
+    return { value: id, label: name || String(id) };
 };
 
 const parseDateValue = (raw: any): Date | null => {
@@ -380,6 +432,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     const prefillCounsellorRef = useRef(false);
     const courseApplyRef = useRef(0);
     const statusApplyRef = useRef(0);
+    const contactCounsellorRef = useRef<Option | null>(null);
+    const moveToKeyRef = useRef('');
+    const contactFetchRef = useRef(0);
+    const counsellorOptionsRef = useRef<Option[]>([]);
 
     const inputsForStage = (selectedKey: string) => {
         const snap = stageSnapshotRef.current;
@@ -388,6 +444,28 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     };
 
     const stageKey = stageLabelKey(state.moveTo);
+    moveToKeyRef.current = stageKey;
+    counsellorOptionsRef.current = state.counsellorOptions;
+
+    const seedCounsellorFromProps = (): Option | null => {
+        if (initialCounsellorId == null && !initialCounsellorName) return null;
+        return {
+            value: initialCounsellorId ?? initialCounsellorName ?? '',
+            label: initialCounsellorName || String(initialCounsellorId ?? ''),
+        };
+    };
+
+    const getDefaultCounsellor = (options: Option[] = []): Option | null => {
+        if (isCounsellorLogin) {
+            const self = loggedInCounsellorOption(options);
+            if (self) return self;
+        }
+        const existing = contactCounsellorRef.current || seedCounsellorFromProps();
+        if (!existing) return null;
+        return (
+            resolveOptionByValueOrLabel(existing.value, options, existing.label) || existing
+        );
+    };
 
     const loadStageStatuses = async (
         stageId?: string | number | null,
@@ -505,11 +583,15 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             const showSaved = Boolean(matchedKey) && matchedKey === stageSnapshotRef.current.currentKey;
             prefillInstitutionRef.current =
                 showSaved && (matchedKey === 'interested' || matchedKey === 'counselling');
-            prefillCounsellorRef.current = showSaved && matchedKey === 'counselling';
+            prefillCounsellorRef.current = matchedKey === 'counselling';
             const stageFields = inputsForStage(matchedKey);
             const savedOutcomeSeed = showSaved
                 ? String(stageFields.callOutcome?.label || stageFields.callOutcome?.value || '')
                 : null;
+            const defaultCounsellor =
+                matchedKey === 'counselling'
+                    ? stageFields.counsellor || getDefaultCounsellor(state.counsellorOptions)
+                    : null;
             setState({
                 stageOptions: decorated,
                 stagePage: 1,
@@ -517,6 +599,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 stageLoading: false,
                 moveTo: matched,
                 ...stageFields,
+                counsellor: defaultCounsellor,
                 callOutcome: null,
             });
             loadStageStatuses(matched?.value ?? null, savedOutcomeSeed, matched);
@@ -684,16 +767,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         user.username ||
                         String(user.id),
                 }));
-            const selfCounsellor = isCounsellorLogin ? loggedInCounsellorOption(options) : null;
-            const preferred =
-                preferCounsellor ||
-                selfCounsellor ||
-                (initialCounsellorId != null || initialCounsellorName
-                    ? {
-                        value: initialCounsellorId ?? initialCounsellorName ?? '',
-                        label: initialCounsellorName || String(initialCounsellorId ?? ''),
-                    }
-                    : null);
+            const preferred = preferCounsellor || getDefaultCounsellor(options);
             const matched =
                 resolveOptionByValueOrLabel(
                     preferred?.value ?? null,
@@ -701,14 +775,15 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     preferred?.label || null
                 ) ||
                 preferred ||
-                selfCounsellor ||
                 null;
             const shouldPrefill =
-                prefillCounsellorRef.current || Boolean(isCounsellorLogin && matched);
+                moveToKeyRef.current === 'counselling' ||
+                prefillCounsellorRef.current ||
+                Boolean(isCounsellorLogin && matched);
             setState({
                 counsellorOptions: options,
                 counsellorLoading: false,
-                ...(shouldPrefill ? { counsellor: matched } : {}),
+                ...(shouldPrefill && matched ? { counsellor: matched } : {}),
             });
         } catch (error) {
             console.log('loadCounsellorList error:', error);
@@ -724,14 +799,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         const remarksText = String(initialRemarks || '').trim();
         const summarySeed = String(initialConversationSummary || remarksText || '');
         const counsellorSeed =
-            initialCounsellorId != null || initialCounsellorName
-                ? {
-                    value: initialCounsellorId ?? initialCounsellorName ?? '',
-                    label: initialCounsellorName || String(initialCounsellorId ?? ''),
-                }
-                : isCounsellorLogin
-                  ? loggedInCounsellorOption()
-                  : null;
+            (isCounsellorLogin ? loggedInCounsellorOption() : null) ||
+            seedCounsellorFromProps();
+        contactCounsellorRef.current = seedCounsellorFromProps();
+        contactFetchRef.current += 1;
+        const contactFetchToken = contactFetchRef.current;
         const currentKey = stageLabelKey({
             label: String(currentStage || ''),
             value: String(currentStage || ''),
@@ -779,6 +851,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             fields.appointmentDate = appointmentDate;
             fields.appointmentTime = to24HourTime(String(initialAppointmentTime || ''));
             fields.counsellingReason = String(initialCounsellingReason || remarksText || '');
+        } else if (isCounsellorLogin) {
+            fields.counsellor = counsellorSeed;
         }
         if (currentKey === 'applied') {
             fields.applicationNo =
@@ -799,7 +873,8 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         const showSavedOnOpen = !initialTargetStage || openingKey === currentKey;
         prefillInstitutionRef.current =
             showSavedOnOpen && (currentKey === 'interested' || currentKey === 'counselling');
-        prefillCounsellorRef.current = showSavedOnOpen && currentKey === 'counselling';
+        prefillCounsellorRef.current =
+            openingKey === 'counselling' || currentKey === 'counselling';
         courseApplyRef.current += 1;
         statusApplyRef.current += 1;
 
@@ -813,13 +888,22 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         });
         loadStageList();
         loadInstitutionList();
-        loadCounsellorList(
-            showSavedOnOpen && currentKey === 'counselling'
-                ? counsellorSeed
-                : isCounsellorLogin
-                  ? counsellorSeed || loggedInCounsellorOption()
-                  : null
-        );
+        loadCounsellorList(counsellorSeed);
+        if (contactId != null && contactId !== '' && /^\d+$/.test(String(contactId))) {
+            Models.contacts
+                .details(contactId)
+                .then((res: any) => {
+                    if (contactFetchToken !== contactFetchRef.current) return;
+                    const extracted = extractCounsellorOption(res);
+                    if (extracted) contactCounsellorRef.current = extracted;
+                    if (moveToKeyRef.current !== 'counselling') return;
+                    const next = getDefaultCounsellor();
+                    if (next) setState({ counsellor: next });
+                })
+                .catch((error: any) => {
+                    console.log('load contact counsellor error:', error);
+                });
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         open,
@@ -836,13 +920,15 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         initialFollowUpTime,
         initialCounsellorId,
         initialAppointmentDate,
+        initialAppointmentTime,
         initialApplicationNo,
     ]);
 
     const availableCallStatuses = state.stageStatusOptions;
     const selectedStatusValue = String(state.callOutcome?.label || state.callOutcome?.value || '').trim();
+    const isCounsellingStage = stageKey === 'counselling';
     const requiresCounsellorAssign =
-        stageKey === 'counselling' && selectedStatusValue.toLowerCase() === 'required';
+        isCounsellingStage && selectedStatusValue.toLowerCase() === 'required';
 
     const handleConfirm = async () => {
         const validationSchema = Yup.object().shape({
@@ -881,12 +967,21 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         }
 
         if (
-            stageKey === 'counselling' &&
-            !requiresCounsellorAssign &&
+            isCounsellingStage &&
             state.appointmentDate &&
             isPastCalendarDate(state.appointmentDate)
         ) {
             setState({ error: 'Appointment date cannot be in the past' });
+            return;
+        }
+
+        if (
+            isCounsellingStage &&
+            state.appointmentDate &&
+            state.appointmentTime &&
+            isPastDateTimeForFollowUp(state.appointmentDate, state.appointmentTime)
+        ) {
+            setState({ error: 'Appointment time cannot be in the past' });
             return;
         }
 
@@ -937,7 +1032,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             applicationNumber: state.applicationNo?.trim() || null,
             applicationDate: formatApiDate(state.applicationDate),
             institutionId: state.institution?.value ?? null,
-            courseId: state.interestedCourse?.value ?? null,
+            // courseId: state.interestedCourse?.value ?? null,
         };
 
         if (stageKey === 'new') {
@@ -946,10 +1041,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         if (stageKey === 'interested') {
             payloadBody.interestedCourse = state.interestedCourse?.label ?? null;
         }
-        if (stageKey === 'counselling') {
+        if (isCounsellingStage) {
             payloadBody.counsellorId = state.counsellor?.value ?? null;
             payloadBody.appointmentDate = formatApiDate(state.appointmentDate);
-            payloadBody.appointmentTime = to12HourTime(state.appointmentTime) || null;
+            payloadBody.appointmentTime =
+                to12HourTime(state.appointmentTime) || state.appointmentTime || null;
             payloadBody.referralReason =
                 state.counsellingReason.trim() || state.conversationSummary.trim() || null;
         }
@@ -1151,14 +1247,17 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                         prefillCounsellorRef.current = false;
                                         courseApplyRef.current += 1;
                                         const nextFields = inputsForStage(stageLabelKey(o));
+                                        const nextCounsellor =
+                                            stageLabelKey(o) === 'counselling'
+                                                ? nextFields.counsellor ||
+                                                  getDefaultCounsellor(state.counsellorOptions)
+                                                : null;
                                         setState({
                                             error: '',
                                             moveTo: o,
                                             ...nextFields,
                                             callOutcome: null,
-                                            ...(stageLabelKey(o) !== 'counselling'
-                                                ? { counsellor: null }
-                                                : {}),
+                                            counsellor: nextCounsellor,
                                         });
                                         loadStageStatuses(
                                             o?.value ?? null,
@@ -1195,22 +1294,18 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                     options={availableCallStatuses}
                                     value={state.callOutcome}
                                     onChange={(o) => {
-                                        const statusKey = String(o?.label || o?.value || '')
-                                            .trim()
-                                            .toLowerCase();
-                                        const isRequired =
-                                            stageKey === 'counselling' && statusKey === 'required';
-                                        const selfCounsellor =
-                                            isRequired && isCounsellorLogin
-                                                ? loggedInCounsellorOption(state.counsellorOptions)
+                                        const keepCounsellor = stageKey === 'counselling';
+                                        const defaultCounsellor =
+                                            keepCounsellor && !state.counsellor
+                                                ? getDefaultCounsellor(state.counsellorOptions)
                                                 : null;
                                         setState({
                                             callOutcome: o,
                                             error: '',
-                                            ...(stageKey === 'counselling' && !isRequired
+                                            ...(!keepCounsellor
                                                 ? { counsellor: null }
-                                                : selfCounsellor
-                                                  ? { counsellor: selfCounsellor }
+                                                : defaultCounsellor
+                                                  ? { counsellor: defaultCounsellor }
                                                   : {}),
                                         });
                                     }}
@@ -1234,11 +1329,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                         </p>
                     </div>
 
-                    {requiresCounsellorAssign && (
+                    {isCounsellingStage && (
                         <div className="rounded-md border border-[#c9dfd0] bg-[#f0f7f2] p-3.5 dark:border-green-900/40 dark:bg-green-950/30">
                             <CustomSelect
                                 title="Assign Counsellor"
-                                required
+                                required={requiresCounsellorAssign}
                                 options={state.counsellorOptions}
                                 value={state.counsellor}
                                 onChange={(o) => setState({ counsellor: o, error: '' })}
@@ -1247,9 +1342,60 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 placeholder="Select Counsellor"
                             />
                             <p className="detail-section-helper !mt-1.5">
-                                Choose who will handle the student&apos;s counselling. Counselling
-                                appointment can be scheduled separately.
+                                Choose who will handle the student&apos;s counselling.
                             </p>
+                            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <CustomeDatePicker
+                                    title="Appointment Date"
+                                    value={state.appointmentDate}
+                                    onChange={(v) => {
+                                        if (v && isPastCalendarDate(v)) {
+                                            setState({
+                                                error: 'Appointment date cannot be in the past',
+                                            });
+                                            return;
+                                        }
+                                        const nextTime =
+                                            v &&
+                                            isSameCalendarDay(v, 0) &&
+                                            state.appointmentTime &&
+                                            isPastDateTimeForFollowUp(v, state.appointmentTime)
+                                                ? defaultTimeForToday()
+                                                : state.appointmentTime;
+                                        setState({
+                                            appointmentDate: v,
+                                            appointmentTime: nextTime,
+                                            error: '',
+                                        });
+                                    }}
+                                    minDate={startOfToday()}
+                                    placeholder="DD/MM/YYYY"
+                                    showTimeSelect={false}
+                                    dateFormat="dd/MM/yyyy"
+                                    showCalendarIcon
+                                />
+                                <TextInput
+                                    title="Appointment Time"
+                                    type="time"
+                                    value={state.appointmentTime}
+                                    min={
+                                        isSameCalendarDay(state.appointmentDate, 0)
+                                            ? currentHHMM()
+                                            : undefined
+                                    }
+                                    error={
+                                        state.appointmentDate &&
+                                        state.appointmentTime &&
+                                        isPastDateTimeForFollowUp(
+                                            state.appointmentDate,
+                                            state.appointmentTime
+                                        )
+                                            ? 'Past time cannot be selected'
+                                            : undefined
+                                    }
+                                    onChange={(v) => setState({ appointmentTime: v, error: '' })}
+                                />
+                            </div>
                         </div>
                     )}
 
@@ -1288,21 +1434,6 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                             />
                         </div>
                     )} */}
-
-                    {stageKey === 'counselling' && !requiresCounsellorAssign && (
-                        <div>
-                            <CustomeDatePicker
-                                title="Appointment Date"
-                                value={state.appointmentDate}
-                                onChange={(v) => setState({ appointmentDate: v, error: '' })}
-                                minDate={startOfToday()}
-                                placeholder="DD/MM/YYYY"
-                                showTimeSelect={false}
-                                dateFormat="dd/MM/yyyy"
-                                showCalendarIcon
-                            />
-                        </div>
-                    )}
 
                     {stageKey === 'applied' && (
                         <>

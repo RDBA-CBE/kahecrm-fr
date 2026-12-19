@@ -1589,10 +1589,23 @@ function CounsellorDashboard() {
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
+                contactId={state.actionRow?.id}
                 studentName={state.actionRow?.student_name}
                 recordNumber={state.actionRow?.record_number}
                 institutionShort={state.actionRow?.institution || 'KAHE'}
                 currentStage={state.actionRow?.admission_stage || state.actionRow?.counselling_status}
+                initialCounsellorId={
+                    (state.actionRow as any)?.counsellor_id ??
+                    (state.actionRow as any)?.counsellorId ??
+                    (state.actionRow as any)?.allData?.counsellorId ??
+                    (state.actionRow as any)?.allData?.counsellor_id ??
+                    null
+                }
+                initialCounsellorName={
+                    (state.actionRow as any)?.counsellorName ||
+                    (state.actionRow as any)?.assigned_counsellor ||
+                    null
+                }
                 submitLabel="Confirm Counselling Stage"
                 mode="counsellor"
                 onConfirm={({ stage }) => {

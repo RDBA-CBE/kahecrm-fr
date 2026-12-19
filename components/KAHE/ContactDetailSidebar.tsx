@@ -164,6 +164,7 @@ import {
 import {
     academicTrackFromEducation,
     buildAcademicContactFields,
+    extractSchoolType,
     findTwelfthQualification,
     fromAdmissionEntryType,
     isTwelfthQualificationOption,
@@ -265,8 +266,12 @@ export interface ContactDetailData {
     batch?: string;
     school?: string;
     board?: string;
+    majorGroup?: string;
+    majorGroupId?: string | number | null;
     stream?: string;
     marks10th?: string;
+    schoolType?: string;
+    schoolTypeId?: string | number | null;
     institution?: string;
     institutionId?: string | number | null;
     interestStream?: string;
@@ -1189,6 +1194,73 @@ const mapStudentActivitiesList = (res: any): TimelineItem[] => {
     return list.map((item: any, index: number) => mapStudentActivityItem(item, index));
 };
 
+type CounsellingHistoryItem = {
+    id: string;
+    action: string;
+    outcome: string;
+    remarks: string;
+    displayTime: string;
+    staffName: string;
+    staffRole: string;
+    stageStatus: string;
+    fromStage: string;
+    toStage: string;
+    counsellorName: string;
+};
+
+const mapCounsellingHistoryItem = (item: any, index: number): CounsellingHistoryItem => {
+    const action = String(item?.action || item?.title || '').trim();
+    const outcome = String(item?.outcome || item?.stageStatus || item?.stage_status || '').trim();
+    const remarks = String(item?.remarks || item?.notes || item?.note || '').trim();
+    const staffNameRaw = String(
+        item?.updatedByName ||
+            item?.updated_by_name ||
+            item?.staffName ||
+            item?.staff_name ||
+            ''
+    ).trim();
+    const staffName = staffNameRaw ? capitalizeFLetter(staffNameRaw) : '';
+    const staffRole = String(
+        item?.updatedByRole || item?.updated_by_role || item?.staffRole || item?.staff_role || ''
+    ).trim();
+    const counsellorNameRaw = String(
+        item?.counsellorName ||
+            item?.counsellor_name ||
+            item?.assignedToName ||
+            item?.assigned_to_name ||
+            ''
+    ).trim();
+    const counsellorName = counsellorNameRaw ? capitalizeFLetter(counsellorNameRaw) : '';
+    const displayTime =
+        String(item?.displayTime || item?.display_time || '').trim() ||
+        resolveActivityWhen({
+            ...item,
+            createdAt: item?.timestamp || item?.createdAt || item?.created_at,
+        });
+
+    return {
+        id: String(item?.id ?? `counselling-history-${index}`),
+        action: action || 'Counselling update',
+        outcome,
+        remarks,
+        displayTime: displayTime || '—',
+        staffName,
+        staffRole,
+        stageStatus: String(item?.stageStatus || item?.stage_status || '').trim(),
+        fromStage: String(item?.fromStage || item?.from_stage || '').trim(),
+        toStage: String(item?.toStage || item?.to_stage || '').trim(),
+        counsellorName,
+    };
+};
+
+const mapCounsellingHistoriesList = (res: any): CounsellingHistoryItem[] => {
+    const list = Array.isArray(res)
+        ? res
+        : res?.data ?? res?.results ?? res?.items ?? res?.histories ?? [];
+    if (!Array.isArray(list)) return [];
+    return list.map((item: any, index: number) => mapCounsellingHistoryItem(item, index));
+};
+
 const emptyContact: ContactDetailData = {
     studentName: '-',
     statusBadge: '-',
@@ -1242,8 +1314,12 @@ const emptyContact: ContactDetailData = {
     batch: '-',
     school: '-',
     board: '-',
+    majorGroup: '-',
+    majorGroupId: null,
     stream: '-',
     marks10th: '-',
+    schoolType: '-',
+    schoolTypeId: null,
     institution: '-',
     interestStream: '-',
     degreeLevel: '-',
@@ -1459,6 +1535,12 @@ const buildAcademicFormFromContact = (c: ContactDetailData) => {
                 : null),
         school: c.school && c.school !== '-' ? c.school : '',
         board: c.board && c.board !== '-' ? c.board : '',
+        majorGroup:
+            toOption(
+                c.majorGroupId,
+                c.majorGroup && c.majorGroup !== '-' ? c.majorGroup : undefined
+            ) ||
+            (c.majorGroup && c.majorGroup !== '-' ? toOption(c.majorGroup, c.majorGroup) : null),
         stream: c.stream && c.stream !== '-' ? c.stream : '',
         marks10th: cleanAcademicText(c.marks10th),
         marks12th: cleanAcademicText(c.twelfthPercentage),
@@ -1502,6 +1584,9 @@ const extractCreatedByName = (source: any): string => {
 };
 
 const buildAdmissionFormFromContact = (c: ContactDetailData) => ({
+    schoolType:
+        toOption(c.schoolTypeId, c.schoolType) ||
+        (c.schoolType && c.schoolType !== '-' ? toOption(c.schoolType, c.schoolType) : null),
     institution:
         toOption(c.institutionId, c.institution) ||
         (c.institution && c.institution !== '-' ? toOption(c.institution, c.institution) : null),
@@ -1607,6 +1692,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             (contact as any)?.parentRelation ||
             (contact as any)?.parent_relation ||
             '-',
+        schoolType: extractSchoolType(contact).name || '-',
+        schoolTypeId: extractSchoolType(contact).id ?? (contact as any)?.schoolTypeId ?? null,
         institution:
             (contact as any)?.institution ||
             (contact as any)?.interestedInstitution ||
@@ -1687,6 +1774,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         timelineLoading: false,
         callFollowUpItems: [] as TimelineItem[],
         callFollowUpLoading: false,
+        counsellingHistoryItems: [] as CounsellingHistoryItem[],
+        counsellingHistoryLoading: false,
         activeTab: initialTab,
         editPersonal: false,
         editAcademic: false,
@@ -1855,6 +1944,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         qualificationPage: 1,
         qualificationHasNext: null as string | null,
         qualificationLoading: false,
+        majorGroupOptions: [] as Option[],
+        majorGroupPage: 1,
+        majorGroupHasNext: null as string | null,
+        majorGroupLoading: false,
+        schoolTypeOptions: [] as Option[],
+        schoolTypePage: 1,
+        schoolTypeHasNext: null as string | null,
+        schoolTypeLoading: false,
     });
 
     const docFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1864,6 +1961,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const emailAttachmentInputRef = useRef<HTMLInputElement | null>(null);
     const siblingApprovedRef = useRef(false);
     const siblingContactIdRef = useRef<string | number | null>(null);
+    const counsellingHistoryRequestRef = useRef(0);
+    const counsellingHistoryContactIdRef = useRef<string | number | null>(null);
 
     const scrollWaToLatest = (behavior: ScrollBehavior = 'smooth') => {
         const end = waMessagesEndRef.current;
@@ -2071,6 +2170,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             rematchOption(state.academicForm.qualification, state.qualificationOptions),
             state.qualificationOptions
         );
+        const nextMajorGroup = rematchOption(state.academicForm.majorGroup, state.majorGroupOptions);
         setState({
             personalForm: {
                 ...state.personalForm,
@@ -2080,13 +2180,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 city: nextCity,
             },
             admissionStage: nextStage || state.admissionStage,
-            academicForm: { ...state.academicForm, qualification: nextQualification },
+            academicForm: {
+                ...state.academicForm,
+                qualification: nextQualification,
+                majorGroup: nextMajorGroup,
+            },
             admissionForm: {
                 ...admissionForm,
                 institution: rematchOption(admissionForm.institution, state.institutionOptions),
                 interestStream: rematchOption(admissionForm.interestStream, state.streamOptions),
                 degreeLevel: rematchOption(admissionForm.degreeLevel, state.degreeLevelOptions),
                 course: rematchOption(admissionForm.course, state.courseOptions),
+                schoolType: rematchOption(admissionForm.schoolType, state.schoolTypeOptions),
                 leadSource: rematchOption(admissionForm.leadSource, state.leadSourceOptions),
             },
         });
@@ -2103,6 +2208,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         state.courseOptions,
         state.leadSourceOptions,
         state.qualificationOptions,
+        state.majorGroupOptions,
+        state.schoolTypeOptions,
         state.stageOptions,
     ]);
 
@@ -2768,6 +2875,90 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         return byLabel || current;
     };
 
+    const loadSchoolTypeList = async () => {
+        try {
+            setState({ schoolTypeLoading: true });
+            const res: any = await Models.masters.school_type_list(1, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                schoolTypeOptions: opts,
+                schoolTypePage: 1,
+                schoolTypeHasNext: hasNext,
+                schoolTypeLoading: false,
+            });
+        } catch (error) {
+            setState({ schoolTypeOptions: [], schoolTypeLoading: false });
+            console.log('loadSchoolTypeList error:', error);
+        }
+    };
+
+    const loadMoreSchoolTypeList = async () => {
+        if (!state.schoolTypeHasNext || state.schoolTypeLoading) return;
+        try {
+            setState({ schoolTypeLoading: true });
+            const nextPage = (state.schoolTypePage || 1) + 1;
+            const res: any = await Models.masters.school_type_list(nextPage, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                schoolTypeOptions: [...state.schoolTypeOptions, ...opts],
+                schoolTypePage: nextPage,
+                schoolTypeHasNext: hasNext,
+                schoolTypeLoading: false,
+            });
+        } catch (error) {
+            setState({ schoolTypeLoading: false });
+            console.log('loadMoreSchoolTypeList error:', error);
+        }
+    };
+
+    const loadMajorGroupList = async () => {
+        try {
+            setState({ majorGroupLoading: true });
+            const res: any = await Models.masters.parent_group_list(1, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                majorGroupOptions: opts,
+                majorGroupPage: 1,
+                majorGroupHasNext: hasNext,
+                majorGroupLoading: false,
+            });
+        } catch (error) {
+            setState({ majorGroupOptions: [], majorGroupLoading: false });
+            console.log('loadMajorGroupList error:', error);
+        }
+    };
+
+    const loadMoreMajorGroupList = async () => {
+        if (!state.majorGroupHasNext || state.majorGroupLoading) return;
+        try {
+            setState({ majorGroupLoading: true });
+            const nextPage = (state.majorGroupPage || 1) + 1;
+            const res: any = await Models.masters.parent_group_list(nextPage, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                majorGroupOptions: [...state.majorGroupOptions, ...opts],
+                majorGroupPage: nextPage,
+                majorGroupHasNext: hasNext,
+                majorGroupLoading: false,
+            });
+        } catch (error) {
+            setState({ majorGroupLoading: false });
+            console.log('loadMoreMajorGroupList error:', error);
+        }
+    };
+
     const loadQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
@@ -2816,6 +3007,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         baseForm?: typeof state.admissionForm | null
     ) => {
         loadInstitutionList();
+        loadSchoolTypeList();
         loadLeadSourceList();
         loadQualificationList();
         if (!institutionId) {
@@ -3346,6 +3538,36 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
+    const loadCounsellingHistories = async (contactId?: string | number | null) => {
+        const requestId = ++counsellingHistoryRequestRef.current;
+        if (contactId == null || contactId === '') {
+            counsellingHistoryContactIdRef.current = null;
+            setState({ counsellingHistoryItems: [], counsellingHistoryLoading: false });
+            return;
+        }
+        const isSameContact =
+            String(counsellingHistoryContactIdRef.current ?? '') === String(contactId);
+        counsellingHistoryContactIdRef.current = contactId;
+        try {
+            setState({
+                counsellingHistoryLoading: true,
+                ...(isSameContact ? {} : { counsellingHistoryItems: [] }),
+            });
+            const res: any = await Models.contacts.counselling_histories(contactId, {
+                pagination: false,
+            });
+            if (requestId !== counsellingHistoryRequestRef.current) return;
+            setState({
+                counsellingHistoryItems: mapCounsellingHistoriesList(res),
+                counsellingHistoryLoading: false,
+            });
+        } catch (error) {
+            if (requestId !== counsellingHistoryRequestRef.current) return;
+            console.log('counselling_histories error:', error);
+            setState({ counsellingHistoryItems: [], counsellingHistoryLoading: false });
+        }
+    };
+
     const loadStudentActivities = async (contactId?: string | number | null) => {
         if (contactId == null || contactId === '') {
             setState({ timelineItems: [], timelineLoading: false });
@@ -3738,6 +3960,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         if (contactId == null || contactId === '') return;
         loadCallSessions(contactId);
         loadStudentActivities(contactId);
+        loadCounsellingHistories(contactId);
         loadCounsellingAppointments(contactId);
         loadCounsellorList();
         loadStageList();
@@ -3773,6 +3996,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 academicForm: buildAcademicFormFromContact(data),
             });
             loadQualificationList();
+            loadMajorGroupList();
             return;
         }
         if (section === 'admission') {
@@ -3883,6 +4107,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 schoolOrCollege: state.academicForm.school,
                 boardOrUniversity: state.academicForm.board,
                 streamOrDegree: state.academicForm.stream,
+                majorGroupId: state.academicForm.majorGroup?.value ?? null,
                 tenthPercentage: state.academicForm.marks10th,
                 twelfthPercentage: state.academicForm.marks12th,
                 passingYear: state.academicForm.batch,
@@ -3891,6 +4116,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 entranceScore: state.academicForm.entranceScore,
                 admissionEntryType: state.entryType,
             }),
+            schoolTypeId: state.admissionForm.schoolType?.value ?? null,
             interestedInstitution: state.admissionForm.institution?.value ?? null,
             interestedStreamId: state.admissionForm.interestStream?.value ?? null,
             degreeLevelId: state.admissionForm.degreeLevel?.value ?? null,
@@ -4233,6 +4459,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
             Success('Counselling evaluation saved');
             await Promise.resolve(onContactUpdated?.(contactId));
+            loadCounsellingHistories(contactId);
         } catch (error: any) {
             setState({ isSavingCounsellingEval: false });
             Failure(
@@ -5338,6 +5565,100 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         ) : null}
                                         {displayValue(data.remarks, 'No remarks recorded.')}
                                     </p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2">
+                                <h3 className="detail-section-title">
+                                    Counselling History (
+                                    {state.counsellingHistoryLoading
+                                        ? '…'
+                                        : state.counsellingHistoryItems.length}
+                                    )
+                                </h3>
+                                <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
+                                    {state.counsellingHistoryLoading ? (
+                                        <div className="flex items-center gap-2 px-4 py-3.5 text-[13px] text-gray-500">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Loading counselling history…
+                                        </div>
+                                    ) : state.counsellingHistoryItems.length === 0 ? (
+                                        <p className="body-sub-text text-muted m-0 px-4 py-3.5">
+                                            No counselling history recorded yet.
+                                        </p>
+                                    ) : (
+                                        state.counsellingHistoryItems.map((item, idx) => (
+                                            <div
+                                                key={item.id}
+                                                className={`px-4 py-3.5 ${
+                                                    idx > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                                                }`}
+                                            >
+                                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                        <span className="detail-timeline-title !leading-snug">
+                                                            {item.action}
+                                                        </span>
+                                                        {item.outcome ? (
+                                                            <span
+                                                                className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${resolveOutcomeBadgeClass(
+                                                                    item.outcome
+                                                                )}`}
+                                                            >
+                                                                Outcome: {item.outcome}
+                                                            </span>
+                                                        ) : null}
+                                                        {item.stageStatus &&
+                                                        item.stageStatus !== item.outcome ? (
+                                                            <span className="inline-flex rounded-md border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold capitalize text-gray-700 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200">
+                                                                {item.stageStatus}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    <span className="detail-field-label !mb-0 shrink-0 whitespace-nowrap font-mono text-[12px]">
+                                                        {item.displayTime || '—'}
+                                                    </span>
+                                                </div>
+
+                                                {item.fromStage &&
+                                                item.toStage &&
+                                                item.fromStage !== item.toStage ? (
+                                                    <p className="mt-2 text-[12px] font-medium text-gray-600 dark:text-gray-300">
+                                                        {item.fromStage} → {item.toStage}
+                                                    </p>
+                                                ) : null}
+
+                                                <div className="mt-2.5">
+                                                    <div className="detail-field-label">Remarks</div>
+                                                    <p className="detail-timeline-body m-0 mt-0.5 leading-relaxed">
+                                                        {item.remarks || 'No remarks recorded.'}
+                                                    </p>
+                                                </div>
+
+                                                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2 dark:border-gray-800">
+                                                    <span className="detail-field-label !mb-0">Staff</span>
+                                                    <span className="text-[13px] font-semibold text-gray-800 dark:text-gray-100">
+                                                        {item.staffName || '—'}
+                                                    </span>
+                                                    {item.staffRole ? (
+                                                        <span className="inline-flex rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-medium capitalize text-gray-600 dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-300">
+                                                            {item.staffRole}
+                                                        </span>
+                                                    ) : null}
+                                                    {item.counsellorName &&
+                                                    item.counsellorName.toLowerCase() !==
+                                                        item.staffName.toLowerCase() ? (
+                                                        <>
+                                                            <span className="detail-field-label !mb-0">Counsellor</span>
+                                                            <span className="text-[13px] font-medium text-gray-700 dark:text-gray-200">
+                                                                {item.counsellorName}
+                                                            </span>
+                                                        </>
+                                                    ) : null}
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
                                 </div>
                             </div>
 
@@ -6627,7 +6948,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             />
                                             <FieldView label="School" value={data.school} />
                                             <FieldView label="Board" value={data.board} />
-                                            <FieldView label="Stream / Branch" value={data.stream} />
+                                            <FieldView label="Parent Group" value={data.majorGroup} />
+                                            <FieldView label="Group" value={data.stream} />
                                             {showSavedText(data.twelfthPercentage) && (
                                                 <FieldView label="12th Marks / Percentage" value={data.twelfthPercentage} />
                                             )}
@@ -6704,7 +7026,31 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     />
                                                     <TextInput title="School Name" value={state.academicForm.school} onChange={(v: string) => patchAcademic({ school: v })} />
                                                     <TextInput title="Board" value={state.academicForm.board} onChange={(v: string) => patchAcademic({ board: v })} />
-                                                    <TextInput title="Stream / Subjects" value={state.academicForm.stream} onChange={(v: string) => patchAcademic({ stream: v })} />
+                                                    <CustomSelect
+                                                        title="Select Parent Group"
+                                                        options={state.majorGroupOptions}
+                                                        value={state.academicForm.majorGroup}
+                                                        onChange={(opt) =>
+                                                            patchAcademic({
+                                                                majorGroup: opt,
+                                                                stream: opt ? state.academicForm.stream : '',
+                                                            })
+                                                        }
+                                                        placeholder="Select Parent Group"
+                                                        loadMore={loadMoreMajorGroupList}
+                                                        loading={state.majorGroupLoading}
+                                                    />
+                                                    <TextInput
+                                                        title="Group"
+                                                        value={state.academicForm.stream}
+                                                        onChange={(v: string) => patchAcademic({ stream: v })}
+                                                        disabled={!state.academicForm.majorGroup?.value}
+                                                        placeholder={
+                                                            state.academicForm.majorGroup?.value
+                                                                ? 'e.g. Maths, Physics, Chemistry, CS'
+                                                                : 'Select group first'
+                                                        }
+                                                    />
                                                     <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => patchAcademic({ marks10th: v })} />
                                                     <TextInput title="Passing / Appearing Year" value={state.academicForm.batch} onChange={(v: string) => patchAcademic({ batch: v })} />
                                                     {!state.resultPending && (
@@ -6745,7 +7091,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     />
                                                     <TextInput title="UG Institution / College" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
                                                     <TextInput title="University" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
-                                                    <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
+                                                    <TextInput title="Stream / Branch" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
                                                     <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
                                                     <TextInput title="12th Marks / Percentage (Optional)" value={state.academicForm.marks12th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks12th: v }) })} />
                                                     <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
@@ -6787,7 +7133,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     />
                                                     <TextInput title="Diploma Institution / Polytechnic" value={state.academicForm.school} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, school: v }) })} />
                                                     <TextInput title="Board (e.g. DOTE)" value={state.academicForm.board} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, board: v }) })} />
-                                                    <TextInput title="Stream / Branch / Specialization" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
+                                                    <TextInput title="Stream / Branch" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
                                                     <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
                                                     <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
                                                     {!state.resultPending && (
@@ -6849,6 +7195,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
                                             <div className="space-y-5">
+                                                <FieldView label="School Type" value={data.schoolType || '-'} />
                                                 <FieldView label="Institution" value={data.institution || '-'} />
                                                 <FieldView
                                                     label="Stream"
@@ -6887,6 +7234,22 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 ) : (
                                     <div className="space-y-4">
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            <CustomSelect
+                                                title="School Type"
+                                                options={state.schoolTypeOptions}
+                                                value={state.admissionForm.schoolType}
+                                                onChange={(o) =>
+                                                    setState({
+                                                        admissionForm: {
+                                                            ...state.admissionForm,
+                                                            schoolType: o,
+                                                        },
+                                                    })
+                                                }
+                                                isClearable
+                                                loading={state.schoolTypeLoading}
+                                                loadMore={loadMoreSchoolTypeList}
+                                            />
                                             <CustomSelect
                                                 title="Preferred Institution"
                                                 options={state.institutionOptions}
@@ -7287,10 +7650,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 initialFollowUpTime={data.nextFollowUpTime || data.counsellingFollowUpTime || null}
                 initialScheduleFollowUp={Boolean(data.nextFollowUpDate || data.counsellingFollowUpDate)}
                 initialCounsellorId={
-                    data.upcomingCounsellingAppointment?.counsellorId ?? null
+                    data.upcomingCounsellingAppointment?.counsellorId ??
+                    (data as any)?.counsellorId ??
+                    (data as any)?.counsellor_id ??
+                    null
                 }
                 initialCounsellorName={
                     data.upcomingCounsellingAppointment?.counsellorName ||
+                    (data as any)?.counsellorName ||
                     data.referredByStaffName ||
                     null
                 }
@@ -7334,6 +7701,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         ],
                     });
                     loadStageHistory(data.id);
+                    loadCounsellingHistories(data.id);
                     if (data.id != null && onContactUpdated) {
                         Promise.resolve(onContactUpdated(data.id)).catch(() => null);
                     }
@@ -7388,6 +7756,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     loadStageHistory(data.id);
                     loadCallSessions(data.id);
                     loadStudentActivities(data.id);
+                    loadCounsellingHistories(data.id);
                     if (data.id != null && onContactUpdated) {
                         Promise.resolve(onContactUpdated(data.id)).catch(() => null);
                     }

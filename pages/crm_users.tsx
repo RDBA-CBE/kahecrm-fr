@@ -26,6 +26,10 @@ import TextInput from '@/components/TextInput';
 import Models from '@/imports/models.import';
 import { capitalizeFLetter, confirmAction, Failure, Success, useSetState } from '@/utils/functions.utils';
 import * as Validation from '@/utils/validation.utils';
+import TableRowActionsMenu, {
+    getTableRowMenuPosition,
+    type RowMenuPosition,
+} from '@/components/KAHE/TableRowActionsMenu';
 
 export interface StaffMember {
     id: string;
@@ -178,11 +182,12 @@ const CRMUsersPage = () => {
         errors: {} as Record<string, string>,
         viewingStaff: null as StaffMember | null,
         openMenuId: null as string | null,
+        rowMenuPos: null as RowMenuPosition | null,
 
         // Search & Filters
         searchQuery: '',
         roleFilter: 'All Roles',
-        statusFilter: 'All Statuses',
+        statusFilter: 'Active' as 'Active' | 'Inactive',
 
         // Pagination & Sorting
         currentPage: 1,
@@ -203,14 +208,6 @@ const CRMUsersPage = () => {
     });
 
     useEffect(() => {
-        const closeMenu = () => setState({ openMenuId: null });
-        if (!state.openMenuId) return;
-        document.addEventListener('click', closeMenu);
-        return () => document.removeEventListener('click', closeMenu);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.openMenuId]);
-
-    useEffect(() => {
         const timer = setTimeout(
             () => {
                 getStaffList(state.currentPage);
@@ -219,7 +216,7 @@ const CRMUsersPage = () => {
         );
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.currentPage, state.roleFilter, state.searchQuery]);
+    }, [state.currentPage, state.roleFilter, state.searchQuery, state.statusFilter]);
 
     const getStaffList = async (page = 1) => {
         try {
@@ -227,6 +224,7 @@ const CRMUsersPage = () => {
             const body: any = {
                 search: state.searchQuery.trim() || undefined,
                 role: state.roleFilter !== 'All Roles' ? state.roleFilter.toLowerCase() : undefined,
+                status: state.statusFilter,
             };
 
             const res: any = await Models.user.userList(page, body);
@@ -308,7 +306,7 @@ const CRMUsersPage = () => {
         const nextStatus: 'Active' | 'Inactive' = currentStatus === 'Active' ? 'Inactive' : 'Active';
         const actionWord = nextStatus === 'Active' ? 'Activate' : 'Deactivate';
         const targetId = staff.apiId ?? staff.id;
-        setState({ openMenuId: null });
+        setState({ openMenuId: null, rowMenuPos: null });
         confirmAction({
             title: `${actionWord} this user?`,
             text: `Are you sure you want to ${actionWord.toLowerCase()} this staff account?`,
@@ -321,10 +319,7 @@ const CRMUsersPage = () => {
                             ? res.data.active
                             : nextStatus === 'Active';
                     const resolvedStatus: 'Active' | 'Inactive' = updatedActive ? 'Active' : 'Inactive';
-                    const updated = (state.staffList as StaffMember[]).map((s) =>
-                        s.id === staff.id ? { ...s, status: resolvedStatus } : s
-                    );
-                    setState({ staffList: updated });
+                    await getStaffList(state.currentPage);
                     Success(`User status updated to ${resolvedStatus}.`);
                 } catch (error: any) {
                     console.log('handleToggleStatus error:', error);
@@ -336,7 +331,7 @@ const CRMUsersPage = () => {
 
     const handleDeleteStaff = (staff: StaffMember) => {
         const targetId = staff.apiId ?? staff.id;
-        setState({ openMenuId: null });
+        setState({ openMenuId: null, rowMenuPos: null });
         confirmAction({
             title: 'Delete this user?',
             text: `Are you sure you want to delete ${staff.name}? This action cannot be undone.`,
@@ -400,6 +395,7 @@ const CRMUsersPage = () => {
             editAccountActive: staff.status === 'Active',
             errors: {},
             openMenuId: null,
+            rowMenuPos: null,
             isOpenAddStaff: true,
         });
     };
@@ -471,6 +467,7 @@ const CRMUsersPage = () => {
                     password: '',
                     errors: {},
                 });
+                await getStaffList(state.currentPage);
                 Success('User details updated.');
             } else {
                 const createPayload: Record<string, any> = {
@@ -516,7 +513,7 @@ const CRMUsersPage = () => {
         setState({
             searchQuery: '',
             roleFilter: 'All Roles',
-            statusFilter: 'All Statuses',
+            statusFilter: 'Active',
             currentPage: 1,
         });
     };
@@ -552,9 +549,7 @@ const CRMUsersPage = () => {
                 if (item.role.toUpperCase() !== state.roleFilter.toUpperCase()) return false;
             }
 
-            if (state.statusFilter !== 'All Statuses') {
-                if (item.status.toLowerCase() !== state.statusFilter.toLowerCase()) return false;
-            }
+            if (item.status !== state.statusFilter) return false;
 
             return true;
         });
@@ -576,8 +571,7 @@ const CRMUsersPage = () => {
         });
     }, [filteredRecords, state.sortStatus]);
 
-    const isServerPaginated =
-        state.totalApiRecords > staffList.length && state.statusFilter === 'All Statuses';
+    const isServerPaginated = state.totalApiRecords > staffList.length;
     const totalRecords = isServerPaginated ? state.totalApiRecords : sortedRecords.length;
     const startIndex = (state.currentPage - 1) * state.recordsPerPage;
     const paginatedRecords = useMemo(() => {
@@ -588,7 +582,7 @@ const CRMUsersPage = () => {
     const hasActiveFilters =
         state.searchQuery !== '' ||
         state.roleFilter !== 'All Roles' ||
-        state.statusFilter !== 'All Statuses';
+        state.statusFilter !== 'Active';
 
     const columns: DataTableColumn<StaffMember>[] = [
         {
@@ -716,46 +710,73 @@ const CRMUsersPage = () => {
                             type="button"
                             onClick={(e) => {
                                 e.stopPropagation();
-                                setState({ openMenuId: isMenuOpen ? null : row.id });
+                                if (isMenuOpen) {
+                                    setState({ openMenuId: null, rowMenuPos: null });
+                                    return;
+                                }
+                                setState({
+                                    openMenuId: row.id,
+                                    rowMenuPos: getTableRowMenuPosition(
+                                        e.currentTarget as HTMLElement,
+                                        192,
+                                        120
+                                    ),
+                                });
                             }}
                             className="btn-icon"
                             aria-label={`More actions for ${row.name}`}
                         >
                             <MoreHorizontal className="w-4 h-4" />
                         </button>
-
-                        {isMenuOpen && (
-                            <div className="row-actions-menu">
-                                <button
-                                    type="button"
-                                    onClick={() => handleToggleStatus(row)}
-                                    className={`btn-menu-item ${row.status === 'Active' ? '!text-[#dc2626]' : '!text-dgreen'
-                                        }`}
-                                >
-                                    <Power
-                                        className={
-                                            row.status === 'Active'
-                                                ? '!text-[#dc2626]'
-                                                : '!text-dgreen'
-                                        }
-                                    />
-                                    <span>{row.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleDeleteStaff(row)}
-                                    className="btn-menu-item !text-[#dc2626]"
-                                >
-                                    <Trash2 className="!text-[#dc2626]" />
-                                    <span>Delete</span>
-                                </button>
-                            </div>
-                        )}
                     </div>
                 );
             },
         },
     ];
+
+    const menuRow = state.openMenuId
+        ? paginatedRecords.find((row) => row.id === state.openMenuId) ||
+          staffList.find((row) => row.id === state.openMenuId) ||
+          null
+        : null;
+
+    const closeRowMenu = () => setState({ openMenuId: null, rowMenuPos: null });
+
+    const rowActionsMenu = (
+        <TableRowActionsMenu
+            open={Boolean(menuRow && state.rowMenuPos)}
+            position={state.rowMenuPos}
+            onClose={closeRowMenu}
+            width={192}
+        >
+            {menuRow && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => handleToggleStatus(menuRow)}
+                        className={`btn-menu-item ${
+                            menuRow.status === 'Active' ? '!text-[#dc2626]' : '!text-dgreen'
+                        }`}
+                    >
+                        <Power
+                            className={
+                                menuRow.status === 'Active' ? '!text-[#dc2626]' : '!text-dgreen'
+                            }
+                        />
+                        <span>{menuRow.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleDeleteStaff(menuRow)}
+                        className="btn-menu-item !text-[#dc2626]"
+                    >
+                        <Trash2 className="!text-[#dc2626]" />
+                        <span>Delete</span>
+                    </button>
+                </>
+            )}
+        </TableRowActionsMenu>
+    );
 
     const workflowRules: WorkflowRule[] = state.workflowRules;
 
@@ -764,6 +785,7 @@ const CRMUsersPage = () => {
             <Head>
                 <title>Users &amp; Workflow Automation - KAHE Admissions</title>
             </Head>
+            {rowActionsMenu}
 
             {/* ── PAGE HEADER ───────────────────────────────────────────────── */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -850,27 +872,31 @@ const CRMUsersPage = () => {
                                     />
                                 </div>
 
-                                <div className="w-40">
-                                    <CustomSelect
-                                        options={[
-                                            { value: 'All Statuses', label: 'All Statuses' },
-                                            ...STATUS_OPTIONS,
-                                        ]}
-                                        value={
-                                            state.statusFilter === 'All Statuses'
-                                                ? { value: 'All Statuses', label: 'All Statuses' }
-                                                : STATUS_OPTIONS.find((s) => s.value === state.statusFilter) ||
-                                                null
-                                        }
-                                        onChange={(opt) =>
-                                            setState({
-                                                statusFilter: opt?.value ? String(opt.value) : 'All Statuses',
-                                                currentPage: 1,
-                                            })
-                                        }
-                                        isSearchable={false}
-                                        isClearable={false}
-                                    />
+                                <div
+                                    className="contacts-category-tabs"
+                                    role="tablist"
+                                    aria-label="User status"
+                                >
+                                    {STATUS_OPTIONS.map((status) => (
+                                        <button
+                                            key={status.value}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={state.statusFilter === status.value}
+                                            className={`contacts-category-tab ${
+                                                state.statusFilter === status.value ? 'is-active' : ''
+                                            }`}
+                                            onClick={() => {
+                                                if (state.statusFilter === status.value) return;
+                                                setState({
+                                                    statusFilter: status.value as 'Active' | 'Inactive',
+                                                    currentPage: 1,
+                                                });
+                                            }}
+                                        >
+                                            <span>{status.label}</span>
+                                        </button>
+                                    ))}
                                 </div>
                             </div>
 
@@ -906,15 +932,15 @@ const CRMUsersPage = () => {
                                         </button>
                                     </span>
                                 )}
-                                {state.statusFilter !== 'All Statuses' && (
+                                {state.statusFilter !== 'Active' && (
                                     <span className="filter-chip">
                                         Status: {state.statusFilter}
                                         <button
                                             type="button"
                                             onClick={() =>
-                                                setState({ statusFilter: 'All Statuses', currentPage: 1 })
+                                                setState({ statusFilter: 'Active', currentPage: 1 })
                                             }
-                                            aria-label="Clear status filter"
+                                            aria-label="Show active users"
                                         >
                                             <X className="w-3 h-3" />
                                         </button>

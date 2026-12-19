@@ -27,6 +27,8 @@ import {
     findTwelfthQualification,
     fromAdmissionEntryType,
     isTwelfthQualificationOption,
+    extractMajorGroup,
+    extractSchoolType,
     qualificationOptionsForTrack,
     resolveQualificationSelection,
 } from '@/utils/academicContact.utils';
@@ -102,6 +104,7 @@ const emptyForm = () => ({
     qualifyingBoard: null as Option | null,
     schoolName: '',
     board: '',
+    majorGroup: null as Option | null,
     stream: '',
     tenthMarks: '',
     twelfthMarks: '',
@@ -109,6 +112,7 @@ const emptyForm = () => ({
     degreeMarks: '',
     entranceScore: '',
     passingYear: '',
+    schoolType: null as Option | null,
     institution: null as Option | null,
     interestStream: null as Option | null,
     degreeLevel: null as Option | null,
@@ -290,6 +294,8 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         null;
     const qualificationLabel =
         contact.currentQualification || contact.qualification || contact.educationLevel || '';
+    const majorGroup = extractMajorGroup(contact);
+    const schoolType = extractSchoolType(contact);
 
     const academicTrack =
         educationLevelToTrack(contact.educationLevel) ||
@@ -327,6 +333,7 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
               : null,
         schoolName: contact.schoolOrCollege || contact.school || '',
         board: contact.boardOrUniversity || contact.board || '',
+        majorGroup: majorGroup.id != null ? toOption(majorGroup.id, majorGroup.name || String(majorGroup.id)) : majorGroup.name ? toOption(majorGroup.name, majorGroup.name) : null,
         stream: contact.streamOrDegree || contact.stream || '',
         tenthMarks: contact.tenthPercentage || contact.marks10th || '',
         twelfthMarks: contact.twelfthPercentage || contact.twelfthMarks || '',
@@ -345,6 +352,12 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
                 ? contact.cutoffScore || contact.entranceScore || contact.entrance_score || ''
                 : '',
         passingYear: contact.passingYear || contact.passing_year || contact.batch || '',
+        schoolType:
+            schoolType.id != null
+                ? toOption(schoolType.id, schoolType.name || String(schoolType.id))
+                : schoolType.name
+                  ? toOption(schoolType.name, schoolType.name)
+                  : null,
         institution: toOption(institutionId, institutionLabel),
         interestStream: toOption(streamId, streamLabel),
         degreeLevel: toOption(degreeLevelId, degreeLevelLabel),
@@ -426,6 +439,14 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         qualificationPage: 1,
         qualificationHasNext: null as any,
         qualificationLoading: false,
+        majorGroupOptions: [] as Option[],
+        majorGroupPage: 1,
+        majorGroupHasNext: null as any,
+        majorGroupLoading: false,
+        schoolTypeOptions: [] as Option[],
+        schoolTypePage: 1,
+        schoolTypeHasNext: null as any,
+        schoolTypeLoading: false,
         telecallerOptions: [] as Option[],
         telecallerPage: 1,
         telecallerHasNext: null as any,
@@ -952,6 +973,90 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         }
     };
 
+    const loadMajorGroupList = async () => {
+        try {
+            setState({ majorGroupLoading: true });
+            const res: any = await Models.masters.parent_group_list(1, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                majorGroupOptions: opts,
+                majorGroupPage: 1,
+                majorGroupHasNext: hasNext,
+                majorGroupLoading: false,
+            });
+        } catch (error) {
+            setState({ majorGroupOptions: [], majorGroupLoading: false });
+            console.error('loadMajorGroupList error:', error);
+        }
+    };
+
+    const loadMoreMajorGroupList = async () => {
+        if (!state.majorGroupHasNext || state.majorGroupLoading) return;
+        try {
+            setState({ majorGroupLoading: true });
+            const nextPage = (state.majorGroupPage || 1) + 1;
+            const res: any = await Models.masters.parent_group_list(nextPage, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                majorGroupOptions: [...state.majorGroupOptions, ...opts],
+                majorGroupPage: nextPage,
+                majorGroupHasNext: hasNext,
+                majorGroupLoading: false,
+            });
+        } catch (error) {
+            setState({ majorGroupLoading: false });
+            console.error('loadMoreMajorGroupList error:', error);
+        }
+    };
+
+    const loadSchoolTypeList = async () => {
+        try {
+            setState({ schoolTypeLoading: true });
+            const res: any = await Models.masters.school_type_list(1, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                schoolTypeOptions: opts,
+                schoolTypePage: 1,
+                schoolTypeHasNext: hasNext,
+                schoolTypeLoading: false,
+            });
+        } catch (error) {
+            setState({ schoolTypeOptions: [], schoolTypeLoading: false });
+            console.error('loadSchoolTypeList error:', error);
+        }
+    };
+
+    const loadMoreSchoolTypeList = async () => {
+        if (!state.schoolTypeHasNext || state.schoolTypeLoading) return;
+        try {
+            setState({ schoolTypeLoading: true });
+            const nextPage = (state.schoolTypePage || 1) + 1;
+            const res: any = await Models.masters.school_type_list(nextPage, { active: true });
+            const raw = res?.data ?? res?.results ?? [];
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.results) ? raw.results : [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                schoolTypeOptions: [...state.schoolTypeOptions, ...opts],
+                schoolTypePage: nextPage,
+                schoolTypeHasNext: hasNext,
+                schoolTypeLoading: false,
+            });
+        } catch (error) {
+            setState({ schoolTypeLoading: false });
+            console.error('loadMoreSchoolTypeList error:', error);
+        }
+    };
+
     const loadQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
@@ -1138,12 +1243,17 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 nextForm.qualifyingBoard ||
                 nextForm.schoolName ||
                 nextForm.board ||
+                nextForm.majorGroup ||
                 nextForm.stream ||
                 nextForm.tenthMarks ||
                 nextForm.passingYear
         );
         const hasInterest = Boolean(
-            nextForm.institution || nextForm.interestStream || nextForm.degreeLevel || nextForm.course
+            nextForm.schoolType ||
+                nextForm.institution ||
+                nextForm.interestStream ||
+                nextForm.degreeLevel ||
+                nextForm.course
         );
         const hasReference = Boolean(nextForm.reference);
 
@@ -1220,6 +1330,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         loadInstitutionList();
         loadLeadSourceList();
         loadQualificationList();
+        loadMajorGroupList();
+        loadSchoolTypeList();
         loadTelecallerList();
         loadCounsellorList();
         if (nextForm.institution?.value) {
@@ -1276,6 +1388,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             rematchOption(state.form.qualifyingBoard, state.qualificationOptions),
             state.qualificationOptions
         );
+        const nextMajorGroup = rematchOption(state.form.majorGroup, state.majorGroupOptions);
+        const nextSchoolType = rematchOption(state.form.schoolType, state.schoolTypeOptions);
         const nextInstitution = rematchOption(state.form.institution, state.institutionOptions);
         const nextInterestStream = rematchOption(state.form.interestStream, state.streamOptions);
         const nextDegreeLevel = rematchOption(state.form.degreeLevel, state.degreeLevelOptions);
@@ -1291,6 +1405,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
             optionChanged(state.form.city, nextCity) ||
             optionChanged(state.form.leadSource, nextLead) ||
             optionChanged(state.form.qualifyingBoard, nextQualification) ||
+            optionChanged(state.form.majorGroup, nextMajorGroup) ||
+            optionChanged(state.form.schoolType, nextSchoolType) ||
             optionChanged(state.form.institution, nextInstitution) ||
             optionChanged(state.form.interestStream, nextInterestStream) ||
             optionChanged(state.form.degreeLevel, nextDegreeLevel) ||
@@ -1309,6 +1425,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 city: nextCity,
                 leadSource: nextLead,
                 qualifyingBoard: nextQualification,
+                majorGroup: nextMajorGroup,
+                schoolType: nextSchoolType,
                 institution: nextInstitution,
                 interestStream: nextInterestStream,
                 degreeLevel: nextDegreeLevel,
@@ -1328,6 +1446,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         state.cityOptions,
         state.leadSourceOptions,
         state.qualificationOptions,
+        state.majorGroupOptions,
+        state.schoolTypeOptions,
         state.institutionOptions,
         state.streamOptions,
         state.degreeLevelOptions,
@@ -1357,7 +1477,18 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         } else if (track === 'UG Completed / PG Admission' && isTwelfthQualificationOption(form.qualifyingBoard)) {
             qualifyingBoard = null;
         }
-        setField({ academicTrack: track, qualifyingBoard });
+        setField({
+            academicTrack: track,
+            qualifyingBoard,
+            ...(track === '12th Completed / UG Admission' ? {} : { majorGroup: null }),
+        });
+    };
+
+    const handleMajorGroupChange = (opt: Option | null) => {
+        setField({
+            majorGroup: opt,
+            stream: opt ? form.stream : '',
+        });
     };
 
     const handleCountryChange = (opt: Option | null) => {
@@ -1950,17 +2081,34 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                         : 'e.g. Tamil Nadu State Board / CBSE'
                                 }
                             />
+                            {form.academicTrack === '12th Completed / UG Admission' && (
+                                <CustomSelect
+                                    title="Select Parent Group"
+                                    options={state.majorGroupOptions}
+                                    value={form.majorGroup}
+                                    onChange={handleMajorGroupChange}
+                                    placeholder="Select Parent Group"
+                                    loadMore={loadMoreMajorGroupList}
+                                    loading={state.majorGroupLoading}
+                                />
+                            )}
                             <TextInput
                                 title={
                                     form.academicTrack === '12th Completed / UG Admission'
-                                        ? 'Stream / Subjects'
+                                        ? 'Group'
                                         : 'Branch / Specialization'
                                 }
                                 value={form.stream}
                                 onChange={(v: string) => setField({ stream: v })}
+                                disabled={
+                                    form.academicTrack === '12th Completed / UG Admission' &&
+                                    !form.majorGroup?.value
+                                }
                                 placeholder={
                                     form.academicTrack === '12th Completed / UG Admission'
-                                        ? 'e.g. Maths, Physics, Chemistry, CS'
+                                        ? form.majorGroup?.value
+                                            ? 'e.g. Maths, Physics, Chemistry, CS'
+                                            : 'Select parent group first'
                                         : 'e.g. Mechanical / Computer Science'
                                 }
                             />
@@ -2047,6 +2195,15 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                         onToggle={() => toggleSection('interest')}
                     >
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <CustomSelect
+                                title="School Type"
+                                options={state.schoolTypeOptions}
+                                value={form.schoolType}
+                                onChange={(opt) => setField({ schoolType: opt })}
+                                loadMore={loadMoreSchoolTypeList}
+                                loading={state.schoolTypeLoading}
+                                placeholder="Select School Type"
+                            />
                             <CustomSelect
                                 title="Institution / College"
                                 options={state.institutionOptions}

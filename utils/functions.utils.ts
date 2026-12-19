@@ -444,33 +444,41 @@ export const confirmAction = ({
         didOpen: (popup) => {
             popup.style.borderRadius = '12px';
             popup.style.padding = '24px';
-            popup.style.width = '420px';
+            popup.style.width = '460px';
             popup.style.maxWidth = '92vw';
             popup.style.fontFamily = 'Inter, sans-serif';
             popup.style.boxShadow = '0 20px 25px -5px rgba(0,0,0,0.12), 0 8px 10px -6px rgba(0,0,0,0.08)';
+            popup.style.textAlign = 'center';
 
             const titleEl = popup.querySelector('.swal2-title') as HTMLElement | null;
             if (titleEl) {
-                titleEl.style.fontSize = '16px';
+                titleEl.style.fontSize = '18px';
                 titleEl.style.fontWeight = '600';
                 titleEl.style.color = '#111827';
-                titleEl.style.padding = '8px 0 0 0';
+                titleEl.style.setProperty('padding', '8px 0 0 0', 'important');
                 titleEl.style.lineHeight = '1.4';
+                titleEl.style.textAlign = 'center';
+                titleEl.style.width = '100%';
             }
 
             const htmlEl = popup.querySelector('.swal2-html-container') as HTMLElement | null;
             if (htmlEl) {
-                htmlEl.style.fontSize = '13.5px';
+                htmlEl.style.fontSize = '15.5px';
+                htmlEl.style.fontWeight = '400';
                 htmlEl.style.color = '#6b7280';
-                htmlEl.style.margin = '8px 0 0 0';
-                htmlEl.style.padding = '0';
+                htmlEl.style.margin = '10px 0 0 0';
+                htmlEl.style.setProperty('padding', '0', 'important');
                 htmlEl.style.lineHeight = '1.5';
+                htmlEl.style.textAlign = 'center';
+                htmlEl.style.width = '100%';
             }
 
             const actionsEl = popup.querySelector('.swal2-actions') as HTMLElement | null;
             if (actionsEl) {
                 actionsEl.style.marginTop = '20px';
                 actionsEl.style.gap = '10px';
+                actionsEl.style.justifyContent = 'center';
+                actionsEl.style.width = '100%';
             }
 
             const confirmBtn = popup.querySelector('.swal2-confirm') as HTMLElement | null;
@@ -479,8 +487,8 @@ export const confirmAction = ({
                 confirmBtn.style.color = '#ffffff';
                 confirmBtn.style.border = 'none';
                 confirmBtn.style.borderRadius = '6px';
-                confirmBtn.style.padding = '8px 18px';
-                confirmBtn.style.fontSize = '13px';
+                confirmBtn.style.padding = '9px 20px';
+                confirmBtn.style.fontSize = '14px';
                 confirmBtn.style.fontWeight = '600';
                 confirmBtn.style.cursor = 'pointer';
             }
@@ -491,8 +499,8 @@ export const confirmAction = ({
                 cancelBtn.style.color = '#374151';
                 cancelBtn.style.border = '1px solid #d1d5db';
                 cancelBtn.style.borderRadius = '6px';
-                cancelBtn.style.padding = '8px 18px';
-                cancelBtn.style.fontSize = '13px';
+                cancelBtn.style.padding = '9px 20px';
+                cancelBtn.style.fontSize = '14px';
                 cancelBtn.style.fontWeight = '600';
                 cancelBtn.style.cursor = 'pointer';
             }

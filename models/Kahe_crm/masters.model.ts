@@ -2332,6 +2332,254 @@ const masters = {
         });
         return promise;
     },
+
+    // parent group
+
+    parent_group_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/major-groups?${query}` : `masters/major-groups`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    parent_group_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/major-groups`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    parent_group_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/major-groups/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    parent_group_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/major-groups/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    parent_group_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/major-groups/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    parent_group_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/major-groups/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    // School Type
+
+    school_type_list: (page?: any, body?: any) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (page) params.append('page', String(page));
+            if (body?.pagination === false) params.append('pagination', 'false');
+            if (body?.search && String(body.search).trim()) params.append('search', String(body.search).trim());
+            if (body?.active !== undefined && body?.active !== null && body?.active !== '') {
+                params.append('active', String(body.active));
+            }
+            const query = params.toString();
+            let url = query ? `masters/school-types?${query}` : `masters/school-types`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    school_type_create: (data: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/school-types`;
+            instance()
+                .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    school_type_update: (data: any, id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/school-types/${id}`;
+            instance()
+                .patch(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    school_type_delete: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/school-types/${id}`;
+            instance()
+                .delete(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    school_type_details: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/school-types/${id}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    school_type_toggle_active: (id: any) => {
+        let promise = new Promise((resolve, reject) => {
+            let url = `masters/school-types/${id}/toggle-active`;
+            instance()
+                .patch(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
 };
 
 export default masters;
