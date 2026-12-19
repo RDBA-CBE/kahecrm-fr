@@ -1027,6 +1027,11 @@ const CounsellorQueuePage = () => {
             qualification: d.qualification || d.currentQualification,
             resultPending: Boolean(d.resultPending),
             resultMarks: d.resultMarks,
+            schoolType:
+                (typeof d.schoolType === 'string' ? d.schoolType : d.schoolType?.name) ||
+                d.schoolTypeName ||
+                undefined,
+            schoolTypeId: d.schoolTypeId ?? d.school_type_id ?? d.schoolType?.id ?? null,
             institution: row.institution,
             course: row.target_programme,
             lastOutcome: row.last_outcome,
@@ -1171,7 +1176,7 @@ const CounsellorQueuePage = () => {
             render: (row: QueueItem) => (
                 <button
                     type="button"
-                    className="flex flex-col text-left"
+                    className="flex flex-col text-left cursor-pointer"
                     onClick={() => openViewDetails(row)}
                 >
                     <span className="body-text text-left font-semibold text-primary hover:text-green">
@@ -1877,7 +1882,6 @@ const CounsellorQueuePage = () => {
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No data found"
-                            onRowClick={(row: any) => openViewDetails((row?.record || row) as QueueItem)}
                         />
 
                         <div className="contacts-data-table-footer">
@@ -1959,10 +1963,23 @@ const CounsellorQueuePage = () => {
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
+                contactId={state.actionRow?.id || state.actionRow?.enquiry_id}
                 studentName={state.actionRow?.student_name}
                 recordNumber={state.actionRow?.record_number}
                 institutionShort={state.actionRow?.institution || 'KAHE'}
                 currentStage={state.actionRow?.current_stage || state.actionRow?.counselling_status}
+                initialCounsellorId={
+                    (state.actionRow as any)?.counsellor_id ||
+                    (state.actionRow as any)?.allData?.counsellorId ||
+                    (state.actionRow as any)?.allData?.counsellor_id ||
+                    state.actionRow?.assigned_to_id ||
+                    null
+                }
+                initialCounsellorName={
+                    state.actionRow?.assigned_counsellor ||
+                    state.actionRow?.assigned_to ||
+                    null
+                }
                 mode="counsellor"
                 onConfirm={({ stage }) => {
                     const label = String(stage.label || '');

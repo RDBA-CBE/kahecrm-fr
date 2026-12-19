@@ -41,7 +41,7 @@ import {
     useSetState,
 } from '@/utils/functions.utils';
 import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
-import { buildAcademicContactFields } from '@/utils/academicContact.utils';
+import { buildAcademicContactFields, extractMajorGroup, extractSchoolType } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
 
 // =============================================================================
@@ -90,6 +90,14 @@ const ROLE_OPTIONS = [
     { value: 'telecaller', label: 'Telecaller' },
     { value: 'counsellor', label: 'Counsellor' },
 ];
+
+const SELECT_USER_VALUE = 'Select User';
+const SELECT_USER_OPTION = { value: SELECT_USER_VALUE, label: 'Select User' };
+
+const isSelectUserValue = (value: unknown) =>
+    String(value) === SELECT_USER_VALUE ||
+    String(value) === 'All Staff' ||
+    String(value) === 'All Telecallers';
 
 const CATEGORY_TABS: { key: AssignmentCategory; label: string }[] = [
     { key: 'all', label: 'All Contacts' },
@@ -166,6 +174,11 @@ const mapContactToSidebar = (contact: AssignmentContact | null): ContactDetailDa
         email: contact.email,
         city: contact.city,
         institution,
+        schoolType: extractSchoolType(contact).name || extractSchoolType(contact.allData).name || undefined,
+        schoolTypeId:
+            extractSchoolType(contact).id ??
+            extractSchoolType(contact.allData).id ??
+            null,
         institutionId:
             contact.interestedInstitutionId ??
             contact.allData?.interestedInstitutionId ??
@@ -199,7 +212,15 @@ const AssignContactPage = () => {
         currentPage: 1,
         recordsPerPage: 10,
         selectedIds: [] as string[],
+        bulkAssignRole: ROLE_OPTIONS[0] as { value: string; label: string },
         bulkAssignStaff: null as { value: string | number; label: string } | null,
+        bulkStaffOptions: [SELECT_USER_OPTION] as {
+            value: string | number;
+            label: string;
+        }[],
+        bulkStaffPage: 1,
+        bulkStaffHasNext: null as any,
+        bulkStaffLoading: false,
         openRowMenuId: null as string | null,
         rowMenuPos: null as RowMenuPosition | null,
         reassignByRow: {} as Record<string, string | number>,
@@ -217,7 +238,7 @@ const AssignContactPage = () => {
             assigned_today: 0,
             all_assigned: 0,
         } as Record<AssignmentCategory, number>,
-        telecallerOptions: [{ value: 'All Staff', label: 'All Staff' }] as {
+        telecallerOptions: [SELECT_USER_OPTION] as {
             value: string | number;
             label: string;
         }[],
@@ -232,15 +253,27 @@ const AssignContactPage = () => {
     const isInitialLoad = useRef(true);
 
     const staffSelectOptions = state.telecallerOptions;
-    const reassignOptions = useMemo(
-        () => staffSelectOptions.filter((o) => String(o.value) !== 'All Staff'),
+    const staffUserOptions = useMemo(
+        () => staffSelectOptions.filter((o) => !isSelectUserValue(o.value)),
         [staffSelectOptions]
+    );
+    const reassignOptions = useMemo(
+        () => [SELECT_USER_OPTION, ...staffUserOptions],
+        [staffUserOptions]
+    );
+    const bulkUserOptions = useMemo(
+        () => state.bulkStaffOptions.filter((o) => !isSelectUserValue(o.value)),
+        [state.bulkStaffOptions]
+    );
+    const bulkAssignOptions = useMemo(
+        () => [SELECT_USER_OPTION, ...bulkUserOptions],
+        [bulkUserOptions]
     );
 
     const staffFilterValue =
-        state.staffFilter && String(state.staffFilter.value) !== 'All Staff'
+        state.staffFilter && !isSelectUserValue(state.staffFilter.value)
             ? state.staffFilter
-            : staffSelectOptions[0] || { value: 'All Staff', label: 'All Staff' };
+            : staffSelectOptions.find((o) => isSelectUserValue(o.value)) || SELECT_USER_OPTION;
 
     const deps = useMemo(
         () => ({
@@ -280,6 +313,7 @@ const AssignContactPage = () => {
 
     useEffect(() => {
         loadTelecallerList();
+        loadBulkStaffList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -288,21 +322,20 @@ const AssignContactPage = () => {
         const roleValue = role ?? state.roleFilter?.value ?? null;
         if (!roleValue) {
             setState({
-                telecallerOptions: [{ value: 'All Staff', label: 'All Staff' }],
+                telecallerOptions: [SELECT_USER_OPTION],
                 telecallerPage: 1,
                 telecallerHasNext: null,
                 telecallerLoading: false,
-                bulkAssignStaff: null,
                 staffFilter: null,
             });
             return;
         }
         try {
             setState({ telecallerLoading: true });
-            const res: any = await Models.user.userList(1, { role: "telecaller" });
+            const res: any = await Models.user.userList(1, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts = [
-                { value: 'All Staff', label: 'All Staff' },
+                SELECT_USER_OPTION,
                 ...(list || []).map((item: any) => ({
                     value: item?.id,
                     label: formatStaffLabel(item),
@@ -314,7 +347,7 @@ const AssignContactPage = () => {
                 telecallerPage: 1,
                 telecallerHasNext: hasNext,
                 telecallerLoading: false,
-                bulkAssignStaff: opts.find((o) => String(o.value) !== 'All Staff') || null,
+                staffFilter: null,
             });
         } catch (error) {
             setState({ telecallerLoading: false });
@@ -329,7 +362,7 @@ const AssignContactPage = () => {
         try {
             setState({ telecallerLoading: true });
             const nextPage = (state.telecallerPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, { role: "telecaller" });
+            const res: any = await Models.user.userList(nextPage, { role: roleValue });
             const list = res?.data ?? res?.results ?? [];
             const opts = (list || []).map((item: any) => ({
                 value: item?.id,
@@ -345,6 +378,59 @@ const AssignContactPage = () => {
         } catch (error) {
             setState({ telecallerLoading: false });
             console.log('loadMoreTelecallerList error:', error);
+        }
+    };
+
+    const loadBulkStaffList = async (role?: string | null) => {
+        const roleValue = role ?? state.bulkAssignRole?.value ?? ROLE_OPTIONS[0].value;
+        try {
+            setState({ bulkStaffLoading: true });
+            const res: any = await Models.user.userList(1, { role: roleValue });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                SELECT_USER_OPTION,
+                ...(list || []).map((item: any) => ({
+                    value: item?.id,
+                    label: formatStaffLabel(item),
+                })),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                bulkStaffOptions: opts,
+                bulkStaffPage: 1,
+                bulkStaffHasNext: hasNext,
+                bulkStaffLoading: false,
+                bulkAssignStaff: null,
+            });
+        } catch (error) {
+            setState({ bulkStaffLoading: false });
+            console.log('loadBulkStaffList error:', error);
+        }
+    };
+
+    const loadMoreBulkStaffList = async () => {
+        if (!state.bulkStaffHasNext || state.bulkStaffLoading) return;
+        const roleValue = state.bulkAssignRole?.value;
+        if (!roleValue) return;
+        try {
+            setState({ bulkStaffLoading: true });
+            const nextPage = (state.bulkStaffPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: roleValue });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = (list || []).map((item: any) => ({
+                value: item?.id,
+                label: formatStaffLabel(item),
+            }));
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                bulkStaffOptions: [...state.bulkStaffOptions, ...opts],
+                bulkStaffPage: nextPage,
+                bulkStaffHasNext: hasNext,
+                bulkStaffLoading: false,
+            });
+        } catch (error) {
+            setState({ bulkStaffLoading: false });
+            console.log('loadMoreBulkStaffList error:', error);
         }
     };
 
@@ -365,7 +451,7 @@ const AssignContactPage = () => {
             body.assignment_bucket = state.activeCategory;
         }
 
-        if (state.staffFilter?.value && String(state.staffFilter.value) !== 'All Staff') {
+        if (state.staffFilter?.value && !isSelectUserValue(state.staffFilter.value)) {
             body.assigned_to_id = state.staffFilter.value;
         }
 
@@ -642,7 +728,7 @@ const AssignContactPage = () => {
             Failure('Select at least one contact to assign');
             return;
         }
-        if (staffId == null || staffId === '' || String(staffId) === 'All Staff') {
+        if (staffId == null || staffId === '' || isSelectUserValue(staffId)) {
             Failure('Select a staff member');
             return;
         }
@@ -685,9 +771,84 @@ const AssignContactPage = () => {
         assignContactsToStaff([rowId], staffId, staffName);
     };
 
+    const unassignContacts = async (contactIds: Array<string | number>) => {
+        if (!contactIds.length) {
+            Failure('Select at least one contact to unassign');
+            return;
+        }
+
+        const normalizedIds = contactIds.map((id) => {
+            const n = Number(id);
+            return Number.isFinite(n) && String(n) === String(id) ? n : id;
+        });
+
+        try {
+            setState({ isAssigning: true });
+            await Models.contacts.assignBulk({
+                contactIds: normalizedIds,
+                assigneeId: null,
+                note: '',
+            });
+            const nextReassignByRow = { ...state.reassignByRow };
+            contactIds.forEach((id) => {
+                delete nextReassignByRow[String(id)];
+            });
+            setState({
+                isAssigning: false,
+                selectedIds: [],
+                reassignByRow: nextReassignByRow,
+            });
+            Success(
+                `Unassigned ${contactIds.length} contact${contactIds.length === 1 ? '' : 's'}`
+            );
+            await refreshLists(state.currentPage || 1);
+        } catch (error: any) {
+            try {
+                await Promise.all(
+                    normalizedIds.map((id) =>
+                        Models.contacts.update({ assignedToId: null }, id)
+                    )
+                );
+                const nextReassignByRow = { ...state.reassignByRow };
+                contactIds.forEach((id) => {
+                    delete nextReassignByRow[String(id)];
+                });
+                setState({
+                    isAssigning: false,
+                    selectedIds: [],
+                    reassignByRow: nextReassignByRow,
+                });
+                Success(
+                    `Unassigned ${contactIds.length} contact${contactIds.length === 1 ? '' : 's'}`
+                );
+                await refreshLists(state.currentPage || 1);
+            } catch (updateError: any) {
+                setState({ isAssigning: false });
+                Failure(
+                    updateError?.message ||
+                        updateError?.error ||
+                        error?.message ||
+                        error?.error ||
+                        'Failed to unassign contacts'
+                );
+                throw updateError;
+            }
+        }
+    };
+
     const requestReassign = (row: AssignmentContact, staffId: string | number, staffName: string) => {
-        console.log("row", row)
         const currentId = state.reassignByRow[row.id] ?? row.assigned_to_id;
+        if (isSelectUserValue(staffId)) {
+            if (currentId == null || currentId === '') return;
+            confirmAction({
+                title: 'Confirm unassignment?',
+                text: 'Are you sure to unassign this contact?',
+                confirmButtonText: 'Yes, unassign',
+                cancelButtonText: 'Cancel',
+                onConfirm: () => unassignContacts([row.id]),
+            });
+            return;
+        }
         if (currentId != null && String(currentId) === String(staffId)) return;
 
         confirmAction({
@@ -705,12 +866,27 @@ const AssignContactPage = () => {
             Failure('Select at least one contact to assign');
             return;
         }
-        const staff = state.bulkAssignStaff || reassignOptions[0];
-        if (!staff) {
-            Failure('Select a staff member');
+        const staff = state.bulkAssignStaff;
+        const contactLabel = `${count} contact${count === 1 ? '' : 's'}`;
+
+        if (!staff || isSelectUserValue(staff.value)) {
+            confirmAction({
+                title: 'Confirm unassignment?',
+                text: `Are you sure to unassign ${contactLabel}?`,
+                confirmButtonText: 'Yes, unassign',
+                cancelButtonText: 'Cancel',
+                onConfirm: () => unassignContacts(state.selectedIds),
+            });
             return;
         }
-        assignContactsToStaff(state.selectedIds, staff.value, staff.label);
+
+        confirmAction({
+            title: 'Confirm assignment?',
+            text: `Are you sure to assign ${contactLabel} to ${staff.label}?`,
+            confirmButtonText: 'Yes, assign',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => assignContactsToStaff(state.selectedIds, staff.value, staff.label),
+        });
     };
 
     const clearSelection = () => setState({ selectedIds: [] });
@@ -742,6 +918,7 @@ const AssignContactPage = () => {
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
+                majorGroupId: payload.majorGroup?.value ?? payload.majorGroupId ?? null,
                 tenthPercentage: payload.tenthMarks,
                 twelfthPercentage: payload.twelfthMarks,
                 passingYear: payload.passingYear,
@@ -750,6 +927,7 @@ const AssignContactPage = () => {
                 entranceScore: payload.entranceScore,
                 admissionEntryType: payload.admissionEntryType,
             }),
+            schoolTypeId: payload.schoolType?.value ?? payload.schoolTypeId ?? null,
             interestedInstitution: payload.institution?.value ?? null,
             interestedStreamId: payload.interestStream?.value ?? null,
             degreeLevelId: payload.degreeLevel?.value ?? null,
@@ -906,10 +1084,12 @@ const AssignContactPage = () => {
                         ? row.assigned_to
                         : '';
                 const reassignValue = pendingStaffId != null
-                    ? reassignOptions.find((o) => String(o.value) === String(pendingStaffId)) || {
-                        value: pendingStaffId,
-                        label: assignedLabel || 'Selected',
-                    }
+                    ? isSelectUserValue(pendingStaffId)
+                        ? SELECT_USER_OPTION
+                        : reassignOptions.find((o) => String(o.value) === String(pendingStaffId)) || {
+                            value: pendingStaffId,
+                            label: assignedLabel || 'Selected',
+                        }
                     : !isUnassigned
                         ? reassignOptions.find(
                             (o) =>
@@ -927,7 +1107,7 @@ const AssignContactPage = () => {
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="w-[130px]">
+                        <div className="w-[148px]">
                             <CustomSelect
                                 options={reassignOptions}
                                 value={reassignValue}
@@ -1084,13 +1264,13 @@ const AssignContactPage = () => {
                         icon={<Search />}
                         className="!font-medium"
                     />
-                    {/* <CustomSelect
+                    <CustomSelect
                         options={ROLE_OPTIONS}
                         value={state.roleFilter}
                         onChange={(opt) => {
                             const nextRole = opt
                                 ? { value: String(opt.value), label: String(opt.label || '') }
-                                : null;
+                                : ROLE_OPTIONS[0];
                             setState({
                                 roleFilter: nextRole,
                                 staffFilter: null,
@@ -1098,27 +1278,27 @@ const AssignContactPage = () => {
                                 bulkAssignStaff: null,
                                 currentPage: 1,
                             });
-                            loadTelecallerList(nextRole?.value ?? null);
+                            loadTelecallerList(nextRole.value);
                         }}
                         placeholder="Choose Role"
                         isClearable={false}
                         isSearchable={false}
                         bgColor="#f7f9f7"
-                    /> */}
+                    />
                     <CustomSelect
                         options={staffSelectOptions}
                         value={staffFilterValue}
                         onChange={(opt) =>
                             setState({
                                 staffFilter:
-                                    opt && String(opt.value) !== 'All Staff'
+                                    opt && !isSelectUserValue(opt.value)
                                         ? { value: opt.value, label: String(opt.label || '') }
                                         : null,
                                 selectedStaffCardId: null,
                                 currentPage: 1,
                             })
                         }
-                        placeholder="All Staff"
+                        placeholder="Select User"
                         isClearable={false}
                         isSearchable
                         bgColor="#f7f9f7"
@@ -1212,7 +1392,7 @@ const AssignContactPage = () => {
 
                 {(state.search.trim() ||
                     (state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
-                    (state.staffFilter && String(state.staffFilter.value) !== 'All Staff') ||
+                    (state.staffFilter && !isSelectUserValue(state.staffFilter.value)) ||
                     state.datePeriod !== 'All' ||
                     state.activeCategory !== 'all') && (
                         <div className="contacts-filters__active">
@@ -1258,7 +1438,7 @@ const AssignContactPage = () => {
                                     </button>
                                 </span>
                             )}
-                            {state.staffFilter && String(state.staffFilter.value) !== 'All Staff' && (
+                            {state.staffFilter && !isSelectUserValue(state.staffFilter.value) && (
                                 <span className="filter-chip">
                                     Staff: {state.staffFilter.label}
                                     <button
@@ -1316,22 +1496,44 @@ const AssignContactPage = () => {
                         {state.selectedIds.length === 1 ? '' : 's'} selected
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
-                        <div className="assign-bulk-select w-[168px] shrink-0">
+                        <div className="assign-bulk-select w-[148px] shrink-0">
                             <CustomSelect
-                                options={reassignOptions}
-                                value={state.bulkAssignStaff || reassignOptions[0] || null}
-                                onChange={(opt) =>
+                                options={ROLE_OPTIONS}
+                                value={state.bulkAssignRole}
+                                onChange={(opt) => {
+                                    const nextRole = opt
+                                        ? { value: String(opt.value), label: String(opt.label || '') }
+                                        : ROLE_OPTIONS[0];
                                     setState({
-                                        bulkAssignStaff: opt
-                                            ? { value: opt.value, label: String(opt.label || '') }
-                                            : reassignOptions[0] || null,
-                                    })
-                                }
-                                placeholder="Select staff"
+                                        bulkAssignRole: nextRole,
+                                        bulkAssignStaff: null,
+                                    });
+                                    loadBulkStaffList(nextRole.value);
+                                }}
+                                placeholder="Choose Role"
                                 isClearable={false}
                                 isSearchable={false}
                                 bgColor="#ffffff"
-                                loadMore={loadMoreTelecallerList}
+                            />
+                        </div>
+                        <div className="assign-bulk-select w-[168px] shrink-0">
+                            <CustomSelect
+                                options={bulkAssignOptions}
+                                value={state.bulkAssignStaff || SELECT_USER_OPTION}
+                                onChange={(opt) =>
+                                    setState({
+                                        bulkAssignStaff:
+                                            opt && !isSelectUserValue(opt.value)
+                                                ? { value: opt.value, label: String(opt.label || '') }
+                                                : null,
+                                    })
+                                }
+                                placeholder="Select User"
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#ffffff"
+                                loadMore={loadMoreBulkStaffList}
+                                loading={state.bulkStaffLoading}
                             />
                         </div>
                         <button
@@ -1421,6 +1623,7 @@ const AssignContactPage = () => {
                 initialSelectedIds={state.selectedIds}
                 initialAssigneeId={state.bulkAssignStaff?.value ?? null}
                 initialStaffName={state.bulkAssignStaff?.label}
+                initialRole={state.bulkAssignRole?.value || state.roleFilter?.value || 'telecaller'}
                 onSuccess={async () => {
                     setState({ selectedIds: [], isOpenAssignContacts: false });
                     await refreshLists(state.currentPage || 1);

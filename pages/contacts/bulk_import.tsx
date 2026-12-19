@@ -58,6 +58,11 @@ export interface ValidationRecord {
     student_name: string;
     student_email?: string;
     city: string;
+    district?: string;
+    school_name?: string;
+    school_type?: string;
+    major_group?: string;
+    group_name?: string;
     course: string;
     college: string;
     student_phone: string;
@@ -165,33 +170,39 @@ const WIZARD_STEPS = [
 const TEMPLATE_SHEET_URL = '/assets/KAHE_Enquiry_Import_Template.csv';
 const TEMPLATE_SHEET_NAME = 'KAHE_Enquiry_Import_Template.csv';
 
-/** Used only if the template file cannot be read. Matches the sheet on disk. */
+/** Import sheet columns. Preview uses the validated API row, not interested course / institution. */
 const FALLBACK_SHEET_HEADERS = [
-    'Student Name',
-    'Email',
-    'Mobile Number',
+    'Phone Number',
+    'District',
     'City',
-    'Lead Source',
-    'Academic Year',
-    'Institution/College',
-    'Intersted Course',
-    'Parent Mobile',
+    'School Name',
+    'School Type',
+    'Student Name',
+    'Parent Group',
+    'Group Name',
 ];
 
 const SHEET_FIELD_BY_HEADER: Record<string, string> = {
-    'student name': 'student_name',
-    email: 'student_email',
+    'phone number': 'student_phone',
+    phone: 'student_phone',
+    mobile: 'student_phone',
     'mobile number': 'student_phone',
+    district: 'district',
+    distric: 'district',
     city: 'city',
-    'lead source': 'lead_source',
-    'academic year': 'academic_year',
-    'institution/college': 'college',
-    institution: 'college',
-    college: 'college',
-    'intersted course': 'course',
-    'interested course': 'course',
-    course: 'course',
-    'parent mobile': 'parent_phone',
+    'school name': 'school_name',
+    school: 'school_name',
+    'school type': 'school_type',
+    'student name': 'student_name',
+    'parent group': 'major_group',
+    'parent group (majorgroup)': 'major_group',
+    'major group': 'major_group',
+    majorgroup: 'major_group',
+    'group name': 'group_name',
+    'group name(streamordegree)': 'group_name',
+    'group name (streamordegree)': 'group_name',
+    streamordegree: 'group_name',
+    'stream or degree': 'group_name',
 };
 
 const normalizeSheetHeader = (header: string) =>
@@ -303,8 +314,14 @@ const shortenReviewErrorPart = (raw: string): string => {
     if (m) return `Invalid parent mobile "${m[1]}" — enter a 10-digit number (starts with 6–9)`;
 
     // Master lookups: Invalid X "value" (not found in active ...)
-    m = msg.match(/Invalid course\s+"([^"]+)"/i);
-    if (m) return `Course "${m[1]}" not available in masters`;
+    m = msg.match(/Invalid\s+School\s+Type\s+"([^"]+)"/i);
+    if (m) return `School type "${m[1]}" not available in masters`;
+
+    m = msg.match(/Invalid\s+(?:Parent\s+Group|Major\s+Group)\s+"([^"]+)"/i);
+    if (m) return `Parent group "${m[1]}" not available in masters`;
+
+    m = msg.match(/Invalid\s+(?:Group\s+Name|Stream)\s+"([^"]+)"/i);
+    if (m) return `Group name "${m[1]}" not available in masters`;
 
     m = msg.match(/Invalid\s+Lead\s+Source\s+"([^"]+)"/i);
     if (m) return `Lead source "${m[1]}" not available in masters`;
@@ -312,8 +329,8 @@ const shortenReviewErrorPart = (raw: string): string => {
     m = msg.match(/Invalid\s+City\s+"([^"]+)"/i);
     if (m) return `City "${m[1]}" not available in masters`;
 
-    m = msg.match(/Invalid\s+Institution\s+"([^"]+)"/i);
-    if (m) return `Institution "${m[1]}" not available in masters`;
+    m = msg.match(/Invalid\s+District\s+"([^"]+)"/i);
+    if (m) return `District "${m[1]}" not available in masters`;
 
     m = msg.match(/Invalid\s+([^"]+)\s+"([^"]+)"/i);
     if (m) return `${m[1].trim()} "${m[2]}" not available in masters`;
@@ -646,29 +663,52 @@ const BulkImportPage = () => {
                     item?.parentMobile || item?.parent_phone || item?.parentPhone || item?.secondary_phone_number || '',
                 city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
                 city_id: item?.cityId ?? item?.city_id,
+                district:
+                    capitalizeFLetter(
+                        item?.district?.name ||
+                        item?.district?.district_name ||
+                        item?.district ||
+                        item?.districtName
+                    ) || '—',
+                district_id: item?.districtId ?? item?.district_id ?? item?.district?.id ?? null,
+                school_name:
+                    item?.schoolOrCollege ||
+                    item?.school_or_college ||
+                    item?.schoolName ||
+                    item?.school_name ||
+                    '—',
+                school_type:
+                    (typeof item?.schoolType === 'object' && item?.schoolType
+                        ? item.schoolType?.name
+                        : item?.schoolType) ||
+                    item?.school_type ||
+                    item?.schoolTypeName ||
+                    '—',
+                school_type_id: item?.schoolTypeId ?? item?.school_type_id ?? item?.schoolType?.id ?? null,
+                major_group:
+                    (typeof item?.majorGroup === 'object' && item?.majorGroup
+                        ? item.majorGroup?.name
+                        : item?.majorGroup) ||
+                    item?.major_group ||
+                    item?.majorGroupName ||
+                    '—',
+                major_group_id: item?.majorGroupId ?? item?.major_group_id ?? item?.majorGroup?.id ?? null,
+                group_name:
+                    item?.streamOrDegree ||
+                    item?.stream_or_degree ||
+                    item?.interestedStream ||
+                    item?.interested_stream ||
+                    item?.groupName ||
+                    item?.group_name ||
+                    '—',
                 academic_year:
                     item?.academicYear ||
                     item?.academic_year ||
                     batch?.academicYear ||
                     activeYearLabel,
-                course:
-                    capitalizeFLetter(
-                        item?.interestedCourse ||
-                        item?.interested_course ||
-                        item?.course ||
-                        item?.target_course
-                    ) || '',
-                target_course:
-                    capitalizeFLetter(item?.interestedCourse || item?.target_course || item?.course) || '—',
-                college:
-                    capitalizeFLetter(
-                        (typeof item?.interestedInstitution === 'string' ? item.interestedInstitution : '') ||
-                        (typeof item?.institution === 'string' ? item.institution : '') ||
-                        item?.college ||
-                        item?.institutionName ||
-                        item?.institution_name ||
-                        item?.preferred_institution?.name
-                    ) || 'KAHE',
+                course: '',
+                target_course: '',
+                college: '',
                 lead_source:
                     item?.enquirySource ||
                     item?.enquiry_source ||
@@ -1195,8 +1235,11 @@ const BulkImportPage = () => {
                 city: row.city || '—',
                 parentName: row.parent_name,
                 parentMobile: row.parent_phone || undefined,
-                institution: row.college || 'KAHE',
-                course: row.course || 'Pending',
+                school: row.school_name && row.school_name !== '—' ? row.school_name : undefined,
+                schoolType: row.school_type && row.school_type !== '—' ? row.school_type : undefined,
+                schoolTypeId: row.school_type_id ?? undefined,
+                majorGroup: row.major_group && row.major_group !== '—' ? row.major_group : undefined,
+                stream: row.group_name && row.group_name !== '—' ? row.group_name : undefined,
             },
         });
 
@@ -1238,13 +1281,20 @@ const BulkImportPage = () => {
                 parentMobile: d.parentMobile || row.parent_phone || undefined,
                 address: d.address || undefined,
                 qualification: d.currentQualification || d.educationLevel || undefined,
-                school: d.schoolOrCollege || undefined,
+                school: d.schoolOrCollege || (row.school_name && row.school_name !== '—' ? row.school_name : undefined),
+                schoolType:
+                    (typeof d.schoolType === 'string' ? d.schoolType : d.schoolType?.name) ||
+                    d.schoolTypeName ||
+                    (row.school_type && row.school_type !== '—' ? row.school_type : undefined),
+                schoolTypeId: d.schoolTypeId ?? row.school_type_id ?? undefined,
+                majorGroup:
+                    (typeof d.majorGroup === 'string' ? d.majorGroup : d.majorGroup?.name) ||
+                    d.majorGroupName ||
+                    (row.major_group && row.major_group !== '—' ? row.major_group : undefined),
                 board: d.boardOrUniversity || undefined,
-                stream: d.streamOrDegree || undefined,
+                stream: d.streamOrDegree || (row.group_name && row.group_name !== '—' ? row.group_name : undefined),
                 marks10th: d.tenthPercentage || undefined,
                 specialization: d.interestedSpecialization || undefined,
-                institution: d.interestedInstitution || row.college || 'KAHE',
-                course: d.interestedCourse || row.course || 'Pending',
                 applicationNo: d.applicationNumber || undefined,
                 hostel: d.hostelRequired != null ? String(d.hostelRequired) : undefined,
                 transport: d.transportRequired != null ? String(d.transportRequired) : undefined,
@@ -1767,10 +1817,13 @@ const BulkImportPage = () => {
             list = list.filter(
                 (row) =>
                     row.student_name?.toLowerCase().includes(query) ||
-                    row.student_email?.toLowerCase().includes(query) ||
                     row.student_phone?.toLowerCase().includes(query) ||
                     row.city?.toLowerCase().includes(query) ||
-                    row.course?.toLowerCase().includes(query) ||
+                    row.district?.toLowerCase().includes(query) ||
+                    row.school_name?.toLowerCase().includes(query) ||
+                    row.school_type?.toLowerCase().includes(query) ||
+                    row.major_group?.toLowerCase().includes(query) ||
+                    row.group_name?.toLowerCase().includes(query) ||
                     row.field?.toLowerCase().includes(query) ||
                     row.row_number?.toLowerCase().includes(query) ||
                     row.issue_desc?.toLowerCase().includes(query) ||
@@ -1864,42 +1917,17 @@ const BulkImportPage = () => {
     // MANTINE DATATABLE COLUMN DEFINITIONS
     // =========================================================================
 
-    // ── Preview table columns (Step 2 — headers from the import template) ────
+    // ── Preview table columns (Step 2 — validated import fields) ─────────────
     const previewColumns = useMemo(() => {
-        const headers = state.sheetHeaders.length ? state.sheetHeaders : FALLBACK_SHEET_HEADERS;
-        const defaultLeadSource = state.defaultLeadSource?.label || 'Digital Marketing';
+        const headers = FALLBACK_SHEET_HEADERS;
 
         const renderSheetCell = (row: ValidationRecord, header: string) => {
             const accessor = sheetHeaderAccessor(header);
             const raw = row[accessor];
             const text = raw == null ? '' : String(raw).trim();
-            const pending =
-                !text ||
-                text === '—' ||
-                text.toLowerCase().includes('pending') ||
-                text.toLowerCase().includes('collect');
 
             if (accessor === 'student_name') {
                 return <span className="body-text text-primary font-semibold">{text && text !== '—' ? text : '—'}</span>;
-            }
-            if (accessor === 'lead_source') {
-                return (
-                    <span className="body-text text-primary font-medium">
-                        {text && text !== '—' ? text : defaultLeadSource}
-                    </span>
-                );
-            }
-            if (accessor === 'academic_year') {
-                return (
-                    <span className="body-text text-primary font-medium">{text && text !== '—' ? text : activeYearLabel || '—'}</span>
-                );
-            }
-            if (accessor === 'course' || accessor === 'parent_phone') {
-                return pending ? (
-                    <span className="preview-pending">To be collected on call</span>
-                ) : (
-                    <span className="body-text text-primary font-medium">{text}</span>
-                );
             }
             return <span className="body-text text-primary font-medium">{text && text !== '—' ? text : '—'}</span>;
         };
@@ -1924,13 +1952,7 @@ const BulkImportPage = () => {
                 };
             }),
         ];
-    }, [
-        state.sheetHeaders,
-        state.validationPage,
-        state.validationRecordsPerPage,
-        state.defaultLeadSource,
-        activeYearLabel,
-    ]);
+    }, [state.validationPage, state.validationRecordsPerPage]);
 
     // ── 1. Validation Table Columns ──────────────────────────────────────────
     const validationColumns = useMemo(
@@ -2789,9 +2811,44 @@ const BulkImportPage = () => {
                                                     </div>
                                                     <div className="body-sub-text mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                                                         <span>
+                                                            <span className="text-secondary">District:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.district || '—'}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
                                                             <span className="text-secondary">City:</span>{' '}
                                                             <span className="font-semibold text-primary">
                                                                 {row.city || '—'}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">School:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.school_name || '—'}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">School Type:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.school_type || '—'}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">Parent Group:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.major_group || '—'}
+                                                            </span>
+                                                        </span>
+                                                        <span className="text-muted">·</span>
+                                                        <span>
+                                                            <span className="text-secondary">Group Name:</span>{' '}
+                                                            <span className="font-semibold text-primary">
+                                                                {row.group_name || '—'}
                                                             </span>
                                                         </span>
                                                         <span className="text-muted">·</span>
@@ -2806,13 +2863,6 @@ const BulkImportPage = () => {
                                                             <span className="text-secondary">AY:</span>{' '}
                                                             <span className="font-semibold text-primary">
                                                                 {row.academic_year || activeYearLabel}
-                                                            </span>
-                                                        </span>
-                                                        <span className="text-muted">·</span>
-                                                        <span>
-                                                            <span className="text-secondary">Course:</span>{' '}
-                                                            <span className="font-semibold text-primary">
-                                                                {row.course || 'Program not yet collected'}
                                                             </span>
                                                         </span>
                                                     </div>
@@ -3611,11 +3661,22 @@ const renderReviewDrawer = ({
                                 </div>
 
                                 <div>
-                                    <div className="body-sub-text font-bold uppercase text-muted">COURSE INTEREST</div>
+                                    <div className="body-sub-text font-bold uppercase text-muted">SCHOOL</div>
                                     <div className="body-sub-text font-semibold text-primary">
-                                        {activeReview.course}
+                                        {activeReview.school_name || activeReview.schoolOrCollege || '—'}
                                     </div>
-                                    <div className="body-sub-text text-muted">{activeReview.college}</div>
+                                    <div className="body-sub-text text-muted">
+                                        {activeReview.school_type || activeReview.schoolType || '—'}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="body-sub-text font-bold uppercase text-muted">PARENT GROUP</div>
+                                    <div className="body-sub-text font-semibold text-primary">
+                                        {activeReview.major_group || activeReview.majorGroup || '—'}
+                                    </div>
+                                    <div className="body-sub-text text-muted">
+                                        {activeReview.group_name || activeReview.streamOrDegree || '—'}
+                                    </div>
                                 </div>
                             </div>
 
@@ -3678,11 +3739,10 @@ const renderReviewDrawer = ({
                                 </div>
 
                                 <div>
-                                    <div className="body-sub-text font-bold uppercase text-muted">COURSE INTEREST</div>
+                                    <div className="body-sub-text font-bold uppercase text-muted">SCHOOL</div>
                                     <div className="body-sub-text font-semibold text-primary">
-                                        {activeReview.existing_course}
+                                        {activeReview.existing_school || activeReview.school_name || '—'}
                                     </div>
-                                    <div className="body-sub-text text-muted">{activeReview.existing_college}</div>
                                 </div>
                             </div>
                         </div>

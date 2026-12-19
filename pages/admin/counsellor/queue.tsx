@@ -885,6 +885,14 @@ const CounsellorQueuePage = () => {
             mobile: row.mobile,
             email: row.email,
             city: row.city,
+            schoolType:
+                (row as any).allData?.schoolType ||
+                (row as any).allData?.schoolTypeName ||
+                undefined,
+            schoolTypeId:
+                (row as any).allData?.schoolTypeId ??
+                (row as any).allData?.school_type_id ??
+                null,
             institution: row.institution,
             course: row.target_programme,
             lastOutcome: row.last_outcome,
@@ -1761,10 +1769,17 @@ const CounsellorQueuePage = () => {
             <UpdateAdmissionStageModal
                 open={state.isOpenUpdateStage}
                 onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
+                contactId={state.actionRow?.id || state.actionRow?.enquiry_id}
                 studentName={state.actionRow?.student_name}
                 recordNumber={state.actionRow?.record_number}
                 institutionShort={state.actionRow?.institution || 'KAHE'}
                 currentStage={state.actionRow?.current_stage || state.actionRow?.counselling_status}
+                initialCounsellorId={
+                    (state.actionRow as any)?.counsellor_id ||
+                    (state.actionRow as any)?.assigned_to_id ||
+                    null
+                }
+                initialCounsellorName={state.actionRow?.assigned_counsellor || null}
                 onConfirm={({ stage }) => {
                     const label = String(stage.label || '');
                     const nextStatus: CounsellingStatus =

@@ -82,6 +82,51 @@ export const qualificationPayload = (option?: QualificationOption) => {
     };
 };
 
+export const extractSchoolType = (contact: any) => {
+    const obj = typeof contact?.schoolType === 'object' && contact?.schoolType ? contact.schoolType : null;
+    const id =
+        contact?.schoolTypeId ??
+        contact?.school_type_id ??
+        contact?.SchoolTypeID ??
+        obj?.id ??
+        (typeof contact?.schoolType === 'number' ? contact.schoolType : null);
+    const name = String(
+        obj?.name ||
+            contact?.schoolTypeName ||
+            contact?.school_type_name ||
+            (typeof contact?.schoolType === 'string' && !/^\d+$/.test(contact.schoolType)
+                ? contact.schoolType
+                : '') ||
+            ''
+    ).trim();
+    return {
+        id: id === null || id === undefined || id === '' ? null : id,
+        name,
+    };
+};
+
+export const extractMajorGroup = (contact: any) => {
+    const obj = typeof contact?.majorGroup === 'object' && contact?.majorGroup ? contact.majorGroup : null;
+    const id =
+        contact?.majorGroupId ??
+        contact?.major_group_id ??
+        obj?.id ??
+        (typeof contact?.majorGroup === 'number' ? contact.majorGroup : null);
+    const name = String(
+        obj?.name ||
+            contact?.majorGroupName ||
+            contact?.major_group_name ||
+            (typeof contact?.majorGroup === 'string' && !/^\d+$/.test(contact.majorGroup)
+                ? contact.majorGroup
+                : '') ||
+            ''
+    ).trim();
+    return {
+        id: id === null || id === undefined || id === '' ? null : id,
+        name,
+    };
+};
+
 export const buildAcademicContactFields = (input: {
     academicTrack?: string | null;
     resultPending?: boolean;
@@ -96,6 +141,7 @@ export const buildAcademicContactFields = (input: {
     degreeMarks?: string | null;
     entranceScore?: string | null;
     admissionEntryType?: string | null;
+    majorGroupId?: string | number | null;
 }) => {
     const track = cleanText(input.academicTrack);
     const pending = Boolean(input.resultPending);
@@ -120,5 +166,9 @@ export const buildAcademicContactFields = (input: {
         cutoffScore: isTwelfthTrack ? cutoff : entrance,
         passingYear: cleanText(input.passingYear),
         admissionEntryType: isDiplomaTrack ? toAdmissionEntryType(input.admissionEntryType) : '',
+        majorGroupId:
+            input.majorGroupId === null || input.majorGroupId === undefined || input.majorGroupId === ''
+                ? null
+                : input.majorGroupId,
     };
 };

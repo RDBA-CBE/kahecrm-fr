@@ -21,6 +21,8 @@ import {
     SlidersHorizontal,
     MessageSquare,
     Mail,
+    Boxes,
+    School,
     Plus,
     Search,
     Eye,
@@ -102,7 +104,9 @@ type MasterCategoryKey =
     | 'call_outcomes'
     | 'staff_settings'
     | 'whatsapp_templates'
-    | 'email_templates';
+    | 'email_templates'
+    | 'major_groups'
+    | 'school_types';
 
 interface MasterRecord {
     id: string;
@@ -663,6 +667,34 @@ const mapApiEmailTemplate = (item: any): MasterRecord => {
     };
 };
 
+const mapApiMajorGroup = (item: any): MasterRecord => {
+    const name = String(
+        item?.name || item?.majorGroupName || item?.major_group_name || item?.parentGroupName || ''
+    ).trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col3: name || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
+const mapApiSchoolType = (item: any): MasterRecord => {
+    const name = String(
+        item?.name || item?.schoolTypeName || item?.school_type_name || ''
+    ).trim();
+
+    return {
+        id: String(item?.id ?? ''),
+        code: String(item?.code || name).trim(),
+        name,
+        col3: name || '—',
+        status: isActiveFlag(item) ? 'Active' : 'Inactive',
+    };
+};
+
 interface CategoryConfig {
     key: MasterCategoryKey;
     label: string;
@@ -744,6 +776,28 @@ const CATEGORIES: CategoryConfig[] = [
         nameLabel: 'Qualification',
         col3Label: 'Level',
         icon: Layers,
+    },
+    {
+        key: 'major_groups',
+        label: 'Major Group',
+        title: 'Major Group',
+        description: 'High-level academic groups such as Science used across admissions masters.',
+        searchPlaceholder: 'Search major groups...',
+        codeLabel: 'Code',
+        nameLabel: 'Major Group Name',
+        col3Label: 'Major Group',
+        icon: Boxes,
+    },
+    {
+        key: 'school_types',
+        label: 'School Type',
+        title: 'School Type',
+        description: 'School type classifications such as Un-aided used across admissions masters.',
+        searchPlaceholder: 'Search school types...',
+        codeLabel: 'Code',
+        nameLabel: 'School Type Name',
+        col3Label: 'School Type',
+        icon: School,
     },
     {
         key: 'academic_years',
@@ -857,6 +911,7 @@ const CATEGORIES: CategoryConfig[] = [
         col3Label: 'Category',
         icon: Mail,
     },
+
 ];
 
 const INITIAL_DATA: Record<MasterCategoryKey, MasterRecord[]> = {
@@ -877,6 +932,8 @@ const INITIAL_DATA: Record<MasterCategoryKey, MasterRecord[]> = {
     staff_settings: [],
     whatsapp_templates: [],
     email_templates: [],
+    major_groups: [],
+    school_types: [],
 };
 
 const STATUS_FILTER_OPTIONS = [
@@ -955,6 +1012,8 @@ const MastersPage = () => {
         isLoadingStaffSettings: false,
         isLoadingWhatsappTemplates: false,
         isLoadingEmailTemplates: false,
+        isLoadingMajorGroups: false,
+        isLoadingSchoolTypes: false,
         isSavingMaster: false,
         cityOptions: [] as { value: string | number; label: string }[],
 
@@ -1559,6 +1618,60 @@ const MastersPage = () => {
         }
     };
 
+    const loadMajorGroups = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingMajorGroups: true });
+        try {
+            const res: any = await Models.masters.parent_group_list(null, body);
+            const raw = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const list = Array.isArray(raw)
+                ? raw
+                : Array.isArray(raw?.results)
+                    ? raw.results
+                    : Array.isArray(raw?.data)
+                        ? raw.data
+                        : [];
+            const mapped = list.map(mapApiMajorGroup);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    major_groups: mapped,
+                },
+                isLoadingMajorGroups: false,
+            });
+        } catch (error) {
+            console.log('parent_group_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load major groups.');
+            setState({ isLoadingMajorGroups: false });
+        }
+    };
+
+    const loadSchoolTypes = async (body: Record<string, any> = { pagination: false }) => {
+        setState({ isLoadingSchoolTypes: true });
+        try {
+            const res: any = await Models.masters.school_type_list(null, body);
+            const raw = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const list = Array.isArray(raw)
+                ? raw
+                : Array.isArray(raw?.results)
+                    ? raw.results
+                    : Array.isArray(raw?.data)
+                        ? raw.data
+                        : [];
+            const mapped = list.map(mapApiSchoolType);
+            setState({
+                recordsByCategory: {
+                    ...recordsByCategoryRef.current,
+                    school_types: mapped,
+                },
+                isLoadingSchoolTypes: false,
+            });
+        } catch (error) {
+            console.log('school_type_list error:', error);
+            // Failure(typeof error === 'string' ? error : 'Unable to load school types.');
+            setState({ isLoadingSchoolTypes: false });
+        }
+    };
+
     const loadActiveCategoryData = async (
         category: MasterCategoryKey = state.activeCategory,
         searchValue: string = effectiveSearch,
@@ -1630,6 +1743,8 @@ const MastersPage = () => {
         if (category === 'staff_settings') return loadStaffSettings(body);
         if (category === 'whatsapp_templates') return loadWhatsappTemplates(body);
         if (category === 'email_templates') return loadEmailTemplates(body);
+        if (category === 'major_groups') return loadMajorGroups(body);
+        if (category === 'school_types') return loadSchoolTypes(body);
     };
 
     useEffect(() => {
@@ -1649,6 +1764,8 @@ const MastersPage = () => {
         loadCallOutcomes();
         loadWhatsappTemplates();
         loadEmailTemplates();
+        loadMajorGroups();
+        loadSchoolTypes();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -2182,6 +2299,8 @@ const MastersPage = () => {
         const isStaffSetting = state.activeCategory === 'staff_settings';
         const isWhatsappTemplate = state.activeCategory === 'whatsapp_templates';
         const isEmailTemplate = state.activeCategory === 'email_templates';
+        const isMajorGroup = state.activeCategory === 'major_groups';
+        const isSchoolType = state.activeCategory === 'school_types';
         const resolvedStateId =
             row.stateId ||
             (row.districtId ? districtRecords.find((d) => d.id === row.districtId)?.stateId : '') ||
@@ -2249,8 +2368,8 @@ const MastersPage = () => {
             menuPos: null,
         });
 
-        // Institutions have no details API — edit uses list row data only
-        if (isInstitution || !row.id) return;
+        // Institutions and school types have no details API — edit uses list row data only
+        if (isInstitution || isSchoolType || !row.id) return;
         try {
             if (isStream) {
                 const res: any = await Models.masters.stream_details(row.id);
@@ -2519,6 +2638,18 @@ const MastersPage = () => {
                     formBody: mapped.body || '',
                     formStatus: mapped.status,
                 });
+                return;
+            }
+            if (isMajorGroup) {
+                const res: any = await Models.masters.parent_group_details(row.id);
+                const detail = res?.data ?? res;
+                if (!detail) return;
+                const mapped = mapApiMajorGroup(detail);
+                setState({
+                    editingRecord: mapped,
+                    formName: mapped.name,
+                    formStatus: mapped.status,
+                });
             }
         } catch (error) {
             console.log('master details error:', error);
@@ -2668,6 +2799,16 @@ const MastersPage = () => {
         active: state.formStatus === 'Active',
     });
 
+    const buildMajorGroupPayload = () => ({
+        name: state.formName.trim(),
+        active: state.formStatus === 'Active',
+    });
+
+    const buildSchoolTypePayload = () => ({
+        name: state.formName.trim(),
+        active: state.formStatus === 'Active',
+    });
+
     const setFormField = (patch: Record<string, any>, ...errorKeys: string[]) => {
         const nextErrors = { ...state.formErrors };
         errorKeys.forEach((key) => {
@@ -2766,6 +2907,12 @@ const MastersPage = () => {
                 if (!state.formCol3.trim()) errors.formCol3 = 'Category is required';
                 if (!state.formSubject.trim()) errors.formSubject = 'Email Subject is required';
                 if (isEmptyHtmlBody(state.formBody)) errors.formBody = 'Email Body is required';
+                break;
+            case 'major_groups':
+                if (!state.formName.trim()) errors.formName = 'Major Group Name is required';
+                break;
+            case 'school_types':
+                if (!state.formName.trim()) errors.formName = 'School Type Name is required';
                 break;
         }
         return errors;
@@ -3128,6 +3275,22 @@ const MastersPage = () => {
                 updatedMsg: 'Email Template updated',
                 fallbackError: 'Unable to save email template.',
             },
+            major_groups: {
+                buildPayload: buildMajorGroupPayload,
+                create: Models.masters.parent_group_create,
+                update: Models.masters.parent_group_update,
+                createdMsg: 'Major Group added',
+                updatedMsg: 'Major Group updated',
+                fallbackError: 'Unable to save major group.',
+            },
+            school_types: {
+                buildPayload: buildSchoolTypePayload,
+                create: Models.masters.school_type_create,
+                update: Models.masters.school_type_update,
+                createdMsg: 'School Type added',
+                updatedMsg: 'School Type updated',
+                fallbackError: 'Unable to save school type.',
+            },
         };
 
         const saveCfg = MASTER_SAVE_CONFIG[category];
@@ -3276,6 +3439,18 @@ const MastersPage = () => {
                         await loadActiveCategoryData('email_templates');
                         return;
                     }
+                    if (state.activeCategory === 'major_groups') {
+                        await Models.masters.parent_group_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('major_groups');
+                        return;
+                    }
+                    if (state.activeCategory === 'school_types') {
+                        await Models.masters.school_type_toggle_active(row.id);
+                        Success(`${row.name} marked ${nextStatus}`);
+                        await loadActiveCategoryData('school_types');
+                        return;
+                    }
                     setState({
                         recordsByCategory: {
                             ...recordsByCategoryRef.current,
@@ -3403,6 +3578,18 @@ const MastersPage = () => {
                         await loadActiveCategoryData('email_templates');
                         return;
                     }
+                    if (state.activeCategory === 'major_groups') {
+                        await Models.masters.parent_group_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('major_groups');
+                        return;
+                    }
+                    if (state.activeCategory === 'school_types') {
+                        await Models.masters.school_type_delete(row.id);
+                        Success(`${row.name} removed`);
+                        await loadActiveCategoryData('school_types');
+                        return;
+                    }
                     setState({
                         recordsByCategory: {
                             ...recordsByCategoryRef.current,
@@ -3420,8 +3607,8 @@ const MastersPage = () => {
 
     const openViewMaster = async (row: MasterRecord) => {
         setState({ viewingRecord: row, openMenuId: null, menuPos: null });
-        // Institutions have no details API — show list row only
-        if (state.activeCategory === 'institutions' || !row.id) return;
+        // Institutions and school types have no details API — show list row only
+        if (state.activeCategory === 'institutions' || state.activeCategory === 'school_types' || !row.id) return;
         try {
             if (state.activeCategory === 'streams') {
                 const res: any = await Models.masters.stream_details(row.id);
@@ -3517,6 +3704,12 @@ const MastersPage = () => {
                 const res: any = await Models.masters.email_template_details(row.id);
                 const detail = res?.data ?? res;
                 if (detail) setState({ viewingRecord: mapApiEmailTemplate(detail) });
+                return;
+            }
+            if (state.activeCategory === 'major_groups') {
+                const res: any = await Models.masters.parent_group_details(row.id);
+                const detail = res?.data ?? res;
+                if (detail) setState({ viewingRecord: mapApiMajorGroup(detail) });
             }
         } catch (error) {
             console.log('master details error:', error);
@@ -4214,7 +4407,51 @@ const MastersPage = () => {
                                                                             },
                                                                             actionsColumn,
                                                                         ]
-                                                                        : [
+                                                                        : state.activeCategory === 'major_groups'
+                                                                            ? [
+                                                                                {
+                                                                                    accessor: 'name',
+                                                                                    title: 'Major Group Name',
+                                                                                    render: (row: MasterRecord) => (
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => openViewMaster(row)}
+                                                                                            className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                                                        >
+                                                                                            {row.name}
+                                                                                        </button>
+                                                                                    ),
+                                                                                },
+                                                                                {
+                                                                                    accessor: 'status',
+                                                                                    title: 'Status',
+                                                                                    render: (row: MasterRecord) => statusBadge(row.status),
+                                                                                },
+                                                                                actionsColumn,
+                                                                            ]
+                                                                            : state.activeCategory === 'school_types'
+                                                                                ? [
+                                                                                    {
+                                                                                        accessor: 'name',
+                                                                                        title: 'School Type Name',
+                                                                                        render: (row: MasterRecord) => (
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() => openViewMaster(row)}
+                                                                                                className="text-left text-[13px] font-medium text-primary hover:text-dgreen dark:text-white"
+                                                                                            >
+                                                                                                {row.name}
+                                                                                            </button>
+                                                                                        ),
+                                                                                    },
+                                                                                    {
+                                                                                        accessor: 'status',
+                                                                                        title: 'Status',
+                                                                                        render: (row: MasterRecord) => statusBadge(row.status),
+                                                                                    },
+                                                                                    actionsColumn,
+                                                                                ]
+                                                                                : [
                                                                             {
                                                                                 accessor: 'code',
                                                                                 title: activeConfig.codeLabel,
@@ -4633,7 +4870,8 @@ const MastersPage = () => {
                         className="contacts-data-table masters-data-table table-responsive no-rounded"
                         minHeight={240}
                         records={paginatedRows}
-                        columns={columns as any}
+                        columns={columns as any}
+
                         withBorder={false}
                         highlightOnHover
                         fetching={
@@ -4653,7 +4891,9 @@ const MastersPage = () => {
                             (state.activeCategory === 'call_outcomes' && state.isLoadingCallOutcomes) ||
                             (state.activeCategory === 'staff_settings' && state.isLoadingStaffSettings) ||
                             (state.activeCategory === 'whatsapp_templates' && state.isLoadingWhatsappTemplates) ||
-                            (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates)
+                            (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates) ||
+                            (state.activeCategory === 'major_groups' && state.isLoadingMajorGroups) ||
+                            (state.activeCategory === 'school_types' && state.isLoadingSchoolTypes)
                         }
                         noRecordsText={
                             (state.activeCategory === 'institutions' && state.isLoadingInstitutions) ||
@@ -4672,7 +4912,9 @@ const MastersPage = () => {
                                 (state.activeCategory === 'call_outcomes' && state.isLoadingCallOutcomes) ||
                                 (state.activeCategory === 'staff_settings' && state.isLoadingStaffSettings) ||
                                 (state.activeCategory === 'whatsapp_templates' && state.isLoadingWhatsappTemplates) ||
-                                (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates)
+                                (state.activeCategory === 'email_templates' && state.isLoadingEmailTemplates) ||
+                                (state.activeCategory === 'major_groups' && state.isLoadingMajorGroups) ||
+                                (state.activeCategory === 'school_types' && state.isLoadingSchoolTypes)
                                 ? `Loading ${activeConfig.title.toLowerCase()}...`
                                 : `No ${activeConfig.title.toLowerCase()} match your filters.`
                         }
@@ -4695,7 +4937,9 @@ const MastersPage = () => {
                                 state.activeCategory === 'call_outcomes' ||
                                 state.activeCategory === 'staff_settings' ||
                                 state.activeCategory === 'whatsapp_templates' ||
-                                state.activeCategory === 'email_templates'
+                                state.activeCategory === 'email_templates' ||
+                                state.activeCategory === 'major_groups' ||
+                                state.activeCategory === 'school_types'
                             ) {
                                 openViewMaster(record);
                                 return;
@@ -4952,11 +5196,19 @@ const MastersPage = () => {
                                                                                                 { label: 'Subject', value: rec.subject || '—' },
                                                                                                 { label: 'Body', value: rec.body || '—', isHtml: true },
                                                                                             ]
-                                                                                            : [
-                                                                                                { label: activeConfig.codeLabel, value: rec.code },
-                                                                                                { label: activeConfig.nameLabel, value: rec.name },
-                                                                                                { label: activeConfig.col3Label, value: rec.col3 },
-                                                                                            ];
+                            : state.activeCategory === 'major_groups'
+                                ? [
+                                    { label: 'Major Group Name', value: rec.name },
+                                ]
+                                : state.activeCategory === 'school_types'
+                                    ? [
+                                        { label: 'School Type Name', value: rec.name },
+                                    ]
+                                    : [
+                                                                                                    { label: activeConfig.codeLabel, value: rec.code },
+                                                                                                    { label: activeConfig.nameLabel, value: rec.name },
+                                                                                                    { label: activeConfig.col3Label, value: rec.col3 },
+                                                                                                ];
 
                     return (
                         <div className="space-y-4">
@@ -6023,6 +6275,34 @@ const MastersPage = () => {
                                                 {state.formErrors.formBody}
                                             </p>
                                         )}
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'major_groups' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>Major Group Name *</label>
+                                        <TextInput
+                                            name="majorGroupName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Science"
+                                            error={state.formErrors?.formName}
+                                        />
+                                    </div>
+                                </>
+                            ) : state.activeCategory === 'school_types' ? (
+                                <>
+                                    <div>
+                                        <label className={MODAL_LABEL_CLASS}>School Type Name *</label>
+                                        <TextInput
+                                            name="schoolTypeName"
+                                            required
+                                            value={state.formName}
+                                            onChange={(v: string) => setFormField({ formName: v }, 'formName')}
+                                            placeholder="e.g. Un-aided"
+                                            error={state.formErrors?.formName}
+                                        />
                                     </div>
                                 </>
                             ) : (

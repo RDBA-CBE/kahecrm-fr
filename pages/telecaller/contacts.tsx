@@ -37,7 +37,7 @@ import {
     useSetState,
 } from '@/utils/functions.utils';
 import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
-import { buildAcademicContactFields } from '@/utils/academicContact.utils';
+import { buildAcademicContactFields, extractMajorGroup, extractSchoolType } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
@@ -975,7 +975,11 @@ const TelecallerContactsPage = () => {
             school: dash(contact.schoolOrCollege || contact.school),
             board: dash(contact.boardOrUniversity || contact.board),
             stream: dash(contact.streamOrDegree || contact.stream),
+            majorGroup: dash(extractMajorGroup(contact).name),
+            majorGroupId: extractMajorGroup(contact).id,
             marks10th: dash(contact.tenthPercentage || contact.marks10th),
+            schoolType: dash(extractSchoolType(contact).name),
+            schoolTypeId: extractSchoolType(contact).id,
             institution: dash(contact.institution || contact.interestedInstitution),
             institutionId: contact.interestedInstitutionId ?? null,
             interestStream: dash(contact.interestedStream || contact.streamName),
@@ -1207,6 +1211,7 @@ const TelecallerContactsPage = () => {
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
+                majorGroupId: payload.majorGroup?.value ?? payload.majorGroupId ?? null,
                 tenthPercentage: payload.tenthMarks,
                 twelfthPercentage: payload.twelfthMarks,
                 passingYear: payload.passingYear,
@@ -1215,6 +1220,7 @@ const TelecallerContactsPage = () => {
                 entranceScore: payload.entranceScore,
                 admissionEntryType: payload.admissionEntryType,
             }),
+            schoolTypeId: payload.schoolType?.value ?? payload.schoolTypeId ?? null,
             interestedInstitution: payload.institution?.value ?? null,
             interestedStreamId: payload.interestStream?.value ?? null,
             degreeLevelId: payload.degreeLevel?.value ?? null,
@@ -2444,6 +2450,16 @@ const TelecallerContactsPage = () => {
                 currentStage={String(state.actionContact?.status || 'New')}
                 currentStageId={(state.actionContact as any)?.admissionStageId}
                 initialTargetStage={state.targetStageForModal}
+                initialCounsellorId={
+                    (state.actionContact as any)?.counsellor_id ??
+                    (state.actionContact as any)?.counsellorId ??
+                    null
+                }
+                initialCounsellorName={
+                    (state.actionContact as any)?.counsellorName ||
+                    (state.actionContact as any)?.counsellor_name ||
+                    null
+                }
                 mode="telecaller"
                 onConfirm={({ stage }) => {
                     const nextLabel = String(stage.label || '');

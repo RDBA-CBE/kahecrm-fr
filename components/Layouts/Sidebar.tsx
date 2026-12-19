@@ -499,7 +499,7 @@ const Sidebar = () => {
                                         <SectionHeader id="my_work" label={t('My Work')} />
                                         <AnimateHeight duration={300} height={isMenuOpen('my_work') ? 'auto' : 0}>
                                             <ul className="mt-1 space-y-0.5">
-                                                <NavItem href="/telecaller/contacts" label={t('My Contacts')} icon={<IconUsers />} />
+                                                <NavItem href="/telecaller/contacts" label={t('Contacts')} icon={<IconUsers />} />
                                                 <NavItem href="/telecaller/follow_ups" label={t('Scheduled Follow-ups')} icon={<IconClock />} badge={4} />
                                             </ul>
                                         </AnimateHeight>

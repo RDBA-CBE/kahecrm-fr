@@ -497,7 +497,7 @@ export const whatsapp_templates = whatsappTemplateValidation;
 // 6. Qualification Validation
 export const qualificationValidation = Yup.object().shape({
     name: Yup.string().trim().required('Please enter qualification title (e.g. 12th / HSC)'),
-    stream_type: Yup.string().trim().required('Please enter stream / subject group (e.g. Science PCM)'),
+    stream_type: Yup.string().trim().required('Please enter  group (e.g. Science PCM)'),
     target_level: Yup.string().required('Please select qualification level'),
     min_eligibility: Yup.string().trim().required('Please enter minimum eligibility criteria'),
 });

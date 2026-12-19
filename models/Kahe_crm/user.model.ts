@@ -3,7 +3,7 @@ import instance from '@/utils/axios.utils';
 const user = {
     userList: (page: number, body: any) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `users?page=${page}`;
+            let url = `users?page=${page}&status=${body?.status ?? 'Active'}`;
             if (body?.role) {
                 url += `&role=${encodeURIComponent(body.role)}`;
             }
