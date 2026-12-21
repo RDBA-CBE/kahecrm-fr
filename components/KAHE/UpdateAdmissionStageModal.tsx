@@ -435,6 +435,13 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
     const contactCounsellorRef = useRef<Option | null>(null);
     const moveToKeyRef = useRef('');
     const contactFetchRef = useRef(0);
+    const summaryEditedRef = useRef(false);
+    const savedSummariesRef = useRef({ callRemark: '', counsellingRemark: '' });
+
+    const summaryForStage = (key: string) =>
+        key === 'counselling'
+            ? savedSummariesRef.current.counsellingRemark
+            : savedSummariesRef.current.callRemark;
     const counsellorOptionsRef = useRef<Option[]>([]);
 
     const inputsForStage = (selectedKey: string) => {
@@ -798,6 +805,11 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
         const appointmentDate = parseDateValue(initialAppointmentDate);
         const remarksText = String(initialRemarks || '').trim();
         const summarySeed = String(initialConversationSummary || remarksText || '');
+        summaryEditedRef.current = false;
+        savedSummariesRef.current = {
+            callRemark: summarySeed,
+            counsellingRemark: '',
+        };
         const counsellorSeed =
             (isCounsellorLogin ? loggedInCounsellorOption() : null) ||
             seedCounsellorFromProps();
@@ -824,7 +836,10 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                 null;
         const fields = blankStageInputs();
         fields.callOutcome = callOutcome;
-        fields.conversationSummary = summarySeed;
+        fields.conversationSummary =
+            currentKey === 'counselling'
+                ? savedSummariesRef.current.counsellingRemark
+                : summarySeed;
         fields.scheduleFollowUp =
             typeof initialScheduleFollowUp === 'boolean'
                 ? initialScheduleFollowUp
@@ -896,9 +911,38 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     if (contactFetchToken !== contactFetchRef.current) return;
                     const extracted = extractCounsellorOption(res);
                     if (extracted) contactCounsellorRef.current = extracted;
-                    if (moveToKeyRef.current !== 'counselling') return;
-                    const next = getDefaultCounsellor();
-                    if (next) setState({ counsellor: next });
+                    const detail =
+                        res?.data && typeof res.data === 'object' && !Array.isArray(res.data)
+                            ? res.data
+                            : res;
+                    const callRemark = String(
+                        detail?.remark ?? detail?.remarks ?? detail?.conversationSummary ?? ''
+                    ).trim();
+                    const counsellingRemark = String(
+                        detail?.counselling_remark ?? detail?.counsellingRemark ?? ''
+                    ).trim();
+                    if (callRemark) savedSummariesRef.current.callRemark = callRemark;
+                    if (counsellingRemark) {
+                        savedSummariesRef.current.counsellingRemark = counsellingRemark;
+                    }
+                    const currentKey = stageSnapshotRef.current.currentKey;
+                    if (currentKey) {
+                        stageSnapshotRef.current.fields.conversationSummary =
+                            summaryForStage(currentKey);
+                    }
+                    const updates: Record<string, any> = {};
+                    if (
+                        !summaryEditedRef.current &&
+                        moveToKeyRef.current &&
+                        moveToKeyRef.current === currentKey
+                    ) {
+                        updates.conversationSummary = summaryForStage(moveToKeyRef.current);
+                    }
+                    if (moveToKeyRef.current === 'counselling') {
+                        const next = getDefaultCounsellor();
+                        if (next) updates.counsellor = next;
+                    }
+                    if (Object.keys(updates).length) setState(updates);
                 })
                 .catch((error: any) => {
                     console.log('load contact counsellor error:', error);
@@ -1024,6 +1068,9 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
             callOutcome: state.callOutcome?.label ?? state.callOutcome?.value ?? null,
             conversationSummary: state.conversationSummary.trim() || state.remarks.trim() || null,
             remarks: remarksText || null,
+            ...(isCounsellingStage
+                ? { counselling_remark: state.conversationSummary.trim() || null }
+                : { remark: state.conversationSummary.trim() || null }),
             scheduleFollowUp: Boolean(state.scheduleFollowUp),
             followUpDate: state.scheduleFollowUp ? formatApiDate(state.followUpDate) : null,
             followUpTime: state.scheduleFollowUp
@@ -1282,7 +1329,7 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                                 .replace(/\s*\(.*?\)\s*/g, '')
                                 .trim();
                             const stageStatusTitle = stageName
-                                ? `${stageName} Stage's Status`
+                                ? `${stageName} Stage's Last Call Status`
                                 : 'Stage Status';
                             return (
                                 <CustomSelect
@@ -1620,11 +1667,18 @@ const UpdateAdmissionStageModal: React.FC<UpdateAdmissionStageModalProps> = ({
                     </div>
 
                     <TextArea
-                        title="Conversation Summary / Remarks"
+                        title={isCounsellingStage ? 'Counselling Summary' : "Last call's Summary"}
                         value={state.conversationSummary}
-                        onChange={(v) => setState({ conversationSummary: v })}
+                        onChange={(v) => {
+                            summaryEditedRef.current = true;
+                            setState({ conversationSummary: v });
+                        }}
                         rows={3}
-                        placeholder="Record student response, notes, or preferred callback summary..."
+                        placeholder={
+                            isCounsellingStage
+                                ? 'Record counselling summary...'
+                                : 'Record student response, notes, or preferred callback summary...'
+                        }
                     />
 
                     {state.error && <p className="body-sub-text font-medium text-red-600">{state.error}</p>}

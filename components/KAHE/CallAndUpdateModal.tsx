@@ -22,8 +22,21 @@ import {
     CONTACT_RELATION_OPTIONS,
     CONTACT_SESSION_MODE_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
+import {
+    contactHasSavedQualification,
+    qualificationOptionsForTrack,
+    qualificationPayload,
+    resolveQualificationSelection,
+} from '@/utils/academicContact.utils';
 
-type Option = { value: string | number; label: string };
+type Option = { value: string | number; label: string; level?: string };
+
+const mapQualificationOptions = (list: any): Option[] =>
+    (Array.isArray(list) ? list : []).map((item) => ({
+        value: item?.id,
+        label: capitalizeFLetter(item?.name),
+        level: String(item?.level || '').trim(),
+    }));
 
 type CallOutcomeRow = {
     id: string | number;
@@ -554,9 +567,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
     const loadQualificationList = async () => {
         try {
             setListState({ qualificationLoading: true });
-            const res: any = await Models.masters.qualification_list(1);
+            const res: any = await Models.masters.qualification_list(1, { pagination: false });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = mapQualificationOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setListState({
                 qualificationOptions: opts,
@@ -575,9 +588,9 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
         try {
             setListState({ qualificationLoading: true });
             const nextPage = (listState.qualificationPage || 1) + 1;
-            const res: any = await Models.masters.qualification_list(nextPage);
+            const res: any = await Models.masters.qualification_list(nextPage, { pagination: false });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = mapQualificationOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setListState({
                 qualificationOptions: [...listState.qualificationOptions, ...opts],
@@ -621,7 +634,17 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
             gender: form.gender?.value ?? null,
             dateOfBirth: formatDobForApi(form.dob),
             educationLevel,
-            currentQualification: form.qualification?.value ?? null,
+            ...(form.qualification?.value === null ||
+            form.qualification?.value === undefined ||
+            form.qualification?.value === ''
+                ? qualificationPayload(
+                      form.qualification,
+                      contactHasSavedQualification({
+                          qualification,
+                          qualificationId,
+                      })
+                  )
+                : { currentQualification: form.qualification.value }),
             schoolOrCollege: form.school?.trim() || '',
             boardOrUniversity: form.board?.trim() || '',
             streamOrDegree: form.stream?.trim() || '',
@@ -1022,7 +1045,26 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                                 <button
                                                     key={track}
                                                     type="button"
-                                                    onClick={() => setAcademicTrack(track)}
+                                                    onClick={() => {
+                                                        if (track === academicTrack) return;
+                                                        setAcademicTrack(track);
+                                                        setResultPending(false);
+                                                        setEntryType('regular');
+                                                        setForm((p) => ({
+                                                            ...p,
+                                                            qualification: null,
+                                                            school: '',
+                                                            board: '',
+                                                            stream: '',
+                                                            marks10th: '',
+                                                            marks12th: '',
+                                                            ugMarks: '',
+                                                            entranceScore: '',
+                                                            diplomaMarks: '',
+                                                            cutoff: '',
+                                                            year: '',
+                                                        }));
+                                                    }}
                                                     className={`rounded-md px-3 py-1.5 text-[12px] transition ${academicTrack === track
                                                             ? 'border border-gray-300 bg-white font-bold text-gray-900 shadow-sm'
                                                             : 'font-semibold text-gray-500'
@@ -1064,7 +1106,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             <>
                                                 <CustomSelect
                                                     title="Qualification / Exam"
-                                                    options={listState.qualificationOptions}
+                                                    options={qualificationOptionsForTrack(academicTrack, listState.qualificationOptions)}
                                                     value={form.qualification}
                                                     onChange={(opt) => setForm((p) => ({ ...p, qualification: opt }))}
                                                     placeholder="Select qualification"
@@ -1089,7 +1131,7 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             <>
                                                 <CustomSelect
                                                     title="UG Qualification / Degree"
-                                                    options={listState.qualificationOptions}
+                                                    options={qualificationOptionsForTrack(academicTrack, listState.qualificationOptions)}
                                                     value={form.qualification}
                                                     onChange={(opt) => setForm((p) => ({ ...p, qualification: opt }))}
                                                     placeholder="Select qualification"
@@ -1117,7 +1159,10 @@ const CallAndUpdateModal: React.FC<CallAndUpdateModalProps> = ({
                                             <>
                                                 <CustomSelect
                                                     title="Diploma Programme"
-                                                    options={listState.qualificationOptions}
+                                                    options={qualificationOptionsForTrack(
+                                                        'Diploma / Lateral Entry',
+                                                        listState.qualificationOptions
+                                                    )}
                                                     value={form.qualification}
                                                     onChange={(opt) => setForm((p) => ({ ...p, qualification: opt }))}
                                                     placeholder="Select qualification"

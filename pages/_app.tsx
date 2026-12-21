@@ -16,6 +16,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import '../styles/tailwind.css';
 import '../styles/common.css';
 import { NextPage } from 'next';
+import MissingEmailPopup from '../components/KAHE/MissingEmailPopup';
 
 const APP_FONT = '"Inter", sans-serif';
 
@@ -51,6 +52,7 @@ const App = ({ Component, pageProps }: AppPropsWithLayout) => {
                 </Head>
 
                 {getLayout(<Component {...pageProps} />)}
+                <MissingEmailPopup />
             </MantineProvider>
         </Provider>
     );

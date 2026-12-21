@@ -164,8 +164,8 @@ import {
 import {
     academicTrackFromEducation,
     buildAcademicContactFields,
+    contactHasSavedQualification,
     extractSchoolType,
-    findTwelfthQualification,
     fromAdmissionEntryType,
     isTwelfthQualificationOption,
     qualificationOptionsForTrack,
@@ -181,7 +181,34 @@ import {
     CONTACT_SESSION_MODE_OPTIONS,
 } from '@/components/KAHE/ContactsFilterData';
 
-type Option = { value: string | number; label: string };
+type Option = { value: string | number; label: string; level?: string };
+
+const mapQualificationOptions = (list: any): Option[] =>
+    (Array.isArray(list) ? list : []).map((item) => ({
+        value: item?.id,
+        label: capitalizeFLetter(item?.name),
+        level: String(item?.level || '').trim(),
+    }));
+
+const isHscQualificationOption = (option: Option) => {
+    const level = String(option?.level || '').trim().toLowerCase();
+    if (level) {
+        return level.includes('hsc') || level.includes('12th') || level.includes('+2');
+    }
+    return isTwelfthQualificationOption(option);
+};
+
+const isUgDegreeQualificationName = (name?: string | null) => {
+    const label = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!label || label === '-' || label === '—') return false;
+    if (isTwelfthQualificationOption({ label })) return false;
+    if (label.includes('diploma')) return false;
+    return (
+        /^(b\.?\s?(e|sc|tech|com|a|ba|ca|ed|pharm|arch)\b|bba\b|bca\b|b\.?com\b|bachelor\b|undergraduate\b|ug\b)/.test(label) ||
+        label.includes('bachelor') ||
+        label.includes('undergraduate')
+    );
+};
 
 export interface ContactDetailData {
     id?: string | number;
@@ -256,6 +283,7 @@ export interface ContactDetailData {
     matchedContacts?: SiblingMatchedContact[];
     address?: string;
     qualification?: string;
+    currentQualification?: string;
     qualificationId?: string | number | null;
     educationLevel?: string;
     twelfthPercentage?: string;
@@ -303,6 +331,8 @@ export interface ContactDetailData {
         contactId?: string | number;
         uploadedAt?: string;
         uploadedBy?: string;
+        uploadedByName?: string;
+        uploadedById?: string | number;
     }>;
 }
 
@@ -405,9 +435,11 @@ const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Adm
 
 const TABS = [
     { id: 'overview', label: 'Overview' },
-    { id: 'timeline', label: 'Activity Timeline' },
+    { id: 'counselling', label: 'Counselling Remarks' },
     { id: 'calls', label: 'Calls & Follow-ups' },
-    { id: 'counselling', label: 'Counselling' },
+    { id: 'timeline', label: 'Activity Log' },
+    
+    
     { id: 'whatsapp', label: 'WhatsApp' },
     { id: 'emails', label: 'Emails' },
 ] as const;
@@ -1491,10 +1523,146 @@ const isUpcomingAppointment = (appt: CounsellingAppointment) => {
     return day.getTime() >= today.getTime();
 };
 
+const isBlankContactValue = (value: unknown) => {
+    if (value === null || value === undefined) return true;
+    if (typeof value === 'object') return false;
+    const text = String(value).trim();
+    return !text || text === '-' || text === '—' || text === '–';
+};
+
+const hasContactKey = (source: any, key: string) =>
+    Boolean(source) && typeof source === 'object' && Object.prototype.hasOwnProperty.call(source, key);
+
+const contactTextValue = (value: unknown): string => {
+    if (isBlankContactValue(value)) return '';
+    if (typeof value === 'object') {
+        const obj = value as Record<string, any>;
+        return contactTextValue(obj.name ?? obj.label ?? obj.value ?? obj.title);
+    }
+    return String(value).trim();
+};
+
+const locationLabel = (source: any, field: 'country' | 'state' | 'district' | 'city') => {
+    const raw = source?.[field];
+    const nameKeys: Record<typeof field, string[]> = {
+        country: ['countryName', 'country_name'],
+        state: ['stateName', 'state_name'],
+        district: ['districtName', 'district_name'],
+        city: ['cityName', 'city_name'],
+    };
+    if (raw && typeof raw === 'object') {
+        const label =
+            raw.name ||
+            raw.label ||
+            raw.country_name ||
+            raw.state_name ||
+            raw.district_name ||
+            raw.city_name;
+        if (!isBlankContactValue(label)) return String(label).trim();
+    } else if (!isBlankContactValue(raw) && !/^\d+$/.test(String(raw).trim())) {
+        return String(raw).trim();
+    }
+    for (const key of nameKeys[field]) {
+        if (!isBlankContactValue(source?.[key]) && typeof source[key] !== 'object') {
+            return String(source[key]).trim();
+        }
+    }
+    return '';
+};
+
+const locationId = (source: any, field: 'country' | 'state' | 'district' | 'city') => {
+    const idKey = `${field}Id`;
+    const snakeKey = `${field}_id`;
+    if (source?.[idKey] !== null && source?.[idKey] !== undefined && source?.[idKey] !== '') {
+        return source[idKey];
+    }
+    if (source?.[snakeKey] !== null && source?.[snakeKey] !== undefined && source?.[snakeKey] !== '') {
+        return source[snakeKey];
+    }
+    const raw = source?.[field];
+    if (raw && typeof raw === 'object' && raw.id !== null && raw.id !== undefined) return raw.id;
+    if (typeof raw === 'number' || (typeof raw === 'string' && /^\d+$/.test(raw.trim()))) return raw;
+    return null;
+};
+
+const pickDetailSource = (detail: any, prop: any) => {
+    if (detail && typeof detail === 'object') return detail;
+    return prop && typeof prop === 'object' ? prop : {};
+};
+
+const normalizeSidebarPersonalFields = (prop: any, detail: any) => {
+    const source = pickDetailSource(detail, prop);
+    const fallback = prop && typeof prop === 'object' ? prop : {};
+    const readLocation = (field: 'country' | 'state' | 'district' | 'city') => {
+        const fromSource = locationLabel(source, field);
+        if (fromSource) return fromSource;
+        if (detail && hasContactKey(detail, field)) {
+            const named = locationLabel(detail, field);
+            return named || '-';
+        }
+        return locationLabel(fallback, field) || '-';
+    };
+    const readId = (field: 'country' | 'state' | 'district' | 'city') =>
+        locationId(source, field) ?? locationId(fallback, field);
+
+    const firstPresent = (...values: unknown[]) =>
+        values.find((value) => !isBlankContactValue(value)) ?? null;
+
+    const dobRaw = firstPresent(
+        source?.dateOfBirth,
+        source?.date_of_birth,
+        source?.dob,
+        fallback?.dateOfBirth,
+        fallback?.date_of_birth,
+        fallback?.dob
+    );
+    const dob =
+        dobRaw instanceof Date
+            ? dobRaw
+            : typeof dobRaw === 'string' && !isBlankContactValue(dobRaw)
+                ? dobRaw
+                : null;
+
+    const genderRaw = firstPresent(
+        source?.gender,
+        source?.genderName,
+        fallback?.gender,
+        fallback?.genderName
+    );
+    const gender = contactTextValue(genderRaw);
+
+    const admissionNotes = contactTextValue(
+        firstPresent(
+            source?.admissionNotes,
+            source?.admission_notes,
+            source?.applicationNotes,
+            source?.notes,
+            fallback?.admissionNotes,
+            fallback?.admission_notes,
+            fallback?.applicationNotes,
+            fallback?.notes
+        )
+    );
+
+    return {
+        country: readLocation('country'),
+        countryId: readId('country'),
+        state: readLocation('state'),
+        stateId: readId('state'),
+        district: readLocation('district'),
+        districtId: readId('district'),
+        city: readLocation('city'),
+        cityId: readId('city'),
+        dob,
+        gender: gender || '-',
+        admissionNotes: admissionNotes || '-',
+    };
+};
+
 const buildPersonalFormFromContact = (c: ContactDetailData) => ({
     studentName: c.studentName && c.studentName !== '-' ? c.studentName : '',
     mobile: c.mobile && c.mobile !== '-' ? c.mobile : '',
-    dob: parseDob(c.dob),
+    dob: parseDob(c.dob ?? (c as any).dateOfBirth),
     gender: matchOption(GENDER_OPTIONS, c.gender, GENDER_OPTIONS[0]),
     email: c.email && c.email !== '-' ? c.email : '',
     country:
@@ -1521,18 +1689,60 @@ const cleanAcademicText = (value: unknown) => {
     return text;
 };
 
+const qualificationText = (value: unknown): string => {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') {
+        const obj = value as Record<string, any>;
+        return qualificationText(obj.name ?? obj.label ?? obj.currentQualification ?? '');
+    }
+    const text = String(value).trim();
+    if (!text || text === '-' || text === '—' || text === '–') return '';
+    return text;
+};
+
+/** Qualification shown in the sidebar comes only from currentQualification. */
+const currentQualificationDisplay = (prop: any, detail: any): string => {
+    const sources = [detail, prop].filter((source) => source && typeof source === 'object');
+    for (const source of sources) {
+        if (Object.prototype.hasOwnProperty.call(source, 'currentQualification')) {
+            return qualificationText(source.currentQualification) || '-';
+        }
+        if (Object.prototype.hasOwnProperty.call(source, 'current_qualification')) {
+            return qualificationText(source.current_qualification) || '-';
+        }
+    }
+
+    const fallback = qualificationText(prop?.qualification);
+    if (!fallback) return '-';
+    const level = qualificationText(prop?.educationLevel).toLowerCase();
+    const normalized = fallback.toLowerCase();
+    if ((level && normalized === level) || ['ug', 'pg', 'diploma'].includes(normalized)) return '-';
+    return fallback;
+};
+
+const savedQualificationLabel = (c: ContactDetailData) => {
+    const hasId =
+        c.qualificationId !== null && c.qualificationId !== undefined && c.qualificationId !== '';
+    const label = String(c.qualification || '').trim();
+    const usableLabel = label && label !== '-' && label !== '—' ? label : '';
+    if (hasId) return usableLabel;
+    if (c.currentQualification !== undefined) {
+        const current = String(c.currentQualification || '').trim();
+        return current && current !== '-' && current !== '—' ? current : '';
+    }
+    const level = String(c.educationLevel || '').trim().toLowerCase();
+    if (usableLabel && level && usableLabel.toLowerCase() === level) return '';
+    return usableLabel;
+};
+
 const buildAcademicFormFromContact = (c: ContactDetailData) => {
     const track = academicTrackFromEducation(c.educationLevel);
     const hasDegreeResult = track === 'UG Completed / PG Admission' || track === 'Diploma / Lateral Entry';
+    const qualificationLabel = savedQualificationLabel(c);
     return {
         qualification:
-            toOption(
-                c.qualificationId,
-                c.qualification && c.qualification !== '-' ? c.qualification : undefined
-            ) ||
-            (c.qualification && c.qualification !== '-'
-                ? toOption(c.qualification, c.qualification)
-                : null),
+            toOption(c.qualificationId, qualificationLabel || undefined) ||
+            (qualificationLabel ? toOption(qualificationLabel, qualificationLabel) : null),
         school: c.school && c.school !== '-' ? c.school : '',
         board: c.board && c.board !== '-' ? c.board : '',
         majorGroup:
@@ -1666,15 +1876,26 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const isAdmin = mode === 'admin';
     /** Assignment is admin-login only — ignore forgotten mode defaults on staff pages. */
     const [canAssignStaff, setCanAssignStaff] = useState(false);
+    const [fetchedDetail, setFetchedDetail] = useState<{ id: string; detail: any } | null>(null);
+    const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+    const contactDetailId = contact?.id;
+    const detailForContact =
+        fetchedDetail &&
+        contactDetailId != null &&
+        fetchedDetail.id === String(contactDetailId)
+            ? fetchedDetail.detail
+            : null;
+    const personalFields = normalizeSidebarPersonalFields(contact, detailForContact);
     const data: ContactDetailData = {
         ...emptyContact,
         ...(contact || {}),
-        qualification:
-            (contact as any)?.qualification ||
-            (contact as any)?.currentQualification ||
-            (contact as any)?.educationLevel ||
-            '-',
-        educationLevel: (contact as any)?.educationLevel || '',
+        ...personalFields,
+        qualification: currentQualificationDisplay(contact, detailForContact),
+        currentQualification: currentQualificationDisplay(contact, detailForContact),
+        educationLevel:
+            (detailForContact as any)?.educationLevel ??
+            (contact as any)?.educationLevel ??
+            '',
         resultPending: Boolean((contact as any)?.resultPending),
         resultMarks:
             (contact as any)?.resultMarks ||
@@ -1746,6 +1967,37 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         remarks:
             (contact as any)?.remarks ??
             (contact as any)?.remark ??
+            null,
+        documents: Array.isArray((detailForContact as any)?.documents)
+            ? (detailForContact as any).documents
+            : Array.isArray((contact as any)?.documents)
+                ? (contact as any).documents
+                : [],
+        followUpStatus:
+            (contact as any)?.followUpStatus ||
+            (contact as any)?.follow_up_status ||
+            (contact as any)?.followup_status ||
+            (detailForContact as any)?.followUpStatus ||
+            (detailForContact as any)?.follow_up_status ||
+            (detailForContact as any)?.followup_status ||
+            null,
+        nextFollowUpDate:
+            (contact as any)?.nextFollowUpDate ||
+            (contact as any)?.next_follow_up_date ||
+            (contact as any)?.followup_date ||
+            (contact as any)?.follow_up_date ||
+            (detailForContact as any)?.nextFollowUpDate ||
+            (detailForContact as any)?.next_follow_up_date ||
+            (detailForContact as any)?.follow_up_date ||
+            null,
+        nextFollowUpTime:
+            (contact as any)?.nextFollowUpTime ||
+            (contact as any)?.next_follow_up_time ||
+            (contact as any)?.followup_time ||
+            (contact as any)?.follow_up_time ||
+            (detailForContact as any)?.nextFollowUpTime ||
+            (detailForContact as any)?.next_follow_up_time ||
+            (detailForContact as any)?.follow_up_time ||
             null,
     };
     const visibleTabs = isTelecaller
@@ -1879,6 +2131,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         composeAttachments: [] as ContactComposeAttachment[],
         expandedEmailId: null as string | null,
         showComposeEmail: false,
+        showMissingEmailInput: false,
+        missingEmailInput: '',
+        missingEmailError: '',
+        missingEmailSaving: false,
+        savedContactEmail: '',
+        savedContactEmailId: null as string | number | null,
         composeSubject: '',
         composeBody: '',
         personalForm: {
@@ -1960,6 +2218,23 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const waMessagesScrollRef = useRef<HTMLDivElement | null>(null);
     const emailAttachmentInputRef = useRef<HTMLInputElement | null>(null);
     const siblingApprovedRef = useRef(false);
+    const qualificationClearedRef = useRef(false);
+    const pendingEmailSiblingRef = useRef(false);
+
+    const emptyEmailValues = ['', '-', '—', '–', 'n/a', 'na', 'null', 'undefined', 'not recorded'];
+    const normalizeContactEmail = (value: unknown) => {
+        const text = value === null || value === undefined ? '' : String(value).trim();
+        return emptyEmailValues.includes(text.toLowerCase()) ? '' : text;
+    };
+    const propContactEmail = normalizeContactEmail(data.email);
+    if (
+        !propContactEmail &&
+        state.savedContactEmail &&
+        String(state.savedContactEmailId ?? '') === String(data.id ?? '')
+    ) {
+        data.email = state.savedContactEmail;
+    }
+    const hasContactEmail = Boolean(normalizeContactEmail(data.email));
     const siblingContactIdRef = useRef<string | number | null>(null);
     const counsellingHistoryRequestRef = useRef(0);
     const counsellingHistoryContactIdRef = useRef<string | number | null>(null);
@@ -1978,6 +2253,76 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useModalScrollLock(open);
 
+    const contactSignature = useMemo(() => {
+        try {
+            return JSON.stringify(contact ?? null);
+        } catch {
+            return String(contactDetailId ?? '');
+        }
+    }, [contact, contactDetailId]);
+
+    useEffect(() => {
+        if (!open || contactDetailId == null || contactDetailId === '') {
+            setFetchedDetail(null);
+            return;
+        }
+        let cancelled = false;
+        const requestedId = String(contactDetailId);
+        Models.contacts
+            .details(contactDetailId)
+            .then((res: any) => {
+                if (cancelled) return;
+                const detail = res?.data ?? res;
+                if (!detail || typeof detail !== 'object') return;
+                setFetchedDetail({ id: requestedId, detail });
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [open, contactDetailId, detailRefreshKey, contactSignature]);
+
+    useEffect(() => {
+        if (!open || !detailForContact) return;
+        const detailDocuments =
+            (detailForContact as any)?.documents ?? (detailForContact as any)?.data?.documents;
+        if (!Array.isArray(detailDocuments)) return;
+        setState({
+            documents: detailDocuments.map((item: any) => ({
+                ...item,
+                id: item?.id ?? item?.documentId,
+                contactId: item?.contactId ?? item?.contact_id,
+                type: item?.docType || item?.type || item?.documentType || '',
+                docType: item?.docType || item?.type || item?.documentType || '',
+                fileName: item?.fileName || item?.file_name || item?.name || 'Document',
+                size: item?.fileSizeLabel || item?.file_size_label || item?.size || '',
+                fileSizeLabel: item?.fileSizeLabel || item?.file_size_label || item?.size || '',
+                notes: item?.notes || '',
+                storagePath: item?.storagePath || item?.storage_path || '',
+                mimeType: item?.mimeType || item?.mime_type || '',
+                uploadedAt: item?.uploadedAt || item?.uploaded_at || item?.createdAt || '',
+                uploadedBy:
+                    item?.uploadedByName ||
+                    item?.uploaded_by_name ||
+                    item?.uploadedBy ||
+                    item?.uploaded_by ||
+                    '',
+                uploadedByName: item?.uploadedByName || item?.uploaded_by_name || '',
+            })),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, detailForContact]);
+
+    useEffect(() => {
+        if (!open || !detailForContact) return;
+        if (state.editPersonal || state.editAdmission || state.editAcademic) return;
+        setState({
+            personalForm: buildPersonalFormFromContact(data),
+            admissionForm: buildAdmissionFormFromContact(data),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, detailForContact]);
+
     useEffect(() => {
         if (!open) {
             setCanAssignStaff(false);
@@ -1988,6 +2333,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useEffect(() => {
         const nextAdmission = buildAdmissionFormFromContact(data);
+        qualificationClearedRef.current = false;
         const nextTrack = academicTrackFromEducation(data.educationLevel);
         const nextAcademic = buildAcademicFormFromContact(data);
         nextAcademic.qualification = resolveQualificationSelection(
@@ -2007,7 +2353,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
         setState({
             currentStage: resolvedStage,
-            documents: data.documents || [],
+            documents: (data.documents || []).map((item: any) => ({
+                ...item,
+                type: item?.docType || item?.type || item?.documentType || '',
+                docType: item?.docType || item?.type || item?.documentType || '',
+                fileName: item?.fileName || item?.file_name || item?.name || 'Document',
+                size: item?.fileSizeLabel || item?.file_size_label || item?.size || '',
+                fileSizeLabel: item?.fileSizeLabel || item?.file_size_label || item?.size || '',
+                storagePath: item?.storagePath || item?.storage_path || '',
+                mimeType: item?.mimeType || item?.mime_type || '',
+                uploadedAt: item?.uploadedAt || item?.uploaded_at || item?.createdAt || '',
+                uploadedBy:
+                    item?.uploadedByName ||
+                    item?.uploaded_by_name ||
+                    item?.uploadedBy ||
+                    item?.uploaded_by ||
+                    '',
+                uploadedByName: item?.uploadedByName || item?.uploaded_by_name || '',
+            })),
             assignedOwnerId: data.assignedToId ?? null,
             assignedOwnerName: initialOwnerName,
             assignedOwnerRole: data.assignedToId != null ? initialAssignmentRole : null,
@@ -2165,11 +2528,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         const nextCity = rematchOption(state.personalForm.city, state.cityOptions);
         const admissionForm = state.admissionForm;
         const nextStage = rematchOption(state.admissionStage, state.stageOptions);
-        const nextQualification = resolveQualificationSelection(
-            state.academicTrack,
-            rematchOption(state.academicForm.qualification, state.qualificationOptions),
+        const matchedQualification = rematchOption(
+            state.academicForm.qualification,
             state.qualificationOptions
         );
+        const nextQualification = qualificationClearedRef.current
+            ? matchedQualification
+            : resolveQualificationSelection(
+                  state.academicTrack,
+                  matchedQualification,
+                  state.qualificationOptions
+              );
         const nextMajorGroup = rematchOption(state.academicForm.majorGroup, state.majorGroupOptions);
         setState({
             personalForm: {
@@ -2255,6 +2624,12 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             composeAttachments: [],
             expandedEmailId: null,
             showComposeEmail: false,
+            showMissingEmailInput: false,
+            missingEmailInput: '',
+            missingEmailError: '',
+            missingEmailSaving: false,
+            savedContactEmail: '',
+            savedContactEmailId: null,
             composeSubject: '',
             composeBody: '',
             showUploadDocForm: false,
@@ -2267,6 +2642,17 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         // useSetState recreates its setter, so including it would rerun this reset effect continuously.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, initialTab]);
+
+    useEffect(() => {
+        pendingEmailSiblingRef.current = false;
+        setState({
+            showMissingEmailInput: false,
+            missingEmailInput: '',
+            missingEmailError: '',
+            missingEmailSaving: false,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [contact?.id]);
 
     useEffect(() => {
         if (open) {
@@ -2962,9 +3348,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const loadQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
-            const res: any = await Models.masters.qualification_list(1);
+            const res: any = await Models.masters.qualification_list(1, { pagination: false });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = mapQualificationOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 qualificationOptions: opts,
@@ -2983,9 +3369,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         try {
             setState({ qualificationLoading: true });
             const nextPage = (state.qualificationPage || 1) + 1;
-            const res: any = await Models.masters.qualification_list(nextPage);
+            const res: any = await Models.masters.qualification_list(nextPage, { pagination: false });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = mapQualificationOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 qualificationOptions: [...state.qualificationOptions, ...opts],
@@ -3374,6 +3760,132 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         } catch (error) {
             console.log('email.email_list error:', error);
             setState({ emailMessages: [], emailTotal: 0, emailLoading: false });
+        }
+    };
+
+    const openComposeOrMissingEmail = () => {
+        if (!hasContactEmail) {
+            setState({
+                activeTab: 'emails',
+                showComposeEmail: false,
+                showMissingEmailInput: true,
+            });
+            return;
+        }
+        setState({
+            activeTab: 'emails',
+            showComposeEmail: true,
+            showMissingEmailInput: false,
+        });
+    };
+
+    const toggleComposeEmail = () => {
+        if (!hasContactEmail) {
+            setState({
+                showComposeEmail: false,
+                showMissingEmailInput: !state.showMissingEmailInput,
+                missingEmailError: '',
+            });
+            return;
+        }
+        setState({
+            showComposeEmail: !state.showComposeEmail,
+            showMissingEmailInput: false,
+        });
+    };
+
+    const finishMissingEmailUpdate = async (savedEmail: string, approvedSibling = false) => {
+        pendingEmailSiblingRef.current = false;
+        const contactId = data.id;
+        setState({
+            savedContactEmail: savedEmail,
+            savedContactEmailId: contactId ?? null,
+            showMissingEmailInput: false,
+            missingEmailInput: '',
+            missingEmailError: '',
+            missingEmailSaving: false,
+            showComposeEmail: true,
+            siblingConflict: null,
+            siblingApproving: false,
+            contactUpdatedPendingStage: true,
+            ...(approvedSibling ? { siblingApproved: true } : {}),
+            personalForm: {
+                ...state.personalForm,
+                email: savedEmail,
+            },
+        });
+        if (approvedSibling) siblingApprovedRef.current = true;
+        Success('Email updated successfully. Continuing to send email.');
+        if (contactId != null && contactId !== '') {
+            try {
+                await Promise.resolve(onContactUpdated?.(contactId));
+            } catch (refreshError) {
+                console.log('refresh after email update error:', refreshError);
+            }
+        }
+    };
+
+    const saveMissingEmail = async (approveSibling = false) => {
+        const nextEmail = String(state.missingEmailInput || '').trim();
+        if (!nextEmail) {
+            setState({ missingEmailError: 'Please enter an email address' });
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+            setState({ missingEmailError: 'Enter a valid email address' });
+            return;
+        }
+
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+
+        const skipSiblingPrompt = approveSibling || alreadyLinkedAsSibling();
+        try {
+            if (approveSibling) setState({ siblingApproving: true });
+            else setState({ missingEmailSaving: true });
+            setState({ missingEmailError: '' });
+            try {
+                await Models.contacts.update(
+                    {
+                        email: nextEmail,
+                        ...(skipSiblingPrompt ? { approveSibling: true } : {}),
+                    },
+                    contactId
+                );
+            } catch (updateError: any) {
+                const sibling = parseSiblingConflict(updateError);
+                if (sibling && skipSiblingPrompt && !approveSibling) {
+                    await Models.contacts.update(
+                        { email: nextEmail, approveSibling: true },
+                        contactId
+                    );
+                } else {
+                    throw updateError;
+                }
+            }
+            await finishMissingEmailUpdate(nextEmail, approveSibling);
+        } catch (updateError: any) {
+            const sibling = parseSiblingConflict(updateError);
+            if (sibling && !skipSiblingPrompt) {
+                pendingEmailSiblingRef.current = true;
+                setState({
+                    siblingConflict: sibling,
+                    siblingApproving: false,
+                    missingEmailSaving: false,
+                });
+                return;
+            }
+            const message =
+                typeof updateError === 'string'
+                    ? updateError
+                    : updateError?.message || updateError?.error || 'Failed to update email';
+            setState({ missingEmailError: message });
+            Failure(message);
+        } finally {
+            setState({ missingEmailSaving: false, siblingApproving: false });
         }
     };
 
@@ -3988,6 +4500,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             return;
         }
         if (section === 'academic') {
+            qualificationClearedRef.current = false;
             setState({
                 editPersonal: false,
                 editAcademic: true,
@@ -4042,7 +4555,6 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         });
     };
 
-    /** Prefer edited personal form values; fall back to loaded contact when a section save skipped personal edit. */
     const resolveContactText = (formValue: unknown, dataValue?: unknown) => {
         const fromForm = String(formValue ?? '').trim();
         if (fromForm && fromForm !== '-' && fromForm !== '—') return fromForm;
@@ -4051,15 +4563,28 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         return '';
     };
 
+    /** Use the current form value as entered. A cleared field stays empty so the update can clear it. */
+    const formTextValue = (formValue: unknown) => {
+        const fromForm = String(formValue ?? '').trim();
+        if (!fromForm || fromForm === '-' || fromForm === '—' || fromForm === 'Not recorded') return '';
+        return fromForm;
+    };
+
+    const formOptionValue = (option?: Option | null) => {
+        const value = option?.value;
+        if (value === null || value === undefined || value === '' || value === '-') return null;
+        return value;
+    };
+
     /** Same field mapping as AddStudentContactModal → all_contacts buildContactPayload */
-    const buildUpdatePayload = () => {
+    const buildUpdatePayload = (section?: 'personal' | 'academic' | 'admission') => {
         const track = String(state.academicTrack || '');
         let educationLevel: string | null = null;
         if (track.includes('PG')) educationLevel = 'PG';
         else if (track.includes('Diploma')) educationLevel = 'Diploma';
         else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
 
-        const dob = state.personalForm.dob ?? parseDob(data.dob);
+        const dob = state.personalForm.dob;
         const dateOfBirth =
             dob instanceof Date && !Number.isNaN(dob.getTime())
                 ? `${String(dob.getDate()).padStart(2, '0')}-${String(dob.getMonth() + 1).padStart(2, '0')}-${dob.getFullYear()}`
@@ -4067,36 +4592,42 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
         const activeYearId = getActiveAcademicYearId();
         const activeYearLabel = getActiveAcademicYearLabel();
-        const studentName = resolveContactText(state.personalForm.studentName, data.studentName);
-        const mobile = resolveContactText(state.personalForm.mobile, data.mobile)
+        // Academic and admission saves do not edit personal details. If the personal
+        // form has not kept the saved name or mobile, use the values already on the contact.
+        const personalText = (formValue: unknown, dataValue?: unknown) =>
+            section === 'personal'
+                ? formTextValue(formValue)
+                : resolveContactText(formValue, dataValue);
+        const studentName = personalText(state.personalForm.studentName, data.studentName);
+        const mobile = personalText(state.personalForm.mobile, data.mobile)
             .replace(/\D/g, '')
             .slice(0, 10);
-        const email = resolveContactText(state.personalForm.email, data.email);
-        const parentName = resolveContactText(state.personalForm.parentName, data.parentName);
-        const parentMobile = resolveContactText(state.personalForm.parentMobile, data.parentMobile)
+        const email = formTextValue(state.personalForm.email);
+        const parentName = formTextValue(state.personalForm.parentName);
+        const parentMobile = formTextValue(state.personalForm.parentMobile)
             .replace(/\D/g, '')
             .slice(0, 10);
-        const address = resolveContactText(state.personalForm.address, data.address);
+        const address = formTextValue(state.personalForm.address);
+        const country = formOptionValue(state.personalForm.country);
+        const stateValue = formOptionValue(state.personalForm.state);
+        const district = formOptionValue(state.personalForm.district);
+        const city = formOptionValue(state.personalForm.city);
 
         return {
             studentName,
             mobile,
             email,
             parentName,
-            parentRelation:
-                state.personalForm.relation?.value ??
-                (data.parentRelation && data.parentRelation !== '-' ? data.parentRelation : null),
+            parentRelation: formOptionValue(state.personalForm.relation),
             parentMobile,
-            country: state.personalForm.country?.value ?? data.countryId ?? null,
-            state: state.personalForm.state?.value ?? data.stateId ?? null,
-            district: state.personalForm.district?.value ?? data.districtId ?? null,
-            countryId: state.personalForm.country?.value ?? data.countryId ?? null,
-            stateId: state.personalForm.state?.value ?? data.stateId ?? null,
-            districtId: state.personalForm.district?.value ?? data.districtId ?? null,
-            city: state.personalForm.city?.value ?? data.cityId ?? null,
-            gender:
-                state.personalForm.gender?.value ??
-                (data.gender && data.gender !== '-' ? data.gender : null),
+            country,
+            state: stateValue,
+            district,
+            countryId: country,
+            stateId: stateValue,
+            districtId: district,
+            city,
+            gender: formOptionValue(state.personalForm.gender),
             dateOfBirth,
             address,
             educationLevel,
@@ -4104,6 +4635,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 academicTrack: track,
                 resultPending: state.resultPending,
                 qualification: state.academicForm.qualification,
+                includeEmptyQualification: contactHasSavedQualification({
+                    ...data,
+                    currentQualification:
+                        data.currentQualification !== undefined
+                            ? data.currentQualification
+                            : contact?.currentQualification,
+                }),
                 schoolOrCollege: state.academicForm.school,
                 boardOrUniversity: state.academicForm.board,
                 streamOrDegree: state.academicForm.stream,
@@ -4116,12 +4654,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 entranceScore: state.academicForm.entranceScore,
                 admissionEntryType: state.entryType,
             }),
-            schoolTypeId: state.admissionForm.schoolType?.value ?? null,
-            interestedInstitution: state.admissionForm.institution?.value ?? null,
-            interestedStreamId: state.admissionForm.interestStream?.value ?? null,
-            degreeLevelId: state.admissionForm.degreeLevel?.value ?? null,
-            interestedCourse: state.admissionForm.course?.value ?? null,
-            enquirySource: state.admissionForm.leadSource?.value ?? null,
+            schoolTypeId: formOptionValue(state.admissionForm.schoolType),
+            interestedInstitution: formOptionValue(state.admissionForm.institution),
+            interestedStreamId: formOptionValue(state.admissionForm.interestStream),
+            degreeLevelId: formOptionValue(state.admissionForm.degreeLevel),
+            interestedCourse: formOptionValue(state.admissionForm.course),
+            enquirySource: formOptionValue(state.admissionForm.leadSource),
+            applicationNumber: formTextValue(state.admissionForm.applicationNo),
+            admissionNotes: formTextValue(state.admissionForm.notes),
             hostelRequired: Boolean(state.admissionForm.hostel),
             transportRequired: Boolean(state.admissionForm.transport),
             scholarshipInterest: Boolean(state.admissionForm.scholarship),
@@ -4143,6 +4683,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     const clearSiblingConflict = () => {
         pendingSiblingSectionRef.current = null;
+        pendingEmailSiblingRef.current = false;
         setState({
             siblingConflict: null,
             siblingApproving: false,
@@ -4166,10 +4707,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     const saveSectionPayload = async (
         contactId: string | number,
-        approveSibling: boolean
+        approveSibling: boolean,
+        section: 'personal' | 'academic' | 'admission'
     ) => {
         const body = {
-            ...buildUpdatePayload(),
+            ...buildUpdatePayload(section),
             ...(approveSibling ? { approveSibling: true } : {}),
         };
         await Validation.createStudentContactValidation.validate(
@@ -4196,17 +4738,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             setState({ isSavingSection: true });
             const skipSiblingPrompt = alreadyLinkedAsSibling();
             try {
-                await saveSectionPayload(contactId, skipSiblingPrompt);
+                await saveSectionPayload(contactId, skipSiblingPrompt, section);
             } catch (error: any) {
                 const sibling = parseSiblingConflict(error);
                 if (sibling && skipSiblingPrompt) {
-                    await saveSectionPayload(contactId, true);
+                    await saveSectionPayload(contactId, true, section);
                 } else {
                     throw error;
                 }
             }
             applySectionSaveSuccess(section);
             Success('Contact updated successfully');
+            setDetailRefreshKey((key) => key + 1);
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
             setState({ isSavingSection: false });
@@ -4233,6 +4776,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     };
 
     const handleApproveSiblingUpdate = async () => {
+        if (pendingEmailSiblingRef.current) {
+            await saveMissingEmail(true);
+            return;
+        }
         const contactId = data.id;
         const section =
             pendingSiblingSectionRef.current || state.pendingSiblingSection || 'personal';
@@ -4245,7 +4792,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             setState({ siblingApproving: true, isSavingSection: true });
             // Backend requires explicit approveSibling=true to proceed past sibling check.
             const body = {
-                ...buildUpdatePayload(),
+                ...buildUpdatePayload(section),
                 approveSibling: true,
             };
             await Models.contacts.update(body, contactId);
@@ -4262,6 +4809,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 matchedContacts: linked.length ? linked : state.matchedContacts,
             });
             Success('Contact updated as sibling');
+            setDetailRefreshKey((key) => key + 1);
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
             setState({ siblingApproving: false, isSavingSection: false });
@@ -4337,8 +4885,15 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             .trim()
             .toLowerCase() === 'completed';
 
+    const nextScheduledCallbackDate = String(data.nextFollowUpDate ?? '').trim();
+    const hasNextScheduledCallback =
+        nextScheduledCallbackDate !== '' &&
+        nextScheduledCallbackDate !== '-' &&
+        nextScheduledCallbackDate !== '—' &&
+        nextScheduledCallbackDate !== '–';
+
     const handleFollowUpCompletedChange = async (checked: boolean) => {
-        if (!checked || isFollowUpCompleted || state.isSavingFollowUpCompleted) return;
+        if (!checked || !hasNextScheduledCallback || isFollowUpCompleted || state.isSavingFollowUpCompleted) return;
 
         const contactId = data.id;
         if (contactId == null || contactId === '') {
@@ -4504,7 +5059,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             storagePath: item?.storagePath || item?.storage_path || '',
             mimeType: item?.mimeType || item?.mime_type || '',
             uploadedAt: item?.uploadedAt || item?.createdAt || new Date().toISOString().slice(0, 10),
-            uploadedBy: item?.uploadedBy || item?.uploaded_by || '',
+            uploadedBy:
+                item?.uploadedByName ||
+                item?.uploaded_by_name ||
+                item?.uploadedBy ||
+                item?.uploaded_by ||
+                '',
+            uploadedByName: item?.uploadedByName || item?.uploaded_by_name || '',
         };
     };
 
@@ -4666,20 +5227,32 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     const patchAcademic = (patch: Record<string, any>) =>
         setState({ academicForm: { ...state.academicForm, ...patch } });
 
+    const changeQualification = (opt: Option | null) => {
+        qualificationClearedRef.current = !opt;
+        patchAcademic({ qualification: opt });
+    };
+
     const selectAcademicTrack = (track: (typeof ACADEMIC_TRACKS)[number]) => {
         if (track === state.academicTrack) return;
-        let qualification = state.academicForm.qualification;
-        if (track === '12th Completed / UG Admission') {
-            qualification = findTwelfthQualification(state.qualificationOptions);
-        } else if (
-            track === 'UG Completed / PG Admission' &&
-            isTwelfthQualificationOption(qualification)
-        ) {
-            qualification = null;
-        }
+        qualificationClearedRef.current = true;
+        const qualification = null;
         setState({
             academicTrack: track,
-            academicForm: { ...state.academicForm, qualification },
+            resultPending: false,
+            entryType: 'regular',
+            academicForm: {
+                qualification,
+                school: '',
+                board: '',
+                majorGroup: null,
+                stream: '',
+                marks10th: '',
+                marks12th: '',
+                cutoffScore: '',
+                degreeMarks: '',
+                entranceScore: '',
+                batch: '',
+            },
         });
     };
 
@@ -4693,8 +5266,60 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         return Boolean(text && text !== '-' && text !== '—');
     };
     const savedEducation = String(data.educationLevel || '').toLowerCase();
-    const savedIsUg = savedEducation.includes('pg') || savedEducation.includes('post');
-    const savedIsDiploma = savedEducation.includes('diploma');
+    const savedQualificationName = String(data.qualification || '').trim();
+    const savedQualificationOption = state.qualificationOptions.find(
+        (option) =>
+            (data.qualificationId !== null &&
+                data.qualificationId !== undefined &&
+                String(option.value) === String(data.qualificationId)) ||
+            String(option.label || '').trim().toLowerCase() === savedQualificationName.toLowerCase()
+    );
+    const savedQualificationLevel = String(savedQualificationOption?.level || '').trim().toLowerCase();
+    const savedQualificationIsTwelfth =
+        isTwelfthQualificationOption({ label: savedQualificationName }) ||
+        (savedQualificationLevel
+            ? savedQualificationLevel.includes('hsc') ||
+              savedQualificationLevel.includes('12th') ||
+              savedQualificationLevel.includes('+2')
+            : false);
+    const savedIsDiploma =
+        !savedQualificationIsTwelfth &&
+        (savedEducation.includes('diploma') ||
+            savedQualificationLevel.includes('diploma') ||
+            savedQualificationName.toLowerCase().includes('diploma'));
+    const savedIsUg =
+        !savedQualificationIsTwelfth &&
+        !savedIsDiploma &&
+        (savedEducation.includes('pg') ||
+            savedEducation.includes('post') ||
+            savedQualificationLevel === 'ug' ||
+            savedQualificationLevel === 'pg' ||
+            savedQualificationLevel.includes('undergraduate') ||
+            isUgDegreeQualificationName(savedQualificationName));
+
+    const academicViewLabels = savedIsDiploma
+        ? {
+              qualification: 'Diploma Course',
+              school: 'Diploma Institution / Polytechnic',
+              board: 'Board (e.g. DOTE)',
+              group: 'Stream / Branch',
+              passingYear: 'Passing Year',
+          }
+        : savedIsUg
+          ? {
+                qualification: 'UG Qualification / Degree',
+                school: 'UG Institution / College',
+                board: 'University',
+                group: 'Stream / Branch',
+                passingYear: 'UG Passing Year',
+            }
+          : {
+                qualification: 'Qualifying Board / Exam',
+                school: 'School Name',
+                board: 'Board',
+                group: 'Group Name',
+                passingYear: '12th Passing Year',
+            };
 
     const pendingLabel =
         state.academicTrack === '12th Completed / UG Admission'
@@ -4784,10 +5409,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 className="btn-modal-outline !px-2.5 !py-1.5 !text-gray-900"
                                 aria-label="Send Email"
                                 title="Send Email"
-                                onClick={() => {
-                                    setState({ activeTab: 'emails' });
-                                    setState({ showComposeEmail: true });
-                                }}
+                                onClick={openComposeOrMissingEmail}
                             >
                                 <img src="/assets/Mail.png" alt="" className="h-6 w-6 " />
                             </button>
@@ -5047,16 +5669,18 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <div className="flex flex-wrap gap-2">
                                         <button
                                             type="button"
-                                            className="btn-modal-outline !text-gray-900"
-                                            onClick={() =>
+                                            className="btn-modal-outline !text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+                                            disabled={!hasNextScheduledCallback}
+                                            onClick={() => {
+                                                if (!hasNextScheduledCallback) return;
                                                 setState({
                                                     showReschedule: !state.showReschedule,
                                                     callbackDate: parseDob(data.nextFollowUpDate),
                                                     callbackTime:
                                                         to24HourTime(String(data.nextFollowUpTime || '')) ||
                                                         state.callbackTime,
-                                                })
-                                            }
+                                                });
+                                            }}
                                         >
                                             <CalendarClock className="!h-3.5 !w-3.5 !text-[#125d3b] !stroke-[#125d3b]" />
                                             Reschedule
@@ -5064,7 +5688,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         <CheckboxInput
                                             className="flex items-center rounded-md border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-[#0e1726]"
                                             checked={isFollowUpCompleted}
-                                            disabled={isFollowUpCompleted || state.isSavingFollowUpCompleted}
+                                            disabled={
+                                                !hasNextScheduledCallback ||
+                                                isFollowUpCompleted ||
+                                                state.isSavingFollowUpCompleted
+                                            }
                                             onChange={handleFollowUpCompletedChange}
                                             label={
                                                 state.isSavingFollowUpCompleted
@@ -5075,7 +5703,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                 </div>
 
-                                {state.showReschedule && (
+                                {state.showReschedule && hasNextScheduledCallback && (
                                     <div className="space-y-3 border-t border-gray-100 px-4 py-4 dark:border-gray-800">
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                             <div>
@@ -5431,140 +6059,152 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         </div>
                     ) : state.activeTab === 'counselling' ? (
                         <div className="space-y-5">
-                            <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
-                                <div className="px-4 py-3">
-                                    <h3 className="detail-section-title">Case Context Summary</h3>
-                                </div>
-                                <div className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-gray-100 px-4 py-4 sm:grid-cols-2 dark:border-gray-800">
-                                    <div className="space-y-3">
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Academics:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {[
-                                                    data.educationLevel && data.educationLevel !== '-'
-                                                        ? data.educationLevel
-                                                        : null,
-                                                    data.qualification && data.qualification !== '-'
+                            <div className="space-y-2">
+                                <h3 className="detail-section-title">Case Context Summary</h3>
+                                <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#0e1726]">
+                                    <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
+                                        <FieldView
+                                            label="Academics"
+                                            value={
+                                                <>
+                                                    {data.qualification && data.qualification !== '-'
                                                         ? data.qualification
-                                                        : null,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ') || '-'}
-                                                {data.resultPending
-                                                    ? ' (Result Pending)'
-                                                    : data.resultMarks && data.resultMarks !== '-'
-                                                        ? ` · ${data.resultMarks}`
+                                                        : '-'}
+                                                    {data.resultPending
+                                                        ? ' (Result Pending)'
+                                                        : data.resultMarks && data.resultMarks !== '-'
+                                                            ? ` · ${data.resultMarks}`
+                                                            : ''}
+                                                </>
+                                            }
+                                        />
+                                        <FieldView
+                                            label="Parent Details"
+                                            value={
+                                                <>
+                                                    {displayValue(data.parentName)}
+                                                    {data.parentMobile && data.parentMobile !== '-'
+                                                        ? ` · ${data.parentMobile}`
                                                         : ''}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Email:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.email)}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Admission Stage:</span>{' '}
-                                            <span
-                                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
-                                                    String(data.admissionStage || data.statusBadge || '')
-                                                )}`}
-                                            >
-                                                {displayValue(data.admissionStage || data.statusBadge)}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Counselling Status:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.counsellingStatus)}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Referred By:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.referredByStaffName)}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Referral Reason:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.referralReason)}
-                                            </span>
-                                        </p>
-                                    </div>
-                                    <div className="space-y-3">
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Parent Details:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.parentName)}
-                                                {data.parentMobile && data.parentMobile !== '-'
-                                                    ? ` · ${data.parentMobile}`
-                                                    : ''}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Interest:</span>{' '}
-                                            <span className="font-semibold text-dgreen">
-                                                {[
+                                                    {data.parentRelation && data.parentRelation !== '-'
+                                                        ? ` (${data.parentRelation})`
+                                                        : ''}
+                                                </>
+                                            }
+                                        />
+                                        <FieldView label="Email" value={displayValue(data.email)} />
+                                        <FieldView
+                                            label="Interest"
+                                            valueClassName="text-dgreen"
+                                            value={
+                                                [
                                                     data.institution && data.institution !== '-'
                                                         ? data.institution
                                                         : null,
                                                     data.course && data.course !== '-' ? data.course : null,
                                                 ]
                                                     .filter(Boolean)
-                                                    .join(' · ') || '-'}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Counselling Remark:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {displayValue(data.counsellingRemark)}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Counselling Follow-up Call:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {[
+                                                    .join(' · ') || '-'
+                                            }
+                                        />
+                                        <FieldView
+                                            label="Admission Stage"
+                                            value={
+                                                <span
+                                                    className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
+                                                        String(data.admissionStage || data.statusBadge || '')
+                                                    )}`}
+                                                >
+                                                    {displayValue(data.admissionStage || data.statusBadge)}
+                                                </span>
+                                            }
+                                        />
+                                        <FieldView
+                                            label="Counselling Status"
+                                            value={
+                                                displayValue(data.counsellingStatus) !== '-' ? (
+                                                    <span
+                                                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${
+                                                            {
+                                                                Pending:
+                                                                    'bg-[#fef3c7] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300',
+                                                                'In Progress':
+                                                                    'bg-[#dbeafe] text-[#1d4ed8] dark:bg-blue-950/40 dark:text-blue-400',
+                                                                Completed:
+                                                                    'bg-[#d1fae5] text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-400',
+                                                            }[String(data.counsellingStatus)] ||
+                                                            'bg-[#f3f4f6] text-[#4b5563] dark:bg-gray-800 dark:text-gray-300'
+                                                        }`}
+                                                    >
+                                                        {displayValue(data.counsellingStatus)}
+                                                    </span>
+                                                ) : (
+                                                    '-'
+                                                )
+                                            }
+                                        />
+                                        <FieldView
+                                            label="Referred By"
+                                            value={displayValue(data.referredByStaffName)}
+                                        />
+                                        {/* <FieldView
+                                            label="Referral Reason"
+                                            value={displayValue(data.referralReason)}
+                                        /> */}
+                                        <FieldView
+                                            label="Counselling Remark"
+                                            value={displayValue(data.counsellingRemark)}
+                                        />
+                                        {/* <FieldView
+                                            label="Counselling Follow-up Call"
+                                            value={
+                                                [
                                                     data.counsellingFollowUpDate
                                                         ? formatDisplayDate(data.counsellingFollowUpDate)
                                                         : null,
                                                     data.counsellingFollowUpTime || null,
                                                 ]
                                                     .filter(Boolean)
-                                                    .join(' · ') || '-'}
-                                            </span>
-                                        </p>
-                                        <p className="text-[13px] text-gray-700 dark:text-gray-300">
-                                            <span className="detail-field-label inline">Upcoming Appointment:</span>{' '}
-                                            <span className="font-semibold text-gray-900 dark:text-white">
-                                                {data.upcomingCounsellingAppointment
-                                                    ? [
-                                                        formatDisplayDate(
-                                                            data.upcomingCounsellingAppointment.date
-                                                        ),
-                                                        data.upcomingCounsellingAppointment.time,
-                                                        data.upcomingCounsellingAppointment.mode,
-                                                        data.upcomingCounsellingAppointment
-                                                            .counsellorName,
-                                                        data.upcomingCounsellingAppointment.status,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(' · ')
-                                                    : '-'}
-                                            </span>
-                                        </p>
+                                                    .join(' · ') || '-'
+                                            }
+                                        /> */}
+                                        <div className="sm:col-span-2">
+                                            <FieldView
+                                                label="Upcoming Appointment"
+                                                value={
+                                                    data.upcomingCounsellingAppointment
+                                                        ? [
+                                                            formatDisplayDate(
+                                                                data.upcomingCounsellingAppointment.date
+                                                            ),
+                                                            data.upcomingCounsellingAppointment.time,
+                                                            data.upcomingCounsellingAppointment.mode,
+                                                            data.upcomingCounsellingAppointment
+                                                                .counsellorName,
+                                                            data.upcomingCounsellingAppointment.status,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(' · ')
+                                                        : '-'
+                                                }
+                                            />
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
-                                    <div className="detail-field-label">Previous Telecaller Remarks</div>
-                                    <p className="mt-1 text-[13px] text-gray-800 dark:text-gray-200">
-                                        {data.owner && data.owner !== '-' ? (
-                                            <span className="font-bold">{data.owner}: </span>
-                                        ) : data.assignedOwner && data.assignedOwner !== '-' ? (
-                                            <span className="font-bold">{data.assignedOwner}: </span>
-                                        ) : null}
-                                        {displayValue(data.remarks, 'No remarks recorded.')}
-                                    </p>
+                                    {/* <div className="detail-strip border-t border-gray-100 px-5 py-4 dark:border-gray-800">
+                                        <FieldView
+                                            label="Previous Telecaller Remarks"
+                                            value={
+                                                <>
+                                                    {data.owner && data.owner !== '-' ? (
+                                                        <span className="font-bold">{data.owner}: </span>
+                                                    ) : data.assignedOwner && data.assignedOwner !== '-' ? (
+                                                        <span className="font-bold">{data.assignedOwner}: </span>
+                                                    ) : null}
+                                                    {displayValue(data.remarks, 'No remarks recorded.')}
+                                                </>
+                                            }
+                                        />
+                                    </div> */}
                                 </div>
                             </div>
 
@@ -5662,7 +6302,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </div>
                             </div>
 
-                            {isAdmin && (
+                            {/* {isAdmin && (
                                 <div className="space-y-4 overflow-hidden rounded-md border border-[#bacfc4] bg-[#f3f6f5] p-4 dark:border-gray-700 dark:bg-[#14281c]">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h3 className="detail-section-title">Counselling Evaluation</h3>
@@ -5893,7 +6533,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                         </button>
                                     </div>
                                 </div>
-                            )}
+                            )} */}
                         </div>
                     ) : state.activeTab === 'whatsapp' ? (
                         <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -6401,7 +7041,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <h3 className="detail-section-title">Student Email History</h3>
-                                    <p className="detail-section-helper">{data.email || '—'}</p>
+                                    <p className="detail-section-helper">{normalizeContactEmail(data.email) || '—'}</p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Link
@@ -6414,9 +7054,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     <button
                                         type="button"
                                         className="btn-modal-solid"
-                                        onClick={() =>
-                                            setState({ showComposeEmail: !state.showComposeEmail })
-                                        }
+                                        onClick={toggleComposeEmail}
                                     >
                                         <Mail />
                                         {state.showComposeEmail ? 'Hide Compose' : 'Compose Email'}
@@ -6424,7 +7062,69 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 </div>
                             </div>
 
-                            {state.showComposeEmail && (
+                            {!hasContactEmail && state.showMissingEmailInput && (
+                                <form
+                                    className="space-y-3 rounded-md border border-[#f3dfb0] bg-[#fff8e8] p-4 dark:border-yellow-900/40 dark:bg-yellow-950/20"
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        saveMissingEmail(false);
+                                    }}
+                                >
+                                    <div className="flex items-start gap-3">
+                                        <Mail className="mt-0.5 h-5 w-5 shrink-0 text-[#b7791f]" />
+                                        <p className="text-[13px] leading-5 text-gray-700 dark:text-gray-200">
+                                            {data.studentName && data.studentName !== '-'
+                                                ? `${data.studentName} has no email. Please update the email to send email.`
+                                                : 'This contact has no email. Please update the email to send email.'}
+                                        </p>
+                                    </div>
+                                    <TextInput
+                                        title="Email"
+                                        name="sidebar-missing-email"
+                                        type="text"
+                                        inputMode="email"
+                                        value={state.missingEmailInput}
+                                        placeholder="Enter email address"
+                                        error={state.missingEmailError}
+                                        autoFocus
+                                        disabled={state.missingEmailSaving}
+                                        onChange={(value: string) =>
+                                            setState({
+                                                missingEmailInput: value,
+                                                ...(state.missingEmailError ? { missingEmailError: '' } : {}),
+                                            })
+                                        }
+                                    />
+                                    <div className="flex flex-wrap items-center justify-end gap-2">
+                                        <button
+                                            type="button"
+                                            className="btn-modal-outline"
+                                            disabled={state.missingEmailSaving}
+                                            onClick={() =>
+                                                setState({
+                                                    showMissingEmailInput: false,
+                                                    missingEmailInput: '',
+                                                    missingEmailError: '',
+                                                })
+                                            }
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="btn-modal-solid disabled:opacity-60"
+                                            disabled={state.missingEmailSaving}
+                                        >
+                                            {state.missingEmailSaving && (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            )}
+                                            {state.missingEmailSaving ? 'Updating...' : 'Update Email'}
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
+
+                            {state.showComposeEmail && hasContactEmail && (
                                 <div className="space-y-3 rounded-md border border-[#cce5d5] bg-[#f8faf9] p-4 dark:border-gray-700 dark:bg-[#121e32]">
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <TextInput
@@ -6721,8 +7421,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             <div className="space-y-5">
                                                 <FieldView label="Student Mobile" value={data.mobile || '-'} />
                                                 <FieldView
-                                                    label="Date of Birth / Age"
-                                                    value={`${(data.dob ? formatDisplayDate(data.dob) : '') || '-'} · ${data.age || '-'}`}
+                                                    label="Date of Birth"
+                                                    value={`${(data.dob ? formatDisplayDate(data.dob) : '') || '-'} `}
                                                 />
                                             </div>
                                             <div className="space-y-5">
@@ -6940,16 +7640,16 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 {!state.editAcademic ? (
                                     <div className="-m-4">
                                         <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-3">
-                                            <FieldView label="Qualification" value={data.qualification} />
-                                            <FieldView label="Result / Marks" value={data.resultMarks} valueClassName="detail-field-value--warning" />
+                                            <FieldView label={academicViewLabels.qualification} value={data.qualification} />
+                                            {/* <FieldView label="Result / Marks" value={data.resultMarks} valueClassName="detail-field-value--warning" /> */}
                                             <FieldView
-                                                label="10th / Batch"
-                                                value={`${data.marks10th && data.marks10th !== '—' ? data.marks10th : '—'} · ${data.batch || '—'}`}
+                                                label="10th Mark "
+                                                value={`${data.marks10th && data.marks10th !== '—' ? data.marks10th : '—'}`}
                                             />
-                                            <FieldView label="School" value={data.school} />
-                                            <FieldView label="Board" value={data.board} />
-                                            <FieldView label="Parent Group" value={data.majorGroup} />
-                                            <FieldView label="Group" value={data.stream} />
+                                            <FieldView label={academicViewLabels.school} value={data.school} />
+                                            <FieldView label={academicViewLabels.board} value={data.board} />
+                                            {data.majorGroup && <FieldView label="Parent Group" value={data.majorGroup} />}
+                                            <FieldView label={academicViewLabels.group} value={data.stream} />
                                             {showSavedText(data.twelfthPercentage) && (
                                                 <FieldView label="12th Marks / Percentage" value={data.twelfthPercentage} />
                                             )}
@@ -6965,6 +7665,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     value={data.cutoffScore}
                                                 />
                                             )}
+                                            <FieldView label={academicViewLabels.passingYear} value={data.batch || '-'} />
+                                             
                                         </div>
                                     </div>
                                 ) : (
@@ -7017,9 +7719,9 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 <>
                                                     <CustomSelect
                                                         title="Qualifying Board / Exam"
-                                                        options={academicQualificationOptions}
+                                                        options={state.qualificationOptions.filter(isHscQualificationOption)}
                                                         value={state.academicForm.qualification}
-                                                        onChange={(opt) => patchAcademic({ qualification: opt })}
+                                                        onChange={(opt) => changeQualification(opt)}
                                                         placeholder="Select qualification"
                                                         loadMore={loadMoreQualificationList}
                                                         loading={state.qualificationLoading}
@@ -7041,7 +7743,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         loading={state.majorGroupLoading}
                                                     />
                                                     <TextInput
-                                                        title="Group"
+                                                        title="Group Name"
                                                         value={state.academicForm.stream}
                                                         onChange={(v: string) => patchAcademic({ stream: v })}
                                                         disabled={!state.academicForm.majorGroup?.value}
@@ -7052,7 +7754,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         }
                                                     />
                                                     <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => patchAcademic({ marks10th: v })} />
-                                                    <TextInput title="Passing / Appearing Year" value={state.academicForm.batch} onChange={(v: string) => patchAcademic({ batch: v })} />
+                                                    <TextInput title="12th Passing Year" value={state.academicForm.batch} onChange={(v: string) => patchAcademic({ batch: v })} />
                                                     {!state.resultPending && (
                                                         <>
                                                             <TextInput
@@ -7077,14 +7779,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         title="UG Qualification / Degree"
                                                         options={academicQualificationOptions}
                                                         value={state.academicForm.qualification}
-                                                        onChange={(opt) =>
-                                                            setState({
-                                                                academicForm: {
-                                                                    ...state.academicForm,
-                                                                    qualification: opt,
-                                                                },
-                                                            })
-                                                        }
+                                                        onChange={(opt) => changeQualification(opt)}
                                                         placeholder="Select qualification"
                                                         loadMore={loadMoreQualificationList}
                                                         loading={state.qualificationLoading}
@@ -7094,7 +7789,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                     <TextInput title="Stream / Branch" value={state.academicForm.stream} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, stream: v }) })} />
                                                     <TextInput title="10th Marks / Percentage" value={state.academicForm.marks10th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks10th: v }) })} />
                                                     <TextInput title="12th Marks / Percentage (Optional)" value={state.academicForm.marks12th} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, marks12th: v }) })} />
-                                                    <TextInput title="Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
+                                                    <TextInput title="UG Passing Year" value={state.academicForm.batch} onChange={(v: string) => setState({ academicForm: ({ ...state.academicForm, batch: v }) })} />
                                                     {!state.resultPending && (
                                                         <>
                                                             <TextInput
@@ -7116,17 +7811,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             {state.academicTrack === 'Diploma / Lateral Entry' && (
                                                 <>
                                                     <CustomSelect
-                                                        title="Diploma Course / Programme"
-                                                        options={state.qualificationOptions}
+                                                        title="Diploma Course"
+                                                        options={qualificationOptionsForTrack(
+                                                            'Diploma / Lateral Entry',
+                                                            state.qualificationOptions
+                                                        )}
                                                         value={state.academicForm.qualification}
-                                                        onChange={(opt) =>
-                                                            setState({
-                                                                academicForm: {
-                                                                    ...state.academicForm,
-                                                                    qualification: opt,
-                                                                },
-                                                            })
-                                                        }
+                                                        onChange={(opt) => changeQualification(opt)}
                                                         placeholder="Select qualification"
                                                         loadMore={loadMoreQualificationList}
                                                         loading={state.qualificationLoading}
@@ -7171,12 +7862,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                 type="button"
                                                 className="btn-modal-outline"
                                                 disabled={state.isSavingSection}
-                                                onClick={() =>
+                                                onClick={() => {
+                                                    qualificationClearedRef.current = false;
                                                     setState({
                                                         editAcademic: false,
                                                         academicForm: buildAcademicFormFromContact(data),
-                                                    })
-                                                }
+                                                    });
+                                                }}
                                             >
                                                 Cancel
                                             </button>
@@ -7542,6 +8234,41 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             {state.documents.map((doc, idx) => {
                                                 const docTypeLabel = doc.type || doc.docType || 'Document';
                                                 const sizeLabel = doc.fileSizeLabel || doc.size || '';
+                                                const uploadedByName =
+                                                    doc.uploadedByName || doc.uploadedBy || '';
+                                                const uploadedAtLabel = (() => {
+                                                    if (!doc.uploadedAt) return '';
+                                                    const uploaded = new Date(doc.uploadedAt);
+                                                    if (Number.isNaN(uploaded.getTime())) return String(doc.uploadedAt);
+                                                    const date = formatDisplayDate(doc.uploadedAt);
+                                                    const time = uploaded.toLocaleTimeString('en-US', {
+                                                        hour: 'numeric',
+                                                        minute: '2-digit',
+                                                    });
+                                                    return `${date}, ${time}`;
+                                                })();
+                                                const uploadMeta = [
+                                                    uploadedAtLabel ? `Uploaded ${uploadedAtLabel}` : '',
+                                                    uploadedByName ? `by ${uploadedByName}` : '',
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' ');
+                                                const fileUrl = (() => {
+                                                    if (!doc.storagePath) return '';
+                                                    if (/^https?:\/\//i.test(doc.storagePath)) return doc.storagePath;
+                                                    const path = doc.storagePath.startsWith('/')
+                                                        ? doc.storagePath
+                                                        : `/${doc.storagePath}`;
+                                                    try {
+                                                        const apiBase = String(process.env.NEXT_PUBLIC_BASE_URL || '');
+                                                        const origin = apiBase
+                                                            ? new URL(apiBase, typeof window !== 'undefined' ? window.location.origin : 'http://localhost').origin
+                                                            : '';
+                                                        return `${origin}${path}`;
+                                                    } catch {
+                                                        return path;
+                                                    }
+                                                })();
                                                 return (
                                                     <div
                                                         key={String(doc.id ?? `${doc.fileName}-${idx}`)}
@@ -7552,17 +8279,25 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                                         </div>
                                                         <div className="min-w-0 flex-1">
                                                             <div className="detail-field-value detail-field-value--flush">
-                                                                {docTypeLabel} · {doc.fileName}
+                                                                {docTypeLabel} ·{' '}
+                                                                {fileUrl ? (
+                                                                    <a
+                                                                        href={fileUrl}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-green hover:underline"
+                                                                    >
+                                                                        {doc.fileName}
+                                                                    </a>
+                                                                ) : (
+                                                                    doc.fileName
+                                                                )}
                                                                 {sizeLabel ? ` (${sizeLabel})` : ''}
                                                             </div>
                                                             <div className="detail-field-label mt-0.5">
-                                                                {[doc.notes, doc.mimeType, doc.storagePath]
+                                                                {[uploadMeta, doc.mimeType, doc.notes]
                                                                     .filter(Boolean)
-                                                                    .join(' · ') ||
-                                                                    (doc.uploadedAt
-                                                                        ? `Uploaded ${doc.uploadedAt}${doc.uploadedBy ? ` by ${doc.uploadedBy}` : ''
-                                                                        }`
-                                                                        : 'Uploaded')}
+                                                                    .join(' · ') || 'Uploaded'}
                                                             </div>
                                                         </div>
                                                         <button

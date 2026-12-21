@@ -21,6 +21,8 @@ import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import { navigateToContactChat, navigateToContactEmail } from '@/utils/contactCommunication.utils';
 import AssignContactsModal from '@/components/KAHE/AssignContactsModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
@@ -642,22 +644,17 @@ const AssignContactPage = () => {
             return;
         }
 
-        router.push({
-            pathname: '/apps/chat',
-            query: {
-                contactId: String(contact?.id || ''),
-
-            },
-        });
+        navigateToContactChat(router, '/apps/chat', contact, cleanPhone);
     };
 
     const handleSendEmail = (contact: AssignmentContact) => {
-        if (contact.email) {
-            window.open(`mailto:${contact.email}`, '_blank');
-            Success('Email client opened');
-        } else {
-            Failure('No email found for this contact');
-        }
+        requestSendEmail({
+            contact,
+            send: (email) => {
+                navigateToContactEmail(router, '/email', email);
+            },
+            onUpdated: () => refreshLists(state.currentPage || 1),
+        });
     };
 
     const handleViewContact = async (contact: AssignmentContact) => {
@@ -915,6 +912,7 @@ const AssignContactPage = () => {
                 academicTrack: track,
                 resultPending: payload.resultPending,
                 qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
@@ -996,9 +994,19 @@ const AssignContactPage = () => {
                 <StudentCell row={row} onView={() => handleViewContact(row)} />
             ),
         },
+
+        {
+            accessor: 'phone_number',
+            title: 'Phone Number',
+            render: (row: AssignmentContact) => (
+                <span className="body-text truncate font-semibold text-primary">
+               {row.phone_number || "—"} 
+            </span>
+            ),
+        },
         {
             accessor: 'city',
-            title: 'City / Course',
+            title: 'City',
             render: (row: AssignmentContact) => {
                 const course =
                     row.target_course && row.target_course !== '—' ? row.target_course : 'Pending';
@@ -1006,17 +1014,21 @@ const AssignContactPage = () => {
                 return (
                     <div className="flex max-w-[220px] flex-col">
                         <span className="body-text truncate font-semibold text-primary">
-                            {row.city} · {row.institution}
+                            {row.city} 
                         </span>
-                        <span
-                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
-                                }`}
-                        >
-                            {course}
-                        </span>
+                        
                     </div>
                 );
             },
+        },
+        {
+            accessor: 'course',
+            title: 'Course',
+            render: (row: AssignmentContact) => (
+                <span className="body-text truncate font-semibold text-primary" title={row.target_course}> 
+                {row.target_course || "—"} 
+            </span>
+            ),
         },
         {
             accessor: 'assignment_status',
@@ -1176,7 +1188,7 @@ const AssignContactPage = () => {
                 }}
             >
                 <Eye />
-                <span>View Details</span>
+                <span>Update & View</span>
             </button>
             <button
                 type="button"
@@ -1563,7 +1575,8 @@ const AssignContactPage = () => {
                     minHeight={240}
                     records={pageRecords}
                     columns={columns}
-                    fetching={state.isLoading}
+                    fetching={state.isLoading}
+
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No data found"
@@ -1655,7 +1668,7 @@ const StudentCell = ({ row, onView }: { row: AssignmentContact; onView: () => vo
             {row.student_name}
         </button>
         <span className="body-sub-text mt-0.5 font-normal text-secondary">
-            Record No. {row.record_number} · {row.phone_number}
+            {row.record_number} 
         </span>
     </div>
 );

@@ -532,7 +532,7 @@ const contacts = {
         page?: any
     ) => {
         let promise = new Promise((resolve, reject) => {
-            let url = `counselling-appointments?page=${page}`;
+            let url = `counselling-appointments?page=${page}&sort_dir=desc`;
 
             if (contactId) {
                 url += `&contact_id=${encodeURIComponent(String(contactId))}`;

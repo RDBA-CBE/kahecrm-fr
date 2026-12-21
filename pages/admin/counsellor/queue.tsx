@@ -23,9 +23,13 @@ import TextArea from '@/components/TextArea';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import { navigateToContactChat, navigateToContactEmail } from '@/utils/contactCommunication.utils';
+import { useRouter } from 'next/router';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import {
     capitalizeFLetter,
     Dropdown,
@@ -69,6 +73,7 @@ export interface QueueItem {
     institution: string;
     target_programme: string;
     referred_by: string;
+    referred_by_staff_name?: string;
     last_outcome: string;
     call_count: number;
     last_call_when: string;
@@ -81,6 +86,13 @@ export interface QueueItem {
     next_action: string;
     current_stage: string;
     assigned_counsellor: string;
+    assigned_to?: string;
+    assigned_role?: string;
+    assigned_by?: string;
+    assigned_by_role?: string;
+    assigned_to_id?: string | number | null;
+    created_by_id?: string | number | null;
+    allData?: any;
     notes?: string;
 }
 
@@ -99,6 +111,7 @@ interface AppointmentItem {
     email: string;
     city: string;
     counsellor_name: string;
+    referred_by_staff_name: string;
     status: string;
     notes: string;
     follow_up_date: string;
@@ -132,6 +145,12 @@ const OUTCOME_TEXT_CLASS: Record<string, string> = {
     Busy: 'text-amber-600',
     'No Answer': 'text-gray-500',
     'Not Interested': 'text-red-600',
+};
+
+const COUNSELLING_STATUS_BADGE_CLASS: Record<CounsellingStatus, string> = {
+    Pending: 'bg-[#fef3c7] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300',
+    'In Progress': 'bg-[#dbeafe] text-[#1d4ed8] dark:bg-blue-950/40 dark:text-blue-400',
+    Completed: 'bg-[#d1fae5] text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-400',
 };
 
 const TODAY_STR = moment().format('YYYY-MM-DD');
@@ -191,14 +210,11 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         : '';
     const lastCallAt =
         item.lastCallAt || item.last_call_at || item.lastContactedAt || item.last_contacted_at || '';
-    const assignedTo =
-        typeof item.assigned_to === 'object' && item.assigned_to
-            ? `${item.assigned_to.first_name || ''} ${item.assigned_to.last_name || ''}`.trim() ||
-            item.assigned_to.username ||
-            ''
-            : item.assigned_to || '';
-    const assignedCounsellor =
-        item.referredByStaffName || item.referred_by || item.assignedToName || assignedTo || '';
+    const assignee = resolveAssigneeDisplay(item);
+    const assignedCounsellor = assignee.name;
+    const referredByStaffName = capitalizeFLetter(
+        item.referredByStaffName || item.referred_by || ''
+    );
 
     if (
         !counsellingStatus &&
@@ -220,7 +236,8 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         email: item.email || '',
         institution: item.interestedInstitution || item.institution || '',
         target_programme: item.interestedCourse || item.target_course || item.course || '',
-        referred_by: assignedCounsellor,
+        referred_by: referredByStaffName || assignedCounsellor,
+        referred_by_staff_name: referredByStaffName,
         last_outcome: item.callOutcome || item.lastOutcome || item.last_outcome || '',
         call_count: callCount,
         last_call_when: lastCallAt ? formatDisplayDate(lastCallAt) : '',
@@ -241,7 +258,14 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         followup_time: item.nextFollowUpTime || item.follow_up_time || '',
         next_action: item.nextActionText || item.next_action || '',
         current_stage: String(admissionStage || ''),
-        assigned_counsellor: assignedCounsellor,
+        assigned_counsellor: assignedCounsellor || referredByStaffName || '',
+        assigned_to: assignedCounsellor || referredByStaffName || '',
+        assigned_role: assignee.role || item.assignedToRole || item.assigned_role || '',
+        assigned_by: capitalizeFLetter(item.assignedByName || item.createdByName || ''),
+        assigned_by_role: item.assignedByRole || item.assignerRole || item.createdByRole || '',
+        assigned_to_id: item.assignedToId ?? item.assigned_to_id ?? item.assigned_to?.id ?? item.assignedTo?.id ?? null,
+        created_by_id: item.createdById ?? item.created_by_id ?? null,
+        allData: item,
         notes: item.remarks || item.notes || '',
     };
 };
@@ -265,6 +289,7 @@ const mapAppointment = (item: any): AppointmentItem => {
         email: String(item?.contact?.email || ''),
         city: capitalizeFLetter(item?.contact?.city) || '',
         counsellor_name: item?.counsellorName || '',
+        referred_by_staff_name: item?.contact?.referredByStaffName || '',
         status: String(item?.status || ''),
         notes: item?.notes || '',
         follow_up_date: item?.followUpDate || '',
@@ -291,8 +316,9 @@ RangeDateButton.displayName = 'RangeDateButton';
 // =============================================================================
 
 const CounsellorQueuePage = () => {
+    const router = useRouter();
     const [state, setState] = useSetState({
-        activeViewTab: 'appointments' as QueueViewTab,
+        activeViewTab: 'cases' as QueueViewTab,
         counsellingTab: 'pending' as CounsellingTab,
         recordType: 'All' as (typeof RecordType)[number],
         datePeriod: 'All' as PeriodOption,
@@ -692,6 +718,16 @@ const CounsellorQueuePage = () => {
     }, [filtered, state.currentPage, state.recordsPerPage]);
 
     // Handlers
+
+    const handleEditContact = () => {
+        const target = state.viewingContact || state.actionRow?.allData || state.actionRow;
+        if (!target?.id) {
+            Failure('Contact not found');
+            return;
+        }
+        setState({ editingContact: target, isOpenAddContact: true });
+    };
+    
     const handlePeriodChange = (period: PeriodOption) => {
         if (period === 'Custom') {
             const today = moment().startOf('day').toDate();
@@ -811,19 +847,24 @@ const CounsellorQueuePage = () => {
             scheduleAgenda: '',
         });
 
-    const handleWhatsApp = (phone?: string) => {
-        const clean = String(phone || '').replace(/\D/g, '');
-        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
-        else Failure('No valid mobile number found for WhatsApp');
+    const handleWhatsApp = (row: QueueItem) => {
+        navigateToContactChat(router, '/apps/chat', row, row.mobile);
     };
 
     const handleSendEmail = (row: QueueItem) => {
-        if (row.email) {
-            window.open(`mailto:${row.email}`, '_blank');
-            Success('Email client opened');
-        } else {
-            Failure('No email found for this contact');
-        }
+        requestSendEmail({
+            contact: row,
+            send: (email) => {
+                navigateToContactEmail(router, '/email', email);
+            },
+            onUpdated: (email) => {
+                setState({
+                    items: state.items.map((item: QueueItem) =>
+                        item.id === row.id ? { ...item, email } : item
+                    ),
+                });
+            },
+        });
     };
 
     const submitScheduleFollowup = async (e: React.FormEvent) => {
@@ -901,6 +942,22 @@ const CounsellorQueuePage = () => {
             followUpOwner: row.referred_by,
             callsAttempted: row.call_count,
             callsConnected: Math.max(0, row.call_count - 1),
+            followUpStatus:
+                row.followup_status ||
+                (row as any).allData?.followUpStatus ||
+                (row as any).allData?.follow_up_status ||
+                (row as any).followUpStatus ||
+                null,
+            nextFollowUpDate:
+                row.followup_date ||
+                (row as any).allData?.nextFollowUpDate ||
+                (row as any).nextFollowUpDate ||
+                null,
+            nextFollowUpTime:
+                row.followup_time ||
+                (row as any).allData?.nextFollowUpTime ||
+                (row as any).nextFollowUpTime ||
+                null,
             academicYear: getActiveAcademicYearLabel(),
         };
     };
@@ -941,32 +998,34 @@ const CounsellorQueuePage = () => {
             title: 'Interested Course',
             render: (row: AppointmentItem) => (
                 <div className="flex max-w-[220px] flex-col">
-                    <span className="body-text truncate font-semibold text-primary">
+                    {/* <span className="body-text truncate font-semibold text-primary">
                         {row.institution || '—'}
-                    </span>
-                    <span className="body-sub-text mt-0.5 truncate text-secondary">
+                    </span> */}
+                    <span className="body-text truncate text-primary" title={row.course}>
                         {row.course || '—'}
                     </span>
                 </div>
             ),
         },
         {
-            accessor: 'counsellor_name',
-            title: 'Counsellor',
+            accessor: 'referred_by_staff_name',
+            title: 'Referred From',
             render: (row: AppointmentItem) => (
-                <span className="body-text font-medium text-primary">{row.counsellor_name || '—'}</span>
+                <span className="body-text font-medium text-primary">
+                    {row.referred_by_staff_name || '—'}
+                </span>
             ),
         },
-        {
-            accessor: 'mode',
-            title: 'Mode',
-            render: (row: AppointmentItem) => (
-                <span className="body-text text-primary">{row.mode || '—'}</span>
-            ),
-        },
+        // {
+        //     accessor: 'mode',
+        //     title: 'Mode',
+        //     render: (row: AppointmentItem) => (
+        //         <span className="body-text text-primary">{row.mode || '—'}</span>
+        //     ),
+        // },
         {
             accessor: 'status',
-            title: 'Status',
+            title: 'Appointment Status',
             render: (row: AppointmentItem) =>
                 row.status ? (
                     <span
@@ -989,20 +1048,20 @@ const CounsellorQueuePage = () => {
                 const queueItem = findOrBuildItemFromAppointment(row);
                 return (
                     <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                        <button
+                        {/* <button
                             type="button"
                             className="btn-sm-green"
                             onClick={() => openCallUpdate(queueItem)}
                         >
                             <PhoneCall />
                             <span>Call &amp; Update</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             className="btn-sm-outline"
                             onClick={() => openViewDetails(queueItem)}
                         >
-                            <span>View</span>
+                            <span>Update & View</span>
                         </button>
                     </div>
                 );
@@ -1015,9 +1074,7 @@ const CounsellorQueuePage = () => {
             accessor: 'record_number',
             title: 'Record Number',
             render: (row: QueueItem) => (
-                <button type="button" className="record-number" onClick={() => openViewDetails(row)}>
-                    {row.record_number}
-                </button>
+                <span className="record-number">{row.record_number}</span>
             ),
         },
         {
@@ -1026,14 +1083,23 @@ const CounsellorQueuePage = () => {
             render: (row: QueueItem) => (
                 <button
                     type="button"
-                    className="flex flex-col text-left"
+                    className="flex flex-col text-left cursor-pointer"
                     onClick={() => openViewDetails(row)}
                 >
                     <span className="body-text text-left font-semibold text-primary hover:text-green">
                         {row.student_name}
                     </span>
-                    <span className="body-sub-text mt-0.5 text-secondary">{row.city || '—'}</span>
+                    {/* <span className="body-sub-text mt-0.5 text-secondary">{row.city || '—'}</span> */}
                 </button>
+            ),
+        },
+        {
+            accessor: 'city',
+            title: 'City',
+            render: (row: QueueItem) => (
+                <span className="body-text whitespace-nowrap font-semibold text-primary">
+                    {row.city || '—'}
+                </span>
             ),
         },
         {
@@ -1050,36 +1116,19 @@ const CounsellorQueuePage = () => {
             title: 'Interested Course',
             render: (row: QueueItem) => (
                 <div className="flex max-w-[200px] flex-col">
-                    <span className="body-text truncate font-semibold text-primary">
+                    {/* <span className="body-text truncate font-semibold text-primary">
                         {row.institution || '—'}
-                    </span>
-                    <span className="body-sub-text mt-0.5 truncate font-normal text-secondary">
+                    </span> */}
+                    <span className="body-text truncate font-normal text-primary" title={row.target_programme}>
                         {row.target_programme || '—'}
                     </span>
                 </div>
             ),
         },
         {
-            accessor: 'last_outcome',
-            title: 'Last Call & Outcome',
-            render: (row: QueueItem) => (
-                <div className="flex flex-col">
-                    <div className="flex items-center gap-1.5">
-                        <span
-                            className={`body-text font-semibold ${OUTCOME_TEXT_CLASS[row.last_outcome] || 'text-primary'
-                                }`}
-                        >
-                            {row.last_outcome || '—'}
-                        </span>
-                        <span className="body-sub-text font-medium text-muted">({row.call_count})</span>
-                    </div>
-                    {(row.last_call_when || row.last_call_by) && (
-                        <span className="body-sub-text mt-0.5 line-clamp-2 max-w-[195px] text-secondary">
-                            {[row.last_call_when, row.last_call_by].filter(Boolean).join(' · ')}
-                        </span>
-                    )}
-                </div>
-            ),
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: QueueItem) => <AssignedByCell row={row} />,
         },
         {
             accessor: 'current_stage',
@@ -1096,6 +1145,41 @@ const CounsellorQueuePage = () => {
                     </span>
                 );
             },
+        },
+        {
+            accessor: 'last_outcome',
+            title: 'Last Call & Outcome',
+            render: (row: QueueItem) => (
+                <div className="flex flex-col">
+                    <div className="flex items-center gap-1.5">
+                        <span
+                            className={`body-text font-semibold ${OUTCOME_TEXT_CLASS[row.last_outcome] || 'text-primary'
+                                }`}
+                        >
+                            {row.last_outcome || '—'}
+                        </span>
+                        {/* <span className="body-sub-text font-medium text-muted">({row.call_count})</span> */}
+                    </div>
+                    {(row.last_call_when || row.last_call_by) && (
+                        <span className="body-sub-text mt-0.5 line-clamp-2 max-w-[195px] text-secondary">
+                            {[row.last_call_when, row.last_call_by].filter(Boolean).join(' · ')}
+                        </span>
+                    )}
+                </div>
+            ),
+        },
+        {
+            accessor: 'counselling_status',
+            title: 'Counselling Status',
+            render: (row: QueueItem) => (
+                <span
+                    className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${COUNSELLING_STATUS_BADGE_CLASS[row.counselling_status] ||
+                        'bg-[#f3f4f6] text-[#4b5563] dark:bg-gray-800 dark:text-gray-300'
+                        }`}
+                >
+                    {row.counselling_status || '—'}
+                </span>
+            ),
         },
         {
             accessor: 'followup_status',
@@ -1138,16 +1222,16 @@ const CounsellorQueuePage = () => {
                         className="relative flex items-center justify-end gap-2 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
+                        {/* <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
                             <PhoneCall />
                             <span>Call &amp; Update</span>
-                        </button>
-                        <button type="button" className="btn-sm-outline" onClick={() => openScheduleModal(row)}>
+                        </button> */}
+                        {/* <button type="button" className="btn-sm-outline" onClick={() => openScheduleModal(row)}>
                             <CalendarClock className="text-dgreen" />
                             <span>Schedule Follow-up</span>
-                        </button>
+                        </button> */}
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
-                            <span>View Details</span>
+                            <span>Update & View</span>
                         </button>
                         <button
                             type="button"
@@ -1216,7 +1300,7 @@ const CounsellorQueuePage = () => {
                             className="btn-menu-item"
                             onClick={() => {
                                 setState({ openRowMenuId: null, rowMenuPos: null });
-                                handleWhatsApp(menuRow.mobile);
+                                handleWhatsApp(menuRow);
                             }}
                         >
                             <MessageCircle />
@@ -1267,9 +1351,10 @@ const CounsellorQueuePage = () => {
             {/* Tabs */}
             <div className="contacts-category-tabs">
                 {(
-                    [
-                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
+                    [   
                         { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
+                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
+                        
                     ] as const
                 ).map((tab) => (
                     <button
@@ -1688,7 +1773,6 @@ const CounsellorQueuePage = () => {
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No data found"
-                            onRowClick={(row: any) => openViewDetails((row?.record || row) as QueueItem)}
                         />
 
                         <div className="contacts-data-table-footer">
@@ -1764,6 +1848,9 @@ const CounsellorQueuePage = () => {
                 onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
                 contact={mapToSidebar(state.actionRow)}
                 initialTab={state.detailsInitialTab}
+                mode="counsellor"
+                onEditContact={handleEditContact}
+                
             />
 
             <UpdateAdmissionStageModal
