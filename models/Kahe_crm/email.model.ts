@@ -78,13 +78,15 @@ const email = {
         search?: string,
         datePreset?: EmailDatePreset | string | null,
         dateFrom?: string | null,
-        dateTo?: string | null
+        dateTo?: string | null,
+        contactId?: string | number | null
     ) => {
         let promise = new Promise((resolve, reject) => {
             const params = new URLSearchParams();
             if (page) params.append('page', String(page));
             if (pageSize) params.append('pageSize', String(pageSize));
             if (search && String(search).trim()) params.append('search', String(search).trim());
+            if (contactId != null && contactId !== '') params.append('contact_id', String(contactId));
             appendDateFilters(params, datePreset, dateFrom, dateTo);
             const query = params.toString();
             const url = query ? `email-drafts?${query}` : `email-drafts`;

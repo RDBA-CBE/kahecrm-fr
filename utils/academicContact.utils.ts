@@ -1,4 +1,4 @@
-type QualificationOption = { value?: string | number | null; label?: string | null } | null | undefined;
+type QualificationOption = { value?: string | number | null; label?: string | null; level?: string | null } | null | undefined;
 
 const cleanText = (value: unknown) => String(value ?? '').trim();
 
@@ -23,21 +23,35 @@ export const isTwelfthQualificationOption = (option?: QualificationOption) => {
     );
 };
 
-export const findTwelfthQualification = <T extends { label?: string | null }>(options: T[]): T | null => {
+export const findTwelfthQualification = <T extends { label?: string | null; value?: string | number | null }>(options: T[]): T | null => {
     const exact = options.find((option) => cleanText(option.label).toLowerCase() === '12th');
     if (exact) return exact;
     return options.find((option) => isTwelfthQualificationOption(option)) || null;
 };
 
-export const qualificationOptionsForTrack = <T extends { label?: string | null }>(track: string, options: T[]) => {
+export const isDiplomaQualificationOption = (option?: QualificationOption) => {
+    const level = cleanText(option?.level).toLowerCase();
+    if (level) {
+        return level.includes('diploma') || level.includes('polytechnic');
+    }
+    return cleanText(option?.label).toLowerCase().includes('diploma');
+};
+
+export const qualificationOptionsForTrack = <T extends { label?: string | null; level?: string | null }>(
+    track: string,
+    options: T[]
+) => {
     if (track === 'UG Completed / PG Admission') {
         return options.filter((option) => !isTwelfthQualificationOption(option));
+    }
+    if (track === 'Diploma / Lateral Entry') {
+        return options.filter((option) => isDiplomaQualificationOption(option));
     }
     return options;
 };
 
-/** Keep a saved qualification. On the 12th track, preselect 12th when nothing is chosen. */
-export const resolveQualificationSelection = <T extends { label?: string | null }>(
+/** Keep a saved qualification. Leave the qualifying dropdown empty when nothing is chosen. */
+export const resolveQualificationSelection = <T extends { label?: string | null; level?: string | null; value?: string | number | null }>(
     track: string,
     current: T | null,
     options: T[]
@@ -45,8 +59,19 @@ export const resolveQualificationSelection = <T extends { label?: string | null 
     if (track === 'UG Completed / PG Admission' && isTwelfthQualificationOption(current)) {
         return null;
     }
-    if (track === '12th Completed / UG Admission' && !current) {
-        return findTwelfthQualification(options);
+    if (track === 'Diploma / Lateral Entry' && current && options.length) {
+        const known = options.find(
+            (option) =>
+                (current.value !== null &&
+                    current.value !== undefined &&
+                    option.value !== null &&
+                    option.value !== undefined &&
+                    String(option.value) === String(current.value)) ||
+                cleanText(option.label).toLowerCase() === cleanText(current.label).toLowerCase()
+        );
+        if (known && !isDiplomaQualificationOption(known)) {
+            return null;
+        }
     }
     return current;
 };
@@ -64,8 +89,46 @@ export const toAdmissionEntryType = (value?: string | null) =>
 export const fromAdmissionEntryType = (value?: string | null): 'regular' | 'lateral' =>
     cleanText(value).toLowerCase().includes('lateral') ? 'lateral' : 'regular';
 
-export const qualificationPayload = (option?: QualificationOption) => {
+const isBlankQualificationText = (value: unknown) => {
+    const text = cleanText(value);
+    return !text || text === '-' || text === '—' || text === '–';
+};
+
+/** True when the contact already has a qualification saved from the qualifying dropdown. */
+export const contactHasSavedQualification = (contact?: Record<string, any> | null) => {
+    if (!contact) return false;
+    const id =
+        contact.currentQualificationId ??
+        contact.current_qualification_id ??
+        contact.qualificationId ??
+        contact.qualification_id;
+    if (id !== null && id !== undefined && id !== '' && id !== '-') return true;
+
+    if (contact.currentQualification !== undefined && contact.currentQualification !== null) {
+        if (typeof contact.currentQualification === 'object') {
+            return Boolean(contact.currentQualification.id || contact.currentQualification.name);
+        }
+        return !isBlankQualificationText(contact.currentQualification);
+    }
+
+    const label = cleanText(contact.qualification);
+    if (isBlankQualificationText(label)) return false;
+    const level = cleanText(contact.educationLevel).toLowerCase();
+    const normalized = label.toLowerCase();
+    if (level && normalized === level) return false;
+    if (['ug', 'pg', 'diploma'].includes(normalized)) return false;
+    return true;
+};
+
+/**
+ * Build qualification fields for the save payload.
+ * When the qualifying dropdown is unselected, leave qualificationId and
+ * currentQualification out of the payload. Send the empty values only when
+ * a previously saved qualification was cleared.
+ */
+export const qualificationPayload = (option?: QualificationOption, includeEmpty = false) => {
     if (option?.value === null || option?.value === undefined || option?.value === '') {
+        if (!includeEmpty) return {};
         return { qualificationId: null as number | string | null, currentQualification: '' };
     }
     const label = cleanText(option.label);
@@ -142,6 +205,7 @@ export const buildAcademicContactFields = (input: {
     entranceScore?: string | null;
     admissionEntryType?: string | null;
     majorGroupId?: string | number | null;
+    includeEmptyQualification?: boolean;
 }) => {
     const track = cleanText(input.academicTrack);
     const pending = Boolean(input.resultPending);
@@ -155,7 +219,7 @@ export const buildAcademicContactFields = (input: {
     const entrance = pending || (!isUgTrack && !isDiplomaTrack) ? '' : cleanText(input.entranceScore);
 
     return {
-        ...qualificationPayload(input.qualification),
+        ...qualificationPayload(input.qualification, Boolean(input.includeEmptyQualification)),
         schoolOrCollege: cleanText(input.schoolOrCollege),
         boardOrUniversity: cleanText(input.boardOrUniversity),
         streamOrDegree: cleanText(input.streamOrDegree),

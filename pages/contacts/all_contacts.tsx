@@ -62,11 +62,19 @@ import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
 } from '@/components/KAHE/TableRowActionsMenu';
-import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
+import PipelineKanbanBoard from '@/components/KAHE/PipelineKanbanBoard';
+import {
+    extractMasterStageList,
+    mapMasterPipelineStages,
+    resolveKanbanStage,
+    visiblePipelineStages,
+    type MasterPipelineStage,
+} from '@/utils/pipelineStages.utils';
 import WhatsAppSelectionBar from '@/components/KAHE/WhatsAppSelectionBar';
 import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastPanel';
 import { storeFilteredWhatsAppAudience } from '@/components/KAHE/WhatsAppBroadcastAudience';
@@ -129,15 +137,6 @@ const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; on
 RangeDateButton.displayName = 'RangeDateButton';
 
 const RecordType = ['All', 'Created', 'Assigned'] as const;
-
-const PIPELINE_STAGES: PipelineStageConfig[] = [
-    { key: 'New', label: 'New' },
-    { key: 'Contacted', label: 'Contacted' },
-    { key: 'Interested', label: 'Interested' },
-    { key: 'Counselling', label: 'Counselling' },
-    { key: 'Applied', label: 'Applied' },
-    { key: 'Admitted', label: 'Admitted' },
-];
 
 const normalizePipelineStage = (rawStatus: any): string => {
     const s = String(
@@ -310,6 +309,7 @@ const AllContactsPage = () => {
 
         stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }],
         stageHasNext: false,
+        pipelineStages: [] as MasterPipelineStage[],
 
         leadSourceOptions: [{ value: 'All Lead Sources', label: 'All Lead Sources' }],
         leadSourcePage: 1,
@@ -467,6 +467,7 @@ const AllContactsPage = () => {
         loadQualificationList();
         loadTelecallerList();
         loadStageList();
+        loadPipelineStages();
         loadLeadSourceList();
         loadCallOutcomeList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -775,6 +776,24 @@ const AllContactsPage = () => {
             setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
             console.log('loadStageList error:', error);
+        }
+    };
+
+    // Pipeline Kanban columns come from the master stages API.
+    const loadPipelineStages = async () => {
+        try {
+            const collected: any[] = [];
+            let page = 1;
+            let hasNext = true;
+            while (hasNext && page <= 50) {
+                const res: any = await Models.masters.stage_list(page, { pagination: false });
+                collected.push(...extractMasterStageList(res));
+                hasNext = Boolean(res?.meta?.next);
+                page += 1;
+            }
+            setState({ pipelineStages: mapMasterPipelineStages(collected) });
+        } catch (error) {
+            console.log('loadPipelineStages error:', error);
         }
     };
 
@@ -1526,6 +1545,7 @@ const AllContactsPage = () => {
                 academicTrack: track,
                 resultPending: payload.resultPending,
                 qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
@@ -2039,7 +2059,7 @@ const AllContactsPage = () => {
                 else if (moment(parsedFollow).isBefore(today, 'day')) followupBadge = 'Overdue';
                 else followupBadge = 'Upcoming';
             }
-            const stage = normalizePipelineStage(row.status);
+            const stage = resolveKanbanStage(row, state.pipelineStages);
             const callsCount = Number(
                 (row as any).calls_count ??
                 (row as any).call_attempts ??
@@ -2066,7 +2086,12 @@ const AllContactsPage = () => {
                 raw: row,
             };
         });
-    }, [state.contactList]);
+    }, [state.contactList, state.pipelineStages]);
+
+    const kanbanStages = useMemo(
+        () => visiblePipelineStages(state.pipelineStages, kanbanItems),
+        [state.pipelineStages, kanbanItems]
+    );
 
     // ── DataTable Columns (Student Contacts screenshot layout) ───────────────
     const columns: DataTableColumn<any>[] = [
@@ -2148,11 +2173,11 @@ const AllContactsPage = () => {
                         <span className="body-text font-semibold text-primary">
                             {row.phone_number || '—'}
                         </span>
-                        {parentPhone && (
+                        {/* {parentPhone && (
                             <span className="body-sub-text mt-0.5 font-normal text-secondary">
                                 P: {parentPhone}
                             </span>
-                        )}
+                        )} */}
                     </div>
                 );
             },
@@ -2188,16 +2213,16 @@ const AllContactsPage = () => {
             sortable: true,
             render: (row: any) => {
                 const inst = row.institution || 'KAHE';
-                const course = row.target_course && row.target_course !== '—' ? row.target_course : 'Pending';
-                const isPending = String(course).toLowerCase() === 'pending';
+                const course = row.target_course && row.target_course !== '—' ? row.target_course : '—';
+                const isPending = String(course).toLowerCase() === '—';
                 return (
                     <div className="flex max-w-[200px] flex-col">
-                        <span className="body-text truncate font-semibold text-primary">
+                        {/* <span className="body-text truncate font-semibold text-primary">
                             {inst}
-                        </span>
+                        </span> */}
                         <span
-                            className={`body-sub-text mt-0.5 truncate ${isPending ? 'italic text-secondary' : 'font-normal text-secondary'
-                                }`}
+                            className={`body-text truncate ${isPending ? ' text-secondary' : 'font-normal text-primary'
+                                }`} title={course}
                         >
                             {course}
                         </span>
@@ -2320,20 +2345,20 @@ const AllContactsPage = () => {
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button
+                        {/* <button
                             type="button"
                             onClick={() => handleOpenLogCall(row)}
                             className="btn-sm-green"
                         >
                             <Phone className="h-3.5 w-3.5" />
                             <span>Call &amp; Update</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             onClick={() => handleViewContact(row)}
                             className="btn-sm-outline"
                         >
-                            <span>View Details</span>
+                            <span>Update & View</span>
                         </button>
                         <button
                             type="button"
@@ -2378,7 +2403,7 @@ const AllContactsPage = () => {
             onClose={closeRowMenu}
             width={192}
         >
-            <button
+            {/* <button
                 type="button"
                 className="btn-menu-item"
                 onClick={() => {
@@ -2388,7 +2413,7 @@ const AllContactsPage = () => {
             >
                 <ArrowRightFromLine />
                 <span>Update Stage</span>
-            </button>
+            </button> */}
             <button
                 type="button"
                 className="btn-menu-item"
@@ -2405,11 +2430,15 @@ const AllContactsPage = () => {
                 className="btn-menu-item"
                 onClick={() => {
                     closeRowMenu();
-                    const email =
-                        menuRow?.email || menuRow?.student_email || menuRow?.email_id || '';
-                    router.push({
-                        pathname: '/email',
-                        query: { tab: 'compose', to: email },
+                    requestSendEmail({
+                        contact: menuRow,
+                        send: (email) => {
+                            router.push({
+                                pathname: '/email',
+                                query: { tab: 'compose', to: email },
+                            });
+                        },
+                        onUpdated: () => getContactList(state.currentPage || 1),
                     });
                 }}
             >
@@ -3113,7 +3142,7 @@ const AllContactsPage = () => {
             {/* TABLE / KANBAN */}
             {state.viewMode === 'kanban' ? (
                 <PipelineKanbanBoard
-                    stages={PIPELINE_STAGES}
+                    stages={kanbanStages}
                     items={kanbanItems}
                     selectedIds={state.selectedIds}
                     totalMatchingCount={filteredCount}

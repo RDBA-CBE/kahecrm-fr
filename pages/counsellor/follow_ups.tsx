@@ -21,6 +21,9 @@ import TextArea from '@/components/TextArea';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import { navigateToContactChat, navigateToContactEmail } from '@/utils/contactCommunication.utils';
+import { useRouter } from 'next/router';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
 import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
@@ -170,6 +173,7 @@ RangeDateButton.displayName = 'RangeDateButton';
 // =============================================================================
 
 const FollowUpsPage = () => {
+    const router = useRouter();
     const [state, setState] = useSetState({
         activeTab: 'all' as FollowUpTab,
         recordType: 'All' as (typeof RecordType)[number],
@@ -804,6 +808,7 @@ const FollowUpsPage = () => {
                 academicTrack: track,
                 resultPending: payload.resultPending,
                 qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
@@ -960,17 +965,18 @@ const FollowUpsPage = () => {
         });
     };
 
-    const handleWhatsApp = (phone?: string) => {
-        const clean = String(phone || '').replace(/\D/g, '');
-        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
-        else Failure('No valid phone number found for WhatsApp');
+    const handleWhatsApp = (row: FollowUpRecord) => {
+        navigateToContactChat(router, '/counsellor/chat', row, row.contact_number);
     };
 
     const handleSendEmail = (row: FollowUpRecord) => {
-        if (row.email) {
-            window.open(`mailto:${row.email}`, '_blank');
-            Success('Email client opened');
-        } else Failure('No email found for this contact');
+        requestSendEmail({
+            contact: row,
+            send: (email) => {
+                navigateToContactEmail(router, '/counsellor/email', email);
+            },
+            onUpdated: () => getContactList(state.currentPage || 1),
+        });
     };
 
     const openCallUpdate = (row: FollowUpRecord) =>
@@ -1279,7 +1285,7 @@ const FollowUpsPage = () => {
                         <button
                             type="button"
                             className="btn-menu-item"
-                            onClick={() => { setState({ openRowMenuId: null, rowMenuPos: null }); handleWhatsApp(menuRow.contact_number); }}
+                            onClick={() => { setState({ openRowMenuId: null, rowMenuPos: null }); handleWhatsApp(menuRow); }}
                         >
                             <MessageCircle />
                             <span>WhatsApp Chat</span>

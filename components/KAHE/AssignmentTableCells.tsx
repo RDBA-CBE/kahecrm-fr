@@ -1,5 +1,63 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { capitalizeFLetter } from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
+
+const userRoleById = new Map<string, string>();
+const userRoleByName = new Map<string, string>();
+const userRoleListeners = new Set<() => void>();
+let userRolesPromise: Promise<void> | null = null;
+
+const rememberUserRole = (user: any) => {
+    const role = roleFromValue(
+        firstValue(
+            get(user, 'role_name'),
+            get(user, 'roleName'),
+            typeof get(user, 'role') === 'object' ? get(get(user, 'role'), 'name') : get(user, 'role'),
+            get(user, 'staff_role')
+        )
+    );
+    if (!role) return;
+    const id = getId(user);
+    if (id != null && id !== '') userRoleById.set(String(id), role);
+    const name = rawNameFromValue(user).toLowerCase();
+    if (name) userRoleByName.set(name, role);
+};
+
+const loadUserRoles = () => {
+    if (userRolesPromise) return userRolesPromise;
+    userRolesPromise = (async () => {
+        let page = 1;
+        let hasNext = true;
+        while (hasNext && page <= 30) {
+            const res: any = await Models.user.userList(page, { status: 'Active', role: 'all' });
+            const list =
+                (Array.isArray(res?.data) && res.data) ||
+                (Array.isArray(res?.results) && res.results) ||
+                (Array.isArray(res?.data?.results) && res.data.results) ||
+                (Array.isArray(res) && res) ||
+                [];
+            list.forEach(rememberUserRole);
+            hasNext = Boolean(res?.meta?.next ?? res?.next);
+            page += 1;
+        }
+        userRoleListeners.forEach((listener) => listener());
+    })().catch(() => {
+        userRolesPromise = null;
+    });
+    return userRolesPromise;
+};
+
+const useUserRoles = () => {
+    const [, setVersion] = useState(0);
+    useEffect(() => {
+        const listener = () => setVersion((version) => version + 1);
+        userRoleListeners.add(listener);
+        loadUserRoles();
+        return () => {
+            userRoleListeners.delete(listener);
+        };
+    }, []);
+};
 
 type AssignmentRecord = Record<string, unknown>;
 
@@ -12,6 +70,18 @@ const firstValue = (...values: unknown[]): unknown =>
     values.find((value) => value !== undefined && value !== null && value !== '');
 
 const getId = (value: unknown): unknown => firstValue(get(value, 'id'), get(value, 'user_id'));
+
+const getLoggedInUserId = (): string | number | null => {
+    try {
+        if (typeof window === 'undefined') return null;
+        const storedUser = window.localStorage.getItem('crmUser');
+        const user = storedUser ? JSON.parse(storedUser) : null;
+        const id = user?.id;
+        return typeof id === 'string' || typeof id === 'number' ? id : null;
+    } catch {
+        return null;
+    }
+};
 
 const rawNameFromValue = (value: unknown): string => {
     if (typeof value === 'string' || typeof value === 'number') return String(value).trim();
@@ -106,17 +176,49 @@ export const resolveAssigneeDisplay = (
             : '') ||
         '';
 
-    const role = getRole(
+    let role = getRole(
         get(data, 'assigned_role'),
         get(data, 'assigned_to_role'),
         get(data, 'assignedToRole'),
+        get(data, 'assignedToRoleName'),
         get(raw, 'assignedToRole'),
+        get(raw, 'assignedToRoleName'),
         get(raw, 'assigned_role'),
         get(raw, 'assigned_to_role'),
         get(assignedToObj, 'role'),
         get(assignedToObj, 'role_name'),
         get(assignedToObj, 'staff_role')
     );
+
+    const createdById = firstValue(
+        get(data, 'created_by_id'),
+        get(data, 'createdById'),
+        get(raw, 'createdById'),
+        get(raw, 'created_by_id'),
+        getId(get(raw, 'created_by'))
+    );
+
+    // The creator's role belongs to the assignee only when the contact is assigned to its creator.
+    if (
+        !role &&
+        assignedToId != null &&
+        createdById != null &&
+        String(assignedToId) === String(createdById)
+    ) {
+        role = getRole(
+            get(data, 'createdByRole'),
+            get(data, 'created_by_role'),
+            get(raw, 'createdByRole'),
+            get(raw, 'created_by_role')
+        );
+    }
+
+    if (!role && assignedToId != null) {
+        role = userRoleById.get(String(assignedToId)) || '';
+    }
+    if (!role && name) {
+        role = userRoleByName.get(name.toLowerCase()) || '';
+    }
 
     return { name, role, assignedToId };
 };
@@ -130,9 +232,14 @@ export const AssignedToCell = ({
     role?: unknown;
     row?: object;
 }) => {
+    useUserRoles();
     const resolved = resolveAssigneeDisplay((row || null) as Record<string, any> | null, value);
     const name = resolved.name || displayName(value);
-    const assignedRole = resolved.role || roleFromValue(role);
+    const assignedRole =
+        resolved.role ||
+        roleFromValue(role) ||
+        (resolved.assignedToId != null ? userRoleById.get(String(resolved.assignedToId)) || '' : '') ||
+        (name ? userRoleByName.get(name.toLowerCase()) || '' : '');
 
     if (!name && resolved.assignedToId == null) {
         return (
@@ -161,6 +268,7 @@ export const AssignedByCell = ({ row }: { row: object }) => {
     const rawLead = get(raw, 'lead');
     const assignmentDetails = get(raw, 'assignment_details');
     const firstAssignment = Array.isArray(assignmentDetails) ? assignmentDetails[0] : undefined;
+    const ownUserId = getLoggedInUserId();
     const assignedTo = firstValue(
         get(data, 'assigned_to'),
         get(data, 'assignedTo'),
@@ -198,11 +306,47 @@ export const AssignedByCell = ({ row }: { row: object }) => {
         get(raw, 'createdById'),
         get(get(raw, 'created_by'), 'id')
     );
+    const assignedById = firstValue(
+        get(data, 'assigned_by_id'),
+        get(data, 'assignedById'),
+        get(raw, 'assignedById'),
+        get(raw, 'assigned_by_id'),
+        getId(get(raw, 'assigned_by')),
+        getId(get(data, 'assigned_by'))
+    );
     const isOwn =
-        assignedToId != null &&
-        createdById != null &&
-        (String(assignedToId) === String(createdById) ||
-            assignedToIds.some((id: unknown) => String(id) === String(createdById)));
+        assignedById != null &&
+        ownUserId != null &&
+        String(assignedById) !== '' &&
+        String(ownUserId) !== '' &&
+        String(assignedById) === String(ownUserId);
+
+    const assignee = resolveAssigneeDisplay(data as Record<string, any>);
+    const assignmentStatus = String(
+        firstValue(
+            get(data, 'assignment_status'),
+            get(data, 'assignmentStatus'),
+            get(raw, 'assignmentStatus'),
+            get(raw, 'assignment_status')
+        ) || ''
+    )
+        .trim()
+        .toLowerCase();
+    const isUnassigned =
+        assignmentStatus === 'unassigned' ||
+        (assignmentStatus !== 'assigned' &&
+            assignmentStatus !== 'reassigned' &&
+            !assignee.name &&
+            assignee.assignedToId == null &&
+            assignedToId == null);
+
+    if (isUnassigned) {
+        return (
+            <div className="flex flex-col">
+                <span className="body-text font-semibold detail-field-value--warning">Unassigned</span>
+            </div>
+        );
+    }
 
     if (isOwn) {
         return (

@@ -30,6 +30,8 @@ import {
     CounsellorDashboardCharts,
 } from '@/components/KAHE/DashboardCharts';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import { navigateToContactChat, navigateToContactEmail } from '@/utils/contactCommunication.utils';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, {
@@ -588,20 +590,25 @@ function CounsellorDashboard() {
         });
 
     const handleWhatsApp = (row: QueueRow) => {
-        const clean = String(row.mobile || '').replace(/\D/g, '');
         setState({ openRowMenuId: null, rowMenuPos: null });
-        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
-        else Failure('No valid mobile number found for WhatsApp');
+        navigateToContactChat(router, '/counsellor/chat', row, row.mobile);
     };
 
     const handleSendEmail = (row: QueueRow) => {
         setState({ openRowMenuId: null, rowMenuPos: null });
-        if (row.email) {
-            window.open(`mailto:${row.email}`, '_blank');
-            Success('Email client opened');
-        } else {
-            openViewDetails(row, 'emails');
-        }
+        requestSendEmail({
+            contact: row,
+            send: (email) => {
+                navigateToContactEmail(router, '/counsellor/email', email);
+            },
+            onUpdated: (email) => {
+                setState({
+                    queueRows: (state.queueRows as QueueRow[]).map((item) =>
+                        item.id === row.id ? { ...item, email } : item
+                    ),
+                });
+            },
+        });
     };
 
     const submitScheduleFollowup = async (e: React.FormEvent) => {

@@ -21,6 +21,9 @@ import TextArea from '@/components/TextArea';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import { navigateToContactChat, navigateToContactEmail } from '@/utils/contactCommunication.utils';
+import { useRouter } from 'next/router';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
 import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
@@ -178,6 +181,7 @@ RangeDateButton.displayName = 'RangeDateButton';
 // =============================================================================
 
 const FollowUpsPage = () => {
+    const router = useRouter();
     const [state, setState] = useSetState({
         activeTab: 'all' as FollowUpTab,
         recordType: 'All' as (typeof RecordType)[number],
@@ -876,6 +880,7 @@ const FollowUpsPage = () => {
                 academicTrack: track,
                 resultPending: payload.resultPending,
                 qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
@@ -1056,17 +1061,18 @@ const FollowUpsPage = () => {
         loadTelecallerList(ROLE_OPTIONS[0].value);
     };
 
-    const handleWhatsApp = (phone?: string) => {
-        const clean = String(phone || '').replace(/\D/g, '');
-        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
-        else Failure('No valid phone number found for WhatsApp');
+    const handleWhatsApp = (row: FollowUpRecord) => {
+        navigateToContactChat(router, '/apps/chat', row, row.contact_number);
     };
 
     const handleSendEmail = (row: FollowUpRecord) => {
-        if (row.email) {
-            window.open(`mailto:${row.email}`, '_blank');
-            Success('Email client opened');
-        } else Failure('No email found for this contact');
+        requestSendEmail({
+            contact: row,
+            send: (email) => {
+                navigateToContactEmail(router, '/email', email);
+            },
+            onUpdated: () => getContactList(state.currentPage || 1),
+        });
     };
 
     const openCallUpdate = (row: FollowUpRecord) =>
@@ -1238,8 +1244,8 @@ const FollowUpsPage = () => {
             title: 'Interested Course',
             render: (row: FollowUpRecord) => (
                 <div className="flex max-w-[200px] flex-col">
-                    <span className="body-text truncate font-semibold text-primary">{row.institution}</span>
-                    <span className="body-sub-text mt-0.5 truncate text-secondary">{row.target_course}</span>
+                    {/* <span className="body-text truncate font-semibold text-primary">{row.institution}</span> */}
+                    <span className="body-text truncate text-primary" title={row.target_course}>{row.target_course || '—'}</span>
                 </div>
             ),
         },
@@ -1342,12 +1348,12 @@ const FollowUpsPage = () => {
                         className="relative flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
+                        {/* <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>
                             <PhoneCall className="h-3.5 w-3.5" />
                             <span>Call &amp; Update</span>
-                        </button>
+                        </button> */}
                         <button type="button" className="btn-sm-outline" onClick={() => openViewDetails(row)}>
-                            <span>View Details</span>
+                            <span> Update & View </span>
                         </button>
                         <button
                             type="button"
@@ -1403,20 +1409,20 @@ const FollowUpsPage = () => {
                             left: state.rowMenuPos.left,
                         }}
                     >
-                        <button
+                        {/* <button
                             type="button"
                             className="btn-menu-item"
                             onClick={() => openReschedule(menuRow)}
                         >
                             <Calendar />
                             <span>Schedule Follow-up</span>
-                        </button>
+                        </button> */}
                         <button
                             type="button"
                             className="btn-menu-item"
                             onClick={() => {
                                 setState({ openRowMenuId: null, rowMenuPos: null });
-                                handleWhatsApp(menuRow.contact_number);
+                                handleWhatsApp(menuRow);
                             }}
                         >
                             <MessageCircle />
@@ -1796,7 +1802,8 @@ const FollowUpsPage = () => {
                     minHeight={240}
                     records={state.followups}
                     columns={columns as any}
-                    fetching={state.isLoading}
+                    fetching={state.isLoading}
+
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No data found"

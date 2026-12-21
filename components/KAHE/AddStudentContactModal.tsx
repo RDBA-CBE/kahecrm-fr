@@ -24,8 +24,8 @@ import {
 } from '@/utils/siblingConflict.utils';
 import { Validation } from '@/utils/imports.utils';
 import {
-    findTwelfthQualification,
     fromAdmissionEntryType,
+    contactHasSavedQualification,
     isTwelfthQualificationOption,
     extractMajorGroup,
     extractSchoolType,
@@ -33,7 +33,14 @@ import {
     resolveQualificationSelection,
 } from '@/utils/academicContact.utils';
 
-type Option = { value: string | number; label: string };
+type Option = { value: string | number; label: string; level?: string };
+
+const mapQualificationOptions = (list: any): Option[] =>
+    (Array.isArray(list) ? list : []).map((item) => ({
+        value: item?.id,
+        label: capitalizeFLetter(item?.name),
+        level: String(item?.level || '').trim(),
+    }));
 
 const RELATION_OPTIONS: Option[] = [
     { value: 'Father', label: 'Father' },
@@ -52,6 +59,15 @@ const DOCUMENT_OPTIONS: Option[] = [
 ];
 
 const ACADEMIC_TRACKS = ['12th Completed / UG Admission', 'UG Completed / PG Admission', 'Diploma / Lateral Entry'] as const;
+
+const isTwelfthHscOption = (option: Option) => {
+    const label = String(option?.label || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/\s*\/\s*/g, ' / ');
+    return label === '12th / hsc';
+};
 
 interface AddStudentContactModalProps {
     open: boolean;
@@ -292,8 +308,17 @@ const formFromContact = (contact: Record<string, any> | null | undefined) => {
         contact.qualificationId ??
         contact.qualification_id ??
         null;
+    const levelLabel = String(contact.educationLevel || '').trim().toLowerCase();
+    const rawQualificationLabel = String(
+        contact.currentQualification || contact.qualification || ''
+    ).trim();
     const qualificationLabel =
-        contact.currentQualification || contact.qualification || contact.educationLevel || '';
+        qualificationId === null &&
+        levelLabel &&
+        rawQualificationLabel.toLowerCase() === levelLabel &&
+        !contact.currentQualification
+            ? ''
+            : rawQualificationLabel;
     const majorGroup = extractMajorGroup(contact);
     const schoolType = extractSchoolType(contact);
 
@@ -1060,9 +1085,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
     const loadQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
-            const res: any = await Models.masters.qualification_list(1);
+            const res: any = await Models.masters.qualification_list(1, { pagination: false });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = mapQualificationOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 qualificationOptions: opts,
@@ -1081,9 +1106,9 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
         try {
             setState({ qualificationLoading: true });
             const nextPage = (state.qualificationPage || 1) + 1;
-            const res: any = await Models.masters.qualification_list(nextPage);
+            const res: any = await Models.masters.qualification_list(nextPage, { pagination: false });
             const list = res?.data ?? [];
-            const opts = Dropdown(list, 'name');
+            const opts = mapQualificationOptions(list);
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 qualificationOptions: [...state.qualificationOptions, ...opts],
@@ -1471,16 +1496,22 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
 
     const handleAcademicTrack = (track: (typeof ACADEMIC_TRACKS)[number]) => {
         if (track === form.academicTrack) return;
-        let qualifyingBoard = form.qualifyingBoard;
-        if (track === '12th Completed / UG Admission') {
-            qualifyingBoard = findTwelfthQualification(state.qualificationOptions);
-        } else if (track === 'UG Completed / PG Admission' && isTwelfthQualificationOption(form.qualifyingBoard)) {
-            qualifyingBoard = null;
-        }
+        const qualifyingBoard = null;
         setField({
             academicTrack: track,
             qualifyingBoard,
-            ...(track === '12th Completed / UG Admission' ? {} : { majorGroup: null }),
+            resultPending: false,
+            admissionEntryType: 'regular',
+            schoolName: '',
+            board: '',
+            majorGroup: null,
+            stream: '',
+            tenthMarks: '',
+            twelfthMarks: '',
+            cutoffScore: '',
+            degreeMarks: '',
+            entranceScore: '',
+            passingYear: '',
         });
     };
 
@@ -1674,6 +1705,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 ...form,
                 academicYearId,
                 academicYear: academicYear || null,
+                includeEmptyQualification:
+                    isEdit && contactHasSavedQualification(editContact),
             };
             payload = isTelecaller
                 ? (() => {
@@ -2035,10 +2068,14 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                     form.academicTrack === 'UG Completed / PG Admission'
                                         ? 'UG Qualification / Degree'
                                         : form.academicTrack === 'Diploma / Lateral Entry'
-                                        ? 'Diploma Course / Programme'
+                                        ? 'Diploma Course '
                                         : 'Qualifying Board / Exam'
                                 }
-                                options={qualificationOptionsForTrack(form.academicTrack, state.qualificationOptions)}
+                                options={
+                                    form.academicTrack === '12th Completed / UG Admission'
+                                        ? state.qualificationOptions.filter(isTwelfthHscOption)
+                                        : qualificationOptionsForTrack(form.academicTrack, state.qualificationOptions)
+                                }
                                 value={form.qualifyingBoard}
                                 onChange={(opt) => setField({ qualifyingBoard: opt })}
                                 placeholder="Select qualification"
@@ -2095,8 +2132,8 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                             <TextInput
                                 title={
                                     form.academicTrack === '12th Completed / UG Admission'
-                                        ? 'Group'
-                                        : 'Branch / Specialization'
+                                        ? 'Group Name'
+                                        : 'Stream / Branch '
                                 }
                                 value={form.stream}
                                 onChange={(v: string) => setField({ stream: v })}
@@ -2131,7 +2168,13 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                                 />
                             )}
                             <TextInput
-                                title="Passing / Appearing Year"
+                                title={
+                                    form.academicTrack === 'UG Completed / PG Admission'
+                                        ? 'UG Passing Year'
+                                        : form.academicTrack === 'Diploma / Lateral Entry'
+                                        ? 'Diploma Passing Year'
+                                        : '12th Passing Year'
+                                }
                                 value={form.passingYear}
                                 onChange={(v: string) => setField({ passingYear: v })}
                             />

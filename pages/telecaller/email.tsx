@@ -1012,6 +1012,11 @@ RangeDateButton.displayName = 'RangeDateButton';
 
 const EmailPage = () => {
     const router = useRouter();
+    const routeContactId = useMemo(() => {
+        const raw = router.query.contactId;
+        const value = Array.isArray(raw) ? raw[0] : raw;
+        return value != null ? String(value).trim() : '';
+    }, [router.query.contactId]);
     const [state, setState] = useSetState({
         activeTab: 'inbox' as EmailTab,
         datePeriod: 'All' as PeriodOption,
@@ -1188,7 +1193,8 @@ const EmailPage = () => {
                     search,
                     datePreset,
                     dateFrom,
-                    dateTo
+                    dateTo,
+                    routeContactId || null
                 );
                 const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
                 const meta = res?.meta || {};
@@ -1230,7 +1236,8 @@ const EmailPage = () => {
                     search,
                     datePreset,
                     dateFrom,
-                    dateTo
+                    dateTo,
+                    routeContactId || null
                 );
                 const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
                 const meta = res?.meta || {};
@@ -1260,7 +1267,8 @@ const EmailPage = () => {
                     search,
                     datePreset,
                     dateFrom,
-                    dateTo
+                    dateTo,
+                    routeContactId || null
                 );
                 const rawList = res?.data ?? [];
                 const meta = res?.meta || {};
@@ -1278,12 +1286,13 @@ const EmailPage = () => {
 
         // Prefetch totals for tab badges; inbox loads via active-tab effect below
         useEffect(() => {
+            if (!router.isReady) return;
             const prefetch = async () => {
                 try {
                     const [sentRes, draftsRes, historyRes, templatesRes]: any[] = await Promise.all([
-                        Models.email.email_list('sent', 1, state.recordsPerPage, ''),
-                        Models.email.email_drafts(1, state.recordsPerPage, ''),
-                        Models.email.email_list(null, 1, 1, ''),
+                        Models.email.email_list('sent', 1, state.recordsPerPage, '', 'all', null, null, routeContactId || null),
+                        Models.email.email_drafts(1, state.recordsPerPage, '', 'all', null, null, routeContactId || null),
+                        Models.email.email_list(null, 1, 1, '', 'all', null, null, routeContactId || null),
                         Models.email.email_templates(1, 50, ''),
                     ]);
                     const sentRaw = sentRes?.data ?? sentRes?.results ?? [];
@@ -1306,7 +1315,7 @@ const EmailPage = () => {
             };
             prefetch();
             // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, []);
+        }, [router.isReady, routeContactId]);
 
         const loadEmailTemplates = async (search = debouncedTemplateSearch) => {
             setState({ isLoadingTemplates: true });
@@ -1329,6 +1338,7 @@ const EmailPage = () => {
 
         // Reload active folder when tab / page / page size / search / date filters change
         useEffect(() => {
+            if (!router.isReady) return;
             if (state.activeTab === 'inbox' || state.activeTab === 'sent') {
                 loadEmails(state.activeTab, state.currentPage, state.recordsPerPage, debouncedSearch);
                 return;
@@ -1341,7 +1351,7 @@ const EmailPage = () => {
                 loadEmailHistory(state.currentPage, state.recordsPerPage, debouncedSearch);
             }
             // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, [state.activeTab, state.currentPage, state.recordsPerPage, debouncedSearch, state.datePeriod, state.from_date, state.to_date]);
+        }, [state.activeTab, state.currentPage, state.recordsPerPage, debouncedSearch, state.datePeriod, state.from_date, state.to_date, router.isReady, routeContactId]);
 
         // Load templates when Templates/Compose tab opens or template search changes
         useEffect(() => {

@@ -23,6 +23,9 @@ import TextArea from '@/components/TextArea';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import { navigateToContactChat, navigateToContactEmail } from '@/utils/contactCommunication.utils';
+import { useRouter } from 'next/router';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
@@ -322,6 +325,7 @@ RangeDateButton.displayName = 'RangeDateButton';
 // =============================================================================
 
 const CounsellorQueuePage = () => {
+    const router = useRouter();
     const [state, setState] = useSetState({
         activeViewTab: 'cases' as QueueViewTab,
         counsellingTab: 'all' as CounsellingTab,
@@ -945,19 +949,24 @@ const CounsellorQueuePage = () => {
             scheduleAgenda: '',
         });
 
-    const handleWhatsApp = (phone?: string) => {
-        const clean = String(phone || '').replace(/\D/g, '');
-        if (clean) window.open(`https://wa.me/${clean}`, '_blank');
-        else Failure('No valid mobile number found for WhatsApp');
+    const handleWhatsApp = (row: QueueItem) => {
+        navigateToContactChat(router, '/counsellor/chat', row, row.mobile);
     };
 
     const handleSendEmail = (row: QueueItem) => {
-        if (row.email) {
-            window.open(`mailto:${row.email}`, '_blank');
-            Success('Email client opened');
-        } else {
-            Failure('No email found for this contact');
-        }
+        requestSendEmail({
+            contact: row,
+            send: (email) => {
+                navigateToContactEmail(router, '/counsellor/email', email);
+            },
+            onUpdated: (email) => {
+                setState({
+                    items: state.items.map((item: QueueItem) =>
+                        item.id === row.id ? { ...item, email } : item
+                    ),
+                });
+            },
+        });
     };
 
     const submitScheduleFollowup = async (e: React.FormEvent) => {
@@ -1049,6 +1058,22 @@ const CounsellorQueuePage = () => {
             admissionStage: d.admissionStage || row.current_stage,
             callsAttempted: row.call_count,
             callsConnected: Math.max(0, row.call_count - 1),
+            followUpStatus:
+                row.followup_status ||
+                d.followUpStatus ||
+                d.follow_up_status ||
+                (row as any).followUpStatus ||
+                null,
+            nextFollowUpDate:
+                row.followup_date ||
+                d.nextFollowUpDate ||
+                (row as any).nextFollowUpDate ||
+                null,
+            nextFollowUpTime:
+                row.followup_time ||
+                d.nextFollowUpTime ||
+                (row as any).nextFollowUpTime ||
+                null,
             academicYear: getActiveAcademicYearLabel(),
         };
     };
@@ -1092,7 +1117,7 @@ const CounsellorQueuePage = () => {
                     {/* <span className="body-text truncate font-semibold text-primary">
                         {row.institution || '—'}
                     </span> */}
-                    <span className="body-text truncate text-primary">
+                    <span className="body-text truncate text-primary" title={row.course}>
                         {row.course || '—'}
                     </span>
                 </div>
@@ -1212,7 +1237,7 @@ const CounsellorQueuePage = () => {
                     {/* <span className="body-text truncate font-semibold text-primary">
                         {row.institution || '—'}
                     </span> */}
-                    <span className="body-text truncate font-normal text-primary">
+                    <span className="body-text truncate font-normal text-primary" title={row.target_programme}>
                         {row.target_programme || '—'}
                     </span>
                 </div>
@@ -1414,7 +1439,7 @@ const CounsellorQueuePage = () => {
                             className="btn-menu-item"
                             onClick={() => {
                                 setState({ openRowMenuId: null, rowMenuPos: null });
-                                handleWhatsApp(menuRow.mobile);
+                                handleWhatsApp(menuRow);
                             }}
                         >
                             <MessageCircle />

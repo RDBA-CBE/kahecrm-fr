@@ -44,11 +44,19 @@ import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
 import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
 import TableRowActionsMenu, {
     getTableRowMenuPosition,
     type RowMenuPosition,
 } from '@/components/KAHE/TableRowActionsMenu';
-import PipelineKanbanBoard, { PipelineStageConfig } from '@/components/KAHE/PipelineKanbanBoard';
+import PipelineKanbanBoard from '@/components/KAHE/PipelineKanbanBoard';
+import {
+    extractMasterStageList,
+    mapMasterPipelineStages,
+    resolveKanbanStage,
+    visiblePipelineStages,
+    type MasterPipelineStage,
+} from '@/utils/pipelineStages.utils';
 import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
 import {
     CONTACT_SORT_OPTIONS,
@@ -100,15 +108,6 @@ const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; on
 RangeDateButton.displayName = 'RangeDateButton';
 
 const RecordType = ['All', 'Created', 'Assigned'] as const;
-
-const PIPELINE_STAGES: PipelineStageConfig[] = [
-    { key: 'New', label: 'New' },
-    { key: 'Contacted', label: 'Contacted' },
-    { key: 'Interested', label: 'Interested' },
-    { key: 'Counselling', label: 'Counselling' },
-    { key: 'Applied', label: 'Applied' },
-    { key: 'Admitted', label: 'Admitted' },
-];
 
 const normalizePipelineStage = (rawStatus: any): string => {
     const s = String(
@@ -231,6 +230,7 @@ const TelecallerContactsPage = () => {
 
         stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }],
         stageHasNext: false,
+        pipelineStages: [] as MasterPipelineStage[],
 
         outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }] as {
             value: string | number;
@@ -360,6 +360,7 @@ const TelecallerContactsPage = () => {
         loadInstitutionList();
         loadQualificationList();
         loadStageList();
+        loadPipelineStages();
         loadLeadSourceList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -515,6 +516,24 @@ const TelecallerContactsPage = () => {
             setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
             console.log('loadStageList error:', error);
+        }
+    };
+
+    // Pipeline Kanban columns come from the master stages API.
+    const loadPipelineStages = async () => {
+        try {
+            const collected: any[] = [];
+            let page = 1;
+            let hasNext = true;
+            while (hasNext && page <= 50) {
+                const res: any = await Models.masters.stage_list(page, { pagination: false });
+                collected.push(...extractMasterStageList(res));
+                hasNext = Boolean(res?.meta?.next);
+                page += 1;
+            }
+            setState({ pipelineStages: mapMasterPipelineStages(collected) });
+        } catch (error) {
+            console.log('loadPipelineStages error:', error);
         }
     };
 
@@ -1208,6 +1227,7 @@ const TelecallerContactsPage = () => {
                 academicTrack: track,
                 resultPending: payload.resultPending,
                 qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
                 schoolOrCollege: payload.schoolName,
                 boardOrUniversity: payload.board,
                 streamOrDegree: payload.stream,
@@ -1517,7 +1537,7 @@ const TelecallerContactsPage = () => {
                 else if (moment(parsedFollow).isBefore(today, 'day')) followupBadge = 'Overdue';
                 else followupBadge = 'Upcoming';
             }
-            const stage = normalizePipelineStage(row.status);
+            const stage = resolveKanbanStage(row, state.pipelineStages);
             const callsCount = Number(
                 (row as any).calls_count ??
                 (row as any).call_attempts ??
@@ -1544,7 +1564,12 @@ const TelecallerContactsPage = () => {
                 raw: row,
             };
         });
-    }, [state.contactList]);
+    }, [state.contactList, state.pipelineStages]);
+
+    const kanbanStages = useMemo(
+        () => visiblePipelineStages(state.pipelineStages, kanbanItems),
+        [state.pipelineStages, kanbanItems]
+    );
 
     // ── DataTable Columns ────────────────────────────────────────────────────
     const columns: DataTableColumn<any>[] = [
@@ -1850,18 +1875,22 @@ const TelecallerContactsPage = () => {
                 className="btn-menu-item"
                 onClick={() => {
                     closeRowMenu();
-                    const email =
-                        menuRow?.email || menuRow?.student_email || menuRow?.email_id || '';
-                    router.push({
-                        pathname: '/telecaller/email',
-                        query: { tab: 'compose', to: email },
+                    requestSendEmail({
+                        contact: menuRow,
+                        send: (email) => {
+                            router.push({
+                                pathname: '/telecaller/email',
+                                query: { tab: 'compose', to: email },
+                            });
+                        },
+                        onUpdated: () => getContactList(state.currentPage || 1),
                     });
                 }}
             >
                 <Mail />
                 <span>Send Email</span>
             </button>
-            <button
+            {/* <button
                 type="button"
                 className="btn-menu-item !text-red-600 hover:!bg-red-50 hover:!text-red-700 [&>svg]:!text-red-600 hover:[&>svg]:!text-red-700"
                 onClick={() => {
@@ -1871,7 +1900,7 @@ const TelecallerContactsPage = () => {
             >
                 <Trash2 />
                 <span>Delete</span>
-            </button>
+            </button> */}
         </TableRowActionsMenu>
     );
 
@@ -2292,7 +2321,7 @@ const TelecallerContactsPage = () => {
             {/* TABLE / KANBAN */}
             {state.viewMode === 'kanban' ? (
                 <PipelineKanbanBoard
-                    stages={PIPELINE_STAGES}
+                    stages={kanbanStages}
                     items={kanbanItems}
                     selectionEnabled={false}
                     onCall={(item) => handleOpenLogCall(item.raw)}
