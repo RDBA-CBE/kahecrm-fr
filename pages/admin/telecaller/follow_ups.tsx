@@ -98,6 +98,11 @@ const ROLE_OPTIONS = [
     { value: 'counsellor', label: 'Counsellor' },
 ];
 
+const DataType = [
+    { key: 'team', label: 'Team' },
+    { key: 'own', label: 'Own' },
+] as const;
+
 const RecordType = ['All', 'Created', 'Assigned'] as const;
 
 type SelectOption = { value: string | number; label: string };
@@ -184,6 +189,7 @@ const FollowUpsPage = () => {
     const router = useRouter();
     const [state, setState] = useSetState({
         activeTab: 'all' as FollowUpTab,
+        dataScope: 'team' as 'own' | 'team',
         recordType: 'All' as (typeof RecordType)[number],
         search: '',
         institutionFilter: null as SelectOption | null,
@@ -252,6 +258,7 @@ const FollowUpsPage = () => {
         () => ({
             search: debouncedSearch,
             activeTab: state.activeTab,
+            dataScope: state.dataScope,
             recordType: state.recordType,
             institutionFilter: state.institutionFilter?.value,
             outcomeFilter: state.outcomeFilter?.value,
@@ -265,6 +272,7 @@ const FollowUpsPage = () => {
         [
             debouncedSearch,
             state.activeTab,
+            state.dataScope,
             state.recordType,
             state.institutionFilter,
             state.outcomeFilter,
@@ -466,6 +474,12 @@ const FollowUpsPage = () => {
 
         if (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes') {
             body.call_outcome = state.outcomeFilter.value;
+        }
+
+        if (state.dataScope === 'team') {
+            body.team = true;
+        } else {
+            body.own = true;
         }
 
         if (state.roleFilter?.value) {
@@ -1052,6 +1066,7 @@ const FollowUpsPage = () => {
             outcomeFilter: null,
             roleFilter: ROLE_OPTIONS[0],
             telecallerFilter: null,
+            dataScope: 'team',
             recordType: 'All',
             datePeriod: 'All',
             from_date: null,
@@ -1485,27 +1500,52 @@ const FollowUpsPage = () => {
             </div>
 
             {/* Tabs — outside filter card (3rd image layout) */}
-            <div className="contacts-category-tabs">
-                {TAB_META.map((tab) => {
-                    const isActive = state.activeTab === tab.key;
-                    const count = state.tabCounts[tab.key] ?? 0;
-                    return (
-                        <button
-                            key={tab.key}
-                            type="button"
-                            className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
-                            onClick={() => setState({ activeTab: tab.key, currentPage: 1 })}
-                        >
-                            <span>{tab.label}</span>
-                            <span
-                                className={`contacts-category-tab__count ${isActive && tab.countClass ? tab.countClass : ''
-                                    }`}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="contacts-category-tabs">
+                    {TAB_META.map((tab) => {
+                        const isActive = state.activeTab === tab.key;
+                        const count = state.tabCounts[tab.key] ?? 0;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
+                                onClick={() => setState({ activeTab: tab.key, currentPage: 1 })}
                             >
-                                {count}
-                            </span>
-                        </button>
-                    );
-                })}
+                                <span>{tab.label}</span>
+                                <span
+                                    className={`contacts-category-tab__count ${isActive && tab.countClass ? tab.countClass : ''
+                                        }`}
+                                >
+                                    {count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="contacts-category-tabs">
+                    {DataType.map((tab) => {
+                        const isActive = state.dataScope === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
+                                onClick={() => {
+                                    if (state.dataScope === tab.key) return;
+                                    setState({
+                                        dataScope: tab.key,
+                                        recordType: 'All',
+                                        currentPage: 1,
+                                    });
+                                }}
+                            >
+                                <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* Filters card */}

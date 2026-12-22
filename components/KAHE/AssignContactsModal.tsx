@@ -1,8 +1,10 @@
-import React, { useEffect } from 'react';
-import { Loader2, UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Loader2, Search, UserPlus, X } from 'lucide-react';
 import Modal from '@/common_component/modal';
 import CustomSelect from '@/components/Select';
 import TextArea from '@/components/TextArea';
+import TextInput from '@/components/TextInput';
+import useDebounce from '@/common_component/useDebounce';
 import Models from '@/imports/models.import';
 import {
     capitalizeFLetter,
@@ -128,6 +130,7 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     const [state, setState] = useSetState({
         contacts: [] as AssignableContact[],
         contactsLoading: false,
+        contactSearch: '',
         selectedIds: [] as string[],
         assignmentRole: ROLE_OPTIONS[0] as Option,
         assignee: SELECT_USER_OPTION as Option | null,
@@ -141,20 +144,36 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
         telecallerLoading: false,
     });
 
+    const debouncedContactSearch = useDebounce(state.contactSearch, 300);
+    const contactsReqRef = useRef(0);
+    const lastFetchedSearchRef = useRef('');
+
     // ── Open / reset ─────────────────────────────────────────────────────────
     useEffect(() => {
         if (!open) return;
         const nextRole = resolveRoleOption(initialRole);
+        lastFetchedSearchRef.current = '';
         resetForm(nextRole);
         loadTelecallerList(String(nextRole.value), true);
-        loadUnassignedContacts();
+        loadUnassignedContacts('', true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
+
+    useEffect(() => {
+        if (!open) return;
+        if (debouncedContactSearch !== state.contactSearch) return;
+        const trimmed = debouncedContactSearch.trim();
+        if (trimmed === lastFetchedSearchRef.current) return;
+        lastFetchedSearchRef.current = trimmed;
+        loadUnassignedContacts(trimmed, false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, debouncedContactSearch, state.contactSearch]);
 
     const resetForm = (role: Option = ROLE_OPTIONS[0]) => {
         setState({
             contacts: [],
             contactsLoading: false,
+            contactSearch: '',
             selectedIds: [],
             assignmentRole: role,
             assignee: SELECT_USER_OPTION,
@@ -238,30 +257,65 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
         }
     };
 
-    const loadUnassignedContacts = async () => {
+    const loadUnassignedContacts = async (search = '', applyInitialSelection = false) => {
+        const reqId = ++contactsReqRef.current;
         try {
             setState({ contactsLoading: true });
-            const res: any = await Models.contacts.list(1, {
+            const params: Record<string, any> = {
                 assignment_bucket: 'unassigned',
                 page_size: 100,
                 pagination: true,
-            });
+            };
+            const trimmedSearch = search.trim();
+            if (trimmedSearch) {
+                params.search = trimmedSearch;
+            }
+            const res: any = await Models.contacts.list(1, params);
+            if (reqId !== contactsReqRef.current) return;
             const contacts = mapUnassignedRows(res);
-            const allowed = new Set(contacts.map((c) => String(c.id)));
-            const selectedIds = (initialSelectedIds || [])
-                .map(String)
-                .filter((id) => allowed.has(id));
-            setState({
-                contacts,
-                selectedIds,
-                contactsLoading: false,
-            });
+            if (applyInitialSelection) {
+                const allowed = new Set(contacts.map((c) => String(c.id)));
+                const selectedIds = (initialSelectedIds || [])
+                    .map(String)
+                    .filter((id) => allowed.has(id));
+                setState({
+                    contacts,
+                    selectedIds,
+                    contactsLoading: false,
+                });
+            } else {
+                setState({
+                    contacts,
+                    contactsLoading: false,
+                });
+            }
         } catch (error) {
-            setState({ contactsLoading: false, contacts: [], selectedIds: [] });
+            if (reqId !== contactsReqRef.current) return;
+            setState({
+                contactsLoading: false,
+                contacts: [],
+                ...(applyInitialSelection ? { selectedIds: [] } : {}),
+            });
             console.log('loadUnassignedContacts error:', error);
             Failure('Failed to load unassigned contacts');
         }
     };
+
+    const filteredContacts = useMemo(() => {
+        const q = state.contactSearch.trim().toLowerCase();
+        if (!q) return state.contacts;
+        const digits = q.replace(/\D/g, '');
+        return state.contacts.filter((contact) => {
+            const name = String(contact.student_name || '').toLowerCase();
+            const phone = String(contact.phone_number || '').toLowerCase();
+            const phoneDigits = phone.replace(/\D/g, '');
+            return (
+                name.includes(q) ||
+                phone.includes(q) ||
+                (digits.length > 0 && phoneDigits.includes(digits))
+            );
+        });
+    }, [state.contacts, state.contactSearch]);
 
     // =========================================================================
     // HANDLERS
@@ -277,8 +331,12 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
     };
 
     const selectAllUnassigned = () => {
+        const merged = new Set([
+            ...state.selectedIds,
+            ...filteredContacts.map((c) => String(c.id)),
+        ]);
         setState({
-            selectedIds: state.contacts.map((c) => String(c.id)),
+            selectedIds: Array.from(merged),
             error: '',
         });
     };
@@ -443,9 +501,11 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                                     type="button"
                                     onClick={selectAllUnassigned}
                                     className="font-semibold text-green transition hover:text-[#1a5234]"
-                                    disabled={state.contacts.length === 0 || state.contactsLoading}
+                                    disabled={filteredContacts.length === 0 || state.contactsLoading}
                                 >
-                                    All Unassigned ({state.contacts.length})
+                                    {state.contactSearch.trim()
+                                        ? `Select Visible (${filteredContacts.length})`
+                                        : `All Unassigned (${state.contacts.length})`}
                                 </button>
                                 <button
                                     type="button"
@@ -457,18 +517,42 @@ const AssignContactsModal: React.FC<AssignContactsModalProps> = ({
                             </div>
                         </div>
 
+                        <div className="mb-2">
+                            <TextInput
+                                value={state.contactSearch}
+                                onChange={(val: string) => setState({ contactSearch: val })}
+                                placeholder="Search contact by name or mobile"
+                                bgColor="#ffffff"
+                                icon={<Search />}
+                                iconRight={
+                                    state.contactSearch ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setState({ contactSearch: '' })}
+                                            className="text-gray-400 transition hover:text-gray-600"
+                                            aria-label="Clear search"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    ) : undefined
+                                }
+                            />
+                        </div>
+
                         <div className="max-h-[220px] overflow-y-auto rounded-md border border-[#e5e7eb] bg-white dark:border-[#26332c] dark:bg-[#0e1726]">
                             {state.contactsLoading ? (
                                 <p className="flex items-center justify-center gap-2 px-3 py-6 body-sub-text text-secondary">
                                     <Loader2 className="h-4 w-4 animate-spin text-green" />
                                     Loading unassigned contacts…
                                 </p>
-                            ) : state.contacts.length === 0 ? (
+                            ) : filteredContacts.length === 0 ? (
                                 <p className="px-3 py-6 text-center body-sub-text text-secondary">
-                                    No unassigned contacts available
+                                    {state.contactSearch.trim()
+                                        ? 'No contacts match your search'
+                                        : 'No unassigned contacts available'}
                                 </p>
                             ) : (
-                                state.contacts.map((contact) => {
+                                filteredContacts.map((contact) => {
                                     const id = String(contact.id);
                                     const checked = state.selectedIds.includes(id);
                                     return (

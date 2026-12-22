@@ -368,7 +368,7 @@ const AllContactsPage = () => {
 
     useEffect(() => {
         if (!router.isReady) return;
-        const { outreach, stage, category, city, institution, staff } = router.query;
+        const { outreach, stage, category, city, institution, staff, scope } = router.query;
         const updates: Record<string, any> = {};
         if (typeof outreach === 'string' && outreach) updates.outreachFilter = { value: outreach, label: outreach };
         if (typeof stage === 'string' && stage) {
@@ -380,6 +380,10 @@ const AllContactsPage = () => {
             ['all', 'new', 'unassigned', 'assigned', 'overdue', 'counselling'].includes(category)
         ) {
             updates.activeCategory = category;
+        }
+        if (typeof scope === 'string' && (scope === 'own' || scope === 'team')) {
+            updates.dataScope = scope;
+            updates.recordType = 'All';
         }
         if (typeof city === 'string' && city) updates.cityFilter = { value: city, label: city };
         if (typeof institution === 'string' && institution)
@@ -1612,8 +1616,12 @@ const AllContactsPage = () => {
             }
 
             Success('Contact created successfully');
-            getContactList(1);
-            getContactCounts();
+            if (state.dataScope !== 'own' || state.recordType !== 'All') {
+                setState({ dataScope: 'own', recordType: 'All', currentPage: 1 });
+            } else {
+                getContactList(1);
+                getContactCounts();
+            }
         } catch (error: any) {
             if (error instanceof Yup.ValidationError) {
                 const validationErrors: Record<string, string> = {};

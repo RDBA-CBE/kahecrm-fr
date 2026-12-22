@@ -93,6 +93,13 @@ const ROLE_OPTIONS = [
     { value: 'counsellor', label: 'Counsellor' },
 ];
 
+const DataType = [
+    { key: 'team', label: 'Team' },
+    { key: 'own', label: 'Own' },
+] as const;
+
+const RecordType = ['All', 'Created', 'Assigned'] as const;
+
 const SELECT_USER_VALUE = 'Select User';
 const SELECT_USER_OPTION = { value: SELECT_USER_VALUE, label: 'Select User' };
 
@@ -103,7 +110,7 @@ const isSelectUserValue = (value: unknown) =>
 
 const CATEGORY_TABS: { key: AssignmentCategory; label: string }[] = [
     { key: 'all', label: 'All Contacts' },
-    { key: 'newly_imported', label: 'Newly Imported' },
+    // { key: 'newly_imported', label: 'Newly Imported' },
     { key: 'unassigned', label: 'Unassigned' },
     { key: 'assigned_today', label: 'Assigned Today' },
     { key: 'all_assigned', label: 'All Assigned' },
@@ -205,6 +212,8 @@ const AssignContactPage = () => {
     const [state, setState] = useSetState({
         selectedStaffCardId: null as string | null,
         activeCategory: 'all' as AssignmentCategory,
+        dataScope: 'own' as 'own' | 'team',
+        recordType: 'All' as (typeof RecordType)[number],
         search: '',
         roleFilter: ROLE_OPTIONS[0] as { value: string; label: string } | null,
         staffFilter: null as { value: string | number; label: string } | null,
@@ -281,6 +290,9 @@ const AssignContactPage = () => {
         () => ({
             search: debouncedSearch,
             activeCategory: state.activeCategory,
+            dataScope: state.dataScope,
+            recordType: state.recordType,
+            roleFilter: state.roleFilter?.value,
             staffFilter: state.staffFilter?.value,
             datePeriod: state.datePeriod,
             from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
@@ -290,6 +302,9 @@ const AssignContactPage = () => {
         [
             debouncedSearch,
             state.activeCategory,
+            state.dataScope,
+            state.recordType,
+            state.roleFilter,
             state.staffFilter,
             state.datePeriod,
             state.from_date,
@@ -453,9 +468,21 @@ const AssignContactPage = () => {
             body.assignment_bucket = state.activeCategory;
         }
 
+        if (state.dataScope === 'team') {
+            body.team = true;
+        } else {
+            body.own = true;
+        }
+
+        if (state.roleFilter?.value) {
+            body.role = state.roleFilter.value;
+        }
+
         if (state.staffFilter?.value && !isSelectUserValue(state.staffFilter.value)) {
             body.assigned_to_id = state.staffFilter.value;
         }
+
+        body.team_filter_mode = state.recordType.toLowerCase();
 
         if (state.datePeriod && state.datePeriod !== 'All') {
             const periodMap: Record<string, string> = {
@@ -1248,21 +1275,46 @@ const AssignContactPage = () => {
                 </div>
             </div>
 
-            <div className="contacts-category-tabs">
-                {CATEGORY_TABS.map((tab) => (
-                    <button
-                        key={tab.key}
-                        type="button"
-                        className={`contacts-category-tab ${state.activeCategory === tab.key ? 'is-active' : ''
-                            }`}
-                        onClick={() => setState({ activeCategory: tab.key, currentPage: 1 })}
-                    >
-                        <span>{tab.label}</span>
-                        <span className="contacts-category-tab__count">
-                            {state.categoryCounts[tab.key] ?? 0}
-                        </span>
-                    </button>
-                ))}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="contacts-category-tabs">
+                    {CATEGORY_TABS.map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            className={`contacts-category-tab ${state.activeCategory === tab.key ? 'is-active' : ''
+                                }`}
+                            onClick={() => setState({ activeCategory: tab.key, currentPage: 1 })}
+                        >
+                            <span>{tab.label}</span>
+                            <span className="contacts-category-tab__count">
+                                {state.categoryCounts[tab.key] ?? 0}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+
+                <div className="contacts-category-tabs">
+                    {DataType.map((tab) => {
+                        const isActive = state.dataScope === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
+                                onClick={() => {
+                                    if (state.dataScope === tab.key) return;
+                                    setState({
+                                        dataScope: tab.key,
+                                        recordType: 'All',
+                                        currentPage: 1,
+                                    });
+                                }}
+                            >
+                                <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* Filters */}
@@ -1396,15 +1448,35 @@ const AssignContactPage = () => {
                             </div>
                         )}
                     </div>
-                    <p className="body-sub-text font-medium text-secondary">
-                        Showing {pageRecords.length} of {state.categoryCounts.all || totalFiltered}{' '}
-                        contacts
-                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                            {RecordType.map((type) => (
+                                <button
+                                    key={type}
+                                    type="button"
+                                    onClick={() => setState({ recordType: type, currentPage: 1 })}
+                                    className={`contacts-period__btn ${state.recordType === type ? 'is-active' : ''}`}
+                                    style={
+                                        state.recordType === type
+                                            ? { backgroundColor: '#ffffff' }
+                                            : undefined
+                                    }
+                                >
+                                    <span>{type}</span>
+                                </button>
+                            ))}
+                        </div>
+                 {/*   <p className="body-sub-text font-medium text-secondary">
+                            Showing {pageRecords.length} of {state.categoryCounts.all || totalFiltered}{' '}
+                            contacts
+                        </p>*/}
+                    </div>
                 </div>
 
                 {(state.search.trim() ||
                     (state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
                     (state.staffFilter && !isSelectUserValue(state.staffFilter.value)) ||
+                    state.recordType !== 'All' ||
                     state.datePeriod !== 'All' ||
                     state.activeCategory !== 'all') && (
                         <div className="contacts-filters__active">
@@ -1467,6 +1539,17 @@ const AssignContactPage = () => {
                                     </button>
                                 </span>
                             )}
+                            {state.recordType !== 'All' && (
+                                <span className="filter-chip">
+                                    Type: {state.recordType}
+                                    <button
+                                        type="button"
+                                        onClick={() => setState({ recordType: 'All', currentPage: 1 })}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
                             {state.datePeriod !== 'All' && (
                                 <span className="filter-chip">
                                     {periodChipLabel}
@@ -1481,6 +1564,8 @@ const AssignContactPage = () => {
                                 onClick={() => {
                                     setState({
                                         activeCategory: 'all',
+                                        dataScope: 'team',
+                                        recordType: 'All',
                                         search: '',
                                         roleFilter: ROLE_OPTIONS[0],
                                         staffFilter: null,

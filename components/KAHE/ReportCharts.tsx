@@ -41,7 +41,7 @@ export const ReportHorizontalBars: React.FC<{
     compact?: boolean;
 }> = ({ title, subtitle, items, compact = false }) => {
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4">
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0">
             <div>
                 <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
@@ -120,7 +120,7 @@ export const ReportDonutChart: React.FC<{
     let cumulativeOffset = 0;
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4">
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0">
             <div>
                 <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
@@ -166,7 +166,7 @@ export const ReportDonutChart: React.FC<{
                     </div>
                 </div>
 
-                <div className="flex-1 w-full space-y-2">
+                <div className="flex-1 min-w-0 w-full space-y-2">
                     {slices.map((slice) => (
                         <div key={slice.id} className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-2 min-w-0">
@@ -204,10 +204,12 @@ export const ReportGroupedBarChart: React.FC<{
     const yMax = step * 4;
     const ticks = [0, step, step * 2, step * 3, yMax];
 
+    const groupMinWidth = Math.max(42, series.length * 14 + Math.max(0, series.length - 1) * 4 + 10);
+
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4">
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                     <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                     {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
                 </div>
@@ -230,79 +232,84 @@ export const ReportGroupedBarChart: React.FC<{
                     No data recorded for this period.
                 </div>
             ) : (
-            <div className="relative pt-5">
-                <div className="flex items-end gap-2">
-                    {/* Y-Axis Labels */}
-                    <div className="flex flex-col-reverse justify-between h-44 pr-2 text-right body-sub-text text-muted select-none">
-                        {ticks.map((t) => (
-                            <span key={t} className="leading-none">
-                                {t}
-                            </span>
-                        ))}
-                    </div>
+                <div className="relative pt-5 min-w-0 w-full">
+                    <div className="flex items-start gap-2 min-w-0">
+                        {/* Y-Axis Labels */}
+                        <div className="flex flex-col-reverse justify-between h-44 w-8 shrink-0 pr-2 text-right body-sub-text text-muted select-none">
+                            {ticks.map((t) => (
+                                <span key={t} className="leading-none">
+                                    {t}
+                                </span>
+                            ))}
+                        </div>
 
-                    {/* Grid + Bars */}
-                    <div className="chart-axis-frame relative h-44 flex-1">
-                        {ticks.slice(1).map((t) => (
+                        {/* Scrollable Grid + Bars + X-Axis Labels */}
+                        <div className="flex-1 min-w-0 overflow-x-auto pb-1">
                             <div
-                                key={t}
-                                className="absolute inset-x-0 border-t border-[#f3f4f6] dark:border-[#1f2937] pointer-events-none"
-                                style={{ bottom: `${(t / yMax) * 100}%` }}
-                            />
-                        ))}
+                                className="w-full"
+                                style={{ minWidth: `${groups.length * groupMinWidth}px` }}
+                            >
+                                {/* Grid + Bars */}
+                                <div className="chart-axis-frame relative h-44 w-full">
+                                    {ticks.slice(1).map((t) => (
+                                        <div
+                                            key={t}
+                                            className="absolute inset-x-0 border-t border-[#f3f4f6] dark:border-[#1f2937] pointer-events-none"
+                                            style={{ bottom: `${(t / yMax) * 100}%` }}
+                                        />
+                                    ))}
 
-                        <div className="relative z-[1] flex items-end justify-around h-full gap-2 px-2">
-                            {groups.map((grp) => (
-                                <div
-                                    key={grp.label}
-                                    className="flex flex-col items-center justify-end h-full min-w-0 flex-1"
-                                >
-                                    <div className="flex items-end justify-center gap-1.5 h-full w-full">
-                                        {series.map((s) => {
-                                            const val = grp.values[s.key] || 0;
-                                            const pct = Math.max(0, (val / yMax) * 100);
-                                            return (
-                                                <div
-                                                    key={s.key}
-                                                    className="flex flex-col items-center justify-end h-full"
-                                                >
-                                                    <span className="text-[11px] leading-4 font-bold text-primary mb-0.5">
-                                                        {val}
-                                                    </span>
-                                                    <div
-                                                        className="w-5 sm:w-6 rounded-t transition-all duration-300"
-                                                        style={{
-                                                            height: `${pct}%`,
-                                                            minHeight: val > 0 ? '4px' : '0px',
-                                                            backgroundColor: s.color,
-                                                        }}
-                                                    />
+                                    <div className="relative z-[1] flex items-end justify-around h-full gap-2 px-2">
+                                        {groups.map((grp, idx) => (
+                                            <div
+                                                key={`${grp.label}-${idx}`}
+                                                className="flex flex-col items-center justify-end h-full min-w-0 flex-1"
+                                            >
+                                                <div className="flex items-end justify-center gap-1 h-full w-full min-w-0">
+                                                    {series.map((s) => {
+                                                        const val = grp.values[s.key] || 0;
+                                                        const pct = Math.max(0, (val / yMax) * 100);
+                                                        return (
+                                                            <div
+                                                                key={s.key}
+                                                                className="flex flex-col items-center justify-end h-full flex-1 min-w-[10px] max-w-6"
+                                                            >
+                                                                <span className="text-[11px] leading-4 font-bold text-primary mb-0.5 whitespace-nowrap">
+                                                                    {val}
+                                                                </span>
+                                                                <div
+                                                                    className="w-full rounded-t transition-all duration-300"
+                                                                    style={{
+                                                                        height: `${pct}%`,
+                                                                        minHeight: val > 0 ? '4px' : '0px',
+                                                                        backgroundColor: s.color,
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                        );
+                                                    })}
                                                 </div>
-                                            );
-                                        })}
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
-                            ))}
+
+                                {/* X-Axis Labels */}
+                                <div className="flex items-center justify-around gap-2 px-2 mt-2">
+                                    {groups.map((grp, idx) => (
+                                        <span
+                                            key={`${grp.label}-${idx}`}
+                                            className="flex-1 min-w-0 text-center body-sub-text text-secondary truncate"
+                                            title={grp.label}
+                                        >
+                                            {grp.label}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-
-                {/* X-Axis Labels */}
-                <div className="flex items-center gap-2 mt-2">
-                    <div className="w-7 shrink-0" />
-                    <div className="flex-1 flex items-center justify-around gap-2 px-2">
-                        {groups.map((grp) => (
-                            <span
-                                key={grp.label}
-                                className="flex-1 text-center body-sub-text text-secondary truncate"
-                                title={grp.label}
-                            >
-                                {grp.label}
-                            </span>
-                        ))}
-                    </div>
-                </div>
-            </div>
             )}
         </div>
     );
@@ -336,7 +343,7 @@ export const ReportAreaTrendChart: React.FC<{
             : '';
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4">
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
             <div>
                 <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
