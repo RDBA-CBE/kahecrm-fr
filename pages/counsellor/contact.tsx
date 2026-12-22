@@ -275,8 +275,15 @@ const CounsellorContactsPage = () => {
 
     useEffect(() => {
         if (!router.isReady) return;
-        const { outreach, stage, category, city, institution } = router.query;
+        const { outreach, stage, category, city, institution, add } = router.query;
         const updates: Record<string, any> = {};
+        if (add === 'contact') {
+            updates.isOpenAddContact = true;
+            updates.editingContact = null;
+            const nextQuery = { ...router.query };
+            delete nextQuery.add;
+            router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
+        }
         if (typeof outreach === 'string' && outreach) updates.outreachFilter = { value: outreach, label: outreach };
         if (typeof stage === 'string' && stage) {
             updates.stageFilter = { value: stage, label: stage };

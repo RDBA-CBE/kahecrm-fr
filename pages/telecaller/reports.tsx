@@ -1,23 +1,35 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
-import { Calendar, Download, X } from 'lucide-react';
+import moment from 'moment';
+import { Calendar, Download, Loader2, X } from 'lucide-react';
 import { DataTable, type DataTableColumn } from 'mantine-datatable';
 import CustomeDatePicker from '@/common_component/datePicker';
 import Pagination from '@/common_component/pagination';
 import CustomSelect from '@/components/Select';
 import {
+    AreaTrendPoint,
+    DonutSliceItem,
+    GroupedBarGroup,
+    HorizontalBarItem,
     ReportAreaTrendChart,
     ReportDonutChart,
     ReportGroupedBarChart,
     ReportHorizontalBars,
 } from '@/components/KAHE/ReportCharts';
 import { REPORT_ACADEMIC_YEARS, ReportPeriodKey } from '@/components/KAHE/ReportsAnalyticsData';
-import { formatDisplayDate, Success, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    formatDisplayDate,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+import Models from '@/imports/models.import';
 
 type MyReportTab = 'calling' | 'followup' | 'enquiry';
+type SelectOption = { value: string | number; label: string };
 
-const CURRENT_TELECALLER = 'Priya Nair';
+const ALL_YEARS_OPT: SelectOption = { value: 'All Academic Years', label: 'All Academic Years' };
 
 const MY_REPORT_TABS: { id: MyReportTab; label: string }[] = [
     { id: 'calling', label: 'Calling Activity' },
@@ -25,160 +37,71 @@ const MY_REPORT_TABS: { id: MyReportTab; label: string }[] = [
     { id: 'enquiry', label: 'Enquiry Progress' },
 ];
 
-const PERIOD_META: Record<ReportPeriodKey, { label: string; range: string; multiplier: number }> = {
-    today: { label: 'Today (07/12/2026)', range: '07/12/2026 – 07/12/2026', multiplier: 0.25 },
-    week: { label: 'This Week', range: '01/12/2026 – 07/12/2026', multiplier: 0.55 },
-    month: { label: 'This Month (Dec 2026)', range: '01/12/2026 – 31/12/2026', multiplier: 0.8 },
-    year: { label: 'This Year (2026)', range: '01/01/2026 – 31/12/2026', multiplier: 1 },
-    custom: { label: 'Custom Range', range: 'Custom selection', multiplier: 1 },
+const PERIOD_PILLS: { id: ReportPeriodKey; label: string; preset: string }[] = [
+    { id: 'today', label: 'Today', preset: 'today' },
+    { id: 'week', label: 'This Week', preset: 'this_week' },
+    { id: 'month', label: 'This Month', preset: 'this_month' },
+    { id: 'year', label: 'This Year', preset: 'this_year' },
+];
+
+const CHART_PALETTE = [
+    '#246b45',
+    '#2f7a51',
+    '#408f65',
+    '#3b5998',
+    '#b45309',
+    '#0f766e',
+    '#64748b',
+    '#b91c1c',
+    '#15803d',
+    '#475569',
+];
+
+const FUNNEL_STAGE_COLORS: Record<string, string> = {
+    all: '#246b45',
+    assigned: '#246b45',
+    contacted: '#246b45',
+    interested: '#2f7a51',
+    counselling: '#408f65',
+    applied: '#63a983',
+    admitted: '#14532d',
 };
 
-const MY_CALL_GROUPS = [
-    { label: 'Q1 Jan–Mar', values: { attempts: 0, connected: 0 } },
-    { label: 'Q2 Apr–Jun', values: { attempts: 0, connected: 0 } },
-    { label: 'Q3 Jul–Sep', values: { attempts: 0, connected: 0 } },
-    { label: 'Q4 Oct–Dec', values: { attempts: 13, connected: 11 } },
+const OUTCOME_BAR_COLORS: Record<string, string> = {
+    interested: '#246b45',
+    callback: '#b45309',
+    'call back': '#b45309',
+    'counselling needed': '#0f766e',
+    busy: '#1e3a5f',
+    'no answer': '#0f766e',
+    'not interested': '#b91c1c',
+    'wrong number': '#64748b',
+};
+
+const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
+    'due today': '#b45309',
+    upcoming: '#2b547e',
+    scheduled: '#2b547e',
+    overdue: '#b91c1c',
+    completed: '#246b45',
+};
+
+const QUARTERS = [
+    { label: 'Q1 Jan–Mar', startMonth: 0, endMonth: 2 },
+    { label: 'Q2 Apr–Jun', startMonth: 3, endMonth: 5 },
+    { label: 'Q3 Jul–Sep', startMonth: 6, endMonth: 8 },
+    { label: 'Q4 Oct–Dec', startMonth: 9, endMonth: 11 },
 ];
 
-const MY_CALL_OUTCOMES = [
-    { id: 'interested', label: 'Interested', value: 5, pct: 28, color: '#246b45' },
-    { id: 'callback', label: 'Callback', value: 3, pct: 17, color: '#b45309' },
-    { id: 'busy', label: 'Busy', value: 2, pct: 11, color: '#1e3a5f' },
-    { id: 'no-answer', label: 'No Answer', value: 3, pct: 17, color: '#0f766e' },
-    { id: 'not-interested', label: 'Not Interested', value: 2, pct: 11, color: '#b91c1c' },
-    { id: 'wrong', label: 'Wrong Number', value: 3, pct: 16, color: '#64748b' },
-];
-
-const MY_CALL_LOG_ROWS = [
-    {
-        id: 'cl-1',
-        student: 'Sabarish Narasimhan',
-        date: '2026-12-07',
-        outcome: 'Interested',
-        remarks: 'Collected email and school details; student interested in KCE CSE.',
-    },
-    {
-        id: 'cl-2',
-        student: 'Harishankar Balasubramanian',
-        date: '2026-12-07',
-        outcome: 'Callback',
-        remarks: 'Scheduled On-Campus appointment with Prof. Rajesh Kumar.',
-    },
-    {
-        id: 'cl-3',
-        student: 'Rakshitha Mohan',
-        date: '2026-12-07',
-        outcome: 'Busy',
-        remarks: 'Line busy; asked to retry after 5 PM for Pollachi campus visit.',
-    },
-    {
-        id: 'cl-4',
-        student: 'Kumar Venkatesh',
-        date: '2026-12-06',
-        outcome: 'Interested',
-        remarks: 'TANCET score review pending; shared MBA Finance pathway notes.',
-    },
-    {
-        id: 'cl-5',
-        student: 'Vasanth Raj',
-        date: '2026-12-06',
-        outcome: 'Callback',
-        remarks: 'Parent requested evening callback for KCE CSE fee structure.',
-    },
-    {
-        id: 'cl-6',
-        student: 'Divya Lakshmi',
-        date: '2026-12-05',
-        outcome: 'Interested',
-        remarks: 'Referred for PG counselling after result clarification.',
-    },
-    {
-        id: 'cl-7',
-        student: 'Meenakshi Sundaram',
-        date: '2026-12-05',
-        outcome: 'Interested',
-        remarks: 'Shared hostel brochure and scholarship slab for KAHE.',
-    },
-    {
-        id: 'cl-8',
-        student: 'Arjun Krishnan',
-        date: '2026-12-04',
-        outcome: 'No Answer',
-        remarks: 'No answer on primary; will retry alternate number tomorrow.',
-    },
-    {
-        id: 'cl-9',
-        student: 'Nandhini Selvaraj',
-        date: '2026-12-04',
-        outcome: 'Interested',
-        remarks: 'Confirmed interest in Pharm.D; asked about hostel allotment.',
-    },
-    {
-        id: 'cl-10',
-        student: 'Karthik Subramanian',
-        date: '2026-12-03',
-        outcome: 'Not Interested',
-        remarks: 'Needs counsellor for lateral entry credit mapping.',
-    },
-    {
-        id: 'cl-11',
-        student: 'Sneha Parameswaran',
-        date: '2026-12-03',
-        outcome: 'Wrong Number',
-        remarks: 'Campus visit scheduled; documents checklist shared.',
-    },
-    {
-        id: 'cl-12',
-        student: 'Praveen Kumar',
-        date: '2026-12-02',
-        outcome: 'Interested',
-        remarks: 'Discussed MBA Finance & Analytics specializations.',
-    },
-    {
-        id: 'cl-13',
-        student: 'Anitha R.',
-        date: '2026-12-02',
-        outcome: 'Counselling Needed',
-        remarks: 'Referred after parent asked about fee concession process.',
-    },
-];
-
-const MY_FOLLOWUP_SLICES = [
-    { id: 'fu-completed', label: 'Completed', value: 5, pct: 45, color: '#246b45' },
-    { id: 'fu-due', label: 'Due Today', value: 3, pct: 27, color: '#b45309' },
-    { id: 'fu-sched', label: 'Scheduled', value: 2, pct: 18, color: '#2b547e' },
-    { id: 'fu-overdue', label: 'Overdue', value: 1, pct: 9, color: '#b91c1c' },
-];
-
-const MY_FOLLOWUP_TREND = [
-    { label: 'Q1 Jan–Mar', value: 0 },
-    { label: 'Q2 Apr–Jun', value: 0 },
-    { label: 'Q3 Jul–Sep', value: 0 },
-    { label: 'Q4 Oct–Dec', value: 45 },
-];
-
-const MY_ENQUIRY_FUNNEL = [
-    { id: 'assigned', label: 'Assigned Enquiries', value: 13, pct: 100, color: '#246b45' },
-    { id: 'contacted', label: 'Contacted+', value: 11, pct: 85, stepLabel: 'step 85%', color: '#246b45' },
-    { id: 'interested', label: 'Interested+', value: 10, pct: 77, stepLabel: 'step 91%', color: '#2f7a51' },
-    {
-        id: 'counselling',
-        label: 'Counselling Referred',
-        value: 7,
-        pct: 54,
-        stepLabel: 'step 70%',
-        color: '#408f65',
-    },
-    { id: 'applied', label: 'Applied', value: 4, pct: 31, stepLabel: 'step 57%', color: '#63a983' },
-];
-
-const MY_INSTITUTION_SLICES = [
-    { id: 'kce', label: 'KCE', value: 4, pct: 31, color: '#246b45' },
-    { id: 'kahe', label: 'KAHE', value: 5, pct: 38, color: '#0f766e' },
-    { id: 'kit', label: 'KIT', value: 1, pct: 8, color: '#2b547e' },
-    { id: 'ksa', label: 'KSA', value: 2, pct: 15, color: '#b45309' },
-    { id: 'none', label: 'Not specified', value: 1, pct: 8, color: '#94a3b8' },
-];
+interface CallLogRow {
+    id: string;
+    student: string;
+    date: string;
+    outcome: string;
+    remarks: string;
+    successful: boolean;
+    rawDate: string;
+}
 
 const outcomeBadgeClass = (outcome: string) => {
     const lower = outcome.toLowerCase();
@@ -196,48 +119,459 @@ const formatDateShort = (date: Date | null, fallback: string) => {
     return `${day}/${month}/${date.getFullYear()}`;
 };
 
+const asArray = (value: any): any[] => (Array.isArray(value) ? value : []);
+
+const readCurrentUser = (): { id: string; name: string } => {
+    if (typeof window === 'undefined') return { id: '', name: '' };
+    try {
+        const raw = localStorage.getItem('crmUser');
+        if (!raw) return { id: '', name: '' };
+        const parsed = JSON.parse(raw);
+        const id = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? '';
+        const name =
+            parsed?.name ||
+            [parsed?.first_name, parsed?.last_name].filter(Boolean).join(' ') ||
+            parsed?.username ||
+            '';
+        return { id: id ? String(id) : '', name: String(name || '') };
+    } catch {
+        return { id: '', name: '' };
+    }
+};
+
+const isSuccessfulOutcome = (outcome: string) => {
+    const lower = String(outcome || '').toLowerCase();
+    return (
+        lower === 'interested' ||
+        lower.includes('callback') ||
+        lower.includes('call back') ||
+        lower.includes('counselling') ||
+        lower === 'not interested'
+    );
+};
+
 const ReportsPage = () => {
     const [state, setState] = useSetState({
         activeTab: 'calling' as MyReportTab,
         period: 'year' as ReportPeriodKey,
-        customFrom: new Date(2026, 0, 1) as Date | null,
-        customTo: new Date(2026, 11, 31) as Date | null,
-        academicYear: REPORT_ACADEMIC_YEARS[0],
+        customFrom: moment().startOf('year').toDate() as Date | null,
+        customTo: moment().endOf('year').toDate() as Date | null,
+        academicYear: (REPORT_ACADEMIC_YEARS[0] || ALL_YEARS_OPT) as SelectOption | null,
+        academicYearOptions: [ALL_YEARS_OPT, ...REPORT_ACADEMIC_YEARS] as SelectOption[],
         callLogPage: 1,
         recordsPerPage: 10,
+        reportData: null as any,
+        isLoading: false,
+        scopeLabel: '',
+        academicYearReady: false,
     });
 
-    const periodInfo = PERIOD_META[state.period] || PERIOD_META.year;
-    const rangeLabel =
-        state.period === 'custom'
-            ? `${formatDateShort(state.customFrom, '01/01/2026')} – ${formatDateShort(
-                state.customTo,
-                '31/12/2026'
-            )}`
-            : periodInfo.range;
+    const isInitialLoad = useRef(true);
+    const prevDeps = useRef<string | null>(null);
 
-    const scaleValue = (base: number) =>
-        periodInfo.multiplier === 1 ? base : Math.max(0, Math.round(base * periodInfo.multiplier));
+    const filterDeps = useMemo(
+        () => ({
+            period: state.period,
+            customFrom: state.customFrom ? moment(state.customFrom).format('YYYY-MM-DD') : null,
+            customTo: state.customTo ? moment(state.customTo).format('YYYY-MM-DD') : null,
+            academicYear: state.academicYear?.value ?? null,
+            academicYearLabel: state.academicYear?.label ?? null,
+            academicYearReady: state.academicYearReady,
+        }),
+        [
+            state.period,
+            state.customFrom,
+            state.customTo,
+            state.academicYear,
+            state.academicYearReady,
+        ]
+    );
 
-    const callAttempts = scaleValue(13);
-    const successfulContacts = scaleValue(11);
-    const connectRate = callAttempts ? Math.round((successfulContacts / callAttempts) * 100) : 0;
-    const uniqueStudents = scaleValue(9);
+    const buildReportParams = () => {
+        const body: Record<string, any> = {};
+
+        if (state.period === 'custom') {
+            body.date_preset = 'custom';
+            if (state.customFrom) body.date_from = moment(state.customFrom).format('YYYY-MM-DD');
+            if (state.customTo) body.date_to = moment(state.customTo).format('YYYY-MM-DD');
+        } else {
+            const pill = PERIOD_PILLS.find((p) => p.id === state.period);
+            if (pill?.preset) body.date_preset = pill.preset;
+        }
+
+        // Academic year filter is hidden on this page.
+        // if (state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value) {
+        //     const matched = state.academicYearOptions.find(
+        //         (opt) =>
+        //             opt.value !== ALL_YEARS_OPT.value &&
+        //             (String(opt.value) === String(state.academicYear?.value) ||
+        //                 opt.label === state.academicYear?.label)
+        //     );
+        //     body.academic_year_id = matched?.value ?? state.academicYear.value;
+        //     body.academic_year = state.academicYear.label;
+        // }
+
+        return body;
+    };
+
+    const fetchReports = async () => {
+        try {
+            setState({ isLoading: true });
+            const res: any = await Models.report.reports(buildReportParams());
+            const payload = res?.data ?? res ?? {};
+            setState({
+                reportData: payload,
+                isLoading: false,
+                callLogPage: 1,
+            });
+        } catch (error) {
+            console.log('fetchReports error:', error);
+            setState({ isLoading: false });
+        }
+    };
+
+    useEffect(() => {
+        const current = readCurrentUser();
+        setState({
+            scopeLabel: current.name,
+        });
+        loadAcademicYearList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!state.academicYearReady) return;
+        const currentDeps = JSON.stringify(filterDeps);
+        if (isInitialLoad.current) {
+            isInitialLoad.current = false;
+            prevDeps.current = currentDeps;
+            fetchReports();
+            return;
+        }
+        if (prevDeps.current !== currentDeps) {
+            prevDeps.current = currentDeps;
+            fetchReports();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filterDeps]);
+
+    const loadAcademicYearList = async () => {
+        try {
+            const res: any = await Models.masters.academic_year_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            const loaded = asArray(list)
+                .map((y: any) => ({
+                    value: y?.id ?? y?.label ?? y?.name ?? '',
+                    label: String(y?.label || y?.name || '').trim(),
+                }))
+                .filter((o) => Boolean(o.label));
+            const opts: SelectOption[] = [ALL_YEARS_OPT, ...loaded];
+            const currentLabel = state.academicYear?.label || REPORT_ACADEMIC_YEARS[0]?.label;
+            const matched = loaded.find(
+                (opt) =>
+                    opt.label === currentLabel ||
+                    opt.label.replace('–', '-') === String(currentLabel || '').replace('–', '-')
+            );
+            setState({
+                academicYearOptions: opts,
+                academicYear: matched || state.academicYear || ALL_YEARS_OPT,
+                academicYearReady: true,
+            });
+        } catch (error) {
+            console.log('loadAcademicYearList error:', error);
+            setState({ academicYearReady: true });
+        }
+    };
+
+    const report = state.reportData || {};
+    const telecallerPerformance = report.telecallerPerformance || {};
+    const followUpAnalytics = report.followUpAnalytics || {};
+    const admissionPipeline = report.admissionPipeline || {};
+    const institutionAdmissions = report.institutionAdmissions || {};
+
+    const periodLabelMap: Record<ReportPeriodKey, string> = {
+        today: `Today (${moment().format('DD/MM/YYYY')})`,
+        week: 'This Week',
+        month: `This Month (${moment().format('MMM YYYY')})`,
+        year: `This Year (${moment().format('YYYY')})`,
+        custom: 'Custom Range',
+    };
+    const periodLabel = periodLabelMap[state.period] || 'This Year';
+
+    const rangeLabel = useMemo(() => {
+        if (state.period === 'today') {
+            const d = moment().format('DD/MM/YYYY');
+            return `${d} – ${d}`;
+        }
+        if (state.period === 'week') {
+            return `${moment().startOf('week').format('DD/MM/YYYY')} – ${moment().endOf('week').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'month') {
+            return `${moment().startOf('month').format('DD/MM/YYYY')} – ${moment().endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'year') {
+            return `${moment().startOf('year').format('DD/MM/YYYY')} – ${moment().endOf('year').format('DD/MM/YYYY')}`;
+        }
+        return `${formatDateShort(state.customFrom, 'DD/MM/YYYY')} – ${formatDateShort(
+            state.customTo,
+            'DD/MM/YYYY'
+        )}`;
+    }, [state.period, state.customFrom, state.customTo]);
+
+    const academicYearLabel =
+        state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value
+            ? state.academicYear.label
+            : 'All Academic Years';
+
+    const scopeLabel =
+        state.scopeLabel ||
+        telecallerPerformance.telecallerBreakdown?.[0]?.name ||
+        'Telecaller';
+
+    // Calling Activity
+    const callAttempts = Number(telecallerPerformance.totalCallAttempts ?? 0);
+    const successfulContacts = Number(telecallerPerformance.successfulContacts ?? 0);
+    const connectRate = Number(
+        telecallerPerformance.connectRatePercent ??
+            (callAttempts ? Math.round((successfulContacts / callAttempts) * 100) : 0)
+    );
+
+    const telecallerBreakdown = asArray(telecallerPerformance.telecallerBreakdown);
+    const uniqueStudents = Number(
+        telecallerPerformance.uniqueStudents ??
+            telecallerPerformance.uniqueStudentsCalled ??
+            telecallerBreakdown.reduce((sum: number, row: any) => sum + Number(row?.uniqueStudents ?? 0), 0)
+    );
+
+    const callLogRows: CallLogRow[] = useMemo(() => {
+        const list = asArray(
+            telecallerPerformance.callLog ??
+                telecallerPerformance.loggedCalls ??
+                report.telecallerCallLog
+        );
+        return list.map((item: any, idx: number) => {
+            const outcome = capitalizeFLetter(item?.outcome || item?.callOutcome || item?.status) || '—';
+            const rawDate = item?.date || item?.calledAt || item?.timestamp || item?.createdAt || item?.dateTime || '';
+            const parsed = rawDate ? moment(rawDate) : null;
+            return {
+                id: `tc-log-${item?.id ?? idx}`,
+                student: capitalizeFLetter(item?.student || item?.studentName || item?.contactName) || '—',
+                date: rawDate && parsed?.isValid() ? parsed.format('YYYY-MM-DD') : String(rawDate || '—'),
+                outcome,
+                remarks: String(item?.remarks || item?.notes || '—'),
+                successful:
+                    typeof item?.successful === 'boolean'
+                        ? item.successful
+                        : typeof item?.isSuccessful === 'boolean'
+                            ? item.isSuccessful
+                            : isSuccessfulOutcome(outcome),
+                rawDate: rawDate && parsed?.isValid() ? parsed.format('YYYY-MM-DD') : '',
+            };
+        });
+    }, [telecallerPerformance.callLog, telecallerPerformance.loggedCalls, report.telecallerCallLog]);
+
+    const callGroups: GroupedBarGroup[] = useMemo(() => {
+        const trend = asArray(
+            telecallerPerformance.callAttemptsTrend ??
+                telecallerPerformance.callsTrend ??
+                telecallerPerformance.activityTrend ??
+                telecallerPerformance.intervalTrend
+        );
+        if (trend.length > 0) {
+            return trend.map((pt: any) => ({
+                label: String(pt?.label || pt?.period || ''),
+                values: {
+                    attempts: Number(pt?.attempts ?? pt?.callAttempts ?? pt?.totalCallAttempts ?? 0),
+                    connected: Number(
+                        pt?.connected ?? pt?.successfulContacts ?? pt?.successful ?? 0
+                    ),
+                },
+            }));
+        }
+
+        if (callLogRows.some((row) => row.rawDate)) {
+            return QUARTERS.map((quarter) => {
+                const rows = callLogRows.filter((row) => {
+                    if (!row.rawDate) return false;
+                    const month = moment(row.rawDate).month();
+                    return month >= quarter.startMonth && month <= quarter.endMonth;
+                });
+                return {
+                    label: quarter.label,
+                    values: {
+                        attempts: rows.length,
+                        connected: rows.filter((row) => row.successful).length,
+                    },
+                };
+            });
+        }
+
+        return [
+            {
+                label: periodLabel,
+                values: {
+                    attempts: callAttempts,
+                    connected: successfulContacts,
+                },
+            },
+        ];
+    }, [
+        telecallerPerformance.callAttemptsTrend,
+        telecallerPerformance.callsTrend,
+        telecallerPerformance.activityTrend,
+        telecallerPerformance.intervalTrend,
+        callLogRows,
+        periodLabel,
+        callAttempts,
+        successfulContacts,
+    ]);
+
+    const callOutcomeItems: HorizontalBarItem[] = useMemo(() => {
+        const list = asArray(telecallerPerformance.callStatusDistribution);
+        return list.map((item: any, idx: number) => {
+            const label = String(item?.outcome || item?.status || 'Other');
+            return {
+                id: `tc-outcome-${label}-${idx}`,
+                label,
+                value: Number(item?.count ?? 0),
+                pct: Number(item?.percent ?? 0),
+                color:
+                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [telecallerPerformance.callStatusDistribution]);
 
     const paginatedCallLogs = useMemo(() => {
         const start = (state.callLogPage - 1) * state.recordsPerPage;
-        return MY_CALL_LOG_ROWS.slice(start, start + state.recordsPerPage);
-    }, [state.callLogPage, state.recordsPerPage]);
+        return callLogRows.slice(start, start + state.recordsPerPage);
+    }, [callLogRows, state.callLogPage, state.recordsPerPage]);
+
+    // Follow-up Performance
+    const totalFollowUpTasks = Number(followUpAnalytics.totalFollowUpTasks ?? 0);
+    const completedFollowUps = Number(followUpAnalytics.completed ?? 0);
+    const dueAndScheduledFollowUps = Number(followUpAnalytics.dueAndScheduled ?? 0);
+    const overdueFollowUps = Number(
+        followUpAnalytics.overdueFollowUps ?? report.overdueFollowUps ?? 0
+    );
+
+    const followUpSlices: DonutSliceItem[] = useMemo(() => {
+        const list = asArray(followUpAnalytics.statusDistribution);
+        return list.map((s: any, idx: number) => {
+            const label = String(s?.status || 'Other');
+            return {
+                id: `fu-${label}-${idx}`,
+                label,
+                value: Number(s?.count ?? 0),
+                pct: Number(s?.percent ?? 0),
+                color:
+                    FOLLOWUP_STATUS_COLORS[label.toLowerCase()] ||
+                    CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [followUpAnalytics.statusDistribution]);
+
+    const followUpTrendPoints: AreaTrendPoint[] = useMemo(() => {
+        const list = asArray(followUpAnalytics.completionRateTrend);
+        return list.map((pt: any) => ({
+            label: String(pt?.label || ''),
+            value: Number(pt?.completionRatePercent ?? pt?.value ?? 0),
+        }));
+    }, [followUpAnalytics.completionRateTrend]);
+
+    // Enquiry Progress
+    const funnelList = asArray(admissionPipeline.conversionFunnel);
+    const assignedEnquiries = Number(
+        admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0
+    );
+
+    const funnelCountFor = (keys: string[]) => {
+        const match = funnelList.find((item: any) => {
+            const stage = String(item?.stage || '').toLowerCase();
+            const label = String(item?.label || '').toLowerCase();
+            return keys.some((key) => stage === key || label.includes(key));
+        });
+        return match ? Number(match?.count ?? 0) : 0;
+    };
+
+    const interestedCount = funnelCountFor(['interested']);
+    const counsellingFunnelStage = funnelList.find((item: any) => {
+        const stage = String(item?.stage || '').toLowerCase();
+        const label = String(item?.label || '').toLowerCase();
+        return stage === 'counselling' || label.includes('counselling');
+    });
+    const referredCount = counsellingFunnelStage
+        ? Number(counsellingFunnelStage?.count ?? 0)
+        : Number(telecallerPerformance.counsellingReferrals ?? 0);
+    const appliedCount = Number(
+        admissionPipeline.applicationsSubmitted ?? funnelCountFor(['applied'])
+    );
+
+    const enquiryFunnelItems: HorizontalBarItem[] = useMemo(() => {
+        const preferred: { id: string; label: string; keys: string[]; fallback?: number }[] = [
+            { id: 'assigned', label: 'Assigned Enquiries', keys: ['all', 'assigned'], fallback: assignedEnquiries },
+            { id: 'contacted', label: 'Contacted+', keys: ['contacted'] },
+            { id: 'interested', label: 'Interested+', keys: ['interested'] },
+            { id: 'counselling', label: 'Counselling Referred', keys: ['counselling'] },
+            { id: 'applied', label: 'Applied', keys: ['applied'] },
+        ];
+
+        return preferred.map((step, idx) => {
+            const match = funnelList.find((item: any) => {
+                const stage = String(item?.stage || '').toLowerCase();
+                const label = String(item?.label || '').toLowerCase();
+                return step.keys.some((key) => stage === key || label === key || label.startsWith(key));
+            });
+            const value = match ? Number(match?.count ?? 0) : Number(step.fallback ?? 0);
+            const pct = match
+                ? Number(match?.percentOfTotal ?? 0)
+                : assignedEnquiries
+                    ? Math.round((value / assignedEnquiries) * 100)
+                    : 0;
+            const stageKey = String(match?.stage || step.id).toLowerCase();
+            return {
+                id: step.id,
+                label: step.label,
+                value,
+                pct,
+                stepLabel:
+                    idx > 0 && match
+                        ? `step ${Number(match?.stepConversionPercent ?? 0)}%`
+                        : undefined,
+                color: FUNNEL_STAGE_COLORS[stageKey] || CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [funnelList, assignedEnquiries]);
+
+    const institutionSlices: DonutSliceItem[] = useMemo(() => {
+        const raw = institutionAdmissions.institutionSummary ?? report.institutionStats ?? [];
+        return asArray(raw)
+            .filter((item: any) => Number(item?.enquiries ?? 0) > 0)
+            .map((item: any, idx: number) => {
+            const value = Number(item?.enquiries ?? 0);
+            const total = assignedEnquiries || asArray(raw).reduce(
+                (sum: number, row: any) => sum + Number(row?.enquiries ?? 0),
+                0
+            );
+            return {
+                id: `inst-${String(item?.code || item?.institution || idx)}`,
+                label: String(item?.code || item?.institution || item?.fullName || '—'),
+                value,
+                pct: total ? Math.round((value / total) * 100) : Number(item?.percent ?? 0),
+                color: CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [institutionAdmissions.institutionSummary, report.institutionStats, assignedEnquiries]);
 
     const handleExportSummary = () => {
         const activeMeta = MY_REPORT_TABS.find((t) => t.id === state.activeTab);
         const lines = [
             'My Reports Summary',
             `Tab,${activeMeta?.label || 'Report'}`,
-            `Period,${periodInfo.label}`,
+            `Period,${periodLabel}`,
             `Range,${rangeLabel}`,
-            `Academic Year,${state.academicYear?.label || 'AY 2027–28'}`,
-            `Scope,${CURRENT_TELECALLER}`,
+            `Academic Year,${academicYearLabel}`,
+            `Scope,${scopeLabel}`,
             `Call Attempts,${callAttempts}`,
             `Successful Contacts,${successfulContacts}`,
             `Connect Rate,${connectRate}%`,
@@ -252,7 +586,7 @@ const ReportsPage = () => {
         Success(`Exported "${activeMeta?.label || 'Report'}" summary CSV.`);
     };
 
-    const callLogColumns: DataTableColumn<(typeof MY_CALL_LOG_ROWS)[number]>[] = [
+    const callLogColumns: DataTableColumn<CallLogRow>[] = [
         {
             accessor: 'student',
             title: 'Student',
@@ -262,7 +596,11 @@ const ReportsPage = () => {
             accessor: 'date',
             title: 'Date',
             width: 120,
-            render: (row) => <span className="body-text text-primary">{formatDisplayDate(row.date)}</span>,
+            render: (row) => (
+                <span className="body-text text-primary">
+                    {row.date && row.date !== '—' ? formatDisplayDate(row.date) : '—'}
+                </span>
+            ),
         },
         {
             accessor: 'outcome',
@@ -283,6 +621,10 @@ const ReportsPage = () => {
         },
     ];
 
+    const hasActiveFilters =
+        state.period !== 'year';
+        // || state.academicYear?.label !== (REPORT_ACADEMIC_YEARS[0]?.label || ALL_YEARS_OPT.label);
+
     return (
         <div className="main-page space-y-5">
             <Head>
@@ -291,8 +633,11 @@ const ReportsPage = () => {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="page-title m-0">My Reports</h1>
-                    <p className="page-subtitle m-0">Academic Year {state.academicYear?.label}</p>
+                    <h1 className="page-title m-0 flex items-center gap-2">
+                        <span>My Reports</span>
+                        {state.isLoading && <Loader2 className="h-4 w-4 animate-spin text-green" />}
+                    </h1>
+                    <p className="page-subtitle m-0">Academic Year {academicYearLabel}</p>
                 </div>
 
                 {/* <button type="button" onClick={handleExportSummary} className="btn-action-outline">
@@ -305,26 +650,19 @@ const ReportsPage = () => {
                 <div className="flex flex-wrap items-center gap-2 body-sub-text text-secondary">
                     <Calendar className="h-4 w-4 shrink-0 text-green" />
                     <span>Selected Reporting Period:</span>
-                    <span className="font-bold text-primary">{periodInfo.label}</span>
+                    <span className="font-bold text-primary">{periodLabel}</span>
                     <span>({rangeLabel})</span>
-                    <span>· {state.academicYear?.label}</span>
+                    <span>· {academicYearLabel}</span>
                 </div>
                 <span className="body-sub-text whitespace-nowrap text-secondary">
-                    Scope: {CURRENT_TELECALLER}
+                    Scope: {scopeLabel}
                 </span>
             </div>
 
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
                 <div className="flex flex-wrap items-center gap-2.5">
                     <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
-                        {(
-                            [
-                                { id: 'today', label: 'Today' },
-                                { id: 'week', label: 'This Week' },
-                                { id: 'month', label: 'This Month' },
-                                { id: 'year', label: 'This Year' },
-                            ] as const
-                        ).map((item) => (
+                        {PERIOD_PILLS.map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
@@ -373,58 +711,81 @@ const ReportsPage = () => {
                         </div>
                     )}
 
-                    <div className="w-36">
+                    {/* Academic year filter
+                    <div className="w-40">
                         <CustomSelect
-                            options={REPORT_ACADEMIC_YEARS}
+                            options={state.academicYearOptions}
                             value={state.academicYear}
-                            onChange={(opt) => setState({ academicYear: opt })}
+                            onChange={(opt) => setState({ academicYear: opt || ALL_YEARS_OPT })}
                             isSearchable={false}
                             isClearable={false}
                             bgColor="#f7f9f7"
                         />
                     </div>
+                    */}
                 </div>
 
-                {(state.period !== 'year' ||
-                    state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value) && (
-                        <div className="contacts-filters__active">
-                            <span className="contacts-filters__active-label">Active filters:</span>
-                            {state.period !== 'year' && (
-                                <span className="filter-chip">
-                                    {state.period === 'custom'
-                                        ? `Custom: ${rangeLabel}`
-                                        : `Period: ${PERIOD_META[state.period]?.label || state.period}`}
-                                    <button type="button" onClick={() => setState({ period: 'year', callLogPage: 1 })}>
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            {state.academicYear?.value !== REPORT_ACADEMIC_YEARS[0]?.value && (
-                                <span className="filter-chip">
-                                    Year: {state.academicYear?.label}
-                                    <button
-                                        type="button"
-                                        onClick={() => setState({ academicYear: REPORT_ACADEMIC_YEARS[0] })}
-                                    >
-                                        <X className="h-3 w-3" />
-                                    </button>
-                                </span>
-                            )}
-                            <button
-                                type="button"
-                                className="contacts-filters__clear"
-                                onClick={() =>
-                                    setState({
-                                        period: 'year',
-                                        academicYear: REPORT_ACADEMIC_YEARS[0],
-                                        callLogPage: 1,
-                                    })
-                                }
-                            >
-                                Clear all
-                            </button>
-                        </div>
-                    )}
+                {hasActiveFilters && (
+                    <div className="contacts-filters__active">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.period !== 'year' && (
+                            <span className="filter-chip">
+                                {state.period === 'custom'
+                                    ? `Custom: ${rangeLabel}`
+                                    : `Period: ${periodLabel}`}
+                                <button type="button" onClick={() => setState({ period: 'year', callLogPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {/* Academic year filter chip
+                        {state.academicYear?.label !== (REPORT_ACADEMIC_YEARS[0]?.label || ALL_YEARS_OPT.label) && (
+                            <span className="filter-chip">
+                                Year: {state.academicYear?.label}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setState({
+                                            academicYear:
+                                                state.academicYearOptions.find(
+                                                    (opt) =>
+                                                        opt.label === REPORT_ACADEMIC_YEARS[0]?.label ||
+                                                        opt.label.replace('–', '-') ===
+                                                            String(REPORT_ACADEMIC_YEARS[0]?.label || '').replace('–', '-')
+                                                ) ||
+                                                REPORT_ACADEMIC_YEARS[0] ||
+                                                ALL_YEARS_OPT,
+                                        })
+                                    }
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        */}
+                        <button
+                            type="button"
+                            className="contacts-filters__clear"
+                            onClick={() =>
+                                setState({
+                                    period: 'year',
+                                    academicYear:
+                                        state.academicYearOptions.find(
+                                            (opt) =>
+                                                opt.label === REPORT_ACADEMIC_YEARS[0]?.label ||
+                                                opt.label.replace('–', '-') ===
+                                                    String(REPORT_ACADEMIC_YEARS[0]?.label || '').replace('–', '-')
+                                        ) ||
+                                        REPORT_ACADEMIC_YEARS[0] ||
+                                        ALL_YEARS_OPT,
+                                    callLogPage: 1,
+                                })
+                            }
+                        >
+                            Clear all
+                        </button>
+                    </div>
+                )}
             </div>
 
             <div className="contacts-category-tabs" role="tablist" aria-label="My report categories">
@@ -473,13 +834,7 @@ const ReportsPage = () => {
                         <ReportGroupedBarChart
                             title="My Call Attempts vs Successful Contacts"
                             subtitle="Quarterly dial volume for your desk"
-                            groups={MY_CALL_GROUPS.map((g) => ({
-                                ...g,
-                                values: {
-                                    attempts: scaleValue(g.values.attempts),
-                                    connected: scaleValue(g.values.connected),
-                                },
-                            }))}
+                            groups={callGroups}
                             series={[
                                 { key: 'attempts', label: 'Attempts', color: '#d1d5db' },
                                 { key: 'connected', label: 'Successful', color: '#246b45' },
@@ -488,10 +843,7 @@ const ReportsPage = () => {
                         <ReportHorizontalBars
                             title="My Call Status Breakdown"
                             subtitle="Share of logged outcomes in selected period"
-                            items={MY_CALL_OUTCOMES.map((item) => ({
-                                ...item,
-                                value: scaleValue(item.value),
-                            }))}
+                            items={callOutcomeItems}
                         />
                     </div>
 
@@ -504,14 +856,14 @@ const ReportsPage = () => {
                             records={paginatedCallLogs}
                             minHeight={240}
                             columns={callLogColumns}
-
+                            fetching={state.isLoading}
                             withBorder={false}
                             highlightOnHover
                             noRecordsText="No data found"
                         />
                         <div className="contacts-data-table-footer">
                             <Pagination
-                                totalPage={MY_CALL_LOG_ROWS.length}
+                                totalPage={callLogRows.length}
                                 pageSize={state.recordsPerPage}
                                 currentPages={state.callLogPage}
                                 activeNumber={(page: number) => setState({ callLogPage: page })}
@@ -556,19 +908,19 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Assigned Follow-ups</span>
-                            <div className="stat-card-value is-compact">{scaleValue(11)}</div>
+                            <div className="stat-card-value is-compact">{totalFollowUpTasks}</div>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Completed</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(5)}</div>
+                            <div className="stat-card-value is-compact is-success">{completedFollowUps}</div>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Due / Scheduled</span>
-                            <div className="stat-card-value is-compact">{scaleValue(5)}</div>
+                            <div className="stat-card-value is-compact">{dueAndScheduledFollowUps}</div>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Overdue</span>
-                            <div className="stat-card-value is-compact is-danger">{scaleValue(1)}</div>
+                            <div className="stat-card-value is-compact is-danger">{overdueFollowUps}</div>
                         </div>
                     </div>
 
@@ -577,16 +929,13 @@ const ReportsPage = () => {
                             title="My Follow-up Status Mix"
                             subtitle="Open and completed callback tasks on your desk"
                             centerLabel="Tasks"
-                            centerValue={String(scaleValue(11))}
-                            slices={MY_FOLLOWUP_SLICES.map((s) => ({
-                                ...s,
-                                value: scaleValue(s.value),
-                            }))}
+                            centerValue={String(totalFollowUpTasks)}
+                            slices={followUpSlices}
                         />
                         <ReportAreaTrendChart
                             title="My Follow-up Completion Rate"
                             subtitle="Completed share of assigned follow-ups by quarter"
-                            points={MY_FOLLOWUP_TREND}
+                            points={followUpTrendPoints}
                         />
                     </div>
                 </div>
@@ -598,19 +947,19 @@ const ReportsPage = () => {
                     <div className="stat-grid">
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">My Assigned Enquiries</span>
-                            <div className="stat-card-value is-compact">{scaleValue(13)}</div>
+                            <div className="stat-card-value is-compact">{assignedEnquiries}</div>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Interested</span>
-                            <div className="stat-card-value is-compact is-success">{scaleValue(10)}</div>
+                            <div className="stat-card-value is-compact is-success">{interestedCount}</div>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Referred to Counselling</span>
-                            <div className="stat-card-value is-compact">{scaleValue(7)}</div>
+                            <div className="stat-card-value is-compact">{referredCount}</div>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Applied</span>
-                            <div className="stat-card-value is-compact">{scaleValue(4)}</div>
+                            <div className="stat-card-value is-compact">{appliedCount}</div>
                         </div>
                     </div>
 
@@ -618,20 +967,14 @@ const ReportsPage = () => {
                         <ReportHorizontalBars
                             title="My Enquiry Progression Funnel"
                             subtitle="Pre-verification enquiry movement for your assigned students"
-                            items={MY_ENQUIRY_FUNNEL.map((item) => ({
-                                ...item,
-                                value: scaleValue(item.value),
-                            }))}
+                            items={enquiryFunnelItems}
                         />
                         <ReportDonutChart
                             title="My Enquiries by Institution"
                             subtitle="Assigned enquiries by preferred Karpagam institution"
                             centerLabel="Enquiries"
-                            centerValue={String(scaleValue(13))}
-                            slices={MY_INSTITUTION_SLICES.map((s) => ({
-                                ...s,
-                                value: scaleValue(s.value),
-                            }))}
+                            centerValue={String(assignedEnquiries)}
+                            slices={institutionSlices}
                         />
                     </div>
                 </div>
