@@ -478,19 +478,17 @@ const FollowUpsPage = () => {
 
         if (state.dataScope === 'team') {
             body.team = true;
+            if (state.roleFilter?.value) {
+                body.role = state.roleFilter.value;
+            }
+            if (
+                state.telecallerFilter?.value &&
+                state.telecallerFilter.value !== 'All Telecallers'
+            ) {
+                body.staff_id = state.telecallerFilter.value;
+            }
         } else {
             body.own = true;
-        }
-
-        if (state.roleFilter?.value) {
-            body.role = state.roleFilter.value;
-        }
-
-        if (
-            state.telecallerFilter?.value &&
-            state.telecallerFilter.value !== 'All Telecallers'
-        ) {
-            body.staff_id = state.telecallerFilter.value;
         }
 
         body.team_filter_mode = state.recordType.toLowerCase();
@@ -1550,7 +1548,13 @@ const FollowUpsPage = () => {
 
             {/* Filters card */}
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                <div className="contacts-filters__row contacts-filters__row--5 items-center">
+                <div
+                    className={`contacts-filters__row items-center ${
+                        state.dataScope === 'team'
+                            ? 'contacts-filters__row--5'
+                            : 'contacts-filters__row--3'
+                    }`}
+                >
                     <TextInput
                         value={state.search}
                         onChange={(val: string) => setState({ search: val, currentPage: 1 })}
@@ -1591,42 +1595,46 @@ const FollowUpsPage = () => {
                         isSearchable
                         bgColor="#f7f9f7"
                     />
-                    <CustomSelect
-                        options={ROLE_OPTIONS}
-                        value={state.roleFilter}
-                        onChange={(opt) => {
-                            const nextRole = opt
-                                ? { value: String(opt.value), label: String(opt.label || '') }
-                                : null;
-                            setState({
-                                roleFilter: nextRole,
-                                telecallerFilter: null,
-                                currentPage: 1,
-                            });
-                            loadTelecallerList(nextRole?.value ?? null);
-                        }}
-                        placeholder="Choose Role"
-                        isClearable={false}
-                        isSearchable={false}
-                        bgColor="#f7f9f7"
-                    />
-                    <CustomSelect
-                        options={state.telecallerOptions}
-                        value={state.telecallerFilter || state.telecallerOptions[0] || null}
-                        onChange={(opt) =>
-                            setState({
-                                telecallerFilter:
-                                    opt?.value === 'All Telecallers' ? null : opt || null,
-                                currentPage: 1,
-                            })
-                        }
-                        loadMore={loadMoreTelecallerList}
-                        loading={state.telecallerLoading}
-                        placeholder="Select users"
-                        isClearable={false}
-                        isSearchable
-                        bgColor="#f7f9f7"
-                    />
+                    {state.dataScope === 'team' && (
+                        <>
+                            <CustomSelect
+                                options={ROLE_OPTIONS}
+                                value={state.roleFilter}
+                                onChange={(opt) => {
+                                    const nextRole = opt
+                                        ? { value: String(opt.value), label: String(opt.label || '') }
+                                        : null;
+                                    setState({
+                                        roleFilter: nextRole,
+                                        telecallerFilter: null,
+                                        currentPage: 1,
+                                    });
+                                    loadTelecallerList(nextRole?.value ?? null);
+                                }}
+                                placeholder="Choose Role"
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#f7f9f7"
+                            />
+                            <CustomSelect
+                                options={state.telecallerOptions}
+                                value={state.telecallerFilter || state.telecallerOptions[0] || null}
+                                onChange={(opt) =>
+                                    setState({
+                                        telecallerFilter:
+                                            opt?.value === 'All Telecallers' ? null : opt || null,
+                                        currentPage: 1,
+                                    })
+                                }
+                                loadMore={loadMoreTelecallerList}
+                                loading={state.telecallerLoading}
+                                placeholder="Select users"
+                                isClearable={false}
+                                isSearchable
+                                bgColor="#f7f9f7"
+                            />
+                        </>
+                    )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1730,8 +1738,11 @@ const FollowUpsPage = () => {
                     (state.institutionFilter?.value &&
                         state.institutionFilter.value !== 'All Institutions') ||
                     (state.outcomeFilter?.value && state.outcomeFilter.value !== 'All Outcomes') ||
-                    (state.roleFilter?.value && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
-                    (state.telecallerFilter?.value &&
+                    (state.dataScope === 'team' &&
+                        state.roleFilter?.value &&
+                        state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
+                    (state.dataScope === 'team' &&
+                        state.telecallerFilter?.value &&
                         state.telecallerFilter.value !== 'All Telecallers') ||
                     state.recordType !== 'All' ||
                     state.datePeriod !== 'All') && (
@@ -1770,7 +1781,9 @@ const FollowUpsPage = () => {
                                     </button>
                                 </span>
                             )}
-                            {state.roleFilter?.value && state.roleFilter.value !== ROLE_OPTIONS[0].value && (
+                            {state.dataScope === 'team' &&
+                                state.roleFilter?.value &&
+                                state.roleFilter.value !== ROLE_OPTIONS[0].value && (
                                 <span className="filter-chip">
                                     Role: {state.roleFilter.label}
                                     <button
@@ -1788,7 +1801,8 @@ const FollowUpsPage = () => {
                                     </button>
                                 </span>
                             )}
-                            {state.telecallerFilter?.value &&
+                            {state.dataScope === 'team' &&
+                                state.telecallerFilter?.value &&
                                 state.telecallerFilter.value !== 'All Telecallers' && (
                                     <span className="filter-chip">
                                         User: {state.telecallerFilter.label}

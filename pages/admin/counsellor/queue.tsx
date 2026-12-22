@@ -29,7 +29,7 @@ import { useRouter } from 'next/router';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
 import ContactDetailSidebar, { ContactDetailData, ContactDetailTab } from '@/components/KAHE/ContactDetailSidebar';
-import { AssignedByCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import {
     capitalizeFLetter,
     Dropdown,
@@ -56,10 +56,10 @@ type FollowUpStatus = string;
 type QueueOption = { value: string; label: string };
 
 const COUNSELLING_STATUS_BY_TAB: Record<CounsellingTab, CounsellingStatus | 'all'> = {
+    all: 'all',
     pending: 'Pending',
     in_progress: 'In Progress',
     completed: 'Completed',
-    all: 'all',
 };
 
 export interface QueueItem {
@@ -91,6 +91,8 @@ export interface QueueItem {
     assigned_by?: string;
     assigned_by_role?: string;
     assigned_to_id?: string | number | null;
+    counsellor_id?: string | number | null;
+    counsellor_name?: string;
     created_by_id?: string | number | null;
     allData?: any;
     notes?: string;
@@ -123,7 +125,18 @@ interface AppointmentItem {
 }
 
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
-const RecordType = ['All', 'Created', 'Assigned'] as const;
+const DATA_SCOPE_TABS = [
+    { key: 'team', label: 'Team' },
+    { key: 'own', label: 'Own' },
+] as const;
+type DataScope = (typeof DATA_SCOPE_TABS)[number]['key'];
+
+const COUNSELLOR_DATA_TABS = [
+    { key: 'created', label: 'Created' },
+    { key: 'assigned', label: 'Assigned' },
+    { key: 'counselling_allocated', label: 'Counselling Allocated' },
+] as const;
+type CounsellorDataTab = (typeof COUNSELLOR_DATA_TABS)[number]['key'];
 
 const mapUserDropdownOptions = (list: any[]): { value: string | number; label: string }[] =>
     Dropdown(
@@ -215,6 +228,10 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
     const referredByStaffName = capitalizeFLetter(
         item.referredByStaffName || item.referred_by || ''
     );
+    const counsellorId = item.counsellorId ?? item.counsellor_id ?? null;
+    const counsellorName = capitalizeFLetter(
+        item.counsellorName || item.counsellor_name || ''
+    );
 
     if (
         !counsellingStatus &&
@@ -259,11 +276,13 @@ const mapContactToQueueItem = (item: any): QueueItem | null => {
         next_action: item.nextActionText || item.next_action || '',
         current_stage: String(admissionStage || ''),
         assigned_counsellor: assignedCounsellor || referredByStaffName || '',
-        assigned_to: assignedCounsellor || referredByStaffName || '',
+        assigned_to: assignedCounsellor || '',
         assigned_role: assignee.role || item.assignedToRole || item.assigned_role || '',
         assigned_by: capitalizeFLetter(item.assignedByName || item.createdByName || ''),
         assigned_by_role: item.assignedByRole || item.assignerRole || item.createdByRole || '',
         assigned_to_id: item.assignedToId ?? item.assigned_to_id ?? item.assigned_to?.id ?? item.assignedTo?.id ?? null,
+        counsellor_id: counsellorId,
+        counsellor_name: counsellorName,
         created_by_id: item.createdById ?? item.created_by_id ?? null,
         allData: item,
         notes: item.remarks || item.notes || '',
@@ -319,15 +338,18 @@ const CounsellorQueuePage = () => {
     const router = useRouter();
     const [state, setState] = useSetState({
         activeViewTab: 'cases' as QueueViewTab,
-        counsellingTab: 'pending' as CounsellingTab,
-        recordType: 'All' as (typeof RecordType)[number],
+        counsellingTab: 'all' as CounsellingTab,
+        dataScope: 'team' as DataScope,
+        counsellorDataTab: 'created' as CounsellorDataTab,
+        counsellingStageId: null as string | number | null,
+        counsellingStageLoaded: false,
         datePeriod: 'All' as PeriodOption,
         from_date: null as Date | null,
         to_date: null as Date | null,
         search: '',
         institutionFilter: 'All Institutions',
         telecallerFilter: null as { value: string | number; label: string } | null,
-        telecallerOptions: [{ value: 'All Telecallers', label: 'Select Counsellor' }] as {
+        telecallerOptions: [{ value: 'All Telecallers', label: 'All Counsellors' }] as {
             value: string | number;
             label: string;
         }[],
@@ -437,10 +459,7 @@ const CounsellorQueuePage = () => {
             }
             return true;
         });
-        return [...rows].sort((a, b) => {
-            const byDate = a.date_label.localeCompare(b.date_label);
-            return byDate || a.time.localeCompare(b.time);
-        });
+        return rows;
     }, [
         state.appointments,
         debouncedSearch,
@@ -461,7 +480,7 @@ const CounsellorQueuePage = () => {
             const res: any = await Models.user.userList(1, { role: 'counsellor' });
             const list = res?.data ?? res?.results ?? [];
             const opts = [
-                { value: 'All Telecallers', label: 'Select Counsellor' },
+                { value: 'All Telecallers', label: 'All Counsellors' },
                 ...mapUserDropdownOptions(list),
             ];
             const hasNext = res?.meta?.next ? res?.meta?.next : null;
@@ -512,19 +531,47 @@ const CounsellorQueuePage = () => {
         return range;
     };
 
+    const selectedCounsellorId =
+        state.dataScope === 'team' &&
+        state.telecallerFilter?.value &&
+        String(state.telecallerFilter.value) !== 'All Telecallers'
+            ? state.telecallerFilter.value
+            : null;
+    const hasSelectedCounsellor = selectedCounsellorId != null;
+
+    const applyCasesScopeFilters = (payload: Record<string, any>) => {
+        if (state.dataScope === 'own') {
+            payload.own = true;
+            return;
+        }
+
+        // Team scope — all counselling-stage cases for team
+        payload.team = true;
+
+        if (!selectedCounsellorId) {
+            return;
+        }
+
+        if (state.counsellorDataTab === 'created') {
+            payload.staff_id = selectedCounsellorId;
+            payload.team_filter_mode = 'created';
+        } else if (state.counsellorDataTab === 'assigned') {
+            payload.assigned_to_id = selectedCounsellorId;
+        } else if (state.counsellorDataTab === 'counselling_allocated') {
+            payload.counsellor_id = selectedCounsellorId;
+            if (state.counsellingStageId != null && state.counsellingStageId !== '') {
+                payload.admission_stage_id = state.counsellingStageId;
+            }
+        }
+    };
+
     const getCounsellingCounts = async () => {
         try {
             const body: any = {
                 quick_tab: 'counselling',
-                team_filter_mode: state.recordType.toLowerCase(),
                 ...getAppointmentDateRangePayload(),
             };
-            if (
-                state.telecallerFilter?.value &&
-                String(state.telecallerFilter.value) !== 'All Telecallers'
-            ) {
-                body.staff_id = state.telecallerFilter.value;
-            }
+            applyCasesScopeFilters(body);
             const res: any = await Models.contacts.counts(body);
             const data = res?.data || {};
             setState({
@@ -541,14 +588,48 @@ const CounsellorQueuePage = () => {
     };
 
     useEffect(() => {
+        let cancelled = false;
+        const loadCounsellingStageId = async () => {
+            try {
+                const res: any = await Models.masters.stage_list(1, { pagination: false });
+                const list: any[] = res?.data ?? [];
+                const counsellingStage = list.find(
+                    (stage: any) => String(stage?.name || '').trim().toLowerCase() === 'counselling'
+                );
+                if (!cancelled) {
+                    setState({
+                        counsellingStageId: counsellingStage?.id ?? null,
+                        counsellingStageLoaded: true,
+                    });
+                }
+            } catch (error) {
+                console.log('loadCounsellingStageId error:', error);
+                if (!cancelled) {
+                    setState({ counsellingStageLoaded: true });
+                }
+            }
+        };
+        loadCounsellingStageId();
         loadTelecallerList();
+        return () => {
+            cancelled = true;
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
         getCounsellingCounts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.telecallerFilter, state.recordType, state.datePeriod, state.from_date, state.to_date]);
+    }, [
+        state.dataScope,
+        state.telecallerFilter,
+        state.counsellorDataTab,
+        state.counsellingStageLoaded,
+        state.counsellingStageId,
+        state.datePeriod,
+        state.from_date,
+        state.to_date,
+    ]);
 
 
     // Load appointments; the default date filter limits the view to the next five days.
@@ -559,7 +640,6 @@ const CounsellorQueuePage = () => {
             try {
                 const body: {
                     pagination: boolean;
-                    team_filter_mode: string;
                     counsellor_id?: string | number;
                     search?: string;
                     institution?: string | number;
@@ -567,7 +647,6 @@ const CounsellorQueuePage = () => {
                     to_appointment_scheduled_date?: string;
                 } = {
                     pagination: false,
-                    team_filter_mode: state.recordType.toLowerCase(),
                     ...getAppointmentDateRangePayload(),
                 };
                 if (
@@ -604,7 +683,6 @@ const CounsellorQueuePage = () => {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
-        state.recordType,
         state.appointmentCounsellorFilter,
         debouncedSearch,
         state.institutionFilter,
@@ -615,22 +693,17 @@ const CounsellorQueuePage = () => {
 
     // Load counselling cases using the same contacts list API as the contacts page.
     useEffect(() => {
+        if (!state.counsellingStageLoaded) return;
         let cancelled = false;
         const getContactList = async () => {
             setState({ loading: true });
             try {
                 const params: any = {
                     pagination: false,
-                    team_filter_mode: state.recordType.toLowerCase(),
+                    counselling_status: COUNSELLING_STATUS_BY_TAB[state.counsellingTab],
                     ...getAppointmentDateRangePayload(),
                 };
-                if (
-                    state.telecallerFilter?.value &&
-                    String(state.telecallerFilter.value) !== 'All Telecallers'
-                ) {
-                    params.staff_id = state.telecallerFilter.value;
-                }
-                params.counselling_status = COUNSELLING_STATUS_BY_TAB[state.counsellingTab];
+                applyCasesScopeFilters(params);
                 const res: any = await Models.contacts.list(1, params);
                 if (cancelled) return;
                 const raw = res?.data || res?.results || (Array.isArray(res) ? res : []);
@@ -651,9 +724,12 @@ const CounsellorQueuePage = () => {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
+        state.dataScope,
         state.telecallerFilter,
         state.counsellingTab,
-        state.recordType,
+        state.counsellorDataTab,
+        state.counsellingStageLoaded,
+        state.counsellingStageId,
         state.datePeriod,
         state.from_date,
         state.to_date,
@@ -766,7 +842,8 @@ const CounsellorQueuePage = () => {
             institutionFilter: 'All Institutions',
             telecallerFilter: null,
             appointmentCounsellorFilter: null,
-            recordType: 'All',
+            dataScope: 'team',
+            counsellorDataTab: 'created',
             datePeriod: 'All',
             from_date: null,
             to_date: null,
@@ -1126,10 +1203,51 @@ const CounsellorQueuePage = () => {
             ),
         },
         {
+            accessor: 'assigned_to',
+            title: 'Assigned To',
+            render: (row: QueueItem) => <AssignedToCell row={row} />,
+        },
+        {
+            accessor: 'counsellor_id',
+            title: 'Counselling Allocated',
+            render: (row: QueueItem) => {
+                const matched =
+                    row.counsellor_id != null && row.counsellor_id !== ''
+                        ? state.telecallerOptions.find(
+                              (opt) => String(opt.value) === String(row.counsellor_id)
+                          )
+                        : null;
+                const display =
+                    row.counsellor_name ||
+                    (matched ? matched.label : '') ||
+                    (row.counsellor_id != null && row.counsellor_id !== ''
+                        ? `Counsellor #${row.counsellor_id}`
+                        : '');
+                return (
+                    <span className="body-text whitespace-nowrap font-medium text-primary">
+                        {display || '—'}
+                    </span>
+                );
+            },
+        },
+        {
             accessor: 'assigned_by',
             title: 'Assigned By',
             render: (row: QueueItem) => <AssignedByCell row={row} />,
         },
+        ...(hasSelectedCounsellor && state.counsellorDataTab === 'counselling_allocated'
+            ? [
+                {
+                    accessor: 'referred_by_staff_name',
+                    title: 'Referred From',
+                    render: (row: QueueItem) => (
+                        <span className="body-text font-medium text-primary">
+                            {row.referred_by_staff_name || '—'}
+                        </span>
+                    ),
+                },
+            ]
+            : []),
         {
             accessor: 'current_stage',
             title: 'Stage',
@@ -1349,30 +1467,62 @@ const CounsellorQueuePage = () => {
             </div>
 
             {/* Tabs */}
-            <div className="contacts-category-tabs">
-                {(
-                    [   
-                        { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
-                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
-                        
-                    ] as const
-                ).map((tab) => (
-                    <button
-                        key={tab.key}
-                        type="button"
-                        className={`contacts-category-tab ${state.activeViewTab === tab.key ? 'is-active' : ''
-                            }`}
-                        onClick={() => setState({ activeViewTab: tab.key, currentPage: 1, appointmentPage: 1 })}
-                    >
-                        <span>{tab.label}</span>
-                        <span className="contacts-category-tab__count">{tab.count}</span>
-                    </button>
-                ))}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="contacts-category-tabs">
+                    {(
+                        [
+                            { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
+                            { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
+                        ] as const
+                    ).map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            className={`contacts-category-tab ${state.activeViewTab === tab.key ? 'is-active' : ''
+                                }`}
+                            onClick={() => setState({ activeViewTab: tab.key, currentPage: 1, appointmentPage: 1 })}
+                        >
+                            <span>{tab.label}</span>
+                            <span className="contacts-category-tab__count">{tab.count}</span>
+                        </button>
+                    ))}
+                </div>
+
+                {state.activeViewTab === 'cases' && (
+                    <div className="contacts-category-tabs">
+                        {DATA_SCOPE_TABS.map((tab) => (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                className={`contacts-category-tab ${state.dataScope === tab.key ? 'is-active' : ''
+                                    }`}
+                                onClick={() => {
+                                    if (state.dataScope === tab.key) return;
+                                    setState({
+                                        dataScope: tab.key,
+                                        ...(tab.key === 'own'
+                                            ? { telecallerFilter: null, counsellorDataTab: 'created' }
+                                            : {}),
+                                        currentPage: 1,
+                                    });
+                                }}
+                            >
+                                <span>{tab.label}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* Filters card (same UI as follow_ups page) */}
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                <div className="contacts-filters__row contacts-filters__row--3 items-center">
+                <div
+                    className={`contacts-filters__row items-center ${
+                        state.activeViewTab === 'cases' && state.dataScope === 'own'
+                            ? ''
+                            : 'contacts-filters__row--3'
+                    }`}
+                >
                     <TextInput
                         value={state.search}
                         onChange={(val: string) =>
@@ -1426,25 +1576,27 @@ const CounsellorQueuePage = () => {
                             isSearchable
                             bgColor="#f7f9f7"
                         />
-                    ) : (
+                    ) : state.dataScope === 'team' ? (
                         <CustomSelect
                             options={state.telecallerOptions}
                             value={state.telecallerFilter || state.telecallerOptions[0] || null}
-                            onChange={(opt) =>
+                            onChange={(opt) => {
+                                const nextFilter =
+                                    opt?.value === 'All Telecallers' ? null : opt || null;
                                 setState({
-                                    telecallerFilter:
-                                        opt?.value === 'All Telecallers' ? null : opt || null,
+                                    telecallerFilter: nextFilter,
+                                    counsellorDataTab: nextFilter ? state.counsellorDataTab : 'created',
                                     currentPage: 1,
-                                })
-                            }
+                                });
+                            }}
                             loadMore={loadMoreTelecallerList}
                             loading={state.telecallerLoading}
-                            placeholder="Select Counsellor"
+                            placeholder="All Counsellors"
                             isClearable={false}
                             isSearchable
                             bgColor="#f7f9f7"
                         />
-                    )}
+                    ) : null}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1536,31 +1688,6 @@ const CounsellorQueuePage = () => {
                                 </div>
                             )}
                     </div>
-
-                    <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
-                        {RecordType.map((type) => (
-                            <button
-                                key={type}
-                                type="button"
-                                onClick={() =>
-                                    setState({
-                                        recordType: type,
-                                        currentPage: 1,
-                                        appointmentPage: 1,
-                                    })
-                                }
-                                className={`contacts-period__btn ${state.recordType === type ? 'is-active' : ''
-                                    }`}
-                                style={
-                                    state.recordType === type
-                                        ? { backgroundColor: '#ffffff' }
-                                        : undefined
-                                }
-                            >
-                                <span>{type}</span>
-                            </button>
-                        ))}
-                    </div>
                 </div>
 
                 {(state.search.trim() ||
@@ -1568,10 +1695,10 @@ const CounsellorQueuePage = () => {
                     (state.activeViewTab === 'appointments' &&
                         state.appointmentCounsellorFilter?.value &&
                         String(state.appointmentCounsellorFilter.value) !== 'All Counsellors') ||
+                    (state.activeViewTab === 'cases' && hasSelectedCounsellor) ||
                     (state.activeViewTab === 'cases' &&
-                        state.telecallerFilter?.value &&
-                        String(state.telecallerFilter.value) !== 'All Telecallers') ||
-                    state.recordType !== 'All' ||
+                        hasSelectedCounsellor &&
+                        state.counsellorDataTab !== 'created') ||
                     state.datePeriod !== 'All') && (
                         <div className="contacts-filters__active">
                             <span className="contacts-filters__active-label">Active filters:</span>
@@ -1623,31 +1750,16 @@ const CounsellorQueuePage = () => {
                                         </button>
                                     </span>
                                 )}
-                            {state.activeViewTab === 'cases' &&
-                                state.telecallerFilter?.value &&
-                                String(state.telecallerFilter.value) !== 'All Telecallers' && (
-                                    <span className="filter-chip">
-                                        User: {state.telecallerFilter.label}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setState({ telecallerFilter: null, currentPage: 1 })
-                                            }
-                                        >
-                                            <X className="h-3 w-3" />
-                                        </button>
-                                    </span>
-                                )}
-                            {state.recordType !== 'All' && (
+                            {state.activeViewTab === 'cases' && hasSelectedCounsellor && (
                                 <span className="filter-chip">
-                                    Type: {state.recordType}
+                                    Counsellor: {state.telecallerFilter!.label}
                                     <button
                                         type="button"
                                         onClick={() =>
                                             setState({
-                                                recordType: 'All',
+                                                telecallerFilter: null,
+                                                counsellorDataTab: 'created',
                                                 currentPage: 1,
-                                                appointmentPage: 1,
                                             })
                                         }
                                     >
@@ -1655,6 +1767,27 @@ const CounsellorQueuePage = () => {
                                     </button>
                                 </span>
                             )}
+                            {state.activeViewTab === 'cases' &&
+                                hasSelectedCounsellor &&
+                                state.counsellorDataTab !== 'created' && (
+                                    <span className="filter-chip">
+                                        View:{' '}
+                                        {COUNSELLOR_DATA_TABS.find(
+                                            (t) => t.key === state.counsellorDataTab
+                                        )?.label || state.counsellorDataTab}
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setState({
+                                                    counsellorDataTab: 'created',
+                                                    currentPage: 1,
+                                                })
+                                            }
+                                        >
+                                            <X className="h-3 w-3" />
+                                        </button>
+                                    </span>
+                                )}
                             {state.datePeriod !== 'All' && (
                                 <span className="filter-chip">
                                     {periodChipLabel}
@@ -1734,26 +1867,46 @@ const CounsellorQueuePage = () => {
             {state.activeViewTab === 'cases' && (
                 <>
                     {/* Counselling Sub-tabs */}
-                    <div className="contacts-category-tabs">
-                        {(
-                            [
-                                { key: 'pending', label: 'Pending', count: counts.pending },
-                                { key: 'in_progress', label: 'In Progress', count: counts.inProgress },
-                                { key: 'completed', label: 'Completed', count: counts.completed },
-                                { key: 'all', label: 'All Cases', count: counts.allCases },
-                            ] as const
-                        ).map((tab) => (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                className={`contacts-category-tab ${state.counsellingTab === tab.key ? 'is-active' : ''
-                                    }`}
-                                onClick={() => setState({ counsellingTab: tab.key, currentPage: 1 })}
-                            >
-                                <span>{tab.label}</span>
-                                <span className="contacts-category-tab__count">{tab.count}</span>
-                            </button>
-                        ))}
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="contacts-category-tabs">
+                            {(
+                                [
+                                    { key: 'all', label: 'All Cases', count: counts.allCases },
+                                    { key: 'pending', label: 'Pending', count: counts.pending },
+                                    { key: 'in_progress', label: 'In Progress', count: counts.inProgress },
+                                    { key: 'completed', label: 'Completed', count: counts.completed },
+                                ] as const
+                            ).map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    className={`contacts-category-tab ${state.counsellingTab === tab.key ? 'is-active' : ''
+                                        }`}
+                                    onClick={() => setState({ counsellingTab: tab.key, currentPage: 1 })}
+                                >
+                                    <span>{tab.label}</span>
+                                    <span className="contacts-category-tab__count">{tab.count}</span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {hasSelectedCounsellor && (
+                            <div className="contacts-category-tabs">
+                                {COUNSELLOR_DATA_TABS.map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        className={`contacts-category-tab ${state.counsellorDataTab === tab.key ? 'is-active' : ''
+                                            }`}
+                                        onClick={() =>
+                                            setState({ counsellorDataTab: tab.key, currentPage: 1 })
+                                        }
+                                    >
+                                        <span>{tab.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     {/* ============================================================== */}

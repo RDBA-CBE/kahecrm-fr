@@ -89,6 +89,12 @@ export interface AssignmentContact {
 const PERIOD_OPTIONS: PeriodOption[] = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'];
 
 const ROLE_OPTIONS = [
+    { value: 'all', label: 'All Users' },
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
+];
+
+const BULK_ROLE_OPTIONS = [
     { value: 'telecaller', label: 'Telecaller' },
     { value: 'counsellor', label: 'Counsellor' },
 ];
@@ -223,7 +229,7 @@ const AssignContactPage = () => {
         currentPage: 1,
         recordsPerPage: 10,
         selectedIds: [] as string[],
-        bulkAssignRole: ROLE_OPTIONS[0] as { value: string; label: string },
+        bulkAssignRole: BULK_ROLE_OPTIONS[0] as { value: string; label: string },
         bulkAssignStaff: null as { value: string | number; label: string } | null,
         bulkStaffOptions: [SELECT_USER_OPTION] as {
             value: string | number;
@@ -399,7 +405,7 @@ const AssignContactPage = () => {
     };
 
     const loadBulkStaffList = async (role?: string | null) => {
-        const roleValue = role ?? state.bulkAssignRole?.value ?? ROLE_OPTIONS[0].value;
+        const roleValue = role ?? state.bulkAssignRole?.value ?? BULK_ROLE_OPTIONS[0].value;
         try {
             setState({ bulkStaffLoading: true });
             const res: any = await Models.user.userList(1, { role: roleValue });
@@ -470,16 +476,14 @@ const AssignContactPage = () => {
 
         if (state.dataScope === 'team') {
             body.team = true;
+            if (state.roleFilter?.value) {
+                body.role = state.roleFilter.value;
+            }
+            if (state.staffFilter?.value && !isSelectUserValue(state.staffFilter.value)) {
+                body.assigned_to_id = state.staffFilter.value;
+            }
         } else {
             body.own = true;
-        }
-
-        if (state.roleFilter?.value) {
-            body.role = state.roleFilter.value;
-        }
-
-        if (state.staffFilter?.value && !isSelectUserValue(state.staffFilter.value)) {
-            body.assigned_to_id = state.staffFilter.value;
         }
 
         body.team_filter_mode = state.recordType.toLowerCase();
@@ -1319,7 +1323,11 @@ const AssignContactPage = () => {
 
             {/* Filters */}
             <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                <div
+                    className={`contacts-filters__row items-center ${
+                        state.dataScope === 'team' ? 'contacts-filters__row--4' : ''
+                    }`}
+                >
                     <TextInput
                         value={state.search}
                         onChange={(val: string) => setState({ search: val, currentPage: 1 })}
@@ -1328,47 +1336,51 @@ const AssignContactPage = () => {
                         icon={<Search />}
                         className="!font-medium"
                     />
-                    <CustomSelect
-                        options={ROLE_OPTIONS}
-                        value={state.roleFilter}
-                        onChange={(opt) => {
-                            const nextRole = opt
-                                ? { value: String(opt.value), label: String(opt.label || '') }
-                                : ROLE_OPTIONS[0];
-                            setState({
-                                roleFilter: nextRole,
-                                staffFilter: null,
-                                selectedStaffCardId: null,
-                                bulkAssignStaff: null,
-                                currentPage: 1,
-                            });
-                            loadTelecallerList(nextRole.value);
-                        }}
-                        placeholder="Choose Role"
-                        isClearable={false}
-                        isSearchable={false}
-                        bgColor="#f7f9f7"
-                    />
-                    <CustomSelect
-                        options={staffSelectOptions}
-                        value={staffFilterValue}
-                        onChange={(opt) =>
-                            setState({
-                                staffFilter:
-                                    opt && !isSelectUserValue(opt.value)
-                                        ? { value: opt.value, label: String(opt.label || '') }
-                                        : null,
-                                selectedStaffCardId: null,
-                                currentPage: 1,
-                            })
-                        }
-                        placeholder="Select User"
-                        isClearable={false}
-                        isSearchable
-                        bgColor="#f7f9f7"
-                        loadMore={loadMoreTelecallerList}
-                        loading={state.telecallerLoading}
-                    />
+                    {state.dataScope === 'team' && (
+                        <>
+                            <CustomSelect
+                                options={ROLE_OPTIONS}
+                                value={state.roleFilter}
+                                onChange={(opt) => {
+                                    const nextRole = opt
+                                        ? { value: String(opt.value), label: String(opt.label || '') }
+                                        : ROLE_OPTIONS[0];
+                                    setState({
+                                        roleFilter: nextRole,
+                                        staffFilter: null,
+                                        selectedStaffCardId: null,
+                                        bulkAssignStaff: null,
+                                        currentPage: 1,
+                                    });
+                                    loadTelecallerList(nextRole.value);
+                                }}
+                                placeholder="Choose Role"
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#f7f9f7"
+                            />
+                            <CustomSelect
+                                options={staffSelectOptions}
+                                value={staffFilterValue}
+                                onChange={(opt) =>
+                                    setState({
+                                        staffFilter:
+                                            opt && !isSelectUserValue(opt.value)
+                                                ? { value: opt.value, label: String(opt.label || '') }
+                                                : null,
+                                        selectedStaffCardId: null,
+                                        currentPage: 1,
+                                    })
+                                }
+                                placeholder="Select User"
+                                isClearable={false}
+                                isSearchable
+                                bgColor="#f7f9f7"
+                                loadMore={loadMoreTelecallerList}
+                                loading={state.telecallerLoading}
+                            />
+                        </>
+                    )}
                     <FilterRowSpacer />
                 </div>
 
@@ -1474,8 +1486,12 @@ const AssignContactPage = () => {
                 </div>
 
                 {(state.search.trim() ||
-                    (state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
-                    (state.staffFilter && !isSelectUserValue(state.staffFilter.value)) ||
+                    (state.dataScope === 'team' &&
+                        state.roleFilter &&
+                        state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
+                    (state.dataScope === 'team' &&
+                        state.staffFilter &&
+                        !isSelectUserValue(state.staffFilter.value)) ||
                     state.recordType !== 'All' ||
                     state.datePeriod !== 'All' ||
                     state.activeCategory !== 'all') && (
@@ -1502,7 +1518,9 @@ const AssignContactPage = () => {
                                     </button>
                                 </span>
                             )}
-                            {state.roleFilter && state.roleFilter.value !== ROLE_OPTIONS[0].value && (
+                            {state.dataScope === 'team' &&
+                                state.roleFilter &&
+                                state.roleFilter.value !== ROLE_OPTIONS[0].value && (
                                 <span className="filter-chip">
                                     Role: {state.roleFilter.label}
                                     <button
@@ -1522,7 +1540,9 @@ const AssignContactPage = () => {
                                     </button>
                                 </span>
                             )}
-                            {state.staffFilter && !isSelectUserValue(state.staffFilter.value) && (
+                            {state.dataScope === 'team' &&
+                                state.staffFilter &&
+                                !isSelectUserValue(state.staffFilter.value) && (
                                 <span className="filter-chip">
                                     Staff: {state.staffFilter.label}
                                     <button
@@ -1595,12 +1615,12 @@ const AssignContactPage = () => {
                     <div className="flex flex-wrap items-center gap-3">
                         <div className="assign-bulk-select w-[148px] shrink-0">
                             <CustomSelect
-                                options={ROLE_OPTIONS}
+                                options={BULK_ROLE_OPTIONS}
                                 value={state.bulkAssignRole}
                                 onChange={(opt) => {
                                     const nextRole = opt
                                         ? { value: String(opt.value), label: String(opt.label || '') }
-                                        : ROLE_OPTIONS[0];
+                                        : BULK_ROLE_OPTIONS[0];
                                     setState({
                                         bulkAssignRole: nextRole,
                                         bulkAssignStaff: null,
@@ -1721,7 +1741,12 @@ const AssignContactPage = () => {
                 initialSelectedIds={state.selectedIds}
                 initialAssigneeId={state.bulkAssignStaff?.value ?? null}
                 initialStaffName={state.bulkAssignStaff?.label}
-                initialRole={state.bulkAssignRole?.value || state.roleFilter?.value || 'telecaller'}
+                initialRole={
+                    state.bulkAssignRole?.value ||
+                    (state.roleFilter?.value && state.roleFilter.value !== 'all'
+                        ? state.roleFilter.value
+                        : 'telecaller')
+                }
                 onSuccess={async () => {
                     setState({ selectedIds: [], isOpenAssignContacts: false });
                     await refreshLists(state.currentPage || 1);
