@@ -20,6 +20,7 @@ import {
 import { REPORT_TABS, ReportTabId } from '@/components/KAHE/ReportsAnalyticsData';
 import {
     capitalizeFLetter,
+
     Dropdown,
     Failure,
     formatDisplayDate,
@@ -390,6 +391,7 @@ const ReportsPage = () => {
         try {
             setState({ isLoading: true });
             const res: any = await Models.report.reports(buildReportParams());
+            console.log('fetchReports res:', res);
             const payload = res?.data ?? res ?? {};
             setState({
                 reportData: payload,

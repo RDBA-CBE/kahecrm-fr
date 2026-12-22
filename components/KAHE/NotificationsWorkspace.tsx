@@ -4,7 +4,6 @@ import { useRouter } from 'next/router';
 import moment from 'moment';
 import {
     Bell,
-    Check,
     CheckCircle2,
     Eye,
     Search,
@@ -222,9 +221,8 @@ const NotificationsWorkspace: React.FC<NotificationsWorkspaceProps> = ({ mode = 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router.isReady, router.query.contactId, router.query.notificationId]);
 
-    const handleMarkAsRead = async (item: NotificationRecord, e?: React.MouseEvent) => {
-        e?.stopPropagation();
-        if (item.isRead) return;
+    const handleMarkAsRead = async (item: NotificationRecord) => {
+        if (item.isRead || state.markingId === item.id) return;
         setState({ markingId: item.id });
         try {
             await Models.notifications.markAsRead(item.id);
@@ -251,11 +249,11 @@ const NotificationsWorkspace: React.FC<NotificationsWorkspaceProps> = ({ mode = 
     };
 
     const handleRowClick = async (item: NotificationRecord) => {
-        if (!item.isRead) {
-            await handleMarkAsRead(item);
-        }
         if (item.contactId) {
             setState({ selectedContactNotification: item });
+        }
+        if (!item.isRead) {
+            await handleMarkAsRead(item);
         }
     };
 
@@ -430,17 +428,6 @@ const NotificationsWorkspace: React.FC<NotificationsWorkspaceProps> = ({ mode = 
                     className="flex items-center justify-end gap-1.5 whitespace-nowrap"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {!row.isRead && (
-                        <button
-                            type="button"
-                            disabled={state.markingId === row.id}
-                            onClick={(e) => handleMarkAsRead(row, e)}
-                            className="btn-sm-outline !border-[#246b45] !text-[#246b45]"
-                        >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>{state.markingId === row.id ? 'Saving...' : 'Mark Read'}</span>
-                        </button>
-                    )}
                     {row.contactId ? (
                         <button
                             type="button"
@@ -453,9 +440,11 @@ const NotificationsWorkspace: React.FC<NotificationsWorkspaceProps> = ({ mode = 
                     ) : row.isRead ? (
                         <span className="inline-flex items-center gap-1 text-[12px] text-secondary">
                             <CheckCircle2 className="h-3.5 w-3.5 text-dgreen" />
-                            Done
+                            Read
                         </span>
-                    ) : null}
+                    ) : (
+                        <span className="text-[12px] text-secondary">Click row</span>
+                    )}
                 </div>
             ),
         },

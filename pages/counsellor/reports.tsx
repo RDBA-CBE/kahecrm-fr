@@ -138,6 +138,61 @@ const formatDateShort = (date: Date | null, fallback: string) => {
     return `${day}/${month}/${date.getFullYear()}`;
 };
 
+const REPORT_SECTION_KEYS = [
+    'admissionPipeline',
+    'counsellorActivity',
+    'followUpAnalytics',
+    'institutionAdmissions',
+    'telecallerPerformance',
+    'admission_pipeline',
+    'counsellor_activity',
+    'follow_up_analytics',
+    'institution_admissions',
+];
+
+const hasReportSections = (value: any) =>
+    Boolean(
+        value &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            REPORT_SECTION_KEYS.some((key) => value[key] !== undefined)
+    );
+
+const extractReportPayload = (res: any) => {
+    let payload = res?.data ?? res ?? {};
+
+    if (!hasReportSections(payload) && hasReportSections(payload?.data)) {
+        payload = payload.data;
+    }
+
+    const roleReport = [
+        payload?.counsellorReport,
+        payload?.counsellorReports,
+        payload?.counsellor_report,
+        payload?.myReport,
+        payload?.myReports,
+    ].find((item) => hasReportSections(item));
+
+    if (roleReport) {
+        payload = { ...payload, ...roleReport };
+    }
+
+    return {
+        ...payload,
+        admissionPipeline:
+            payload?.admissionPipeline ?? payload?.admission_pipeline ?? payload?.admissionPipelineData ?? {},
+        counsellorActivity:
+            payload?.counsellorActivity ??
+            payload?.counsellor_activity ??
+            payload?.counsellorCallingActivity ??
+            {},
+        followUpAnalytics:
+            payload?.followUpAnalytics ?? payload?.follow_up_analytics ?? payload?.followUpPerformance ?? {},
+        institutionAdmissions:
+            payload?.institutionAdmissions ?? payload?.institution_admissions ?? {},
+    };
+};
+
 const shortBarName = (name: string) => {
     const clean = String(name || '').trim();
     if (!clean) return '—';
@@ -230,6 +285,8 @@ const CounsellorAnalyticsReportPage = () => {
         reportData: null as any,
         isLoading: false,
         counsellorScope: '',
+        counsellorUserId: '',
+        userReady: false,
         callsPage: 1,
     });
 
@@ -250,6 +307,8 @@ const CounsellorAnalyticsReportPage = () => {
             course: activeFilterConfig.course ? state.course?.value ?? null : null,
             stage: activeFilterConfig.stage ? state.stage?.value ?? null : null,
             source: activeFilterConfig.source ? state.source?.value ?? null : null,
+            counsellorUserId: state.counsellorUserId,
+            userReady: state.userReady,
         }),
         [
             state.activeTab,
@@ -267,12 +326,18 @@ const CounsellorAnalyticsReportPage = () => {
             activeFilterConfig.course,
             activeFilterConfig.stage,
             activeFilterConfig.source,
+            state.counsellorUserId,
+            state.userReady,
         ]
     );
 
     const buildReportParams = () => {
         const body: Record<string, any> = {};
         const cfg = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.counselling;
+
+        if (state.counsellorUserId) {
+            body.user_id = state.counsellorUserId;
+        }
 
         if (state.period && state.period !== 'all') {
             if (state.period === 'custom') {
@@ -285,10 +350,11 @@ const CounsellorAnalyticsReportPage = () => {
             }
         }
 
-        if (state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value) {
-            body.academic_year_id = state.academicYear.value;
-            body.academic_year = state.academicYear.label;
-        }
+        // Academic year filter is hidden on this page.
+        // if (state.academicYear?.value && state.academicYear.value !== ALL_YEARS_OPT.value) {
+        //     body.academic_year_id = state.academicYear.value;
+        //     body.academic_year = state.academicYear.label;
+        // }
         if (cfg.institution && state.institution?.value && state.institution.value !== ALL_INSTITUTIONS_OPT.value) {
             body.institution_id = state.institution.value;
         }
@@ -312,7 +378,7 @@ const CounsellorAnalyticsReportPage = () => {
         try {
             setState({ isLoading: true });
             const res: any = await Models.report.reports(buildReportParams());
-            const payload = res?.data ?? res ?? {};
+            const payload = extractReportPayload(res);
             setState({
                 reportData: payload,
                 isLoading: false,
@@ -325,6 +391,7 @@ const CounsellorAnalyticsReportPage = () => {
     };
 
     useEffect(() => {
+        if (!state.userReady) return;
         const currentDeps = JSON.stringify(filterDeps);
         if (isInitialLoad.current) {
             isInitialLoad.current = false;
@@ -345,11 +412,26 @@ const CounsellorAnalyticsReportPage = () => {
                 const raw = localStorage.getItem('crmUser');
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed?.name) setState({ counsellorScope: parsed.name });
+                    const userId = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? '';
+                    const name =
+                        parsed?.name ||
+                        [parsed?.first_name, parsed?.last_name].filter(Boolean).join(' ') ||
+                        parsed?.username ||
+                        '';
+                    setState({
+                        counsellorScope: name ? String(name) : '',
+                        counsellorUserId: userId ? String(userId) : '',
+                        userReady: true,
+                    });
+                } else {
+                    setState({ userReady: true });
                 }
             } catch {
                 // ignore storage parse issues
+                setState({ userReady: true });
             }
+        } else {
+            setState({ userReady: true });
         }
         loadAcademicYearList();
         loadInstitutionList();
@@ -613,9 +695,24 @@ const CounsellorAnalyticsReportPage = () => {
         'Counsellor';
 
     // Tab 1: Counselling Activity
-    const myCounsellingCases = Number(
-        report.counsellingActive ?? admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0
+    const counsellorBreakdownList = Array.isArray(counsellorActivity.counsellorBreakdown)
+        ? counsellorActivity.counsellorBreakdown
+        : [];
+    const assignedCasesFromBreakdown = counsellorBreakdownList.reduce(
+        (sum: number, row: any) =>
+            row?.assignedCases === undefined || row?.assignedCases === null
+                ? sum
+                : sum + Number(row.assignedCases || 0),
+        0
     );
+    const hasAssignedCases = counsellorBreakdownList.some(
+        (row: any) => row?.assignedCases !== undefined && row?.assignedCases !== null
+    );
+    const myCounsellingCases = hasAssignedCases
+        ? assignedCasesFromBreakdown
+        : Number(
+            report.counsellingActive ?? admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0
+        );
     const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
     const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
     const counsellorPendingFollowUps = Number(
@@ -634,6 +731,11 @@ const CounsellorAnalyticsReportPage = () => {
             color: CHART_PALETTE[idx % CHART_PALETTE.length],
         }));
     }, [admissionPipeline.enquirySources]);
+
+    const enquirySourcesTotal = enquirySourcesSlices.reduce(
+        (sum, slice) => sum + Number(slice.value || 0),
+        0
+    );
 
     const topRequestedCourseItems: HorizontalBarItem[] = useMemo(() => {
         const list = Array.isArray(institutionAdmissions.topRequestedCourses)
@@ -822,7 +924,14 @@ const CounsellorAnalyticsReportPage = () => {
         const list = Array.isArray(followUpAnalytics.staffCompliance)
             ? followUpAnalytics.staffCompliance
             : [];
-        return list.map((s: any, idx: number) => ({
+        const ownRows = state.counsellorUserId
+            ? list.filter((s: any) => String(s?.staffId ?? '') === String(state.counsellorUserId))
+            : [];
+        const counsellorRows = list.filter(
+            (s: any) => String(s?.role || '').toLowerCase() === 'counsellor'
+        );
+        const visibleRows = ownRows.length > 0 ? ownRows : counsellorRows.length > 0 ? counsellorRows : list;
+        return visibleRows.map((s: any, idx: number) => ({
             id: `comp-${s?.staffId ?? idx}`,
             staff: String(s?.name || 'Staff'),
             roleTag: capitalizeFLetter(s?.role) || 'Staff',
@@ -831,11 +940,11 @@ const CounsellorAnalyticsReportPage = () => {
             dueScheduled: Number(s?.dueOrScheduled ?? 0),
             overdue: Number(s?.overdue ?? 0),
         }));
-    }, [followUpAnalytics.staffCompliance]);
+    }, [followUpAnalytics.staffCompliance, state.counsellorUserId]);
 
     const hasActiveFilters =
         state.period !== 'all' ||
-        state.academicYear?.value !== ALL_YEARS_OPT.value ||
+        // state.academicYear?.value !== ALL_YEARS_OPT.value ||
         (activeFilterConfig.institution &&
             state.institution?.value !== ALL_INSTITUTIONS_OPT.value) ||
         (activeFilterConfig.city && state.city?.value !== ALL_CITIES_OPT.value) ||
@@ -1097,6 +1206,7 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                     )}
 
+                    {/* Academic year filter
                     <div className="w-40">
                         <CustomSelect
                             options={state.academicYearOptions}
@@ -1106,6 +1216,7 @@ const CounsellorAnalyticsReportPage = () => {
                             isClearable={false}
                         />
                     </div>
+                    */}
 
                     {activeFilterConfig.institution && (
                         <div className="w-48">
@@ -1193,6 +1304,7 @@ const CounsellorAnalyticsReportPage = () => {
                                 </button>
                             </span>
                         )}
+                        {/* Academic year filter chip
                         {state.academicYear?.value !== ALL_YEARS_OPT.value && (
                             <span className="filter-chip">
                                 Year: {state.academicYear?.label}
@@ -1204,6 +1316,7 @@ const CounsellorAnalyticsReportPage = () => {
                                 </button>
                             </span>
                         )}
+                        */}
                         {activeFilterConfig.institution &&
                             state.institution?.value !== ALL_INSTITUTIONS_OPT.value && (
                                 <span className="filter-chip">
@@ -1318,7 +1431,7 @@ const CounsellorAnalyticsReportPage = () => {
                         <ReportDonutChart
                             title="Enquiry Sources Breakdown"
                             subtitle="Distribution of assigned cases by intake channel"
-                            centerValue={myCounsellingCases}
+                            centerValue={enquirySourcesSlices.length > 0 ? enquirySourcesTotal : myCounsellingCases}
                             centerLabel="Cases"
                             slices={enquirySourcesSlices}
                         />

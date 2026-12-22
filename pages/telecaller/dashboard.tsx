@@ -452,7 +452,7 @@ function TelecallerDashboard() {
                         <button
                             type="button"
                             className="btn-action-solid shrink-0 whitespace-nowrap"
-                            onClick={() => setState({ isOpenAddContact: true })}
+                            onClick={() => router.push('/telecaller/contacts?add=contact')}
                         >
                             <Plus />
                             <span>Add Contact</span>

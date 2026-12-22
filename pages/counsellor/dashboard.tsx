@@ -922,7 +922,7 @@ function CounsellorDashboard() {
                     <div className="flex flex-wrap items-center gap-2.5">
                         <button
                             type="button"
-                            onClick={() => setState({ isOpenAddContact: true })}
+                            onClick={() => router.push('/counsellor/contact?add=contact')}
                             className="btn-action-solid shrink-0 whitespace-nowrap"
                         >
                             <Plus />
