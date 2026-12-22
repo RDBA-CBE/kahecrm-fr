@@ -414,10 +414,7 @@ const CounsellorQueuePage = () => {
             }
             return true;
         });
-        return [...rows].sort((a, b) => {
-            const byDate = a.date_label.localeCompare(b.date_label);
-            return byDate || a.time.localeCompare(b.time);
-        });
+        return rows;
     }, [state.appointments, state.from_date, state.to_date]);
 
     const paginatedAppointments = useMemo(() => {

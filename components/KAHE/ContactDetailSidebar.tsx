@@ -4270,6 +4270,64 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         });
     };
 
+    const SELECT_USER_OPTION: Option = { value: '__unassign__', label: 'Select User' };
+
+    const unassignContactFromStaff = async () => {
+        const contactId = data.id;
+        if (contactId == null || contactId === '') {
+            Failure('Contact id not found.');
+            return;
+        }
+        const numericContactId = Number(contactId);
+        const normalizedContactId =
+            Number.isFinite(numericContactId) && String(numericContactId) === String(contactId)
+                ? numericContactId
+                : contactId;
+
+        try {
+            setState({ isAssigningOwner: true });
+            await Models.contacts.assignBulk({
+                contactIds: [normalizedContactId],
+                assigneeId: null,
+                note: '',
+            });
+            setState({
+                isAssigningOwner: false,
+                assignedOwnerId: null,
+                assignedOwnerName: 'Unassigned',
+                assignedOwnerRole: null,
+            });
+            Success('Unassigned 1 contact');
+            await Promise.resolve(onContactUpdated?.(contactId));
+            loadStudentActivities(contactId);
+        } catch (error: any) {
+            setState({ isAssigningOwner: false });
+            Failure(error?.message || error?.error || 'Failed to unassign contact');
+        }
+    };
+
+    const requestUnassignStaff = () => {
+        const currentOwnerName = String(
+            state.assignedOwnerName ||
+                (data.owner && data.owner !== '-' ? data.owner : '') ||
+                (data.assignedOwner && data.assignedOwner !== '-' ? data.assignedOwner : '')
+        ).trim();
+        const isAssigned =
+            state.assignedOwnerId != null ||
+            (Boolean(currentOwnerName) && currentOwnerName.toLowerCase() !== 'unassigned');
+        if (!isAssigned) {
+            return;
+        }
+
+        confirmAction({
+            title: 'Confirm unassignment?',
+            text: `Are you sure to unassign ${currentOwnerName || 'this user'} from this contact?`,
+            confirmButtonText: 'Yes, unassign',
+            cancelButtonText: 'Cancel',
+            onConfirm: () => unassignContactFromStaff(),
+        });
+    };
+
     const loadCounsellorList = async () => {
         try {
             setState({ counsellorLoading: true });
@@ -5518,10 +5576,14 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                     </div>
                                     <div className="min-w-[160px] flex-1 basis-[160px]">
                                         <CustomSelect
-                                            options={staffOptions}
+                                            options={[SELECT_USER_OPTION, ...staffOptions]}
                                             value={ownerValue}
                                             onChange={(opt) => {
-                                                if (opt?.value != null) {
+                                                if (!opt || opt.value === SELECT_USER_OPTION.value) {
+                                                    requestUnassignStaff();
+                                                    return;
+                                                }
+                                                if (opt.value != null) {
                                                     requestAssignStaff(
                                                         opt.value,
                                                         String(opt.label || ''),

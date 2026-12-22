@@ -3242,7 +3242,12 @@ const BulkImportPage = () => {
                                     <button
                                         type="button"
                                         className="btn-action-outline rounded-md"
-                                        onClick={() => router.push('/contacts/all_contacts')}
+                                        onClick={() =>
+                                            router.push({
+                                                pathname: '/contacts/all_contacts',
+                                                query: { scope: 'own' },
+                                            })
+                                        }
                                     >
                                         View Contacts Directory
                                     </button>

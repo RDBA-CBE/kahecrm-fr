@@ -1634,10 +1634,10 @@ const AddStudentContactModal: React.FC<AddStudentContactModalProps> = ({
                 } else if (role === 'counsellor') {
                     router.push('/counsellor/contact');
                 } else {
-                    router.push('/contacts/all_contacts');
+                    router.push({ pathname: '/contacts/all_contacts', query: { scope: 'own' } });
                 }
             } catch {
-                router.push('/contacts/all_contacts');
+                router.push({ pathname: '/contacts/all_contacts', query: { scope: 'own' } });
             }
         }
     };
