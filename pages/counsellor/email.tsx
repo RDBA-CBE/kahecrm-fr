@@ -2303,12 +2303,12 @@ const EmailPage = () => {
             {
                 accessor: 'actions',
                 title: 'Actions',
-                titleClassName: '!text-right',
-                textAlignment: 'right' as const,
+                titleClassName: '!text-center',
+                textAlignment: 'center' as const,
                 width: 160,
                 render: (row: InboxEmail) => (
                     <div
-                        className="relative flex items-center justify-end gap-2 whitespace-nowrap"
+                        className="relative flex items-center justify-center gap-2 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button type="button" className="btn-sm-outline" onClick={() => openInboxModal(row)}>
@@ -2405,12 +2405,12 @@ const EmailPage = () => {
             {
                 accessor: 'actions',
                 title: 'Actions',
-                titleClassName: '!text-right',
-                textAlignment: 'right' as const,
+                titleClassName: '!text-center',
+                textAlignment: 'center' as const,
                 width: 160,
                 render: (row: SentEmail) => (
                     <div
-                        className="relative flex items-center justify-end gap-2 whitespace-nowrap"
+                        className="relative flex items-center justify-center gap-2 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button type="button" className="btn-sm-outline" onClick={() => openSentModal(row)}>
@@ -2494,11 +2494,11 @@ const EmailPage = () => {
             {
                 accessor: 'actions',
                 title: 'Actions',
-                titleClassName: '!text-right',
-                textAlignment: 'right' as const,
+                titleClassName: '!text-center',
+                textAlignment: 'center' as const,
                 width: 210,
                 render: (row: DraftEmail) => (
-                    <div className="flex items-center justify-end gap-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-center gap-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="btn-sm-green" onClick={() => openDraftInCompose(row)}>
                             <Pencil />
                             <span>Continue Editing</span>
@@ -2566,11 +2566,11 @@ const EmailPage = () => {
             {
                 accessor: 'actions',
                 title: 'Actions',
-                titleClassName: '!text-right',
-                textAlignment: 'right' as const,
+                titleClassName: '!text-center',
+                textAlignment: 'center' as const,
                 width: 110,
                 render: (row: (typeof historyItems)[number]) => (
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-center gap-2">
                         <button
                             type="button"
                             className="btn-sm-outline"

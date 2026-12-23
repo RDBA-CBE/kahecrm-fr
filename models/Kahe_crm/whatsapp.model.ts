@@ -35,13 +35,22 @@ const whatsapp = {
         return promise;
     },
 
-    message_list: (contact_id: any) => {
+    message_list: (
+        contact_id: any,
+        options?: { page?: number; pageSize?: number; pagination?: boolean }
+    ) => {
         let promise = new Promise((resolve, reject) => {
             const params = new URLSearchParams();
             if (contact_id != null && contact_id !== '') {
                 params.append('contact_id', String(contact_id));
             }
-            params.append('pagination', 'false');
+            if (options?.page != null || options?.pagination === true) {
+                params.append('pagination', 'true');
+                if (options?.page) params.append('page', String(options.page));
+                if (options?.pageSize) params.append('pageSize', String(options.pageSize));
+            } else {
+                params.append('pagination', 'false');
+            }
             let url = `whatsapp/messages?${params.toString()}`;
             instance()
                 .get(url)

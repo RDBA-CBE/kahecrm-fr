@@ -7,7 +7,7 @@ import { useDispatch } from 'react-redux';
 import dynamic from 'next/dynamic';
 import IconBell from '@/components/Icon/IconBell';
 import IconCode from '@/components/Icon/IconCode';
-const ReactQuill = dynamic(import('react-quill'), { ssr: false });
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
 const QuillEditor = () => {
     const dispatch = useDispatch();

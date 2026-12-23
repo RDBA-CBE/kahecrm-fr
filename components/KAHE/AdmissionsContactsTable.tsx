@@ -303,8 +303,9 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             accessor: 'actions',
             title: 'Actions',
             titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: any) => (
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex items-center justify-center gap-2">
                     <button
                         type="button"
                         onClick={() => setState({ callingContact: row })}

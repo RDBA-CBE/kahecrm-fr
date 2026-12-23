@@ -680,12 +680,13 @@ const CRMUsersPage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            textAlignment: 'right',
+            titleClassName: '!text-center',
+            textAlignment: 'center',
             render: (row) => {
                 const isMenuOpen = state.openMenuId === row.id;
                 return (
                     <div
-                        className="relative flex items-center justify-end gap-1.5"
+                        className="relative flex items-center justify-center gap-1.5"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button

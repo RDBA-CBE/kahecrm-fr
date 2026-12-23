@@ -719,7 +719,7 @@ const BulkImportPage = () => {
                                                 <th className="px-6 py-4 text-sm font-bold text-gray-800 dark:text-gray-200 whitespace-nowrap">
                                                     Status
                                                 </th>
-                                                <th className="px-6 py-4 text-sm font-bold text-gray-800 dark:text-gray-200 whitespace-nowrap text-right">
+                                                <th className="px-6 py-4 text-sm font-bold text-gray-800 dark:text-gray-200 whitespace-nowrap text-center">
                                                     Action
                                                 </th>
                                             </tr>
@@ -804,13 +804,13 @@ const BulkImportPage = () => {
                                                         </td>
 
                                                         {/* Action */}
-                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <td className="px-6 py-4 whitespace-nowrap text-center">
                                                             {row.issue_type === 'Invalid Contact' ? (
                                                                 <span className="text-xs text-gray-400 italic">
                                                                     Fix phone before upload
                                                                 </span>
                                                             ) : row.status === 'Under Review' ? (
-                                                                <div className="flex items-center justify-end gap-3">
+                                                                <div className="flex items-center justify-center gap-3">
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {
@@ -826,7 +826,7 @@ const BulkImportPage = () => {
                                                                     </span>
                                                                 </div>
                                                             ) : (
-                                                                <div className="flex items-center justify-end gap-3">
+                                                                <div className="flex items-center justify-center gap-3">
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {
@@ -1048,7 +1048,7 @@ const BulkImportPage = () => {
                                         <th className="px-6 py-4 text-sm font-bold text-gray-800 dark:text-gray-200 whitespace-nowrap">
                                             Status
                                         </th>
-                                        <th className="px-6 py-4 text-sm font-bold text-gray-800 dark:text-gray-200 whitespace-nowrap text-right">
+                                        <th className="px-6 py-4 text-sm font-bold text-gray-800 dark:text-gray-200 whitespace-nowrap text-center">
                                             Action
                                         </th>
                                     </tr>
@@ -1139,7 +1139,7 @@ const BulkImportPage = () => {
                                                 </td>
 
                                                 {/* Action */}
-                                                <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                <td className="px-6 py-4 whitespace-nowrap text-center">
                                                     <button
                                                         type="button"
                                                         onClick={() => handleOpenReviewDrawer(req)}

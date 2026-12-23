@@ -1659,6 +1659,309 @@ const normalizeSidebarPersonalFields = (prop: any, detail: any) => {
     };
 };
 
+const normalizeSidebarDetailFields = (prop: any, detail: any): Partial<ContactDetailData> => {
+    const p = prop && typeof prop === 'object' ? prop : {};
+    const d = detail && typeof detail === 'object' ? detail : null;
+    if (!d) return {};
+
+    const pickText = (keys: string[], fallback: any = '-', emptyValue = '-'): string => {
+        let sawKey = false;
+        for (const key of keys) {
+            if (hasContactKey(d, key)) sawKey = true;
+            const text = contactTextValue(d[key]);
+            if (text) return text;
+        }
+        if (sawKey) return emptyValue;
+        const fb = contactTextValue(fallback);
+        return fb || emptyValue;
+    };
+
+    const pickRaw = <T = any>(keys: string[], fallback: T, emptyValue: any = null): T => {
+        let sawKey = false;
+        for (const key of keys) {
+            if (hasContactKey(d, key)) sawKey = true;
+            const val = d[key];
+            if (val !== undefined && val !== null && val !== '') return val;
+        }
+        if (sawKey) return emptyValue;
+        return fallback;
+    };
+
+    const yesNoText = (keys: string[], fallback: any): string | boolean => {
+        let sawKey = false;
+        for (const key of keys) {
+            if (!hasContactKey(d, key)) continue;
+            sawKey = true;
+            const val = d[key];
+            if (val === undefined || val === null || val === '') continue;
+            if (val === true || String(val).toLowerCase() === 'true' || String(val).toLowerCase() === 'yes') {
+                return 'Yes';
+            }
+            if (val === false || String(val).toLowerCase() === 'false' || String(val).toLowerCase() === 'no') {
+                return 'No';
+            }
+            const text = contactTextValue(val);
+            if (text) return text;
+        }
+        if (sawKey) return '-';
+        return fallback ?? '-';
+    };
+
+    const detailSchoolType = extractSchoolType(d);
+    const propSchoolType = extractSchoolType(p);
+    const hasSchoolTypeInDetail = hasContactKey(d, 'schoolType') || hasContactKey(d, 'school_type') || hasContactKey(d, 'schoolTypeId') || hasContactKey(d, 'school_type_id');
+
+    const rawMajorGroup = d.majorGroup ?? d.major_group;
+    const majorGroupName =
+        (rawMajorGroup && typeof rawMajorGroup === 'object'
+            ? contactTextValue(rawMajorGroup.name ?? rawMajorGroup.label ?? rawMajorGroup.major_group_name)
+            : contactTextValue(rawMajorGroup)) ||
+        contactTextValue(d.majorGroupName ?? d.major_group_name);
+    const hasMajorGroupInDetail =
+        hasContactKey(d, 'majorGroup') ||
+        hasContactKey(d, 'major_group') ||
+        hasContactKey(d, 'majorGroupName') ||
+        hasContactKey(d, 'major_group_name') ||
+        hasContactKey(d, 'majorGroupId') ||
+        hasContactKey(d, 'major_group_id');
+
+    const assignedToId = pickRaw(['assignedToId', 'assigned_to_id'], p.assignedToId ?? null, null);
+    const assignedNameRaw = pickText(
+        ['assignedToName', 'assigned_to', 'assignedByName', 'owner', 'assignedOwner'],
+        '',
+        ''
+    );
+    const assignedStatusRaw = contactTextValue(d.assignmentStatus ?? d.assignment_status);
+    const ownerResolved =
+        assignedNameRaw ||
+        (assignedToId == null ? assignedStatusRaw || 'Unassigned' : '') ||
+        p.owner ||
+        p.assignedOwner ||
+        '-';
+
+    const assignedDateTime = pickRaw(
+        ['assignedDateTime', 'assigned_date_time'],
+        p.assignedDateTime ?? '',
+        ''
+    );
+    const assignedDate = assignedDateTime
+        ? formatDisplayDate(assignedDateTime)
+        : pickText(['assignedDate', 'assigned_date'], p.assignedDate ?? '-', '-');
+
+    const createdAtRaw = pickRaw(['createdAt', 'created_at'], '', '');
+    const createdDate = createdAtRaw
+        ? formatDisplayDate(createdAtRaw)
+        : pickText(['createdDate', 'created_date'], p.createdDate ?? '-', '-');
+
+    const createdByFromDetail = extractCreatedByName(d);
+    const resultPending =
+        hasContactKey(d, 'resultPending') || hasContactKey(d, 'result_pending')
+            ? Boolean(d.resultPending ?? d.result_pending)
+            : Boolean(p.resultPending);
+
+    const admissionStage = pickRaw(
+        ['admissionStage', 'admission_stage', 'status'],
+        p.admissionStage ?? p.statusBadge ?? null,
+        null
+    );
+
+    return {
+        studentName: pickText(['studentName', 'student_name'], p.studentName, '-'),
+        recordNumber: pickText(['enquiryId', 'enquiry_id', 'recordNumber', 'record_number'], p.recordNumber, '-'),
+        academicYear: pickText(['academicYear', 'academic_year'], p.academicYear, '-'),
+        academicYearId: pickRaw(['academicYearId', 'academic_year_id'], p.academicYearId ?? null, null),
+        mobile: pickText(['mobile', 'phone_number', 'phone'], p.mobile, '-'),
+        email: pickText(['email'], p.email, '-'),
+        parentName: pickText(['parentName', 'parent_name'], p.parentName, '-'),
+        parentMobile: pickText(['parentMobile', 'parent_phone', 'parentPhone'], p.parentMobile, '-'),
+        parentRelation: pickText(['parentRelation', 'parent_relation'], p.parentRelation, '-'),
+        address: pickText(['address'], p.address, '-'),
+        createdDate,
+        ...(createdByFromDetail ? { createdByName: createdByFromDetail } : {}),
+        qualificationId: pickRaw(
+            ['currentQualificationId', 'qualificationId', 'qualification_id'],
+            p.qualificationId ?? null,
+            null
+        ),
+        school: pickText(['schoolOrCollege', 'school_or_college', 'school'], p.school, '-'),
+        board: pickText(['boardOrUniversity', 'board_or_university', 'board'], p.board, '-'),
+        stream: pickText(['streamOrDegree', 'stream_or_degree', 'stream'], p.stream, '-'),
+        majorGroup: hasMajorGroupInDetail ? majorGroupName || '-' : p.majorGroup || '-',
+        majorGroupId: hasMajorGroupInDetail
+            ? d.majorGroupId ??
+              d.major_group_id ??
+              (rawMajorGroup && typeof rawMajorGroup === 'object' ? rawMajorGroup.id ?? null : null)
+            : p.majorGroupId ?? null,
+        marks10th: pickText(['tenthPercentage', 'tenth_percentage', 'marks10th'], p.marks10th, '-'),
+        twelfthPercentage: pickText(
+            ['twelfthPercentage', 'twelfth_percentage', 'twelfthMarks'],
+            p.twelfthPercentage ?? '',
+            ''
+        ),
+        marksPercentage: pickText(['marksPercentage', 'marks_percentage'], p.marksPercentage ?? '', ''),
+        cutoffScore: pickText(['cutoffScore', 'cutoff_score'], p.cutoffScore ?? '', ''),
+        admissionEntryType: pickText(
+            ['admissionEntryType', 'admission_entry_type'],
+            p.admissionEntryType ?? '',
+            ''
+        ),
+        batch: pickText(['passingYear', 'passing_year', 'batch'], p.batch, '-'),
+        resultPending,
+        resultMarks: resultPending
+            ? 'Result Pending'
+            : pickText(['resultMarks', 'result_marks'], p.resultMarks, '-'),
+        schoolType: hasSchoolTypeInDetail
+            ? detailSchoolType.name || '-'
+            : propSchoolType.name || p.schoolType || '-',
+        schoolTypeId: hasSchoolTypeInDetail
+            ? detailSchoolType.id ?? d.schoolTypeId ?? d.school_type_id ?? null
+            : propSchoolType.id ?? p.schoolTypeId ?? null,
+        institution: pickText(
+            ['interestedInstitution', 'interested_institution', 'institution'],
+            p.institution,
+            '-'
+        ),
+        institutionId: pickRaw(
+            ['interestedInstitutionId', 'interested_institution_id', 'institutionId'],
+            p.institutionId ?? null,
+            null
+        ),
+        interestStream: pickText(
+            ['interestedStream', 'interested_stream', 'interestStream', 'streamName'],
+            p.interestStream,
+            '-'
+        ),
+        interestStreamId: pickRaw(
+            ['interestedStreamId', 'interested_stream_id', 'interestStreamId', 'streamId'],
+            p.interestStreamId ?? null,
+            null
+        ),
+        degreeLevel: pickText(
+            ['interestedDegreeLevel', 'interested_degree_level', 'degreeLevelName', 'degreeLevel'],
+            p.degreeLevel,
+            '-'
+        ),
+        degreeLevelId: pickRaw(
+            ['interestedDegreeLevelId', 'interested_degree_level_id', 'degreeLevelId'],
+            p.degreeLevelId ?? null,
+            null
+        ),
+        course: pickText(
+            ['interestedCourse', 'interested_course', 'target_course', 'course'],
+            p.course,
+            '-'
+        ),
+        courseId: pickRaw(
+            ['interestedCourseId', 'interested_course_id', 'courseId'],
+            p.courseId ?? null,
+            null
+        ),
+        specialization: pickText(
+            ['interestedSpecialization', 'interested_specialization', 'specialization'],
+            p.specialization,
+            '-'
+        ),
+        leadSource: pickText(
+            ['enquirySource', 'enquiry_source', 'lead_source', 'leadSource'],
+            p.leadSource,
+            '-'
+        ),
+        leadSourceId: pickRaw(
+            ['enquirySourceId', 'enquiry_source_id', 'leadSourceId'],
+            p.leadSourceId ?? null,
+            null
+        ),
+        referenceType: pickText(['refSourceType', 'ref_source_type', 'referenceType'], p.referenceType, '-'),
+        applicationNo: pickText(
+            ['applicationNumber', 'application_number', 'applicationNo', 'application_no'],
+            p.applicationNo,
+            '-'
+        ),
+        hostel: yesNoText(['hostelRequired', 'hostel_required', 'hostel'], p.hostel),
+        transport: yesNoText(['transportRequired', 'transport_required', 'transport'], p.transport),
+        scholarship: yesNoText(['scholarshipInterest', 'scholarship_interest', 'scholarship'], p.scholarship),
+        admissionStage,
+        admissionStageId: pickRaw(
+            ['admissionStageId', 'admission_stage_id'],
+            p.admissionStageId ?? null,
+            null
+        ),
+        statusBadge: admissionStage || p.statusBadge || '-',
+        owner: ownerResolved,
+        assignedOwner: ownerResolved,
+        followUpOwner: ownerResolved,
+        assignedToId,
+        assignedToRole: pickRaw(['assignedToRole', 'assigned_role'], p.assignedToRole ?? null, null),
+        assignedDateTime,
+        assignedDate,
+        callsAttempted: Number(
+            pickRaw(['callAttempts', 'calls_count', 'callsAttempted'], p.callsAttempted ?? 0, 0) ?? 0
+        ),
+        callsConnected: Number(
+            pickRaw(['successfulContacts', 'calls_connected', 'callsConnected'], p.callsConnected ?? 0, 0) ?? 0
+        ),
+        callsCompleted: pickRaw(
+            ['callsCompleted', 'calls_completed'],
+            p.callsCompleted ?? null,
+            null
+        ),
+        lastOutcome: pickText(['callOutcome', 'outreach_status', 'lastOutcome'], p.lastOutcome ?? '', ''),
+        callOutcome: pickText(['callOutcome', 'outreach_status', 'callOutcome'], p.callOutcome ?? '', ''),
+        nextAction: pickText(['nextActionText', 'next_action', 'nextAction'], p.nextAction ?? '', ''),
+        remarks: pickRaw(['remarks', 'remark'], p.remarks ?? null, null),
+        followUpStatus: pickRaw(
+            ['followUpStatus', 'follow_up_status', 'followup_status'],
+            p.followUpStatus ?? null,
+            null
+        ),
+        nextFollowUpDate: pickRaw(
+            ['nextFollowUpDate', 'next_follow_up_date', 'follow_up_date', 'followup_date', 'next_followup'],
+            p.nextFollowUpDate ?? null,
+            null
+        ),
+        nextFollowUpTime: pickRaw(
+            ['nextFollowUpTime', 'next_follow_up_time', 'follow_up_time', 'followup_time'],
+            p.nextFollowUpTime ?? null,
+            null
+        ),
+        counsellingStatus: pickRaw(
+            ['counsellingStatus', 'counselling_status'],
+            p.counsellingStatus ?? null,
+            null
+        ),
+        counsellingRemark: pickRaw(
+            ['counsellingRemark', 'counselling_remark'],
+            p.counsellingRemark ?? null,
+            null
+        ),
+        counsellingFollowUpDate: pickRaw(
+            ['counsellingFollowUpDate', 'counselling_followUpDate'],
+            p.counsellingFollowUpDate ?? null,
+            null
+        ),
+        counsellingFollowUpTime: pickRaw(
+            ['counsellingFollowUpTime', 'counselling_followUpTime'],
+            p.counsellingFollowUpTime ?? null,
+            null
+        ),
+        referredByStaffName: pickRaw(
+            ['referredByStaffName', 'referred_by_staff_name'],
+            p.referredByStaffName ?? null,
+            null
+        ),
+        referralReason: pickRaw(
+            ['referralReason', 'referral_reason'],
+            p.referralReason ?? null,
+            null
+        ),
+        upcomingCounsellingAppointment: pickRaw(
+            ['upcomingCounsellingAppointment', 'upcoming_counselling_appointment'],
+            p.upcomingCounsellingAppointment ?? null,
+            null
+        ),
+    };
+};
+
 const buildPersonalFormFromContact = (c: ContactDetailData) => ({
     studentName: c.studentName && c.studentName !== '-' ? c.studentName : '',
     mobile: c.mobile && c.mobile !== '-' ? c.mobile : '',
@@ -1886,9 +2189,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             ? fetchedDetail.detail
             : null;
     const personalFields = normalizeSidebarPersonalFields(contact, detailForContact);
+    const detailFields = normalizeSidebarDetailFields(contact, detailForContact);
     const data: ContactDetailData = {
         ...emptyContact,
         ...(contact || {}),
+        ...detailFields,
         ...personalFields,
         qualification: currentQualificationDisplay(contact, detailForContact),
         currentQualification: currentQualificationDisplay(contact, detailForContact),
@@ -1896,109 +2201,148 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             (detailForContact as any)?.educationLevel ??
             (contact as any)?.educationLevel ??
             '',
-        resultPending: Boolean((contact as any)?.resultPending),
+        resultPending:
+            detailFields.resultPending !== undefined
+                ? Boolean(detailFields.resultPending)
+                : Boolean((contact as any)?.resultPending),
         resultMarks:
+            detailFields.resultMarks ||
             (contact as any)?.resultMarks ||
             ((contact as any)?.resultPending ? 'Result Pending' : '') ||
             '-',
         parentName:
+            detailFields.parentName ||
             (contact as any)?.parentName ||
             (contact as any)?.parent_name ||
             '-',
         parentMobile:
+            detailFields.parentMobile ||
             (contact as any)?.parentMobile ||
             (contact as any)?.parent_phone ||
             '-',
         parentRelation:
+            detailFields.parentRelation ||
             (contact as any)?.parentRelation ||
             (contact as any)?.parent_relation ||
             '-',
-        schoolType: extractSchoolType(contact).name || '-',
-        schoolTypeId: extractSchoolType(contact).id ?? (contact as any)?.schoolTypeId ?? null,
+        schoolType: detailFields.schoolType || extractSchoolType(contact).name || '-',
+        schoolTypeId:
+            detailFields.schoolTypeId ??
+            extractSchoolType(contact).id ??
+            (contact as any)?.schoolTypeId ??
+            null,
         institution:
+            detailFields.institution ||
             (contact as any)?.institution ||
             (contact as any)?.interestedInstitution ||
             '-',
         course:
+            detailFields.course ||
             (contact as any)?.course ||
             (contact as any)?.target_course ||
             (contact as any)?.interestedCourse ||
             '-',
         interestStream:
+            detailFields.interestStream ||
             (contact as any)?.interestStream ||
             (contact as any)?.interestedStream ||
             '-',
         degreeLevel:
+            detailFields.degreeLevel ||
             (contact as any)?.degreeLevel ||
             (contact as any)?.interestedDegreeLevel ||
             '-',
         counsellingStatus:
-            (contact as any)?.counsellingStatus ||
-            (contact as any)?.counselling_status ||
-            null,
+            detailFields.counsellingStatus !== undefined
+                ? detailFields.counsellingStatus
+                : (contact as any)?.counsellingStatus ||
+                  (contact as any)?.counselling_status ||
+                  null,
         counsellingRemark:
-            (contact as any)?.counsellingRemark ||
-            (contact as any)?.counselling_remark ||
-            null,
+            detailFields.counsellingRemark !== undefined
+                ? detailFields.counsellingRemark
+                : (contact as any)?.counsellingRemark ||
+                  (contact as any)?.counselling_remark ||
+                  null,
         counsellingFollowUpDate:
-            (contact as any)?.counsellingFollowUpDate ||
-            (contact as any)?.counselling_followUpDate ||
-            null,
+            detailFields.counsellingFollowUpDate !== undefined
+                ? detailFields.counsellingFollowUpDate
+                : (contact as any)?.counsellingFollowUpDate ||
+                  (contact as any)?.counselling_followUpDate ||
+                  null,
         counsellingFollowUpTime:
-            (contact as any)?.counsellingFollowUpTime ||
-            (contact as any)?.counselling_followUpTime ||
-            null,
+            detailFields.counsellingFollowUpTime !== undefined
+                ? detailFields.counsellingFollowUpTime
+                : (contact as any)?.counsellingFollowUpTime ||
+                  (contact as any)?.counselling_followUpTime ||
+                  null,
         referredByStaffName:
-            (contact as any)?.referredByStaffName ||
-            (contact as any)?.referred_by_staff_name ||
-            null,
+            detailFields.referredByStaffName !== undefined
+                ? detailFields.referredByStaffName
+                : (contact as any)?.referredByStaffName ||
+                  (contact as any)?.referred_by_staff_name ||
+                  null,
         referralReason:
-            (contact as any)?.referralReason ||
-            (contact as any)?.referral_reason ||
-            null,
+            detailFields.referralReason !== undefined
+                ? detailFields.referralReason
+                : (contact as any)?.referralReason ||
+                  (contact as any)?.referral_reason ||
+                  null,
         upcomingCounsellingAppointment:
-            (contact as any)?.upcomingCounsellingAppointment ||
-            (contact as any)?.upcoming_counselling_appointment ||
-            null,
+            detailFields.upcomingCounsellingAppointment !== undefined
+                ? detailFields.upcomingCounsellingAppointment
+                : (contact as any)?.upcomingCounsellingAppointment ||
+                  (contact as any)?.upcoming_counselling_appointment ||
+                  null,
         admissionStage:
-            (contact as any)?.admissionStage ||
-            (contact as any)?.status ||
-            null,
+            detailFields.admissionStage !== undefined
+                ? detailFields.admissionStage
+                : (contact as any)?.admissionStage ||
+                  (contact as any)?.status ||
+                  null,
         remarks:
-            (contact as any)?.remarks ??
-            (contact as any)?.remark ??
-            null,
+            detailFields.remarks !== undefined
+                ? detailFields.remarks
+                : (contact as any)?.remarks ??
+                  (contact as any)?.remark ??
+                  null,
         documents: Array.isArray((detailForContact as any)?.documents)
             ? (detailForContact as any).documents
             : Array.isArray((contact as any)?.documents)
                 ? (contact as any).documents
                 : [],
         followUpStatus:
-            (contact as any)?.followUpStatus ||
-            (contact as any)?.follow_up_status ||
-            (contact as any)?.followup_status ||
-            (detailForContact as any)?.followUpStatus ||
-            (detailForContact as any)?.follow_up_status ||
-            (detailForContact as any)?.followup_status ||
-            null,
+            detailFields.followUpStatus !== undefined
+                ? detailFields.followUpStatus
+                : (contact as any)?.followUpStatus ||
+                  (contact as any)?.follow_up_status ||
+                  (contact as any)?.followup_status ||
+                  (detailForContact as any)?.followUpStatus ||
+                  (detailForContact as any)?.follow_up_status ||
+                  (detailForContact as any)?.followup_status ||
+                  null,
         nextFollowUpDate:
-            (contact as any)?.nextFollowUpDate ||
-            (contact as any)?.next_follow_up_date ||
-            (contact as any)?.followup_date ||
-            (contact as any)?.follow_up_date ||
-            (detailForContact as any)?.nextFollowUpDate ||
-            (detailForContact as any)?.next_follow_up_date ||
-            (detailForContact as any)?.follow_up_date ||
-            null,
+            detailFields.nextFollowUpDate !== undefined
+                ? detailFields.nextFollowUpDate
+                : (contact as any)?.nextFollowUpDate ||
+                  (contact as any)?.next_follow_up_date ||
+                  (contact as any)?.followup_date ||
+                  (contact as any)?.follow_up_date ||
+                  (detailForContact as any)?.nextFollowUpDate ||
+                  (detailForContact as any)?.next_follow_up_date ||
+                  (detailForContact as any)?.follow_up_date ||
+                  null,
         nextFollowUpTime:
-            (contact as any)?.nextFollowUpTime ||
-            (contact as any)?.next_follow_up_time ||
-            (contact as any)?.followup_time ||
-            (contact as any)?.follow_up_time ||
-            (detailForContact as any)?.nextFollowUpTime ||
-            (detailForContact as any)?.next_follow_up_time ||
-            (detailForContact as any)?.follow_up_time ||
-            null,
+            detailFields.nextFollowUpTime !== undefined
+                ? detailFields.nextFollowUpTime
+                : (contact as any)?.nextFollowUpTime ||
+                  (contact as any)?.next_follow_up_time ||
+                  (contact as any)?.followup_time ||
+                  (contact as any)?.follow_up_time ||
+                  (detailForContact as any)?.nextFollowUpTime ||
+                  (detailForContact as any)?.next_follow_up_time ||
+                  (detailForContact as any)?.follow_up_time ||
+                  null,
     };
     const visibleTabs = isTelecaller
         ? ([
@@ -2315,10 +2659,68 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
 
     useEffect(() => {
         if (!open || !detailForContact) return;
-        if (state.editPersonal || state.editAdmission || state.editAcademic) return;
+        const createdName = extractCreatedByName(detailForContact);
+        const syncedRole = String(data.assignedToRole || '').toLowerCase();
+        const syncedAssignmentRole: 'telecaller' | 'counsellor' =
+            syncedRole.includes('counsellor') || syncedRole.includes('counselor')
+                ? 'counsellor'
+                : 'telecaller';
+        const syncedOwnerName =
+            (data.owner && data.owner !== '-' ? data.owner : '') ||
+            (data.assignedOwner && data.assignedOwner !== '-' ? data.assignedOwner : '') ||
+            '';
+        const nextTrack = academicTrackFromEducation(data.educationLevel);
+        const nextAcademic = buildAcademicFormFromContact(data);
+        nextAcademic.qualification = resolveQualificationSelection(
+            nextTrack,
+            nextAcademic.qualification,
+            state.qualificationOptions
+        );
+
+        const sharedSyncPatch: Record<string, any> = {
+            currentStage: resolvedStage,
+            admissionStage: toOption(
+                data.admissionStageId,
+                data.admissionStage || data.statusBadge
+            ),
+            assignedOwnerId: data.assignedToId ?? null,
+            assignedOwnerName: syncedOwnerName,
+            assignedOwnerRole: data.assignedToId != null ? syncedAssignmentRole : null,
+            assignmentRole: syncedAssignmentRole,
+            counsellingStatus: matchOption(
+                COUNSELLING_STATUS_OPTIONS,
+                data.counsellingStatus,
+                null as any
+            ),
+            counsellingNotes:
+                (data.counsellingRemark && data.counsellingRemark !== '-'
+                    ? data.counsellingRemark
+                    : '') || '',
+            postFollowUp: Boolean(data.counsellingFollowUpDate),
+            counsellingFollowUpDate: parseDob(data.counsellingFollowUpDate),
+            counsellingFollowUpTime:
+                to24HourTime(String(data.counsellingFollowUpTime || '')) || '',
+            callbackDate: parseDob(data.nextFollowUpDate),
+            callbackTime: to24HourTime(String(data.nextFollowUpTime || '')) || '',
+            upcomingAppointment: data.upcomingCounsellingAppointment
+                ? mapCounsellingAppointment(data.upcomingCounsellingAppointment, 0)
+                : null,
+            ...(createdName ? { fetchedCreatedByName: createdName } : {}),
+        };
+
+        if (state.editPersonal || state.editAdmission || state.editAcademic) {
+            setState(sharedSyncPatch);
+            return;
+        }
+
         setState({
+            ...sharedSyncPatch,
             personalForm: buildPersonalFormFromContact(data),
             admissionForm: buildAdmissionFormFromContact(data),
+            academicTrack: nextTrack,
+            entryType: fromAdmissionEntryType(data.admissionEntryType),
+            academicForm: nextAcademic,
+            resultPending: Boolean(data.resultPending),
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, detailForContact]);
@@ -3816,6 +4218,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         });
         if (approvedSibling) siblingApprovedRef.current = true;
         Success('Email updated successfully. Continuing to send email.');
+        refreshSidebarRelatedData(contactId);
         if (contactId != null && contactId !== '') {
             try {
                 await Promise.resolve(onContactUpdated?.(contactId));
@@ -4232,8 +4635,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 assignmentRole: role,
             });
             Success(`Assigned 1 contact to ${staffName}`);
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
-            loadStudentActivities(contactId);
         } catch (error: any) {
             setState({ isAssigningOwner: false });
             Failure(error?.message || error?.error || 'Failed to assign contact');
@@ -4298,8 +4701,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 assignedOwnerRole: null,
             });
             Success('Unassigned 1 contact');
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
-            loadStudentActivities(contactId);
         } catch (error: any) {
             setState({ isAssigningOwner: false });
             Failure(error?.message || error?.error || 'Failed to unassign contact');
@@ -4511,6 +4914,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     : 'Appointment added successfully'
             );
             await loadCounsellingAppointments(data.id);
+            refreshSidebarRelatedData(data.id);
             if (onContactUpdated) {
                 Promise.resolve(onContactUpdated(data.id)).catch(() => null);
             }
@@ -4524,8 +4928,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         }
     };
 
+    const refreshSidebarRelatedData = (targetId?: string | number | null) => {
+        const contactId = targetId ?? contact?.id ?? data.id;
+        if (contactId == null || contactId === '') return;
+        setDetailRefreshKey((key) => key + 1);
+        loadStageHistory(contactId);
+        loadCallSessions(contactId);
+        loadStudentActivities(contactId);
+        loadCounsellingHistories(contactId);
+        loadCounsellingAppointments(contactId);
+    };
+
+    const prevActiveTabRef = useRef(state.activeTab);
+
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+            prevActiveTabRef.current = initialTab;
+            return;
+        }
         const contactId = contact?.id ?? data.id;
         if (contactId == null || contactId === '') return;
         loadCallSessions(contactId);
@@ -4536,6 +4956,28 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         loadStageList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, contact?.id, data.id]);
+
+    useEffect(() => {
+        if (!open) return;
+        if (prevActiveTabRef.current === state.activeTab) return;
+        prevActiveTabRef.current = state.activeTab;
+        const contactId = contact?.id ?? data.id;
+        if (contactId == null || contactId === '') return;
+        if (state.activeTab === 'overview') {
+            setDetailRefreshKey((key) => key + 1);
+        } else if (state.activeTab === 'calls') {
+            setDetailRefreshKey((key) => key + 1);
+            loadCallSessions(contactId);
+        } else if (state.activeTab === 'timeline') {
+            loadStageHistory(contactId);
+            loadStudentActivities(contactId);
+        } else if (state.activeTab === 'counselling') {
+            setDetailRefreshKey((key) => key + 1);
+            loadCounsellingHistories(contactId);
+            loadCounsellingAppointments(contactId);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, contact?.id, data.id]);
 
     const startInlineEdit = (section: 'personal' | 'academic' | 'admission' | 'reference') => {
         if (section === 'personal') {
@@ -4807,7 +5249,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             }
             applySectionSaveSuccess(section);
             Success('Contact updated successfully');
-            setDetailRefreshKey((key) => key + 1);
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
             setState({ isSavingSection: false });
@@ -4867,7 +5309,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 matchedContacts: linked.length ? linked : state.matchedContacts,
             });
             Success('Contact updated as sibling');
-            setDetailRefreshKey((key) => key + 1);
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
         } catch (error: any) {
             setState({ siblingApproving: false, isSavingSection: false });
@@ -4924,10 +5366,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 callbackNote: '',
             });
             Success('Callback schedule updated');
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
-            // Keep Call & Follow-up Summary visible after contact refresh
-            loadCallSessions(contactId);
-            loadStudentActivities(contactId);
         } catch (error: any) {
             setState({ isSavingCallback: false });
             Failure(
@@ -4973,9 +5413,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 contactUpdatedPendingStage: true,
             });
             Success('Follow-up marked as completed');
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
-            loadCallSessions(contactId);
-            loadStudentActivities(contactId);
         } catch (error: any) {
             setState({ isSavingFollowUpCompleted: false });
             Failure(
@@ -5071,8 +5510,8 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                     : true,
             });
             Success('Counselling evaluation saved');
+            refreshSidebarRelatedData(contactId);
             await Promise.resolve(onContactUpdated?.(contactId));
-            loadCounsellingHistories(contactId);
         } catch (error: any) {
             setState({ isSavingCounsellingEval: false });
             Failure(
@@ -5227,6 +5666,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             });
             if (docFileInputRef.current) docFileInputRef.current.value = '';
             Success('Document uploaded successfully');
+            refreshSidebarRelatedData(data.id);
+            if (onContactUpdated) {
+                Promise.resolve(onContactUpdated(data.id)).catch(() => null);
+            }
         } catch (error: any) {
             setState({ isUploadingDoc: false });
             Failure(
@@ -5268,6 +5711,10 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                         ],
                     });
                     Success('Document removed');
+                    refreshSidebarRelatedData(data.id);
+                    if (onContactUpdated) {
+                        Promise.resolve(onContactUpdated(data.id)).catch(() => null);
+                    }
                 } catch (error: any) {
                     setState({ isDeletingDocId: null });
                     Failure(
@@ -6174,10 +6621,23 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                             value={
                                                 <span
                                                     className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold ${getStageBadgeClass(
-                                                        String(data.admissionStage || data.statusBadge || '')
+                                                        String(
+                                                            (state.currentStage && state.currentStage !== '-'
+                                                                ? state.currentStage
+                                                                : '') ||
+                                                                data.admissionStage ||
+                                                                data.statusBadge ||
+                                                                ''
+                                                        )
                                                     )}`}
                                                 >
-                                                    {displayValue(data.admissionStage || data.statusBadge)}
+                                                    {displayValue(
+                                                        (state.currentStage && state.currentStage !== '-'
+                                                            ? state.currentStage
+                                                            : '') ||
+                                                            data.admissionStage ||
+                                                            data.statusBadge
+                                                    )}
                                                 </span>
                                             }
                                         />
@@ -8497,8 +8957,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                             ...state.stageHistory.map((s) => ({ ...s, isCurrent: false })),
                         ],
                     });
-                    loadStageHistory(data.id);
-                    loadCounsellingHistories(data.id);
+                    refreshSidebarRelatedData(data.id);
                     if (data.id != null && onContactUpdated) {
                         Promise.resolve(onContactUpdated(data.id)).catch(() => null);
                     }
@@ -8550,10 +9009,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 }
                 onSaved={() => {
                     setState({ contactUpdatedPendingStage: true });
-                    loadStageHistory(data.id);
-                    loadCallSessions(data.id);
-                    loadStudentActivities(data.id);
-                    loadCounsellingHistories(data.id);
+                    refreshSidebarRelatedData(data.id);
                     if (data.id != null && onContactUpdated) {
                         Promise.resolve(onContactUpdated(data.id)).catch(() => null);
                     }

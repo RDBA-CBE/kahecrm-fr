@@ -377,7 +377,7 @@ function TelecallerDashboard() {
     const RowActions = ({ row }: { row: DeskContact }) => {
         const menuOpen = state.openRowMenuId === row.id;
         return (
-            <div className="relative flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+            <div className="relative flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="btn-sm-green" onClick={() => openCall(row)}>
                     <Phone className="h-3.5 w-3.5" />
                     <span>Call &amp; Update</span>
@@ -744,7 +744,7 @@ function TelecallerDashboard() {
                                 <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">City</th>
                                 <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Assigned Time</th>
                                 <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Status</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-right font-semibold">
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-center font-semibold">
                                     Actions
                                 </th>
                             </tr>
@@ -810,7 +810,7 @@ function TelecallerDashboard() {
                                     Follow-up Status
                                 </th>
                                 <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Next Action</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-right font-semibold">
+                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-center font-semibold">
                                     Actions
                                 </th>
                             </tr>

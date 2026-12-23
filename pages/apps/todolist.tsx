@@ -23,7 +23,7 @@ import IconHorizontalDots from '@/components/Icon/IconHorizontalDots';
 import IconPencilPaper from '@/components/Icon/IconPencilPaper';
 import IconRestore from '@/components/Icon/IconRestore';
 import IconX from '@/components/Icon/IconX';
-const ReactQuill = dynamic(import('react-quill'), { ssr: false });
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
 const Todolist = () => {
     const dispatch = useDispatch();

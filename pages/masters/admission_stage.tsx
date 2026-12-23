@@ -365,9 +365,10 @@ const AdmissionStagePage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: AdmissionStageItem) => (
-                <div className="flex items-center justify-end gap-1 flex-wrap">
+                <div className="flex items-center justify-center gap-1 flex-wrap">
                     {/* Status Toggle */}
                     <button
                         type="button"

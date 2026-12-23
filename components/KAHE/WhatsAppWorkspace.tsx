@@ -85,6 +85,7 @@ export interface WhatsAppConversation {
     followUpDate?: string;
     lastTime: string;
     lastMessagePreview?: string;
+    lastMessageDirection?: string;
     period: Exclude<WhatsAppPeriodFilter, 'all'>;
     unreadCount: number;
     permitted?: boolean;
@@ -882,13 +883,114 @@ const fillTemplatePlaceholders = (text: string, studentName: string, city = '') 
         .replace(/\{\{\s*city\s*\}\}/gi, cityValue);
 };
 
+const getRawMessageTimestamp = (item: any): number => {
+    const raw =
+        item?.timestamp ??
+        item?.createdAt ??
+        item?.created_at ??
+        item?.sentAt ??
+        item?.receivedAt ??
+        item?.lastMessageTime ??
+        item?.updatedAt;
+    const parsed = parseMessageDate(raw, item?.displayTime ?? item?.timeLabel);
+    if (parsed) return parsed.getTime();
+    return 0;
+};
+
+const getRawMessageSortRank = (item: any): number => {
+    const ts = getRawMessageTimestamp(item);
+    if (ts > 0) return ts;
+    const numId = Number(item?.id);
+    return Number.isFinite(numId) ? numId : 0;
+};
+
 const sortMessagesByTimestamp = (rawList: any[]) =>
     [...rawList].sort((a, b) => {
-        const aTime = new Date(a?.timestamp || 0).getTime();
-        const bTime = new Date(b?.timestamp || 0).getTime();
+        const aTime = getRawMessageTimestamp(a);
+        const bTime = getRawMessageTimestamp(b);
         if (aTime !== bTime) return aTime - bTime;
-        return Number(a?.id || 0) - Number(b?.id || 0);
+        const aId = Number(a?.id || 0);
+        const bId = Number(b?.id || 0);
+        if (Number.isFinite(aId) && Number.isFinite(bId) && aId !== bId) {
+            return aId - bId;
+        }
+        return 0;
     });
+
+const isOptimisticMessageSuperseded = (
+    opt: WhatsAppMessageItem,
+    incoming: WhatsAppMessageItem[]
+) => {
+    if (!String(opt?.id || '').startsWith('wa-msg-')) return false;
+    const optText = String(opt.text || '').trim();
+    const optAttach = String(opt.attachmentName || '').trim();
+    const optTime = getRawMessageTimestamp(opt);
+    return incoming.some((srv) => {
+        if (String(srv?.id || '').startsWith('wa-msg-')) return false;
+        if (srv.direction !== opt.direction) return false;
+        const textMatches = Boolean(optText) && String(srv.text || '').trim() === optText;
+        const attachMatches =
+            Boolean(optAttach) && String(srv.attachmentName || '').trim() === optAttach;
+        if (!textMatches && !attachMatches) return false;
+        const srvTime = getRawMessageTimestamp(srv);
+        if (!optTime || !srvTime) return true;
+        return Math.abs(srvTime - optTime) <= 5 * 60 * 1000;
+    });
+};
+
+const mergeChronologicalMessages = (
+    existing: WhatsAppMessageItem[],
+    incoming: WhatsAppMessageItem[]
+): WhatsAppMessageItem[] => {
+    const byId = new Map<string, WhatsAppMessageItem>();
+    for (const msg of existing) {
+        if (!msg?.id) continue;
+        if (isOptimisticMessageSuperseded(msg, incoming)) continue;
+        byId.set(String(msg.id), msg);
+    }
+    for (const msg of incoming) {
+        if (msg?.id) byId.set(String(msg.id), msg);
+    }
+    return sortMessagesByTimestamp(Array.from(byId.values()));
+};
+
+const extractMessagesPagination = (
+    res: any,
+    loadedCount: number,
+    currentPage: number,
+    pageSize: number
+) => {
+    const meta =
+        res?.meta ??
+        res?.data?.meta ??
+        res?.pagination ??
+        res?.data?.pagination ??
+        {};
+    const effectivePageSize =
+        Number(meta?.pageSize ?? meta?.page_size ?? meta?.limit ?? 0) || pageSize;
+    const total = Number(meta?.total ?? meta?.count ?? meta?.totalCount ?? res?.total ?? 0);
+    const totalPages = Number(
+        meta?.totalPages ??
+            meta?.total_pages ??
+            meta?.lastPage ??
+            meta?.last_page ??
+            (total > 0 ? Math.ceil(total / Math.max(effectivePageSize, 1)) : 0)
+    );
+    let hasMore = false;
+    if (meta?.hasMore !== undefined || meta?.has_more !== undefined) {
+        hasMore = Boolean(meta?.hasMore ?? meta?.has_more);
+    } else if (meta?.next !== undefined) {
+        hasMore = Boolean(meta?.next);
+    } else if (totalPages > 0) {
+        hasMore = currentPage < totalPages;
+    } else if (loadedCount === effectivePageSize) {
+        hasMore = true;
+    }
+    if (totalPages > 0 && currentPage >= totalPages) {
+        hasMore = false;
+    }
+    return { total, totalPages, hasMore, effectivePageSize };
+};
 
 const mapWhatsAppContactToConversation = (item: any): WhatsAppConversation => {
     const studentName = String(item?.studentName || 'Unknown');
@@ -928,6 +1030,7 @@ const mapWhatsAppContactToConversation = (item: any): WhatsAppConversation => {
         followUpDate: item?.nextFollowUpDate ? String(item.nextFollowUpDate) : undefined,
         lastTime: formatChatTime(timeSource),
         lastMessagePreview: lastMessage || undefined,
+        lastMessageDirection: item?.lastMessageDirection ? String(item.lastMessageDirection) : undefined,
         period: derivePeriodFromDate(timeSource),
         unreadCount: Number(item?.unreadCount ?? 0),
         permitted: item?.whatsappOptIn !== false,
@@ -998,6 +1101,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     const skipContactFetch = Boolean(initialConversations);
     const skipTemplateFetch = Boolean(templatesProp);
     const WHATSAPP_POLL_INTERVAL_MS = 5000;
+    const WHATSAPP_MESSAGE_PAGE_SIZE = 20;
+    const skipNextAutoScrollRef = useRef(false);
 
     const [state, setState] = useSetState({
         activeView: 'chats' as 'chats' | 'broadcasts',
@@ -1033,6 +1138,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         broadcastSelectedContacts: [] as AudienceStudentOption[],
         isLoadingContacts: !skipContactFetch,
         isLoadingMessages: false,
+        isLoadingMoreMessages: false,
+        messagePageByContact: {} as Record<string, number>,
+        messageLatestPageByContact: {} as Record<string, number>,
+        messageDirectionByContact: {} as Record<string, 'asc' | 'desc'>,
+        hasMoreMessagesByContact: {} as Record<string, boolean>,
+        totalMessagesByContact: {} as Record<string, number>,
         isLoadingTemplates: !skipTemplateFetch,
         permittedCount: permittedCountProp ?? 0,
         unreadTotal: 0,
@@ -1041,6 +1152,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     const conversations: WhatsAppConversation[] = state.conversations;
     const conversationsRef = useRef(conversations);
     conversationsRef.current = conversations;
+    const stateRef = useRef(state);
+    stateRef.current = state;
     const broadcasts: WhatsAppBroadcastItem[] = state.broadcasts;
     const templates: WhatsAppTemplateOption[] = state.templates;
     const permittedCount = state.permittedCount;
@@ -1088,10 +1201,19 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             const merged = mapped.map((contact: WhatsAppConversation) => {
                 const prev = prevById.get(String(contact.id));
                 if (!prev?.messages?.length) return contact;
+                const prevLastMsg = prev.messages[prev.messages.length - 1];
+                const previewChanged =
+                    Boolean(contact.lastMessagePreview) &&
+                    contact.lastMessagePreview !== prev.lastMessagePreview &&
+                    contact.lastMessagePreview !== prevLastMsg?.text;
+                if (previewChanged) {
+                    loadedMessagesContactIds.current.delete(String(contact.id));
+                }
                 return {
                     ...contact,
-                    messages: prev.messages,
+                    messages: previewChanged ? [] : prev.messages,
                     lastMessagePreview: contact.lastMessagePreview || prev.lastMessagePreview,
+                    lastMessageDirection: contact.lastMessageDirection || prev.lastMessageDirection,
                     lastTime: contact.lastTime || prev.lastTime,
                 };
             });
@@ -1102,10 +1224,10 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 : initialSelectedId;
             const preferredId = routeId || currentSelectedId;
             const nextSelectedId =
-                (preferredId &&
-                    merged.some((c: WhatsAppConversation) => String(c.id) === String(preferredId))
+                preferredId &&
+                merged.some((c: WhatsAppConversation) => String(c.id) === String(preferredId))
                     ? String(preferredId)
-                    : merged[0]?.id) || '';
+                    : '';
 
             const nextUnreadTotal = Number(
                 meta.unreadTotal ??
@@ -1469,9 +1591,9 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     };
 
     const activeConversation = useMemo(() => {
+        if (!state.selectedId) return null;
         return (
-            conversations.find((c) => c.id === state.selectedId) ||
-            conversations[0] ||
+            conversations.find((c) => String(c.id) === String(state.selectedId)) ||
             null
         );
     }, [conversations, state.selectedId]);
@@ -1576,6 +1698,10 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     useLayoutEffect(() => {
         if (!activeConversation?.id || state.isLoadingMessages) return;
         if (!activeMessageCount) return;
+        if (skipNextAutoScrollRef.current) {
+            skipNextAutoScrollRef.current = false;
+            return;
+        }
         scrollMessagesToBottom('auto');
         const t1 = window.setTimeout(() => scrollMessagesToBottom('auto'), 50);
         const t2 = window.setTimeout(() => scrollMessagesToBottom('auto'), 150);
@@ -1625,21 +1751,34 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 if (!prev) {
                     return isOpen ? { ...contact, unreadCount: 0 } : contact;
                 }
-                const lastFromThread = prev.messages?.[prev.messages.length - 1]?.timeLabel;
+                const prevLastMsg = prev.messages?.[prev.messages.length - 1];
+                const lastFromThread = prevLastMsg?.timeLabel;
+                const previewChanged =
+                    Boolean(contact.lastMessagePreview) &&
+                    contact.lastMessagePreview !== prev.lastMessagePreview &&
+                    contact.lastMessagePreview !== prevLastMsg?.text;
+                if (previewChanged && !isOpen) {
+                    loadedMessagesContactIds.current.delete(String(contact.id));
+                }
                 return {
                     ...contact,
                     unreadCount: isOpen ? 0 : contact.unreadCount,
-                    messages: prev.messages?.length ? prev.messages : contact.messages,
+                    messages: previewChanged && !isOpen
+                        ? []
+                        : prev.messages?.length
+                            ? prev.messages
+                            : contact.messages,
                     lastTime: contact.lastTime || lastFromThread || prev.lastTime,
                     lastMessagePreview: contact.lastMessagePreview || prev.lastMessagePreview,
+                    lastMessageDirection: contact.lastMessageDirection || prev.lastMessageDirection,
                 };
             });
 
             const nextSelectedId =
-                (currentSelectedId &&
-                    merged.some((c: WhatsAppConversation) => String(c.id) === currentSelectedId)
+                currentSelectedId &&
+                merged.some((c: WhatsAppConversation) => String(c.id) === currentSelectedId)
                     ? currentSelectedId
-                    : merged[0]?.id) || '';
+                    : '';
 
             const unreadInList = merged.filter((c: WhatsAppConversation) => c.unreadCount > 0).length;
             const nextUnreadTotal = Number(
@@ -1679,21 +1818,72 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     };
 
     const refreshConversationMessagesSilent = async (contactId?: string) => {
-        const targetId = String(contactId || state.selectedId || '').trim();
+        const latestState = stateRef.current;
+        const targetId = String(contactId || latestState.selectedId || '').trim();
         if (!targetId) return;
 
         const requestId = ++silentMessagesRequestId.current;
-        const isOpenChat = String(state.selectedId || '').trim() === targetId;
+        const isOpenChat = String(latestState.selectedId || '').trim() === targetId;
 
         try {
-            const res: any = await Models.whatsapp.message_list(targetId);
+            const currentDirection = latestState.messageDirectionByContact[targetId] || 'desc';
+            const trackedLatestPage =
+                currentDirection === 'asc'
+                    ? latestState.messageLatestPageByContact[targetId] || 1
+                    : 1;
+            const res: any = await Models.whatsapp.message_list(targetId, {
+                page: trackedLatestPage,
+                pageSize: WHATSAPP_MESSAGE_PAGE_SIZE,
+                pagination: true,
+            });
             if (requestId !== silentMessagesRequestId.current) return;
 
-            const rawList = extractMessageList(res);
+            let rawList = extractMessageList(res);
+            let paginationInfo = extractMessagesPagination(
+                res,
+                rawList.length,
+                trackedLatestPage,
+                WHATSAPP_MESSAGE_PAGE_SIZE
+            );
+            let resolvedDirection: 'asc' | 'desc' = currentDirection;
+            let resolvedLatestPage = trackedLatestPage;
+
+            // If new messages spilled onto a newer page (or crossed page 1 -> 2 in ASC API), fetch the last page too
+            if (
+                paginationInfo.totalPages > trackedLatestPage &&
+                (currentDirection === 'asc' || trackedLatestPage === 1)
+            ) {
+                const resLast: any = await Models.whatsapp.message_list(targetId, {
+                    page: paginationInfo.totalPages,
+                    pageSize: paginationInfo.effectivePageSize,
+                    pagination: true,
+                });
+                if (requestId !== silentMessagesRequestId.current) return;
+                const rawLast = extractMessageList(resLast);
+                const maxCurrent = rawList.length
+                    ? Math.max(...rawList.map(getRawMessageSortRank))
+                    : -1;
+                const maxLast = rawLast.length
+                    ? Math.max(...rawLast.map(getRawMessageSortRank))
+                    : -1;
+                if (currentDirection === 'asc' || (rawLast.length > 0 && maxLast > maxCurrent)) {
+                    resolvedDirection = 'asc';
+                    resolvedLatestPage = paginationInfo.totalPages;
+                    rawList = [...rawList, ...rawLast];
+                    paginationInfo = extractMessagesPagination(
+                        resLast,
+                        rawLast.length,
+                        resolvedLatestPage,
+                        paginationInfo.effectivePageSize
+                    );
+                }
+            }
+
             const sortedRaw = sortMessagesByTimestamp(rawList);
-            const mappedMessages = sortedRaw.map(mapWhatsAppApiMessage);
+            const mappedLatest = sortedRaw.map(mapWhatsAppApiMessage);
             const prev = conversationsRef.current.find((c) => String(c.id) === targetId);
             const prevMessages = prev?.messages || [];
+            const mappedMessages = mergeChronologicalMessages(prevMessages, mappedLatest);
             const prevLastId = prevMessages[prevMessages.length - 1]?.id;
             const nextLastId = mappedMessages[mappedMessages.length - 1]?.id;
             const hasChanges =
@@ -1702,6 +1892,13 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 mappedMessages.some((msg, index) => msg.id !== prevMessages[index]?.id);
 
             if (!hasChanges) return;
+
+            const currentTrackedOldestPage =
+                stateRef.current.messagePageByContact[targetId] || 1;
+            const hasMoreForContact =
+                resolvedDirection === 'asc'
+                    ? currentTrackedOldestPage > 1
+                    : paginationInfo.hasMore;
 
             const lastMessage = mappedMessages[mappedMessages.length - 1];
             const lastRaw = sortedRaw[sortedRaw.length - 1];
@@ -1727,12 +1924,37 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                             unreadCount: isOpenChat ? 0 : c.unreadCount,
                             messages: mappedMessages,
                             lastMessagePreview: lastMessage?.text || c.lastMessagePreview,
+                            lastMessageDirection: lastMessage?.direction || c.lastMessageDirection,
                             lastTime: listTime || c.lastTime,
                         }
                         : c
                 ),
                 ...(isOpenChat && prevUnread > 0
-                    ? { unreadTotal: Math.max(0, Number(state.unreadTotal || 0) - 1) }
+                    ? { unreadTotal: Math.max(0, Number(stateRef.current.unreadTotal || 0) - 1) }
+                    : {}),
+                messageDirectionByContact: {
+                    ...stateRef.current.messageDirectionByContact,
+                    [targetId]: resolvedDirection,
+                },
+                messageLatestPageByContact: {
+                    ...stateRef.current.messageLatestPageByContact,
+                    [targetId]: resolvedLatestPage,
+                },
+                ...(paginationInfo.total > 0
+                    ? {
+                        totalMessagesByContact: {
+                            ...stateRef.current.totalMessagesByContact,
+                            [targetId]: paginationInfo.total,
+                        },
+                    }
+                    : {}),
+                ...(currentTrackedOldestPage === 1 && resolvedDirection === 'desc'
+                    ? {
+                        hasMoreMessagesByContact: {
+                            ...stateRef.current.hasMoreMessagesByContact,
+                            [targetId]: hasMoreForContact,
+                        },
+                    }
                     : {}),
             });
 
@@ -1755,7 +1977,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         isPollingRef.current = true;
         try {
             await refreshWhatsAppContactsSilent();
-            const selectedId = String(state.selectedId || conversationsRef.current[0]?.id || '').trim();
+            const selectedId = String(state.selectedId || '').trim();
             if (selectedId) {
                 await refreshConversationMessagesSilent(selectedId);
             }
@@ -1793,7 +2015,11 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         setState({ isLoadingMessages: true });
 
         try {
-            const messageListPromise = Models.whatsapp.message_list(targetId);
+            const messageListPromise = Models.whatsapp.message_list(targetId, {
+                page: 1,
+                pageSize: WHATSAPP_MESSAGE_PAGE_SIZE,
+                pagination: true,
+            });
             const readPromise = Models.whatsapp.read_msg(targetId).catch((error) => {
                 console.log('whatsapp.read_msg error:', error);
                 return null;
@@ -1803,10 +2029,81 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             if (requestId !== messagesRequestId.current) return;
 
             const rawList = extractMessageList(res);
-            const sortedRaw = sortMessagesByTimestamp(rawList);
-            const mappedMessages = sortedRaw.map(mapWhatsAppApiMessage);
+            const sortedFirst = sortMessagesByTimestamp(rawList);
+            const firstPagination = extractMessagesPagination(
+                res,
+                rawList.length,
+                1,
+                WHATSAPP_MESSAGE_PAGE_SIZE
+            );
+
+            let activeRaw = sortedFirst;
+            let direction: 'asc' | 'desc' = 'desc';
+            let oldestLoadedPage = 1;
+            let latestPage = 1;
+            let hasMore = firstPagination.hasMore;
+            let totalCount = firstPagination.total || sortedFirst.length;
+
+            // If API paginates oldest-first (page 1 = oldest, last page = newest),
+            // load the last page first so recent/new messages appear immediately.
+            if (firstPagination.totalPages > 1) {
+                const lastPageNum = firstPagination.totalPages;
+                const resLast: any = await Models.whatsapp.message_list(targetId, {
+                    page: lastPageNum,
+                    pageSize: firstPagination.effectivePageSize,
+                    pagination: true,
+                });
+                if (requestId !== messagesRequestId.current) return;
+                const rawLast = extractMessageList(resLast);
+                const sortedLast = sortMessagesByTimestamp(rawLast);
+                const lastPagination = extractMessagesPagination(
+                    resLast,
+                    rawLast.length,
+                    lastPageNum,
+                    firstPagination.effectivePageSize
+                );
+                const firstMax = sortedFirst.length
+                    ? Math.max(...sortedFirst.map(getRawMessageSortRank))
+                    : -1;
+                const lastMax = sortedLast.length
+                    ? Math.max(...sortedLast.map(getRawMessageSortRank))
+                    : -1;
+
+                if (sortedLast.length > 0 && lastMax > firstMax) {
+                    direction = 'asc';
+                    activeRaw = sortedLast;
+                    oldestLoadedPage = lastPageNum;
+                    latestPage = lastPageNum;
+                    hasMore = lastPageNum > 1;
+                    totalCount = lastPagination.total || firstPagination.total || totalCount;
+
+                    // If the last page only holds a few messages, include the preceding page
+                    // so the user immediately sees a full recent window.
+                    if (sortedLast.length < WHATSAPP_MESSAGE_PAGE_SIZE && lastPageNum > 1) {
+                        const prevPageNum = lastPageNum - 1;
+                        if (prevPageNum === 1) {
+                            activeRaw = sortMessagesByTimestamp([...sortedFirst, ...sortedLast]);
+                            oldestLoadedPage = 1;
+                            hasMore = false;
+                        } else {
+                            const resPrev: any = await Models.whatsapp.message_list(targetId, {
+                                page: prevPageNum,
+                                pageSize: firstPagination.effectivePageSize,
+                                pagination: true,
+                            });
+                            if (requestId !== messagesRequestId.current) return;
+                            const rawPrev = extractMessageList(resPrev);
+                            activeRaw = sortMessagesByTimestamp([...rawPrev, ...sortedLast]);
+                            oldestLoadedPage = prevPageNum;
+                            hasMore = prevPageNum > 1;
+                        }
+                    }
+                }
+            }
+
+            const mappedMessages = activeRaw.map(mapWhatsAppApiMessage);
             const lastMessage = mappedMessages[mappedMessages.length - 1];
-            const lastRaw = sortedRaw[sortedRaw.length - 1];
+            const lastRaw = activeRaw[activeRaw.length - 1];
             const listTime =
                 formatChatTime(lastRaw?.timestamp || lastRaw?.createdAt || lastRaw?.lastMessageTime) ||
                 formatChatTime(lastMessage?.timeLabel) ||
@@ -1826,6 +2123,26 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         : c
                 ),
                 isLoadingMessages: false,
+                messagePageByContact: {
+                    ...state.messagePageByContact,
+                    [targetId]: oldestLoadedPage,
+                },
+                messageLatestPageByContact: {
+                    ...state.messageLatestPageByContact,
+                    [targetId]: latestPage,
+                },
+                messageDirectionByContact: {
+                    ...state.messageDirectionByContact,
+                    [targetId]: direction,
+                },
+                hasMoreMessagesByContact: {
+                    ...state.hasMoreMessagesByContact,
+                    [targetId]: hasMore,
+                },
+                totalMessagesByContact: {
+                    ...state.totalMessagesByContact,
+                    [targetId]: totalCount,
+                },
             });
             scheduleScrollToBottom(targetId, 'auto');
         } catch (error) {
@@ -1833,6 +2150,94 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             console.log('whatsapp.message_list error:', error);
             pendingScrollContactId.current = null;
             setState({ isLoadingMessages: false });
+        }
+    };
+
+    const handleLoadOlderMessages = async () => {
+        const targetId = String(activeConversation?.id || '').trim();
+        if (!targetId || state.isLoadingMoreMessages || state.isLoadingMessages) return;
+
+        const direction = state.messageDirectionByContact[targetId] || 'desc';
+        const currentPage = state.messagePageByContact[targetId] || 1;
+        const nextPage = direction === 'asc' ? currentPage - 1 : currentPage + 1;
+        if (nextPage < 1) {
+            setState({
+                hasMoreMessagesByContact: {
+                    ...state.hasMoreMessagesByContact,
+                    [targetId]: false,
+                },
+            });
+            return;
+        }
+        const bodyEl = messagesBodyRef.current;
+        const prevScrollHeight = bodyEl?.scrollHeight ?? 0;
+        const prevScrollTop = bodyEl?.scrollTop ?? 0;
+
+        try {
+            setState({ isLoadingMoreMessages: true });
+            const res: any = await Models.whatsapp.message_list(targetId, {
+                page: nextPage,
+                pageSize: WHATSAPP_MESSAGE_PAGE_SIZE,
+                pagination: true,
+            });
+            if (String(state.selectedId || '') !== targetId) {
+                setState({ isLoadingMoreMessages: false });
+                return;
+            }
+
+            const rawList = extractMessageList(res);
+            const sortedRaw = sortMessagesByTimestamp(rawList);
+            const olderMessages = sortedRaw.map(mapWhatsAppApiMessage);
+            const prevConv = conversationsRef.current.find((c) => String(c.id) === targetId);
+            const existingMessages = prevConv?.messages || [];
+            const mergedMessages = mergeChronologicalMessages(existingMessages, olderMessages);
+            const paginationInfo = extractMessagesPagination(
+                res,
+                rawList.length,
+                nextPage,
+                WHATSAPP_MESSAGE_PAGE_SIZE
+            );
+            const addedNewCount = mergedMessages.length - existingMessages.length;
+            const nextHasMore =
+                direction === 'asc'
+                    ? nextPage > 1
+                    : addedNewCount > 0 && paginationInfo.hasMore;
+
+            skipNextAutoScrollRef.current = true;
+            setState({
+                conversations: conversationsRef.current.map((c) =>
+                    String(c.id) === targetId
+                        ? { ...c, messages: mergedMessages }
+                        : c
+                ),
+                isLoadingMoreMessages: false,
+                messagePageByContact: {
+                    ...state.messagePageByContact,
+                    [targetId]: nextPage,
+                },
+                hasMoreMessagesByContact: {
+                    ...state.hasMoreMessagesByContact,
+                    [targetId]: nextHasMore,
+                },
+                ...(paginationInfo.total > 0
+                    ? {
+                        totalMessagesByContact: {
+                            ...state.totalMessagesByContact,
+                            [targetId]: paginationInfo.total,
+                        },
+                    }
+                    : {}),
+            });
+
+            window.requestAnimationFrame(() => {
+                const container = messagesBodyRef.current;
+                if (!container) return;
+                const heightDiff = container.scrollHeight - prevScrollHeight;
+                container.scrollTop = Math.max(0, prevScrollTop + heightDiff);
+            });
+        } catch (error) {
+            console.log('whatsapp load older messages error:', error);
+            setState({ isLoadingMoreMessages: false });
         }
     };
 
@@ -1955,23 +2360,28 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                 formData.append('file', attachmentFile);
                 formData.append('isBot', 'false');
                 formData.append('assigneeEmail', 'subbu@karpagam.com');
-                await Models.whatsapp.send_msg(formData);
+                const sendRes: any = await Models.whatsapp.send_msg(formData);
+                const serverItem = sendRes?.data ?? sendRes;
                 lastPreview = messageText;
-                nextMessages.push({
-                    id: `wa-msg-${Date.now()}`,
-                    direction: 'outgoing',
-                    senderName: currentSenderName,
-                    timeLabel: bubbleTime,
-                    timestamp: now.toISOString(),
-                    text: messageText,
-                    attachmentName: attachmentName || undefined,
-                    messageType: 'document',
-                    deliveryStatus: 'Sent',
-                });
+                if (serverItem && typeof serverItem === 'object' && serverItem.id != null) {
+                    nextMessages.push(mapWhatsAppApiMessage(serverItem));
+                } else {
+                    nextMessages.push({
+                        id: `wa-msg-${Date.now()}`,
+                        direction: 'outgoing',
+                        senderName: currentSenderName,
+                        timeLabel: bubbleTime,
+                        timestamp: now.toISOString(),
+                        text: messageText,
+                        attachmentName: attachmentName || undefined,
+                        messageType: 'document',
+                        deliveryStatus: 'Sent',
+                    });
+                }
             } else {
                 // Template only → 1 msg; template + text → 2 msgs; text only → 1 msg
                 if (hasTemplate) {
-                    await Models.whatsapp.send_msg({
+                    const sendRes: any = await Models.whatsapp.send_msg({
                         contactId,
                         messageType: 'template',
                         text: templateText,
@@ -1979,38 +2389,48 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         isBot: false,
                         assigneeEmail: 'subbu@karpagam.com',
                     });
+                    const serverItem = sendRes?.data ?? sendRes;
                     lastPreview = templateText;
-                    nextMessages.push({
-                        id: `wa-msg-${Date.now()}-tpl`,
-                        direction: 'outgoing',
-                        senderName: currentSenderName,
-                        timeLabel: bubbleTime,
-                        timestamp: now.toISOString(),
-                        text: templateText,
-                        messageType: 'template',
-                        deliveryStatus: 'Sent',
-                    });
+                    if (serverItem && typeof serverItem === 'object' && serverItem.id != null) {
+                        nextMessages.push(mapWhatsAppApiMessage(serverItem));
+                    } else {
+                        nextMessages.push({
+                            id: `wa-msg-${Date.now()}-tpl`,
+                            direction: 'outgoing',
+                            senderName: currentSenderName,
+                            timeLabel: bubbleTime,
+                            timestamp: now.toISOString(),
+                            text: templateText,
+                            messageType: 'template',
+                            deliveryStatus: 'Sent',
+                        });
+                    }
                 }
 
                 if (hasText) {
-                    await Models.whatsapp.send_msg({
+                    const sendRes: any = await Models.whatsapp.send_msg({
                         contactId,
                         messageType: 'text',
                         text: extraText,
                         isBot: false,
                         assigneeEmail: 'subbu@karpagam.com',
                     });
+                    const serverItem = sendRes?.data ?? sendRes;
                     lastPreview = extraText;
-                    nextMessages.push({
-                        id: `wa-msg-${Date.now()}-txt`,
-                        direction: 'outgoing',
-                        senderName: currentSenderName,
-                        timeLabel: bubbleTime,
-                        timestamp: now.toISOString(),
-                        text: extraText,
-                        messageType: 'text',
-                        deliveryStatus: 'Sent',
-                    });
+                    if (serverItem && typeof serverItem === 'object' && serverItem.id != null) {
+                        nextMessages.push(mapWhatsAppApiMessage(serverItem));
+                    } else {
+                        nextMessages.push({
+                            id: `wa-msg-${Date.now()}-txt`,
+                            direction: 'outgoing',
+                            senderName: currentSenderName,
+                            timeLabel: bubbleTime,
+                            timestamp: now.toISOString(),
+                            text: extraText,
+                            messageType: 'text',
+                            deliveryStatus: 'Sent',
+                        });
+                    }
                 }
             }
 
@@ -2195,7 +2615,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
             .replace(/\s+/g, ' ')
             .trim();
         if (!preview) return 'No messages yet';
-        if (last?.direction === 'outgoing') return `You: ${preview}`;
+        const direction = last?.direction || conv.lastMessageDirection;
+        if (direction === 'outgoing') return `You: ${preview}`;
         return preview;
     };
 
@@ -2456,7 +2877,22 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                         ) : activeConversation.messages.length === 0 ? (
                                             <div className="p-4 text-center chat-meta">No messages yet.</div>
                                         ) : (
-                                            activeConversation.messages.map((msg) => {
+                                            <>
+                                                {state.hasMoreMessagesByContact[String(activeConversation.id)] && (
+                                                    <div className="flex justify-center pb-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleLoadOlderMessages}
+                                                            disabled={state.isLoadingMoreMessages}
+                                                            className="btn-sm-outline"
+                                                        >
+                                                            {state.isLoadingMoreMessages
+                                                                ? 'Loading older messages...'
+                                                                : 'Load Older Messages'}
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {activeConversation.messages.map((msg) => {
                                                 const isOutgoing = msg.direction === 'outgoing';
                                                 const statusLabel = msg.deliveryStatus || '';
                                                 const isFailed = statusLabel === 'Failed';
@@ -2558,7 +2994,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                         </div>
                                                     </div>
                                                 );
-                                            })
+                                            })}
+                                            </>
                                         )}
                                         <div ref={messagesEndRef} />
                                     </div>
@@ -3031,8 +3468,24 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                 </div>
                             </>
                         ) : (
-                            <div className="flex flex-1 items-center justify-center p-6 chat-body">
-                                Select a student conversation to view messages.
+                            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#e5f3eb] text-[#1b5e3a] dark:bg-[#14281c] dark:text-[#86efac]">
+                                    <MessageSquare className="h-7 w-7" />
+                                </div>
+                                <h3 className="m-0 text-base font-semibold text-primary dark:text-white">
+                                    KAHE Admissions WhatsApp
+                                </h3>
+                                <p className="mt-1.5 max-w-md text-sm text-secondary">
+                                    Select a student conversation from the left sidebar to view chat history, send approved WhatsApp templates, or reply.
+                                </p>
+                                <div className="mt-5 w-full max-w-sm rounded-xl border border-[#e5e7eb] bg-[#f8faf9] p-3.5 text-left dark:border-[#1f2937] dark:bg-[#111b2b]">
+                                    <div className="text-[11px] font-semibold uppercase tracking-wide text-secondary">
+                                        Sample Message Preview
+                                    </div>
+                                    <div className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-primary shadow-2xs dark:bg-[#0e1726] dark:text-gray-200">
+                                        Hello! Admissions are now open for Academic Year 2027–28 at Karpagam Institutions. Reply to this message to connect with our admissions team.
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </section>

@@ -1787,14 +1787,14 @@ const TelecallerContactsPage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
-            textAlignment: 'right',
+            titleClassName: '!text-center',
+            textAlignment: 'center',
             render: (row: any) => {
                 const rowId = String(row.id || row.enquiry_id);
                 const menuOpen = state.openRowMenuId === rowId;
                 return (
                     <div
-                        className="relative flex items-center justify-end gap-2"
+                        className="relative flex items-center justify-center gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* <button

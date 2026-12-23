@@ -48,7 +48,7 @@ import IconFolder from '@/components/Icon/IconFolder';
 import IconZipFile from '@/components/Icon/IconZipFile';
 import IconTxtFile from '@/components/Icon/IconTxtFile';
 import IconDownload from '@/components/Icon/IconDownload';
-const ReactQuill = dynamic(import('react-quill'), { ssr: false });
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
 const Mailbox = () => {
     const dispatch = useDispatch();
