@@ -3732,14 +3732,14 @@ const MastersPage = () => {
     const actionsColumn = {
         accessor: 'actions',
         title: 'Actions',
-        titleClassName: '!text-right',
-        textAlignment: 'right' as const,
+        titleClassName: '!text-center',
+        textAlignment: 'center' as const,
         width: isWhatsappTemplateTab ? 96 : 196,
         render: (row: MasterRecord) => {
             const menuOpen = state.openMenuId === row.id;
             return (
                 <div
-                    className="relative flex items-center justify-end gap-1.5 whitespace-nowrap"
+                    className="relative flex items-center justify-center gap-1.5 whitespace-nowrap"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <button

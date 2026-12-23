@@ -1119,12 +1119,12 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
-            textAlignment: 'right' as const,
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: AppointmentItem) => {
                 const queueItem = findOrBuildItemFromAppointment(row);
                 return (
-                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                    <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                         {/* <button
                             type="button"
                             className="btn-sm-green"
@@ -1331,13 +1331,13 @@ const CounsellorQueuePage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
-            textAlignment: 'right' as const,
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: QueueItem) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
                     <div
-                        className="relative flex items-center justify-end gap-2 whitespace-nowrap"
+                        className="relative flex items-center justify-center gap-2 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>

@@ -624,7 +624,7 @@ const AssignContactPage = () => {
                                     <th className="py-3.5 px-4 text-center">Current Assigned</th>
                                     <th className="py-3.5 px-4 text-center">Called Contacts</th>
                                     <th className="py-3.5 px-4 text-center">Pending Calls</th>
-                                    <th className="py-3.5 px-4 text-right">Actions</th>
+                                    <th className="py-3.5 px-4 text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -680,8 +680,8 @@ const AssignContactPage = () => {
                                         </td>
 
                                         {/* Actions */}
-                                        <td className="py-4 px-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
+                                        <td className="py-4 px-4 text-center">
+                                            <div className="flex items-center justify-center gap-2">
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenAssignedContacts(telecaller.name)}
@@ -857,7 +857,7 @@ const AssignContactPage = () => {
                                         <th className="py-3.5 px-4 text-center">Contacts Assigned</th>
                                         <th className="py-3.5 px-4">Assigned By</th>
                                         <th className="py-3.5 px-4 text-center">Action Type</th>
-                                        <th className="py-3.5 px-4 text-right">Action</th>
+                                        <th className="py-3.5 px-4 text-center">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -896,7 +896,7 @@ const AssignContactPage = () => {
                                                     <span>{log.action_type}</span>
                                                 </span>
                                             </td>
-                                            <td className="py-3.5 px-4 text-right">
+                                            <td className="py-3.5 px-4 text-center">
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenAssignedContacts(log.telecaller)}

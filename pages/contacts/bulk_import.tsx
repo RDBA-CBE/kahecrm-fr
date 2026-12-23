@@ -2101,11 +2101,12 @@ const BulkImportPage = () => {
             {
                 accessor: 'actions',
                 title: 'ACTION',
-                titleClassName: '!text-right',
+                titleClassName: '!text-center',
+                textAlignment: 'center' as const,
                 render: (row: ValidationRecord) => {
                     if (row.issue_type === 'Invalid Contact' || row.issue_type === 'Error' || row.student_phone === 'Invalid Number') {
                         return (
-                            <div className="flex justify-end">
+                            <div className="flex justify-center">
                                 <span className="body-sub-text text-muted italic">Fix phone before upload</span>
                             </div>
                         );
@@ -2113,7 +2114,7 @@ const BulkImportPage = () => {
 
                     if (row.status === 'Under Review') {
                         return (
-                            <div className="flex flex-col justify-end gap-3 w-fit ms-auto">
+                            <div className="flex flex-col items-center justify-center gap-3 w-fit mx-auto">
                                 <span className="body-sub-text rounded-lg bg-gray-100 px-3 py-1.5 font-bold text-muted dark:bg-gray-800">
                                     In Review Queue
                                 </span>
@@ -2129,7 +2130,7 @@ const BulkImportPage = () => {
                     }
 
                     return (
-                        <div className="flex flex-col justify-end gap-3 w-fit ms-auto">
+                        <div className="flex flex-col items-center justify-center gap-3 w-fit mx-auto">
                             <button
                                 type="button"
                                 onClick={() => handleSendForReview(row)}
@@ -2249,9 +2250,10 @@ const BulkImportPage = () => {
             {
                 accessor: 'actions',
                 title: 'Action',
-                titleClassName: '!text-right',
+                titleClassName: '!text-center',
+                textAlignment: 'center' as const,
                 render: (req: ReviewRequest) => (
-                    <div className="flex justify-end">
+                    <div className="flex justify-center">
                         <button
                             type="button"
                             onClick={() => handleViewStudent(req as any, 'matching')}
@@ -2606,7 +2608,8 @@ const BulkImportPage = () => {
                                     className="contacts-data-table no-rounded table-responsive"
                                     minHeight={240}
                                     records={paginatedValidationRows}
-                                    columns={previewColumns}
+                                    columns={previewColumns}
+
                                     withBorder={false}
                                     highlightOnHover
                                     noRecordsText="No data found"
@@ -3340,16 +3343,16 @@ const BulkImportPage = () => {
                                     getReviewList(1, 'Pending Review');
                                 }}
                                 className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${state.reviewFilter === 'Pending Review'
-                                        ? 'bg-amber-500 text-white shadow-xs'
-                                        : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
+                                    ? 'bg-amber-500 text-white shadow-xs'
+                                    : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                     }`}
                             >
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 <span>Pending Review</span>
                                 <span
                                     className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${state.reviewFilter === 'Pending Review'
-                                            ? 'bg-white text-amber-600'
-                                            : 'bg-amber-100 text-amber-700'
+                                        ? 'bg-white text-amber-600'
+                                        : 'bg-amber-100 text-amber-700'
                                         }`}
                                 >
                                     {pendingReviewCount}
@@ -3363,16 +3366,16 @@ const BulkImportPage = () => {
                                     getReviewList(1, 'Approved Records');
                                 }}
                                 className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${state.reviewFilter === 'Approved Records'
-                                        ? 'bg-green text-white shadow-xs'
-                                        : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
+                                    ? 'bg-green text-white shadow-xs'
+                                    : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                     }`}
                             >
                                 <CheckCircle2 className="h-3.5 w-3.5 text-green" />
                                 <span>Approved Records</span>
                                 <span
                                     className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${state.reviewFilter === 'Approved Records'
-                                            ? 'bg-white text-green'
-                                            : 'bg-emerald-100 text-green'
+                                        ? 'bg-white text-green'
+                                        : 'bg-emerald-100 text-green'
                                         }`}
                                 >
                                     {approvedCount}
@@ -3386,16 +3389,16 @@ const BulkImportPage = () => {
                                     getReviewList(1, 'Rejected / Skipped');
                                 }}
                                 className={`body-text flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer ${state.reviewFilter === 'Rejected / Skipped'
-                                        ? 'bg-rose-600 text-white shadow-xs'
-                                        : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
+                                    ? 'bg-rose-600 text-white shadow-xs'
+                                    : 'bg-white text-primary border border-gray-200 hover:bg-gray-50 dark:bg-[#0e1726] dark:border-gray-800'
                                     }`}
                             >
                                 <XCircle className="h-3.5 w-3.5 text-rose-500" />
                                 <span>Rejected / Skipped</span>
                                 <span
                                     className={`body-sub-text flex h-4.5 w-4.5 items-center justify-center rounded-full ${state.reviewFilter === 'Rejected / Skipped'
-                                            ? 'bg-white text-rose-600'
-                                            : 'bg-rose-100 text-rose-700'
+                                        ? 'bg-white text-rose-600'
+                                        : 'bg-rose-100 text-rose-700'
                                         }`}
                                 >
                                     {rejectedCount}
@@ -3439,7 +3442,8 @@ const BulkImportPage = () => {
                             className="contacts-data-table table-responsive"
                             minHeight={240}
                             records={paginatedReviewRequests}
-                            columns={reviewColumns}
+                            columns={reviewColumns}
+
                             withBorder={false}
                             highlightOnHover
                             fetching={state.isFetchingReviews}

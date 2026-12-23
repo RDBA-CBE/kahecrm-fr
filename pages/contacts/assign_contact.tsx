@@ -1112,8 +1112,8 @@ const AssignContactPage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
-            textAlignment: 'right' as const,
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: AssignmentContact) => {
                 const menuOpen = state.openRowMenuId === String(row.id);
                 const isUnassigned =
@@ -1147,7 +1147,7 @@ const AssignContactPage = () => {
 
                 return (
                     <div
-                        className="relative flex items-center justify-end gap-2"
+                        className="relative flex items-center justify-center gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="w-[148px]">

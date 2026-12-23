@@ -46,6 +46,22 @@ const ALL_STAGES_OPT = toOpt('All Admission Stages', 'All Stages');
 const ALL_SOURCES_OPT = toOpt('All Lead Sources', 'All Sources');
 const ALL_STAFF_OPT = toOpt('All Staff', 'All Staff');
 
+const STAFF_ROLE_OPTIONS: SelectOption[] = [
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
+    { value: 'admin', label: 'Admin' },
+];
+
+type StaffRoleValue = 'telecaller' | 'counsellor' | 'admin';
+
+const getAllStaffOption = (role?: StaffRoleValue | string | null): SelectOption => {
+    const normalized = String(role || '').toLowerCase();
+    if (normalized === 'telecaller') return toOpt('All Telecallers', ALL_STAFF_OPT.value);
+    if (normalized === 'counsellor') return toOpt('All Counsellors', ALL_STAFF_OPT.value);
+    if (normalized === 'admin') return toOpt('All Admins', ALL_STAFF_OPT.value);
+    return toOpt('Select Staff', ALL_STAFF_OPT.value);
+};
+
 type TabFilterVisibility = {
     institution: boolean;
     city: boolean;
@@ -265,7 +281,8 @@ const ReportsPage = () => {
         course: ALL_COURSES_OPT as SelectOption | null,
         stage: ALL_STAGES_OPT as SelectOption | null,
         source: ALL_SOURCES_OPT as SelectOption | null,
-        staff: ALL_STAFF_OPT as SelectOption | null,
+        staffRole: null as SelectOption | null,
+        staff: null as SelectOption | null,
 
         academicYearOptions: [ALL_YEARS_OPT] as SelectOption[],
         institutionOptions: [ALL_INSTITUTIONS_OPT] as SelectOption[],
@@ -293,7 +310,7 @@ const ReportsPage = () => {
         sourceHasNext: null as any,
         sourceLoading: false,
 
-        staffOptions: [ALL_STAFF_OPT] as SelectOption[],
+        staffOptions: [] as SelectOption[],
         staffPage: 1,
         staffHasNext: null as any,
         staffLoading: false,
@@ -308,8 +325,19 @@ const ReportsPage = () => {
 
     const isInitialLoad = useRef(true);
     const prevDeps = useRef<string | null>(null);
+    const staffRequestId = useRef(0);
+    const prevEffectiveStaffKeyRef = useRef<string | null>(null);
 
     const activeFilterConfig = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.pipeline;
+    const isRoleFixedTab = state.activeTab === 'telecaller' || state.activeTab === 'counsellor';
+    const effectiveStaffRole: StaffRoleValue | null =
+        state.activeTab === 'telecaller'
+            ? 'telecaller'
+            : state.activeTab === 'counsellor'
+                ? 'counsellor'
+                : ((state.staffRole?.value as StaffRoleValue) || null);
+    const showRoleDropdown = activeFilterConfig.staff && !isRoleFixedTab;
+    const isStaffDropdownDisabled = !activeFilterConfig.staff || !effectiveStaffRole;
 
     const filterDeps = useMemo(
         () => ({
@@ -430,9 +458,35 @@ const ReportsPage = () => {
         loadCourseList();
         loadStageList();
         loadSourceList();
-        loadStaffList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    useEffect(() => {
+        const key = `${state.activeTab}:${effectiveStaffRole || 'none'}`;
+        if (prevEffectiveStaffKeyRef.current === key) return;
+        const isFirstRun = prevEffectiveStaffKeyRef.current === null;
+        prevEffectiveStaffKeyRef.current = key;
+
+        if (!activeFilterConfig.staff || !effectiveStaffRole) {
+            staffRequestId.current += 1;
+            setState({
+                staff: null,
+                staffOptions: [],
+                staffPage: 1,
+                staffHasNext: null,
+                staffLoading: false,
+            });
+            return;
+        }
+
+        if (!isFirstRun) {
+            setState({ staff: getAllStaffOption(effectiveStaffRole) });
+        } else {
+            setState({ staff: getAllStaffOption(effectiveStaffRole) });
+        }
+        loadStaffList(effectiveStaffRole);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.activeTab, effectiveStaffRole, activeFilterConfig.staff]);
 
     const loadAcademicYearList = async () => {
         try {
@@ -635,10 +689,18 @@ const ReportsPage = () => {
         }
     };
 
-    const loadStaffList = async () => {
+    const loadStaffList = async (role: StaffRoleValue | null = effectiveStaffRole) => {
+        if (!role) {
+            staffRequestId.current += 1;
+            setState({ staffOptions: [], staffPage: 1, staffHasNext: null, staffLoading: false });
+            return;
+        }
+        const requestId = ++staffRequestId.current;
+        const allOpt = getAllStaffOption(role);
         try {
-            setState({ staffLoading: true });
-            const res: any = await Models.user.userList(1, { role: 'all' });
+            setState({ staffLoading: true, staffOptions: [allOpt], staffPage: 1, staffHasNext: null });
+            const res: any = await Models.user.userList(1, { role });
+            if (requestId !== staffRequestId.current) return;
             const list = res?.data ?? res?.results ?? [];
             const mapped = Dropdown(
                 (Array.isArray(list) ? list : []).map((u: any) => ({
@@ -652,23 +714,27 @@ const ReportsPage = () => {
                 'name'
             );
             setState({
-                staffOptions: [ALL_STAFF_OPT, ...mapped],
+                staffOptions: [allOpt, ...mapped],
                 staffPage: 1,
                 staffHasNext: res?.meta?.next || null,
                 staffLoading: false,
             });
         } catch (error) {
+            if (requestId !== staffRequestId.current) return;
             setState({ staffLoading: false });
             console.log('loadStaffList error:', error);
         }
     };
 
     const loadMoreStaffList = async () => {
-        if (!state.staffHasNext || state.staffLoading) return;
+        if (!effectiveStaffRole || !state.staffHasNext || state.staffLoading) return;
+        const role = effectiveStaffRole;
+        const requestId = staffRequestId.current;
         try {
             setState({ staffLoading: true });
             const nextPage = (state.staffPage || 1) + 1;
-            const res: any = await Models.user.userList(nextPage, { role: 'all' });
+            const res: any = await Models.user.userList(nextPage, { role });
+            if (requestId !== staffRequestId.current) return;
             const list = res?.data ?? res?.results ?? [];
             const mapped = Dropdown(
                 (Array.isArray(list) ? list : []).map((u: any) => ({
@@ -688,6 +754,7 @@ const ReportsPage = () => {
                 staffLoading: false,
             });
         } catch (error) {
+            if (requestId !== staffRequestId.current) return;
             setState({ staffLoading: false });
             console.log('loadMoreStaffList error:', error);
         }
@@ -1189,7 +1256,7 @@ const ReportsPage = () => {
             `Reporting Period,${periodLabel} (${rangeLabel})`,
             `Scope,${state.institution?.label || 'All Institutions'}`,
             `City Filter,${state.city?.label || 'All Cities / Districts'}`,
-            `Staff Filter,${state.staff?.label || 'All Staff'}`,
+            `Staff Filter,${state.staff?.label || getAllStaffOption(effectiveStaffRole).label}`,
             `Total Enquiries,${totalEnquiries}`,
             `Contacted & Progressed,${contactedAndProgressed}`,
             `Applications Submitted,${applicationsSubmitted}`,
@@ -1595,6 +1662,7 @@ const ReportsPage = () => {
         (activeFilterConfig.source &&
             state.source?.value &&
             state.source.value !== ALL_SOURCES_OPT.value) ||
+        (showRoleDropdown && Boolean(state.staffRole?.value)) ||
         (activeFilterConfig.staff && state.staff?.value && state.staff.value !== ALL_STAFF_OPT.value);
 
     return (
@@ -1763,14 +1831,42 @@ const ReportsPage = () => {
                         </div>
                     )}
 
+                    {showRoleDropdown && (
+                        <div className="w-40">
+                            <CustomSelect
+                                options={STAFF_ROLE_OPTIONS}
+                                value={state.staffRole}
+                                onChange={(opt) =>
+                                    setState({
+                                        staffRole: opt || null,
+                                        staff: opt ? getAllStaffOption(opt.value) : null,
+                                    })
+                                }
+                                placeholder="Select Role"
+                                isSearchable={false}
+                                isClearable
+                            />
+                        </div>
+                    )}
+
                     {activeFilterConfig.staff && (
                         <div className="w-44">
                             <CustomSelect
                                 options={state.staffOptions}
                                 value={state.staff}
-                                onChange={(opt) => setState({ staff: opt || ALL_STAFF_OPT })}
+                                onChange={(opt) =>
+                                    setState({
+                                        staff: opt || getAllStaffOption(effectiveStaffRole),
+                                    })
+                                }
+                                placeholder={
+                                    effectiveStaffRole
+                                        ? getAllStaffOption(effectiveStaffRole).label
+                                        : 'Select Staff'
+                                }
                                 loadMore={loadMoreStaffList}
                                 loading={state.staffLoading}
+                                disabled={isStaffDropdownDisabled}
                                 isSearchable
                                 isClearable={false}
                             />
@@ -1857,14 +1953,43 @@ const ReportsPage = () => {
                                     </button>
                                 </span>
                             )}
-                        {activeFilterConfig.staff && state.staff?.value !== ALL_STAFF_OPT.value && (
+                        {showRoleDropdown && state.staffRole?.value && (
                             <span className="filter-chip">
-                                Staff: {state.staff?.label}
-                                <button type="button" onClick={() => setState({ staff: ALL_STAFF_OPT })}>
+                                Role: {state.staffRole?.label}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ staffRole: null, staff: null })}
+                                >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
+                        {activeFilterConfig.staff &&
+                            state.staff?.value &&
+                            state.staff.value !== ALL_STAFF_OPT.value && (
+                                <span className="filter-chip">
+                                    {effectiveStaffRole === 'telecaller'
+                                        ? 'Telecaller'
+                                        : effectiveStaffRole === 'counsellor'
+                                            ? 'Counsellor'
+                                            : effectiveStaffRole === 'admin'
+                                                ? 'Admin'
+                                                : 'Staff'}
+                                    : {state.staff?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                staff: effectiveStaffRole
+                                                    ? getAllStaffOption(effectiveStaffRole)
+                                                    : null,
+                                            })
+                                        }
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
                         <button
                             type="button"
                             className="contacts-filters__clear"
@@ -1877,7 +2002,10 @@ const ReportsPage = () => {
                                     course: ALL_COURSES_OPT,
                                     stage: ALL_STAGES_OPT,
                                     source: ALL_SOURCES_OPT,
-                                    staff: ALL_STAFF_OPT,
+                                    staffRole: null,
+                                    staff: isRoleFixedTab
+                                        ? getAllStaffOption(effectiveStaffRole)
+                                        : null,
                                 })
                             }
                         >

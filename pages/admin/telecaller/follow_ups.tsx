@@ -1352,13 +1352,13 @@ const FollowUpsPage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
-            textAlignment: 'right' as const,
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: FollowUpRecord) => {
                 const menuOpen = state.openRowMenuId === row.id;
                 return (
                     <div
-                        className="relative flex items-center justify-end gap-2"
+                        className="relative flex items-center justify-center gap-2"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* <button type="button" className="btn-sm-green" onClick={() => openCallUpdate(row)}>

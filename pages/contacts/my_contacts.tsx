@@ -923,8 +923,9 @@ const AllContactsPage = () => {
             accessor: 'actions',
             title: 'Actions',
             titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: AdmissionContact) => (
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex items-center justify-center gap-2">
                     <button
                         type="button"
                         onClick={() => handleOpenLogCall(row)}
@@ -1269,7 +1270,8 @@ const AllContactsPage = () => {
                     className="table-responsive"
                     records={state.contactList}
                     columns={columns}
-                    fetching={state.isLoading}
+                    fetching={state.isLoading}
+
                     withBorder={false}
                     highlightOnHover
                     noRecordsText="No data found"

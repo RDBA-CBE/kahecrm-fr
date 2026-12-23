@@ -422,10 +422,11 @@ const NotificationsWorkspace: React.FC<NotificationsWorkspaceProps> = ({ mode = 
         {
             accessor: 'actions',
             title: 'Actions',
-            textAlignment: 'right',
+            titleClassName: '!text-center',
+            textAlignment: 'center',
             render: (row) => (
                 <div
-                    className="flex items-center justify-end gap-1.5 whitespace-nowrap"
+                    className="flex items-center justify-center gap-1.5 whitespace-nowrap"
                     onClick={(e) => e.stopPropagation()}
                 >
                     {row.contactId ? (
