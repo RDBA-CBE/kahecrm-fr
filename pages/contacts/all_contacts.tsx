@@ -3362,15 +3362,26 @@ const AllContactsPage = () => {
                 mode="admin"
                 onConfirm={({ stage }) => {
                     const nextLabel = String(stage.label || '');
+                    const nextStageId = stage.value ?? null;
                     const targetId = String(state.actionContact?.id || state.actionContact?.enquiry_id || '');
                     if (targetId && nextLabel) {
                         setState({
                             contactList: state.contactList.map((c) =>
-                                String(c.id || c.enquiry_id) === targetId ? { ...c, status: nextLabel } : c
+                                String(c.id || c.enquiry_id) === targetId
+                                    ? {
+                                          ...c,
+                                          status: nextLabel,
+                                          admissionStage: nextLabel,
+                                          admission_stage: nextLabel,
+                                          admissionStageId: nextStageId,
+                                          admission_stage_id: nextStageId,
+                                      }
+                                    : c
                             ),
                             targetStageForModal: undefined,
                         });
                     }
+                    getContactList(state.currentPage || 1);
                     getContactCounts();
                 }}
             />
