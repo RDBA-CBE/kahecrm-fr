@@ -1806,7 +1806,10 @@ const EmailPage = () => {
 
             setState({ isSavingDraft: true });
             try {
-                const res: any = await Models.email.add_email_drafts(built.payload, built.files.length > 0 ? built.files : undefined);
+                const draftFiles = built.files.length > 0 ? built.files : undefined;
+                const res: any = state.editingDraftId
+                    ? await Models.email.update_email_drafts(state.editingDraftId, built.payload, draftFiles)
+                    : await Models.email.add_email_drafts(built.payload, draftFiles);
                 const saved = res?.data || res;
                 const draftId = String(saved?.id ?? state.editingDraftId ?? '');
 
