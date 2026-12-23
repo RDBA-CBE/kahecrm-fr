@@ -143,6 +143,43 @@ const email = {
         return promise;
     },
 
+    update_email_drafts: (draft_id: any, data?: any, files?: File[]) => {
+        let promise = new Promise((resolve, reject) => {
+            const url = `email-drafts/${draft_id}`;
+            const hasFiles = Array.isArray(files) && files.length > 0;
+
+            const request = hasFiles
+                ? (() => {
+                      const formData = new FormData();
+                      Object.keys(data || {}).forEach((key) => {
+                          const value = data[key];
+                          if (value === undefined || value === null) return;
+                          formData.append(key, typeof value === 'boolean' ? String(value) : String(value));
+                      });
+                      files!.forEach((file) => {
+                          formData.append('files', file);
+                      });
+                      return instance().patch(url, formData, {
+                          headers: { 'Content-Type': 'multipart/form-data' },
+                      });
+                  })()
+                : instance().patch(url, data);
+
+            request
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
     send_email: (data?: any, files?: File[]) => {
         let promise = new Promise((resolve, reject) => {
             const url = `emails/send`;
