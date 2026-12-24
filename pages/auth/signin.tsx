@@ -278,6 +278,17 @@ const LoginBoxed = () => {
                             </button>
                         </div>
                     </form>
+
+                    {/* <p className="mt-5 text-center text-xs text-gray-500 dark:text-gray-400">
+                        By signing in, you agree to the{' '}
+                        <Link
+                            href="/terms-and-conditions"
+                            className="font-semibold text-[#39854a] hover:underline dark:text-emerald-400"
+                        >
+                            Terms &amp; Conditions
+                        </Link>
+                        .
+                    </p> */}
                 </div>
             </div>
         </div>
