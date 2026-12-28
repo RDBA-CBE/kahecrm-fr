@@ -280,14 +280,22 @@ const TermsAndConditionsPage = () => {
                             </p>
                         </div>
 
-                        <div className="pt-4 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                        <div className="pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
                             <span>© {new Date().getFullYear()}. Repute All rights reserved.</span>
-                            <Link
-                                href="/auth/signin"
-                                className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
-                            >
-                                Back to Sign In
-                            </Link>
+                            <div className="flex items-center gap-4">
+                                <Link
+                                    href="/privacy-policy"
+                                    className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
+                                >
+                                    Privacy Policy
+                                </Link>
+                                <Link
+                                    href="/auth/signin"
+                                    className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
+                                >
+                                    Back to Sign In
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </section>
