@@ -38,7 +38,7 @@ const STAGE_COLORS: Record<string, string> = {
     new: '#0f5684',
     contacted: '#246b45',
     interested: '#db6810',
-    'follow up': '6d0792',
+    'follow up': '#6d0792',
     counselling: '#408f65',
     'admission process': '#63a983',
     applied: '#63a983',

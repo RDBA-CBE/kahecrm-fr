@@ -1190,12 +1190,16 @@ const CRMUsersPage = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <TextInput
                                 title="Phone Number"
+                                required
                                 type="tel"
+                                inputMode="numeric"
+                                maxLength={10}
                                 value={state.mobileNumber}
                                 onChange={(val: string) => {
+                                    const digitsOnly = val.replace(/\D/g, '').slice(0, 10);
                                     const updated = { ...state.errors };
                                     delete updated.mobileNumber;
-                                    setState({ mobileNumber: val, errors: updated });
+                                    setState({ mobileNumber: digitsOnly, errors: updated });
                                 }}
                                 placeholder="9842200002"
                                 error={state.errors?.mobileNumber}
@@ -1242,12 +1246,16 @@ const CRMUsersPage = () => {
 
                                 <TextInput
                                     title="Phone Number"
+                                    required
                                     type="tel"
+                                    inputMode="numeric"
+                                    maxLength={10}
                                     value={state.mobileNumber}
                                     onChange={(val: string) => {
+                                        const digitsOnly = val.replace(/\D/g, '').slice(0, 10);
                                         const updated = { ...state.errors };
                                         delete updated.mobileNumber;
-                                        setState({ mobileNumber: val, errors: updated });
+                                        setState({ mobileNumber: digitsOnly, errors: updated });
                                     }}
                                     placeholder="9842200002"
                                     error={state.errors?.mobileNumber}

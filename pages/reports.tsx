@@ -13,6 +13,7 @@ import {
     GroupedBarGroup,
     HorizontalBarItem,
     ReportAreaTrendChart,
+    ReportCurvedLineChart,
     ReportDonutChart,
     ReportGroupedBarChart,
     ReportHorizontalBars,
@@ -44,22 +45,22 @@ const ALL_CITIES_OPT = toOpt('All Cities / Districts', 'All Cities');
 const ALL_COURSES_OPT = toOpt('All Courses', 'All Courses');
 const ALL_STAGES_OPT = toOpt('All Admission Stages', 'All Stages');
 const ALL_SOURCES_OPT = toOpt('All Lead Sources', 'All Sources');
-const ALL_STAFF_OPT = toOpt('All Staff', 'All Staff');
+const ALL_STAFF_OPT = toOpt('All Users', 'all');
+const ALL_ROLES_OPT = toOpt('All Roles', 'all');
 
 const STAFF_ROLE_OPTIONS: SelectOption[] = [
+    ALL_ROLES_OPT,
     { value: 'telecaller', label: 'Telecaller' },
     { value: 'counsellor', label: 'Counsellor' },
-    { value: 'admin', label: 'Admin' },
 ];
 
-type StaffRoleValue = 'telecaller' | 'counsellor' | 'admin';
+type StaffRoleValue = 'all' | 'telecaller' | 'counsellor';
 
 const getAllStaffOption = (role?: StaffRoleValue | string | null): SelectOption => {
-    const normalized = String(role || '').toLowerCase();
+    const normalized = String(role || 'all').toLowerCase();
     if (normalized === 'telecaller') return toOpt('All Telecallers', ALL_STAFF_OPT.value);
     if (normalized === 'counsellor') return toOpt('All Counsellors', ALL_STAFF_OPT.value);
-    if (normalized === 'admin') return toOpt('All Admins', ALL_STAFF_OPT.value);
-    return toOpt('Select Staff', ALL_STAFF_OPT.value);
+    return ALL_STAFF_OPT;
 };
 
 type TabFilterVisibility = {
@@ -91,42 +92,47 @@ const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = 
 
 const CHART_PALETTE = [
     '#246b45',
-    '#2f7a51',
-    '#408f65',
-    '#3b5998',
-    '#b45309',
-    '#0f766e',
+    '#db6810',
+    '#0f5684',
+    '#6d0792',
     '#64748b',
     '#b91c1c',
+    '#fee32a',
+    '#408f65',
+    '#0f766e',
     '#15803d',
     '#475569',
 ];
 
 const FUNNEL_STAGE_COLORS: Record<string, string> = {
     all: '#246b45',
+    new: '#0f5684',
     contacted: '#246b45',
-    interested: '#2f7a51',
+    interested: '#db6810',
+    'follow up': '#6d0792',
     counselling: '#408f65',
+    'admission process': '#63a983',
     applied: '#63a983',
     admitted: '#14532d',
 };
 
 const OUTCOME_BAR_COLORS: Record<string, string> = {
     interested: '#246b45',
-    callback: '#2b547e',
-    'call back': '#2b547e',
-    'counselling needed': '#0f766e',
-    busy: '#6b7280',
+    callback: '#0f5684',
+    'call back': '#0f5684',
+    'counselling needed': '#408f65',
+    busy: '#db6810',
     'no answer': '#64748b',
     'not interested': '#b91c1c',
-    'wrong number': '#b45309',
+    'wrong number': '#6d0792',
 };
 
 const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
-    'due today': '#b45309',
-    upcoming: '#2b547e',
-    overdue: '#dc2626',
-    completed: '#246b45',
+    scheduled: '#246b45',
+    'due today': '#db6810',
+    upcoming: '#0f5684',
+    overdue: '#b91c1c',
+    completed: '#15803d',
 };
 
 const stagePillClass = (stage: string) => {
@@ -281,8 +287,8 @@ const ReportsPage = () => {
         course: ALL_COURSES_OPT as SelectOption | null,
         stage: ALL_STAGES_OPT as SelectOption | null,
         source: ALL_SOURCES_OPT as SelectOption | null,
-        staffRole: null as SelectOption | null,
-        staff: null as SelectOption | null,
+        staffRole: ALL_ROLES_OPT as SelectOption | null,
+        staff: ALL_STAFF_OPT as SelectOption | null,
 
         academicYearOptions: [ALL_YEARS_OPT] as SelectOption[],
         institutionOptions: [ALL_INSTITUTIONS_OPT] as SelectOption[],
@@ -310,7 +316,7 @@ const ReportsPage = () => {
         sourceHasNext: null as any,
         sourceLoading: false,
 
-        staffOptions: [] as SelectOption[],
+        staffOptions: [ALL_STAFF_OPT] as SelectOption[],
         staffPage: 1,
         staffHasNext: null as any,
         staffLoading: false,
@@ -330,14 +336,14 @@ const ReportsPage = () => {
 
     const activeFilterConfig = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.pipeline;
     const isRoleFixedTab = state.activeTab === 'telecaller' || state.activeTab === 'counsellor';
-    const effectiveStaffRole: StaffRoleValue | null =
+    const effectiveStaffRole: StaffRoleValue =
         state.activeTab === 'telecaller'
             ? 'telecaller'
             : state.activeTab === 'counsellor'
                 ? 'counsellor'
-                : ((state.staffRole?.value as StaffRoleValue) || null);
+                : ((state.staffRole?.value as StaffRoleValue) || 'all');
     const showRoleDropdown = activeFilterConfig.staff && !isRoleFixedTab;
-    const isStaffDropdownDisabled = !activeFilterConfig.staff || !effectiveStaffRole;
+    const isStaffDropdownDisabled = !activeFilterConfig.staff;
 
     const filterDeps = useMemo(
         () => ({
@@ -351,7 +357,8 @@ const ReportsPage = () => {
             course: activeFilterConfig.course ? state.course?.value ?? null : null,
             stage: activeFilterConfig.stage ? state.stage?.value ?? null : null,
             source: activeFilterConfig.source ? state.source?.value ?? null : null,
-            staff: activeFilterConfig.staff ? state.staff?.value ?? null : null,
+            role: activeFilterConfig.staff ? effectiveStaffRole : 'all',
+            staff: activeFilterConfig.staff ? state.staff?.value ?? ALL_STAFF_OPT.value : ALL_STAFF_OPT.value,
         }),
         [
             state.activeTab,
@@ -364,6 +371,7 @@ const ReportsPage = () => {
             state.course,
             state.stage,
             state.source,
+            effectiveStaffRole,
             state.staff,
             activeFilterConfig.institution,
             activeFilterConfig.city,
@@ -407,6 +415,9 @@ const ReportsPage = () => {
         }
         if (cfg.source && state.source?.value && state.source.value !== ALL_SOURCES_OPT.value) {
             body.source_id = state.source.value;
+        }
+        if (cfg.staff && effectiveStaffRole !== 'all') {
+            body.role = effectiveStaffRole;
         }
         if (cfg.staff && state.staff?.value && state.staff.value !== ALL_STAFF_OPT.value) {
             body.staff_id = state.staff.value;
@@ -462,16 +473,15 @@ const ReportsPage = () => {
     }, []);
 
     useEffect(() => {
-        const key = `${state.activeTab}:${effectiveStaffRole || 'none'}`;
+        const key = `${state.activeTab}:${effectiveStaffRole}`;
         if (prevEffectiveStaffKeyRef.current === key) return;
-        const isFirstRun = prevEffectiveStaffKeyRef.current === null;
         prevEffectiveStaffKeyRef.current = key;
 
-        if (!activeFilterConfig.staff || !effectiveStaffRole) {
+        if (!activeFilterConfig.staff) {
             staffRequestId.current += 1;
             setState({
-                staff: null,
-                staffOptions: [],
+                staff: ALL_STAFF_OPT,
+                staffOptions: [ALL_STAFF_OPT],
                 staffPage: 1,
                 staffHasNext: null,
                 staffLoading: false,
@@ -479,11 +489,7 @@ const ReportsPage = () => {
             return;
         }
 
-        if (!isFirstRun) {
-            setState({ staff: getAllStaffOption(effectiveStaffRole) });
-        } else {
-            setState({ staff: getAllStaffOption(effectiveStaffRole) });
-        }
+        setState({ staff: getAllStaffOption(effectiveStaffRole) });
         loadStaffList(effectiveStaffRole);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state.activeTab, effectiveStaffRole, activeFilterConfig.staff]);
@@ -581,13 +587,17 @@ const ReportsPage = () => {
         }
     };
 
-    const loadCourseList = async () => {
+    const loadCourseList = async (institutionId?: string | number | null) => {
         try {
             setState({ courseLoading: true });
-            const res: any = await Models.masters.course_list(1);
+            const body =
+                institutionId && institutionId !== ALL_INSTITUTIONS_OPT.value
+                    ? { institution_id: institutionId }
+                    : undefined;
+            const res: any = await Models.masters.course_list(1, body);
             const list = res?.data ?? res?.results ?? [];
             setState({
-                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'name')],
+                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'courseName')],
                 coursePage: 1,
                 courseHasNext: res?.meta?.next || null,
                 courseLoading: false,
@@ -603,10 +613,15 @@ const ReportsPage = () => {
         try {
             setState({ courseLoading: true });
             const nextPage = (state.coursePage || 1) + 1;
-            const res: any = await Models.masters.course_list(nextPage);
+            const institutionId = state.institution?.value;
+            const body =
+                institutionId && institutionId !== ALL_INSTITUTIONS_OPT.value
+                    ? { institution_id: institutionId }
+                    : undefined;
+            const res: any = await Models.masters.course_list(nextPage, body);
             const list = res?.data ?? res?.results ?? [];
             setState({
-                courseOptions: [...state.courseOptions, ...Dropdown(list, 'name')],
+                courseOptions: [...state.courseOptions, ...Dropdown(list, 'courseName')],
                 coursePage: nextPage,
                 courseHasNext: res?.meta?.next || null,
                 courseLoading: false,
@@ -689,12 +704,7 @@ const ReportsPage = () => {
         }
     };
 
-    const loadStaffList = async (role: StaffRoleValue | null = effectiveStaffRole) => {
-        if (!role) {
-            staffRequestId.current += 1;
-            setState({ staffOptions: [], staffPage: 1, staffHasNext: null, staffLoading: false });
-            return;
-        }
+    const loadStaffList = async (role: StaffRoleValue = effectiveStaffRole) => {
         const requestId = ++staffRequestId.current;
         const allOpt = getAllStaffOption(role);
         try {
@@ -727,7 +737,7 @@ const ReportsPage = () => {
     };
 
     const loadMoreStaffList = async () => {
-        if (!effectiveStaffRole || !state.staffHasNext || state.staffLoading) return;
+        if (!state.staffHasNext || state.staffLoading) return;
         const role = effectiveStaffRole;
         const requestId = staffRequestId.current;
         try {
@@ -804,13 +814,11 @@ const ReportsPage = () => {
     // 1. TAB 1: ADMISSION PIPELINE (from report.admissionPipeline)
     // =========================================================================
     const admissionPipeline = report.admissionPipeline || {};
-    const totalEnquiries = Number(admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0);
+    const totalEnquiries = Number(admissionPipeline.totalEnquiries ?? 0);
     const contactedAndProgressed = Number(admissionPipeline.contactedAndProgressed ?? 0);
     const outreachReachPercent = Number(admissionPipeline.outreachReachPercent ?? 0);
     const applicationsSubmitted = Number(admissionPipeline.applicationsSubmitted ?? 0);
-    const verifiedAdmitted = Number(
-        admissionPipeline.verifiedAdmitted ?? report.admittedCount ?? 0
-    );
+    const verifiedAdmitted = Number(admissionPipeline.verifiedAdmitted ?? 0);
     const enquiryToAdmissionPercent = Number(admissionPipeline.enquiryToAdmissionPercent ?? 0);
 
     const pipelineFunnelItems: HorizontalBarItem[] = useMemo(() => {
@@ -818,17 +826,14 @@ const ReportsPage = () => {
             ? admissionPipeline.conversionFunnel
             : [];
         return list.map((item: any, idx: number) => {
-            const stageKey = String(item?.stage || '').toLowerCase();
-            const showStep = stageKey && stageKey !== 'all';
+            const stageKey = String(item.stage).toLowerCase();
             return {
-                id: `${stageKey || 'stage'}-${idx}`,
-                label: String(item?.label || item?.stage || 'Stage'),
+                id: `${stageKey}-${idx}`,
+                label: String(item.label),
                 subLabel: stageKey === 'admitted' ? 'Admin verified' : undefined,
-                value: Number(item?.count ?? 0),
-                pct: Number(item?.percentOfTotal ?? 0),
-                stepLabel: showStep
-                    ? `step ${Number(item?.stepConversionPercent ?? 0)}%`
-                    : undefined,
+                value: Number(item.count),
+                pct: Number(item.percentOfTotal),
+                stepLabel: stageKey !== 'all' ? `step ${Number(item.stepConversionPercent)}%` : undefined,
                 color: FUNNEL_STAGE_COLORS[stageKey] || CHART_PALETTE[idx % CHART_PALETTE.length],
             };
         });
@@ -839,10 +844,10 @@ const ReportsPage = () => {
             ? admissionPipeline.enquirySources
             : [];
         return list.map((s: any, idx: number) => ({
-            id: `${String(s?.source || 'source')}-${idx}`,
-            label: String(s?.source || 'Unknown'),
-            value: Number(s?.count ?? 0),
-            pct: Number(s?.percent ?? 0),
+            id: `${String(s.source)}-${idx}`,
+            label: String(s.source),
+            value: Number(s.count),
+            pct: Number(s.percent),
             color: CHART_PALETTE[idx % CHART_PALETTE.length],
         }));
     }, [admissionPipeline.enquirySources]);
@@ -851,12 +856,12 @@ const ReportsPage = () => {
         const list = Array.isArray(admissionPipeline.currentStageSnapshot)
             ? admissionPipeline.currentStageSnapshot
             : [];
-        return list.map((row: any, idx: number) => ({
-            id: `snap-${String(row?.stage || idx)}`,
-            stage: String(row?.stage || '—'),
-            students: Number(row?.students ?? 0),
-            share: `${Number(row?.sharePercent ?? 0)}%`,
-            topCity: String(row?.topCity || '—'),
+        return list.map((row: any) => ({
+            id: `snap-${String(row.stage)}`,
+            stage: String(row.stage),
+            students: Number(row.students),
+            share: `${Number(row.sharePercent)}%`,
+            topCity: String(row.topCity),
         }));
     }, [admissionPipeline.currentStageSnapshot]);
 
@@ -870,25 +875,23 @@ const ReportsPage = () => {
     const newlyAssigned = Number(assignmentsAndImports.newlyAssigned ?? 0);
     const reassignedCount = Number(assignmentsAndImports.reassignedCount ?? 0);
     const newlyAssignedContacted = Number(assignmentsAndImports.newlyAssignedContacted ?? 0);
-    const unassignedContacts = Number(
-        assignmentsAndImports.unassignedContacts ?? report.unassignedContacts ?? 0
-    );
+    const unassignedContacts = Number(assignmentsAndImports.unassignedContacts ?? 0);
     const activeTelecallers = Number(assignmentsAndImports.activeTelecallers ?? 0);
 
     const assignmentStaffRows: StaffCoverageRow[] = useMemo(() => {
         const list = Array.isArray(assignmentsAndImports.staffAssignmentOutreach)
             ? assignmentsAndImports.staffAssignmentOutreach
             : [];
-        return list.map((s: any, idx: number) => ({
-            id: `assign-staff-${s?.staffId ?? idx}`,
-            staffId: String(s?.staffId ?? ''),
-            telecaller: String(s?.name || 'Staff'),
-            role: capitalizeFLetter(s?.role) || 'Telecaller',
-            assignedPeriod: Number(s?.assignedInPeriod ?? 0),
-            totalWorkload: Number(s?.totalWorkload ?? 0),
-            notYetContacted: Number(s?.notContacted ?? 0),
-            contacted: Number(s?.contacted ?? 0),
-            coverage: `${Number(s?.contactCoveragePercent ?? 0)}%`,
+        return list.map((s: any) => ({
+            id: `assign-staff-${s.staffId}`,
+            staffId: String(s.staffId),
+            telecaller: String(s.name),
+            role: capitalizeFLetter(s.role),
+            assignedPeriod: Number(s.assignedInPeriod),
+            totalWorkload: Number(s.totalWorkload),
+            notYetContacted: Number(s.notContacted),
+            contacted: Number(s.contacted),
+            coverage: `${Number(s.contactCoveragePercent)}%`,
         }));
     }, [assignmentsAndImports.staffAssignmentOutreach]);
 
@@ -908,12 +911,12 @@ const ReportsPage = () => {
         const list = Array.isArray(assignmentsAndImports.dateWiseAssignments)
             ? assignmentsAndImports.dateWiseAssignments
             : [];
-        return list.map((d: any, idx: number) => ({
-            id: `date-assign-${d?.date ?? idx}`,
-            date: d?.date ? formatDisplayDate(d.date) : '—',
-            total: Number(d?.totalAssigned ?? 0),
-            initial: Number(d?.initial ?? 0),
-            reassigned: Number(d?.reassigned ?? 0),
+        return list.map((d: any) => ({
+            id: `date-assign-${d.date}`,
+            date: formatDisplayDate(d.date),
+            total: Number(d.totalAssigned),
+            initial: Number(d.initial),
+            reassigned: Number(d.reassigned),
         }));
     }, [assignmentsAndImports.dateWiseAssignments]);
 
@@ -936,17 +939,17 @@ const ReportsPage = () => {
         const list = Array.isArray(telecallerPerformance.telecallerBreakdown)
             ? telecallerPerformance.telecallerBreakdown
             : [];
-        return list.map((t: any, idx: number) => ({
-            id: `tc-brk-${t?.staffId ?? idx}`,
-            staffId: String(t?.staffId ?? ''),
-            telecaller: String(t?.name || 'Staff'),
-            role: capitalizeFLetter(t?.role) || 'Telecaller',
-            assignedEnquiries: Number(t?.assignedEnquiries ?? 0),
-            callAttempts: Number(t?.callAttempts ?? 0),
-            successfulContacts: Number(t?.successfulContacts ?? 0),
-            uniqueStudents: Number(t?.uniqueStudents ?? 0),
-            connectRate: `${Number(t?.connectRatePercent ?? 0)}%`,
-            counsellingReferrals: Number(t?.counsellingReferrals ?? 0),
+        return list.map((t: any) => ({
+            id: `tc-brk-${t.staffId}`,
+            staffId: String(t.staffId),
+            telecaller: String(t.name),
+            role: capitalizeFLetter(t.role),
+            assignedEnquiries: Number(t.assignedEnquiries),
+            callAttempts: Number(t.callAttempts),
+            successfulContacts: Number(t.successfulContacts),
+            uniqueStudents: Number(t.uniqueStudents),
+            connectRate: `${Number(t.connectRatePercent)}%`,
+            counsellingReferrals: Number(t.counsellingReferrals),
         }));
     }, [telecallerPerformance.telecallerBreakdown]);
 
@@ -966,18 +969,15 @@ const ReportsPage = () => {
         const list = Array.isArray(telecallerPerformance.callStatusDistribution)
             ? telecallerPerformance.callStatusDistribution
             : [];
-        return list.map((item: any, idx: number) => {
-            const label = String(item?.outcome || 'Other');
-            return {
-                id: `tc-outcome-${label}-${idx}`,
-                label,
-                value: Number(item?.count ?? 0),
-                pct: Number(item?.percent ?? 0),
-                color:
-                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
-                    CHART_PALETTE[idx % CHART_PALETTE.length],
-            };
-        });
+        return list.map((item: any, idx: number) => ({
+            id: `tc-outcome-${item.outcome}-${idx}`,
+            label: String(item.outcome),
+            value: Number(item.count),
+            pct: Number(item.percent),
+            color:
+                OUTCOME_BAR_COLORS[String(item.outcome).toLowerCase()] ||
+                CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
     }, [telecallerPerformance.callStatusDistribution]);
 
     // =========================================================================
@@ -987,24 +987,22 @@ const ReportsPage = () => {
     const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
     const counsellorStudentsContacted = Number(counsellorActivity.studentsContacted ?? 0);
     const counsellorConnectRate = Number(counsellorActivity.connectRatePercent ?? 0);
-    const counsellorPendingFollowUps = Number(
-        counsellorActivity.pendingFollowUps ?? report.counsellingActive ?? 0
-    );
+    const counsellorPendingFollowUps = Number(counsellorActivity.pendingFollowUps ?? 0);
     const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
 
     const counsellorBreakdownRows: CounsellorBreakdownRow[] = useMemo(() => {
         const list = Array.isArray(counsellorActivity.counsellorBreakdown)
             ? counsellorActivity.counsellorBreakdown
             : [];
-        return list.map((c: any, idx: number) => ({
-            id: `cns-brk-${c?.staffId ?? idx}`,
-            staffId: String(c?.staffId ?? ''),
-            counsellor: String(c?.name || 'Counsellor'),
-            callsMade: Number(c?.callsMade ?? 0),
-            studentsContacted: Number(c?.studentsContacted ?? 0),
-            connectRate: `${Number(c?.connectRatePercent ?? 0)}%`,
-            pendingFollowups: Number(c?.pendingFollowUps ?? 0),
-            counsellingCompleted: Number(c?.counsellingCompleted ?? 0),
+        return list.map((c: any) => ({
+            id: `cns-brk-${c.staffId}`,
+            staffId: String(c.staffId),
+            counsellor: String(c.name),
+            callsMade: Number(c.callsMade),
+            studentsContacted: Number(c.studentsContacted),
+            connectRate: `${Number(c.connectRatePercent)}%`,
+            pendingFollowups: Number(c.pendingFollowUps),
+            counsellingCompleted: Number(c.counsellingCompleted),
         }));
     }, [counsellorActivity.counsellorBreakdown]);
 
@@ -1024,34 +1022,27 @@ const ReportsPage = () => {
         const list = Array.isArray(counsellorActivity.callStatusDistribution)
             ? counsellorActivity.callStatusDistribution
             : [];
-        return list.map((item: any, idx: number) => {
-            const label = String(item?.outcome || item?.status || 'Other');
-            return {
-                id: `cns-outcome-${label}-${idx}`,
-                label,
-                value: Number(item?.count ?? 0),
-                pct: Number(item?.percent ?? 0),
-                color:
-                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
-                    CHART_PALETTE[idx % CHART_PALETTE.length],
-            };
-        });
+        return list.map((item: any, idx: number) => ({
+            id: `cns-outcome-${item.outcome}-${idx}`,
+            label: String(item.outcome),
+            value: Number(item.count),
+            pct: Number(item.percent),
+            color:
+                OUTCOME_BAR_COLORS[String(item.outcome).toLowerCase()] ||
+                CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
     }, [counsellorActivity.callStatusDistribution]);
 
     const counsellorLogRows: CounsellorCallLogRow[] = useMemo(() => {
         const list = Array.isArray(counsellorActivity.callLog) ? counsellorActivity.callLog : [];
-        return list.map((item: any, idx: number) => ({
-            id: `cns-log-${item?.id ?? idx}`,
-            recordNumber: String(item?.recordNumber || item?.enquiryId || '—'),
-            student: capitalizeFLetter(item?.student || item?.studentName) || '—',
-            counsellor: String(item?.counsellor || item?.staffName || 'Counsellor'),
-            dateTime: item?.dateTime
-                ? String(item.dateTime)
-                : item?.calledAt || item?.createdAt
-                    ? moment(item.calledAt || item.createdAt).format('DD/MM/YYYY · hh:mm A')
-                    : '—',
-            outcome: capitalizeFLetter(item?.outcome || item?.callOutcome) || '—',
-            remarks: String(item?.remarks || item?.notes || '—'),
+        return list.map((item: any) => ({
+            id: `cns-log-${item.id}`,
+            recordNumber: String(item.enquiryId),
+            student: capitalizeFLetter(String(item.studentName)),
+            counsellor: String(item.counsellorName),
+            dateTime: String(item.dateTime),
+            outcome: capitalizeFLetter(String(item.outcome)),
+            remarks: String(item.remarks || '—'),
         }));
     }, [counsellorActivity.callLog]);
 
@@ -1069,26 +1060,21 @@ const ReportsPage = () => {
     const completedFollowUps = Number(followUpAnalytics.completed ?? 0);
     const completionRatePercent = Number(followUpAnalytics.completionRatePercent ?? 0);
     const dueAndScheduledFollowUps = Number(followUpAnalytics.dueAndScheduled ?? 0);
-    const overdueFollowUps = Number(
-        followUpAnalytics.overdueFollowUps ?? report.overdueFollowUps ?? 0
-    );
+    const overdueFollowUps = Number(followUpAnalytics.overdueFollowUps ?? 0);
 
     const followUpStatusSlices: DonutSliceItem[] = useMemo(() => {
         const list = Array.isArray(followUpAnalytics.statusDistribution)
             ? followUpAnalytics.statusDistribution
             : [];
-        return list.map((s: any, idx: number) => {
-            const label = String(s?.status || 'Other');
-            return {
-                id: `flw-st-${label}-${idx}`,
-                label,
-                value: Number(s?.count ?? 0),
-                pct: Number(s?.percent ?? 0),
-                color:
-                    FOLLOWUP_STATUS_COLORS[label.toLowerCase()] ||
-                    CHART_PALETTE[idx % CHART_PALETTE.length],
-            };
-        });
+        return list.map((s: any, idx: number) => ({
+            id: `flw-st-${s.status}-${idx}`,
+            label: String(s.status),
+            value: Number(s.count),
+            pct: Number(s.percent),
+            color:
+                FOLLOWUP_STATUS_COLORS[String(s.status).toLowerCase()] ||
+                CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
     }, [followUpAnalytics.statusDistribution]);
 
     const followUpTrendPoints: AreaTrendPoint[] = useMemo(() => {
@@ -1096,8 +1082,8 @@ const ReportsPage = () => {
             ? followUpAnalytics.completionRateTrend
             : [];
         return list.map((pt: any) => ({
-            label: String(pt?.label || ''),
-            value: Number(pt?.completionRatePercent ?? 0),
+            label: String(pt.label),
+            value: Number(pt.completionRatePercent),
         }));
     }, [followUpAnalytics.completionRateTrend]);
 
@@ -1105,15 +1091,15 @@ const ReportsPage = () => {
         const list = Array.isArray(followUpAnalytics.staffCompliance)
             ? followUpAnalytics.staffCompliance
             : [];
-        return list.map((s: any, idx: number) => ({
-            id: `comp-${s?.staffId ?? idx}`,
-            staffId: String(s?.staffId ?? ''),
-            staff: String(s?.name || 'Staff'),
-            roleTag: capitalizeFLetter(s?.role) || 'Staff',
-            totalTasks: Number(s?.totalTasks ?? 0),
-            completed: Number(s?.completed ?? 0),
-            dueScheduled: Number(s?.dueOrScheduled ?? 0),
-            overdue: Number(s?.overdue ?? 0),
+        return list.map((s: any) => ({
+            id: `comp-${s.staffId}`,
+            staffId: String(s.staffId),
+            staff: String(s.name),
+            roleTag: capitalizeFLetter(s.role),
+            totalTasks: Number(s.totalTasks),
+            completed: Number(s.completed),
+            dueScheduled: Number(s.dueOrScheduled),
+            overdue: Number(s.overdue),
         }));
     }, [followUpAnalytics.staffCompliance]);
 
@@ -1126,34 +1112,32 @@ const ReportsPage = () => {
         institutionAdmissions.totalConfiguredInstitutions ?? 0
     );
     const highestEnquiryInstitution = String(
-        institutionAdmissions.highestEnquiryInstitution || '—'
+        institutionAdmissions.highestEnquiryInstitution ?? '—'
     );
     const institutionTotalApplied = Number(institutionAdmissions.totalApplied ?? 0);
-    const institutionVerifiedAdmitted = Number(
-        institutionAdmissions.verifiedAdmitted ?? report.admittedCount ?? 0
-    );
+    const institutionVerifiedAdmitted = Number(institutionAdmissions.verifiedAdmitted ?? 0);
 
     const institutionSummaryRows: InstitutionSummaryRow[] = useMemo(() => {
-        const raw =
-            institutionAdmissions.institutionSummary ?? report.institutionStats ?? [];
-        const list = Array.isArray(raw) ? raw : [];
+        const list = Array.isArray(institutionAdmissions.institutionSummary)
+            ? institutionAdmissions.institutionSummary
+            : [];
         return list.map((item: any, idx: number) => ({
-            id: `inst-${String(item?.code || item?.institution || idx)}`,
-            institution: String(item?.fullName || item?.institution || '—'),
-            code: String(item?.code || item?.institution || '—'),
-            enquiries: Number(item?.enquiries ?? 0),
-            counselling: Number(item?.counselling ?? 0),
-            applied: Number(item?.applied ?? 0),
-            appliedPlus: Number(item?.appliedPlus ?? item?.applied ?? 0),
-            admitted: Number(item?.admitted ?? 0),
-            conversion: `${Number(item?.conversionRate ?? 0)}%`,
+            id: `inst-${String(item.code)}-${idx}`,
+            institution: String(item.fullName),
+            code: String(item.code),
+            enquiries: Number(item.enquiries),
+            counselling: Number(item.counselling),
+            applied: Number(item.applied),
+            appliedPlus: Number(item.appliedPlus),
+            admitted: Number(item.admitted),
+            conversion: `${Number(item.conversionRate)}%`,
         }));
-    }, [institutionAdmissions.institutionSummary, report.institutionStats]);
+    }, [institutionAdmissions.institutionSummary]);
 
     const institutionBarGroups: GroupedBarGroup[] = useMemo(
         () =>
             institutionSummaryRows.map((inst) => ({
-                label: shortBarName(inst.code || inst.institution),
+                label: shortBarName(inst.code),
                 values: {
                     enquiries: inst.enquiries,
                     applied: inst.appliedPlus,
@@ -1168,10 +1152,10 @@ const ReportsPage = () => {
             ? institutionAdmissions.topRequestedCourses
             : [];
         return list.map((c: any, idx: number) => ({
-            id: `course-${String(c?.course || idx)}`,
-            label: String(c?.course || '—'),
-            value: Number(c?.count ?? 0),
-            pct: Number(c?.percent ?? 0),
+            id: `course-${String(c.course)}-${idx}`,
+            label: String(c.course),
+            value: Number(c.count),
+            pct: Number(c.percent),
             color: CHART_PALETTE[idx % CHART_PALETTE.length],
         }));
     }, [institutionAdmissions.topRequestedCourses]);
@@ -1180,9 +1164,7 @@ const ReportsPage = () => {
     // 7. TAB 7: WHATSAPP OUTREACH (from report.whatsappOutreach)
     // =========================================================================
     const whatsappOutreach = report.whatsappOutreach || {};
-    const waCampaignsCreated = Number(
-        whatsappOutreach.campaignsCreated ?? report.broadcastCampaigns ?? 0
-    );
+    const waCampaignsCreated = Number(whatsappOutreach.campaignsCreated ?? 0);
     const waSelectedRecipients = Number(whatsappOutreach.selectedRecipients ?? 0);
     const waOptedInPool = Number(whatsappOutreach.optedInPool ?? 0);
     const waExcludedCount = Number(whatsappOutreach.excludedCount ?? 0);
@@ -1193,27 +1175,25 @@ const ReportsPage = () => {
     const waResponsesCount = Number(whatsappOutreach.responsesCount ?? 0);
     const waOneToOneReplies = Number(whatsappOutreach.oneToOneStudentReplies ?? 0);
     const waOneToOneStaffSent = Number(whatsappOutreach.oneToOneStaffSent ?? 0);
-    const waTotalMessages = Number(
-        whatsappOutreach.totalMessages ?? report.whatsappMessages ?? 0
-    );
+    const waTotalMessages = Number(whatsappOutreach.totalMessages ?? 0);
 
     const whatsappRows: WhatsAppCampaignRow[] = useMemo(() => {
         const list = Array.isArray(whatsappOutreach.campaignReach)
             ? whatsappOutreach.campaignReach
             : [];
-        return list.map((c: any, idx: number) => ({
-            id: `wa-camp-${c?.campaignId ?? idx}`,
-            campaignId: c?.campaignId ?? idx + 1,
-            name: String(c?.name || `Campaign #${c?.campaignId ?? idx + 1}`),
-            status: capitalizeFLetter(c?.status) || 'Completed',
-            totalMatching: Number(c?.totalMatching ?? 0),
-            eligibleCount: Number(c?.eligibleCount ?? 0),
-            selectedRecipients: Number(c?.selectedRecipients ?? 0),
-            excludedCount: Number(c?.excludedCount ?? 0),
-            sentCount: Number(c?.sentCount ?? 0),
-            deliveredCount: Number(c?.deliveredCount ?? 0),
-            readCount: Number(c?.readCount ?? 0),
-            responsesCount: Number(c?.responsesCount ?? 0),
+        return list.map((c: any) => ({
+            id: `wa-camp-${c.campaignId}`,
+            campaignId: c.campaignId,
+            name: String(c.name),
+            status: capitalizeFLetter(c.status),
+            totalMatching: Number(c.totalMatching),
+            eligibleCount: Number(c.eligibleCount),
+            selectedRecipients: Number(c.selectedRecipients),
+            excludedCount: Number(c.excludedCount),
+            sentCount: Number(c.sentCount),
+            deliveredCount: Number(c.deliveredCount),
+            readCount: Number(c.readCount),
+            responsesCount: Number(c.responsesCount),
         }));
     }, [whatsappOutreach.campaignReach]);
 
@@ -1662,7 +1642,7 @@ const ReportsPage = () => {
         (activeFilterConfig.source &&
             state.source?.value &&
             state.source.value !== ALL_SOURCES_OPT.value) ||
-        (showRoleDropdown && Boolean(state.staffRole?.value)) ||
+        (showRoleDropdown && Boolean(state.staffRole?.value) && state.staffRole?.value !== ALL_ROLES_OPT.value) ||
         (activeFilterConfig.staff && state.staff?.value && state.staff.value !== ALL_STAFF_OPT.value);
 
     return (
@@ -1764,9 +1744,14 @@ const ReportsPage = () => {
                             <CustomSelect
                                 options={state.institutionOptions}
                                 value={state.institution}
-                                onChange={(opt) =>
-                                    setState({ institution: opt || ALL_INSTITUTIONS_OPT })
-                                }
+                                onChange={(opt) => {
+                                    const nextInstitution = opt || ALL_INSTITUTIONS_OPT;
+                                    setState({
+                                        institution: nextInstitution,
+                                        course: ALL_COURSES_OPT,
+                                    });
+                                    loadCourseList(nextInstitution.value);
+                                }}
                                 loadMore={loadMoreInstitutionList}
                                 loading={state.institutionLoading}
                                 isSearchable
@@ -1838,19 +1823,19 @@ const ReportsPage = () => {
                                 value={state.staffRole}
                                 onChange={(opt) =>
                                     setState({
-                                        staffRole: opt || null,
-                                        staff: opt ? getAllStaffOption(opt.value) : null,
+                                        staffRole: opt || ALL_ROLES_OPT,
+                                        staff: getAllStaffOption(opt?.value || 'all'),
                                     })
                                 }
-                                placeholder="Select Role"
+                                placeholder="All Roles"
                                 isSearchable={false}
-                                isClearable
+                                isClearable={false}
                             />
                         </div>
                     )}
 
                     {activeFilterConfig.staff && (
-                        <div className="w-44">
+                        <div className="w-48">
                             <CustomSelect
                                 options={state.staffOptions}
                                 value={state.staff}
@@ -1859,11 +1844,7 @@ const ReportsPage = () => {
                                         staff: opt || getAllStaffOption(effectiveStaffRole),
                                     })
                                 }
-                                placeholder={
-                                    effectiveStaffRole
-                                        ? getAllStaffOption(effectiveStaffRole).label
-                                        : 'Select Staff'
-                                }
+                                placeholder={getAllStaffOption(effectiveStaffRole).label}
                                 loadMore={loadMoreStaffList}
                                 loading={state.staffLoading}
                                 disabled={isStaffDropdownDisabled}
@@ -1904,7 +1885,13 @@ const ReportsPage = () => {
                                     Institution: {state.institution?.label}
                                     <button
                                         type="button"
-                                        onClick={() => setState({ institution: ALL_INSTITUTIONS_OPT })}
+                                        onClick={() => {
+                                            setState({
+                                                institution: ALL_INSTITUTIONS_OPT,
+                                                course: ALL_COURSES_OPT,
+                                            });
+                                            loadCourseList(null);
+                                        }}
                                     >
                                         <X className="h-3 w-3" />
                                     </button>
@@ -1953,36 +1940,34 @@ const ReportsPage = () => {
                                     </button>
                                 </span>
                             )}
-                        {showRoleDropdown && state.staffRole?.value && (
-                            <span className="filter-chip">
-                                Role: {state.staffRole?.label}
-                                <button
-                                    type="button"
-                                    onClick={() => setState({ staffRole: null, staff: null })}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </span>
-                        )}
-                        {activeFilterConfig.staff &&
-                            state.staff?.value &&
-                            state.staff.value !== ALL_STAFF_OPT.value && (
+                        {showRoleDropdown &&
+                            state.staffRole?.value &&
+                            state.staffRole.value !== ALL_ROLES_OPT.value && (
                                 <span className="filter-chip">
-                                    {effectiveStaffRole === 'telecaller'
-                                        ? 'Telecaller'
-                                        : effectiveStaffRole === 'counsellor'
-                                            ? 'Counsellor'
-                                            : effectiveStaffRole === 'admin'
-                                                ? 'Admin'
-                                                : 'Staff'}
-                                    : {state.staff?.label}
+                                    Role: {state.staffRole?.label}
                                     <button
                                         type="button"
                                         onClick={() =>
                                             setState({
-                                                staff: effectiveStaffRole
-                                                    ? getAllStaffOption(effectiveStaffRole)
-                                                    : null,
+                                                staffRole: ALL_ROLES_OPT,
+                                                staff: ALL_STAFF_OPT,
+                                            })
+                                        }
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {activeFilterConfig.staff &&
+                            state.staff?.value &&
+                            state.staff.value !== ALL_STAFF_OPT.value && (
+                                <span className="filter-chip">
+                                    User: {state.staff?.label}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setState({
+                                                staff: getAllStaffOption(effectiveStaffRole),
                                             })
                                         }
                                     >
@@ -1993,7 +1978,7 @@ const ReportsPage = () => {
                         <button
                             type="button"
                             className="contacts-filters__clear"
-                            onClick={() =>
+                            onClick={() => {
                                 setState({
                                     period: 'all',
                                     academicYear: ALL_YEARS_OPT,
@@ -2002,12 +1987,13 @@ const ReportsPage = () => {
                                     course: ALL_COURSES_OPT,
                                     stage: ALL_STAGES_OPT,
                                     source: ALL_SOURCES_OPT,
-                                    staffRole: null,
+                                    staffRole: ALL_ROLES_OPT,
                                     staff: isRoleFixedTab
                                         ? getAllStaffOption(effectiveStaffRole)
-                                        : null,
-                                })
-                            }
+                                        : ALL_STAFF_OPT,
+                                });
+                                loadCourseList(null);
+                            }}
                         >
                             Clear all
                         </button>
@@ -2062,20 +2048,25 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ReportHorizontalBars
-                            title="Student Admission Conversion Funnel"
-                            subtitle="Cumulative progression across verified admission stages"
-                            items={pipelineFunnelItems}
-                        />
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-8">
+                            <ReportHorizontalBars
+                                title="Student Admission Conversion Funnel"
+                                subtitle="Cumulative progression across verified admission stages"
+                                items={pipelineFunnelItems}
+                            />
+                        </div>
 
-                        <ReportDonutChart
-                            title="Enquiry Sources Breakdown"
-                            subtitle="Distribution of student enquiries by intake channel"
-                            centerValue={totalEnquiries}
-                            centerLabel="Enquiries"
-                            slices={enquirySourcesSlices}
-                        />
+                        <div className="min-w-0 lg:col-span-4">
+                            <ReportDonutChart
+                                title="Enquiry Sources Breakdown"
+                                subtitle="Distribution of student enquiries by intake channel"
+                                centerValue={totalEnquiries}
+                                centerLabel="Enquiries"
+                                slices={enquirySourcesSlices}
+                                stacked
+                            />
+                        </div>
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
@@ -2128,13 +2119,13 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                         <ReportGroupedBarChart
                             title="Staff-wise Assignment Outreach Status"
                             subtitle="Contacted vs Not Yet Contacted across assigned workload"
                             series={[
                                 { key: 'contacted', label: 'Contacted', color: '#246b45' },
-                                { key: 'notContacted', label: 'Not Contacted', color: '#b45309' },
+                                { key: 'notContacted', label: 'Not Contacted', color: '#db6810' },
                             ]}
                             groups={assignmentChartGroups}
                         />
@@ -2219,22 +2210,23 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                         <ReportGroupedBarChart
                             title="Call Attempts vs Successful Contacts by Staff"
                             subtitle="Separate tracking of dial attempts and meaningful conversations"
                             series={[
-                                { key: 'attempts', label: 'Call Attempts', color: '#8fa399' },
-                                { key: 'connected', label: 'Successful Contacts', color: '#246b45' },
+                                { key: 'attempts', label: 'Call Attempts', color: '#246b45' },
+                                { key: 'connected', label: 'Successful Contacts', color: '#6cc282' },
                             ]}
                             groups={telecallerCallGroups}
                         />
 
-                        <ReportHorizontalBars
+                        <ReportCurvedLineChart
                             title="Call Status Distribution"
                             subtitle="Logged Call Status during selected reporting period"
                             items={telecallerOutcomeItems}
-                            compact
+                            valueTitle="Call Count"
+                            categoryTitle="Call Outcome"
                         />
                     </div>
 
@@ -2284,22 +2276,23 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                         <ReportGroupedBarChart
                             title="Calls Made vs Students Contacted by Counsellor"
                             subtitle="Counsellor calling outreach in selected period"
                             series={[
-                                { key: 'callsMade', label: 'Calls Made', color: '#8fa399' },
-                                { key: 'studentsContacted', label: 'Students Contacted', color: '#246b45' },
+                                { key: 'callsMade', label: 'Calls Made', color: '#246b45' },
+                                { key: 'studentsContacted', label: 'Students Contacted', color: '#6cc282' },
                             ]}
                             groups={counsellorCallGroups}
                         />
 
-                        <ReportHorizontalBars
+                        <ReportCurvedLineChart
                             title="Counsellor Call Status Distribution"
                             subtitle="Outcomes logged during counsellor calls"
                             items={counsellorOutcomeItems}
-                            compact
+                            valueTitle="Call Count"
+                            categoryTitle="Call Outcome"
                         />
                     </div>
 
@@ -2373,20 +2366,27 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ReportDonutChart
-                            title="Follow-up Status Distribution"
-                            subtitle="Operational status split across period tasks"
-                            centerValue={totalFollowUpTasks}
-                            centerLabel="Tasks"
-                            slices={followUpStatusSlices}
-                        />
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-8">
+                            <ReportAreaTrendChart
+                                title="Follow-up Completion Rate Trend"
+                                subtitle="Percentage of follow-ups completed across period intervals"
+                                points={followUpTrendPoints}
+                                xAxisLabel="Quarter"
+                                yAxisLabel="Completion Rate (%)"
+                            />
+                        </div>
 
-                        <ReportAreaTrendChart
-                            title="Follow-up Completion Rate Trend"
-                            subtitle="Percentage of follow-ups completed across period intervals"
-                            points={followUpTrendPoints}
-                        />
+                        <div className="min-w-0 lg:col-span-4">
+                            <ReportDonutChart
+                                title="Follow-up Status Distribution"
+                                subtitle="Operational status split across period tasks"
+                                centerValue={totalFollowUpTasks}
+                                centerLabel="Tasks"
+                                slices={followUpStatusSlices}
+                                stacked
+                            />
+                        </div>
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
@@ -2437,13 +2437,13 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                         <ReportGroupedBarChart
                             title="Enquiries vs Applied vs Verified Admitted by Institution"
                             subtitle="Comparison across Karpagam Institutions"
                             series={[
-                                { key: 'enquiries', label: 'Enquiries', color: '#8fa399' },
-                                { key: 'applied', label: 'Applied+', color: '#2b547e' },
+                                { key: 'enquiries', label: 'Enquiries', color: '#0f5684' },
+                                { key: 'applied', label: 'Applied+', color: '#db6810' },
                                 { key: 'admitted', label: 'Verified Admitted', color: '#246b45' },
                             ]}
                             groups={institutionBarGroups}
@@ -2509,24 +2509,29 @@ const ReportsPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ReportGroupedBarChart
-                            title="Broadcast Campaign Reach & Engagement"
-                            subtitle="Selected recipients vs excluded contacts across recent campaigns"
-                            series={[
-                                { key: 'selected', label: 'Selected Recipients', color: '#246b45' },
-                                { key: 'excluded', label: 'Excluded (Opt-out)', color: '#b45309' },
-                            ]}
-                            groups={waCampaignBarGroups}
-                        />
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-8">
+                            <ReportGroupedBarChart
+                                title="Broadcast Campaign Reach & Engagement"
+                                subtitle="Selected recipients vs excluded contacts across recent campaigns"
+                                series={[
+                                    { key: 'selected', label: 'Selected Recipients', color: '#246b45' },
+                                    { key: 'excluded', label: 'Excluded (Opt-out)', color: '#db6810' },
+                                ]}
+                                groups={waCampaignBarGroups}
+                            />
+                        </div>
 
-                        <ReportDonutChart
-                            title="Chat &amp; Broadcast Activity Mix"
-                            subtitle="Staff outreach vs student replies logged in period"
-                            centerValue={waTotalMessages}
-                            centerLabel="Messages"
-                            slices={waMixSlices}
-                        />
+                        <div className="min-w-0 lg:col-span-4">
+                            <ReportDonutChart
+                                title="Chat &amp; Broadcast Activity Mix"
+                                subtitle="Staff outreach vs student replies logged in period"
+                                centerValue={waTotalMessages}
+                                centerLabel="Messages"
+                                slices={waMixSlices}
+                                stacked
+                            />
+                        </div>
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">

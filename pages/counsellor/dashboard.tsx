@@ -859,7 +859,17 @@ function CounsellorDashboard() {
             case 'due_today':
                 return fetchContactsTable(page, { followup_tab: 'due_today', team_filter_mode: 'all' }, 'follow_up');
             case 'upcoming_followups':
-                return fetchContactsTable(page, { followup_tab: 'upcoming', team_filter_mode: 'all' }, 'follow_up');
+                return fetchContactsTable(
+                    page,
+                    {
+                        followup_tab: 'upcoming',
+                        team_filter_mode: 'all',
+                        ...(datePeriod === 'Last 3 Months'
+                            ? { to_follow_up_scheduled_date: moment().endOf('month').format('YYYY-MM-DD') }
+                            : {}),
+                    },
+                    'follow_up'
+                );
             case 'completed_followups':
                 return fetchContactsTable(page, { followup_tab: 'completed', team_filter_mode: 'all' }, 'follow_up');
             case 'scheduled_followups':

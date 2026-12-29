@@ -886,6 +886,9 @@ function DashboardCustomTabs() {
     const upcomingFollowUpsBodyData = () => {
         const body = baseContactBodyData('follow_up');
         body.followup_tab = 'upcoming';
+        if (datePeriod === 'Last 3 Months') {
+            body.to_follow_up_scheduled_date = moment().endOf('month').format('YYYY-MM-DD');
+        }
         return body;
     };
 

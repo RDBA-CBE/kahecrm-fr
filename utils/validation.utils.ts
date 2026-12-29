@@ -524,13 +524,8 @@ export const crmUserValidation = Yup.object().shape({
     fullName: Yup.string().trim().required('Please enter staff full name'),
     mobileNumber: Yup.string()
         .trim()
-        .transform((value) => (value === '' ? null : value))
-        .nullable()
-        .test('valid-mobile', 'Please enter a valid 10-digit mobile number', (val) => {
-            if (!val) return true;
-            const clean = val.replace(/[^0-9]/g, '');
-            return clean.length >= 10;
-        }),
+        .required('Please enter mobile number')
+        .matches(/^\d{10}$/, 'Please enter a valid 10-digit mobile number'),
     institutionalEmail: Yup.string()
         .trim()
         .required('Please enter institutional email')

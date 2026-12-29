@@ -79,42 +79,47 @@ const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = 
 
 const CHART_PALETTE = [
     '#246b45',
-    '#2f7a51',
-    '#408f65',
-    '#3b5998',
-    '#b45309',
-    '#0f766e',
+    '#db6810',
+    '#0f5684',
+    '#6d0792',
     '#64748b',
     '#b91c1c',
+    '#fee32a',
+    '#408f65',
+    '#0f766e',
     '#15803d',
     '#475569',
 ];
 
 const FUNNEL_STAGE_COLORS: Record<string, string> = {
     all: '#246b45',
+    new: '#0f5684',
     contacted: '#246b45',
-    interested: '#2f7a51',
+    interested: '#db6810',
+    'follow up': '#6d0792',
     counselling: '#408f65',
+    'admission process': '#63a983',
     applied: '#63a983',
     admitted: '#14532d',
 };
 
 const OUTCOME_BAR_COLORS: Record<string, string> = {
     interested: '#246b45',
-    callback: '#2b547e',
-    'call back': '#2b547e',
-    'counselling needed': '#0f766e',
-    busy: '#6b7280',
+    callback: '#0f5684',
+    'call back': '#0f5684',
+    'counselling needed': '#408f65',
+    busy: '#db6810',
     'no answer': '#64748b',
     'not interested': '#b91c1c',
-    'wrong number': '#b45309',
+    'wrong number': '#6d0792',
 };
 
 const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
-    'due today': '#b45309',
-    upcoming: '#2b547e',
-    overdue: '#dc2626',
-    completed: '#246b45',
+    scheduled: '#246b45',
+    'due today': '#db6810',
+    upcoming: '#0f5684',
+    overdue: '#b91c1c',
+    completed: '#15803d',
 };
 
 const stagePillClass = (stage: string) => {
@@ -336,7 +341,7 @@ const CounsellorAnalyticsReportPage = () => {
         const cfg = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.counselling;
 
         if (state.counsellorUserId) {
-            body.user_id = state.counsellorUserId;
+            body.staff_id = state.counsellorUserId;
         }
 
         if (state.period && state.period !== 'all') {
@@ -412,7 +417,7 @@ const CounsellorAnalyticsReportPage = () => {
                 const raw = localStorage.getItem('crmUser');
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    const userId = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? '';
+                    const userId = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? parsed?.staff_id ?? parsed?.staffId ?? '';
                     const name =
                         parsed?.name ||
                         [parsed?.first_name, parsed?.last_name].filter(Boolean).join(' ') ||
@@ -533,13 +538,17 @@ const CounsellorAnalyticsReportPage = () => {
         }
     };
 
-    const loadCourseList = async () => {
+    const loadCourseList = async (institutionId?: string | number | null) => {
         try {
             setState({ courseLoading: true });
-            const res: any = await Models.masters.course_list(1);
+            const body =
+                institutionId && institutionId !== ALL_INSTITUTIONS_OPT.value
+                    ? { institution_id: institutionId }
+                    : undefined;
+            const res: any = await Models.masters.course_list(1, body);
             const list = res?.data ?? res?.results ?? [];
             setState({
-                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'name')],
+                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'courseName')],
                 coursePage: 1,
                 courseHasNext: res?.meta?.next || null,
                 courseLoading: false,
@@ -555,10 +564,15 @@ const CounsellorAnalyticsReportPage = () => {
         try {
             setState({ courseLoading: true });
             const nextPage = (state.coursePage || 1) + 1;
-            const res: any = await Models.masters.course_list(nextPage);
+            const institutionId = state.institution?.value;
+            const body =
+                institutionId && institutionId !== ALL_INSTITUTIONS_OPT.value
+                    ? { institution_id: institutionId }
+                    : undefined;
+            const res: any = await Models.masters.course_list(nextPage, body);
             const list = res?.data ?? res?.results ?? [];
             setState({
-                courseOptions: [...state.courseOptions, ...Dropdown(list, 'name')],
+                courseOptions: [...state.courseOptions, ...Dropdown(list, 'courseName')],
                 coursePage: nextPage,
                 courseHasNext: res?.meta?.next || null,
                 courseLoading: false,
@@ -1223,9 +1237,14 @@ const CounsellorAnalyticsReportPage = () => {
                             <CustomSelect
                                 options={state.institutionOptions}
                                 value={state.institution}
-                                onChange={(opt) =>
-                                    setState({ institution: opt || ALL_INSTITUTIONS_OPT })
-                                }
+                                onChange={(opt) => {
+                                    const nextInstitution = opt || ALL_INSTITUTIONS_OPT;
+                                    setState({
+                                        institution: nextInstitution,
+                                        course: ALL_COURSES_OPT,
+                                    });
+                                    loadCourseList(nextInstitution.value);
+                                }}
                                 loadMore={loadMoreInstitutionList}
                                 loading={state.institutionLoading}
                                 isSearchable
@@ -1323,7 +1342,13 @@ const CounsellorAnalyticsReportPage = () => {
                                     Institution: {state.institution?.label}
                                     <button
                                         type="button"
-                                        onClick={() => setState({ institution: ALL_INSTITUTIONS_OPT })}
+                                        onClick={() => {
+                                            setState({
+                                                institution: ALL_INSTITUTIONS_OPT,
+                                                course: ALL_COURSES_OPT,
+                                            });
+                                            loadCourseList(null);
+                                        }}
                                     >
                                         <X className="h-3 w-3" />
                                     </button>
@@ -1364,7 +1389,7 @@ const CounsellorAnalyticsReportPage = () => {
                         <button
                             type="button"
                             className="contacts-filters__clear"
-                            onClick={() =>
+                            onClick={() => {
                                 setState({
                                     period: 'all',
                                     academicYear: ALL_YEARS_OPT,
@@ -1374,8 +1399,9 @@ const CounsellorAnalyticsReportPage = () => {
                                     stage: ALL_STAGES_OPT,
                                     source: ALL_SOURCES_OPT,
                                     callsPage: 1,
-                                })
-                            }
+                                });
+                                loadCourseList(null);
+                            }}
                         >
                             Clear all
                         </button>
@@ -1494,8 +1520,8 @@ const CounsellorAnalyticsReportPage = () => {
                             title="Calls Made vs Students Contacted"
                             subtitle="Counsellor calling outreach in selected period"
                             series={[
-                                { key: 'callsMade', label: 'Calls Made', color: '#8fa399' },
-                                { key: 'studentsContacted', label: 'Students Contacted', color: '#246b45' },
+                                { key: 'callsMade', label: 'Calls Made', color: '#246b45' },
+                                { key: 'studentsContacted', label: 'Students Contacted', color: '#6cc282' },
                             ]}
                             groups={counsellorCallGroups}
                         />
@@ -1573,8 +1599,8 @@ const CounsellorAnalyticsReportPage = () => {
                             title="Enquiries vs Applied vs Verified Admitted by Institution"
                             subtitle="Comparison across Karpagam Institutions"
                             series={[
-                                { key: 'enquiries', label: 'Enquiries', color: '#8fa399' },
-                                { key: 'applied', label: 'Applied+', color: '#2b547e' },
+                                { key: 'enquiries', label: 'Enquiries', color: '#0f5684' },
+                                { key: 'applied', label: 'Applied+', color: '#db6810' },
                                 { key: 'admitted', label: 'Verified Admitted', color: '#246b45' },
                             ]}
                             groups={institutionBarGroups}
