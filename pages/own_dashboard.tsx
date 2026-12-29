@@ -569,6 +569,8 @@ function DashboardCustomTabs() {
     const dashboardBodyData = () => {
         const body: Record<string, any> = {};
 
+        // body.team = false;
+
         if (datePeriod && datePeriod !== 'All') {
             body.date_preset = PERIOD_PRESET_MAP[datePeriod];
             if (datePeriod === 'Custom') {
@@ -622,8 +624,13 @@ function DashboardCustomTabs() {
         const body: Record<string, any> = {
             page_size: state.tablePageSize || 10,
             pagination: true,
-            team: true,
         };
+
+        const hasRoleFilter = Boolean(state.roleFilter?.value && String(state.roleFilter.value) !== 'all');
+        const hasUserFilter = Boolean(state.userFilter?.value && String(state.userFilter.value) !== 'all');
+        if (hasRoleFilter || hasUserFilter) {
+            body.team = true;
+        }
 
         if (dateFilter === 'follow_up') {
             Object.assign(body, scheduledDateRange('from_follow_up_scheduled_date', 'to_follow_up_scheduled_date'));
@@ -635,11 +642,11 @@ function DashboardCustomTabs() {
             }
         }
 
-        if (state.roleFilter?.value && String(state.roleFilter.value) !== 'all') {
+        if (hasRoleFilter) {
             body.role = String(state.roleFilter.value);
         }
 
-        if (state.userFilter?.value && String(state.userFilter.value) !== 'all') {
+        if (hasUserFilter) {
             body.staff_id = state.userFilter.value;
         }
 

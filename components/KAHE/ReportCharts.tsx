@@ -47,18 +47,18 @@ export const ReportHorizontalBars: React.FC<{
     compact?: boolean;
 }> = ({ title, subtitle, items, compact = false }) => {
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0">
+        <div className="overview-panel flex flex-col gap-4 min-w-0 h-full">
             <div>
                 <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 
             {items.length === 0 ? (
-                <div className="py-8 text-center body-sub-text text-muted">
+                <div className="my-auto py-8 text-center body-sub-text text-muted">
                     No data recorded for this period.
                 </div>
             ) : (
-                <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
+                <div className={compact ? 'my-auto space-y-3' : 'my-auto space-y-3.5'}>
                     {items.map((item) => {
                         const widthPct = Math.max(0, Math.min(100, item.pct));
                         return (
@@ -218,7 +218,7 @@ export const ReportGroupedBarChart: React.FC<{
     const groupMinWidth = Math.max(42, series.length * 14 + Math.max(0, series.length - 1) * 4 + 10);
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 h-full overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
@@ -334,31 +334,110 @@ export const ReportAreaTrendChart: React.FC<{
     xAxisLabel?: string;
     yAxisLabel?: string;
 }> = ({ title, subtitle, points, rightSlot, xAxisLabel, yAxisLabel }) => {
-    const width = 560;
-    const height = 220;
-    const padLeft = yAxisLabel ? 64 : 42;
-    const padRight = 28;
-    const padTop = 24;
-    const padBottom = xAxisLabel ? 44 : 24;
-    const usableW = width - padLeft - padRight;
-    const usableH = height - padTop - padBottom;
+    const isDark = useSelector(
+        (state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode
+    );
+    const theme = useMemo(
+        () => ({
+            text: isDark ? '#94a3b8' : '#64748b',
+            grid: isDark ? '#1e293b' : '#e5e7eb',
+            axis: isDark ? '#334155' : '#d1d5db',
+            panel: isDark ? '#0e1726' : '#ffffff',
+        }),
+        [isDark]
+    );
 
-    const coords = points.map((pt, idx) => {
-        const x = padLeft + (points.length <= 1 ? usableW / 2 : (idx / (points.length - 1)) * usableW);
-        const y = padTop + usableH - (Math.max(0, Math.min(100, pt.value)) / 100) * usableH;
-        return { ...pt, x, y };
-    });
+    const options: ApexOptions = useMemo(
+        () => ({
+            chart: {
+                type: 'area',
+                fontFamily: 'Inter, sans-serif',
+                toolbar: { show: false },
+                zoom: { enabled: false },
+                background: 'transparent',
+            },
+            colors: ['#246b45'],
+            stroke: { curve: 'straight', width: 2.5, lineCap: 'round' },
+            fill: {
+                type: 'gradient',
+                gradient: {
+                    shade: 'light',
+                    type: 'vertical',
+                    shadeIntensity: 0,
+                    opacityFrom: 0.25,
+                    opacityTo: 0.03,
+                    stops: [0, 100],
+                },
+            },
+            markers: { size: 5, strokeColors: theme.panel, strokeWidth: 2, hover: { sizeOffset: 2 } },
+            dataLabels: {
+                enabled: true,
+                offsetY: -8,
+                style: { fontSize: '11px', fontWeight: 700, colors: ['#246b45'] },
+                background: {
+                    enabled: true,
+                    foreColor: '#ffffff',
+                    padding: 3,
+                    borderRadius: 4,
+                    borderWidth: 0,
+                    opacity: 1,
+                },
+                formatter: (v: any) => `${Number(v)}%`,
+            },
+            xaxis: {
+                categories: points.map((pt) => pt.label),
+                labels: {
+                    style: { colors: theme.text, fontSize: '11.5px' },
+                },
+                title: xAxisLabel
+                    ? {
+                          text: xAxisLabel,
+                          style: { color: theme.text, fontSize: '12px', fontWeight: 600 },
+                      }
+                    : undefined,
+                axisBorder: { show: true, color: theme.axis, height: 1 },
+                axisTicks: { show: false },
+                tooltip: { enabled: false },
+            },
+            yaxis: {
+                min: 0,
+                max: 100,
+                tickAmount: 2,
+                title: yAxisLabel
+                    ? {
+                          text: yAxisLabel,
+                          style: { color: theme.text, fontSize: '12px', fontWeight: 600 },
+                      }
+                    : undefined,
+                axisBorder: { show: true, color: theme.axis, width: 1 },
+                labels: {
+                    style: { colors: theme.text, fontSize: '11.5px' },
+                    formatter: (v: number) => `${Math.round(v)}%`,
+                },
+            },
+            grid: {
+                borderColor: theme.grid,
+                strokeDashArray: 4,
+                padding: { top: 8, right: 20, bottom: 0, left: 8 },
+            },
+            tooltip: {
+                theme: 'dark',
+                y: {
+                    formatter: (val: number) => `${val}%`,
+                },
+            },
+            states: { active: { filter: { type: 'none' } } },
+        }),
+        [points, theme, xAxisLabel, yAxisLabel]
+    );
 
-    const linePath = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
-    const areaPath =
-        coords.length > 0
-            ? `${linePath} L ${coords[coords.length - 1].x} ${padTop + usableH} L ${coords[0].x} ${
-                  padTop + usableH
-              } Z`
-            : '';
+    const series = useMemo(
+        () => [{ name: yAxisLabel || 'Completion Rate', data: points.map((pt) => Math.max(0, Math.min(100, pt.value))) }],
+        [points, yAxisLabel]
+    );
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden h-full">
+        <div className="overview-panel flex flex-col gap-4 min-w-0 overflow-hidden h-full">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
@@ -367,122 +446,15 @@ export const ReportAreaTrendChart: React.FC<{
                 {rightSlot}
             </div>
 
-            <div className="w-full my-auto">
-                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-64 overflow-visible">
-                    <defs>
-                        <linearGradient id="reportTrendFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#246b45" stopOpacity="0.22" />
-                            <stop offset="100%" stopColor="#246b45" stopOpacity="0.03" />
-                        </linearGradient>
-                    </defs>
-
-                    {[0, 50, 100].map((pct) => {
-                        const y = padTop + usableH - (pct / 100) * usableH;
-                        return (
-                            <g key={pct}>
-                                {pct > 0 && (
-                                    <line
-                                        x1={padLeft}
-                                        y1={y}
-                                        x2={width - padRight}
-                                        y2={y}
-                                        stroke="#e5e7eb"
-                                        strokeDasharray="3 3"
-                                    />
-                                )}
-                                <text
-                                    x={padLeft - 8}
-                                    y={y + 4}
-                                    textAnchor="end"
-                                    fontSize="11"
-                                    fill="#6b7280"
-                                >
-                                    {pct}%
-                                </text>
-                            </g>
-                        );
-                    })}
-
-                    {/* Light gray X / Y axis lines */}
-                    <line
-                        x1={padLeft}
-                        y1={padTop}
-                        x2={padLeft}
-                        y2={padTop + usableH}
-                        stroke="#d1d5db"
-                        strokeWidth="1.25"
-                    />
-                    <line
-                        x1={padLeft}
-                        y1={padTop + usableH}
-                        x2={width - padRight}
-                        y2={padTop + usableH}
-                        stroke="#d1d5db"
-                        strokeWidth="1.25"
-                    />
-
-                    {areaPath && <path d={areaPath} fill="url(#reportTrendFill)" />}
-                    {linePath && (
-                        <path
-                            d={linePath}
-                            fill="none"
-                            stroke="#246b45"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                        />
-                    )}
-
-                    {coords.map((pt) => (
-                        <g key={pt.label}>
-                            <circle cx={pt.x} cy={pt.y} r="4.5" fill="#246b45" stroke="#ffffff" strokeWidth="1.5" />
-                            <text
-                                x={pt.x}
-                                y={pt.y - 10}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fontWeight="700"
-                                fill="#111827"
-                            >
-                                {pt.value}%
-                            </text>
-                            <text
-                                x={pt.x}
-                                y={padTop + usableH + 18}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fill="#6b7280"
-                            >
-                                {pt.label}
-                            </text>
-                        </g>
-                    ))}
-
-                    {yAxisLabel && (
-                        <text
-                            transform={`translate(16, ${padTop + usableH / 2}) rotate(-90)`}
-                            textAnchor="middle"
-                            fontSize="11.5"
-                            fontWeight="600"
-                            fill="#64748b"
-                        >
-                            {yAxisLabel}
-                        </text>
-                    )}
-
-                    {xAxisLabel && (
-                        <text
-                            x={padLeft + usableW / 2}
-                            y={height - 4}
-                            textAnchor="middle"
-                            fontSize="11.5"
-                            fontWeight="600"
-                            fill="#64748b"
-                        >
-                            {xAxisLabel}
-                        </text>
-                    )}
-                </svg>
-            </div>
+            {points.length === 0 ? (
+                <div className="flex-1 min-h-[260px] flex items-center justify-center body-sub-text text-muted">
+                    No data recorded for this period.
+                </div>
+            ) : (
+                <div className="w-full flex-1 min-h-[280px]">
+                    <ReactApexChart type="area" width="100%" height="100%" options={options} series={series} />
+                </div>
+            )}
         </div>
     );
 };

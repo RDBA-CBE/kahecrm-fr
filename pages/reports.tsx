@@ -2439,12 +2439,11 @@ const ReportsPage = () => {
 
                     <div className="grid grid-cols-1 gap-4">
                         <ReportGroupedBarChart
-                            title="Enquiries vs Applied vs Verified Admitted by Institution"
+                            title="Enquiries vs Applied by Institution"
                             subtitle="Comparison across Karpagam Institutions"
                             series={[
                                 { key: 'enquiries', label: 'Enquiries', color: '#0f5684' },
-                                { key: 'applied', label: 'Applied+', color: '#db6810' },
-                                { key: 'admitted', label: 'Verified Admitted', color: '#246b45' },
+                                { key: 'applied', label: 'Applied+', color: '#246b45' },
                             ]}
                             groups={institutionBarGroups}
                         />

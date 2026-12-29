@@ -722,7 +722,7 @@ const ReportsPage = () => {
                         />
                     </div>
 
-                    <div className="overview-panel contacts-data-table-wrap">
+                    {/* <div className="overview-panel contacts-data-table-wrap">
                         <div className="px-5 py-3.5 border-b border-[#f3f4f6] dark:border-[#1f2937]">
                             <h3 className="section-title m-0">Logged Calls in Period</h3>
                         </div>
@@ -773,7 +773,7 @@ const ReportsPage = () => {
                                 }
                             />
                         </div>
-                    </div>
+                    </div> */}
                 </div>
             )}
 

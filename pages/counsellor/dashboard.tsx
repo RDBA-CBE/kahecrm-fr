@@ -875,7 +875,11 @@ function CounsellorDashboard() {
             case 'scheduled_followups':
                 return fetchContactsTable(page, { followup_tab: 'all', team_filter_mode: 'all' }, 'follow_up');
             case 'counselling':
-                return fetchContactsTable(page, { quick_tab: 'counselling', team_filter_mode: 'all' });
+                return fetchContactsTable(page, {
+                    own: true,
+                    team_filter_mode: 'all',
+                    counselling_status: 'all',
+                });
             case 'counselling_appointments':
                 return getCounsellingAppointmentsTableData(page);
             case 'admitted':
@@ -1566,19 +1570,19 @@ function CounsellorDashboard() {
                     },
                     {
                         id: 'counselling_allocated',
-                        title: 'Counselling Allocated',
+                        title: 'Counselling',
                         value: overview.counselling_allocated,
                         subtitle: 'Allocated for counselling',
                         icon: <ClipboardCheck className="h-8 w-8" strokeWidth={1.5} />,
                     },
-                     {
-                        id: 'counselling',
-                        title: 'Own Counselling',
-                        value: overview.counselling,
-                        subtitle: `Own contacts in counselling stage`,
-                        valueClassName: 'text-[#92400E]',
-                        icon: <ClipboardList className="h-8 w-8" strokeWidth={1.5} />,
-                    },
+                    //  {
+                    //     id: 'counselling',
+                    //     title: 'Own Counselling',
+                    //     value: overview.counselling,
+                    //     subtitle: `Own contacts in counselling stage`,
+                    //     valueClassName: 'text-[#92400E]',
+                    //     icon: <ClipboardList className="h-8 w-8" strokeWidth={1.5} />,
+                    // },
                     {
                         id: 'new_contacts',
                         title: 'New Contacts',

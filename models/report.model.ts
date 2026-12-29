@@ -47,6 +47,7 @@ const report = {
             let url = `dashboard`;
             const params: string[] = [];
 
+            if (body?.team == false) params.push(`team=${encodeURIComponent(body.team)}`)
             if (body?.academic_year) params.push(`academic_year=${encodeURIComponent(body.academic_year)}`);
             if (body?.academic_year_id) params.push(`academic_year_id=${encodeURIComponent(body.academic_year_id)}`);
             if (body?.country) params.push(`country=${encodeURIComponent(body.country)}`);
