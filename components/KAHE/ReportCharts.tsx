@@ -110,7 +110,8 @@ export const ReportDonutChart: React.FC<{
     centerValue: string | number;
     centerLabel: string;
     slices: DonutSliceItem[];
-}> = ({ title, subtitle, centerValue, centerLabel, slices }) => {
+    rightSlot?: React.ReactNode;
+}> = ({ title, subtitle, centerValue, centerLabel, slices, rightSlot }) => {
     const size = 160;
     const strokeWidth = 22;
     const radius = (size - strokeWidth) / 2;
@@ -120,10 +121,13 @@ export const ReportDonutChart: React.FC<{
     let cumulativeOffset = 0;
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0">
-            <div>
-                <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
-                {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 h-full">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
+                    {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+                </div>
+                {rightSlot}
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-6 my-auto">
@@ -319,7 +323,8 @@ export const ReportAreaTrendChart: React.FC<{
     title: string;
     subtitle?: string;
     points: AreaTrendPoint[];
-}> = ({ title, subtitle, points }) => {
+    rightSlot?: React.ReactNode;
+}> = ({ title, subtitle, points, rightSlot }) => {
     const width = 460;
     const height = 165;
     const padX = 36;
@@ -343,10 +348,13 @@ export const ReportAreaTrendChart: React.FC<{
             : '';
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
-            <div>
-                <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
-                {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden h-full">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
+                    {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+                </div>
+                {rightSlot}
             </div>
 
             <div className="w-full">

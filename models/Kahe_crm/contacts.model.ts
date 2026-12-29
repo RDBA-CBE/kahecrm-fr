@@ -521,6 +521,7 @@ const contacts = {
         contactId: string | number,
         body?: {
             pagination?: boolean | string;
+            page_size?: number;
             counsellor_id?: string | number;
             team_filter_mode?: string;
             own?: boolean;
@@ -543,6 +544,9 @@ const contacts = {
             } 
             if (body?.pagination === undefined) {
                 url += `&pagination=false`;
+            }
+            if (body?.page_size) {
+                url += `&page_size=${encodeURIComponent(String(body.page_size))}`;
             }
             if (body?.counsellor_id !== undefined) {
                 url += `&counsellor_id=${encodeURIComponent(String(body.counsellor_id))}`;

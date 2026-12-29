@@ -27,6 +27,8 @@ export interface StatCardItem {
     /** Tailwind / custom class for the value (e.g. text-amber-600, text-dgreen) */
     valueClassName?: string;
     onClick?: () => void;
+    /** Set to false to make this card non-interactive. */
+    clickable?: boolean;
     className?: string;
 }
 
@@ -157,35 +159,50 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
     ];
 
     const sourceCards = cards && cards.length > 0 ? cards : defaultCards;
-    const targetCount = count !== undefined ? Number(count) : cols !== undefined ? Number(cols) : undefined;
+    const targetCount = count !== undefined ? Number(count) : undefined;
     const displayCards = targetCount ? sourceCards.slice(0, targetCount) : sourceCards;
     const targetCols = cols !== undefined ? Number(cols) : targetCount || displayCards.length;
     const activeCols = Math.min(Math.max(targetCols, 1), 6);
     const gridColsClass = gridColsClassMap[activeCols] || 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
+    const isCompact = activeCols === 6;
 
     return (
         <div className={`space-y-4 !rounded-md ${className}`}>
-            {title && <h2 className="section-title">{title}</h2>}
+            {/* {title && <h2 className="section-title">{title}</h2>} */}
 
-            <div className={`grid ${gridColsClass} gap-4`}>
+            <div className={`grid ${gridColsClass} ${isCompact ? 'gap-3' : 'gap-4'}`}>
                 {displayCards.map((card, index) => {
                     const isSelected =
                         selectedCard !== undefined &&
                         selectedCard !== null &&
                         (selectedCard === card.id || selectedCard === card.title);
-                    const isClickable = Boolean(card.onClick || onCardClick);
+                    const isClickable = card.clickable !== false && Boolean(card.onClick || onCardClick);
                     const icon = resolveStatIcon(card);
 
                     return (
                         <div
                             key={card.id || index}
-                            onClick={() => {
-                                if (card.onClick) card.onClick();
-                                if (onCardClick) onCardClick(card, index);
-                            }}
-                            className={`stat-card rounded-2xl ${isSelected ? 'active' : ''} ${isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
+                            onClick={
+                                isClickable
+                                    ? () => {
+                                          if (card.onClick) card.onClick();
+                                          if (onCardClick) onCardClick(card, index);
+                                      }
+                                    : undefined
+                            }
+                            className={`stat-card rounded-2xl ${isCompact ? '!p-3.5' : ''} ${isSelected ? 'active' : ''} ${isClickable ? 'cursor-pointer select-none hover:border-[#39854a]/60' : ''
                                 } ${card.className || ''}`}
                         >
+                            {isCompact ? (
+                                <div className="min-w-0">
+                                    <div className="flex min-h-[36px] items-start justify-between gap-2">
+                                        <span className="stat-card-title min-w-0 !text-[13px] !leading-[18px]">{card.title}</span>
+                                        <span className="shrink-0 text-[#39854a] [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
+                                    </div>
+                                    <div className={`stat-card-value mt-1.5 !text-[1.75rem] !leading-8 ${card.valueClassName || ''}`}>{card.value}</div>
+                                    {card.subtitle && <p className="stat-card-subtitle !mt-1 !text-[11.5px] !leading-4">{card.subtitle}</p>}
+                                </div>
+                            ) : (
                             <div className="flex  gap-4">
 
                                 <div className="min-w-0 flex-1">
@@ -197,6 +214,7 @@ const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
                                     {icon}
                                 </div>
                             </div>
+                            )}
                         </div>
                     );
                 })}
