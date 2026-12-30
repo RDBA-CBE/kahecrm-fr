@@ -23,6 +23,7 @@ export interface CallLogRow {
 
 export interface TeamUpdateItem {
     id?: string | number;
+    contactId?: string | number;
     studentName: string;
     recordNumber: string;
     actionLabel: string;
@@ -250,6 +251,7 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
 
     const openContactSidebar = (item: TeamUpdateItem) => {
         setSidebarContact({
+            id: item.contactId,
             studentName: item.studentName,
             recordNumber: item.recordNumber,
             statusBadge: item.badge,
@@ -270,13 +272,13 @@ const DashboardActivityPanel: React.FC<DashboardActivityPanelProps> = ({
     }, [staffNameFilter, staffNamesFilter]);
 
     const logs = useMemo(() => {
-        const base = callLogs && callLogs.length > 0 ? callLogs : defaultCallLogs;
+        const base = callLogs !== undefined ? callLogs : defaultCallLogs;
         if (!allowedStaffNames) return base;
         return base.filter((r) => allowedStaffNames.includes(r.counsellor));
     }, [callLogs, allowedStaffNames]);
 
     const updates = useMemo(() => {
-        const base = teamUpdates && teamUpdates.length > 0 ? teamUpdates : defaultTeamUpdates;
+        const base = teamUpdates !== undefined ? teamUpdates : defaultTeamUpdates;
         if (!allowedStaffNames) return base;
         return base.filter((r) => allowedStaffNames.includes(r.staffName));
     }, [teamUpdates, allowedStaffNames]);

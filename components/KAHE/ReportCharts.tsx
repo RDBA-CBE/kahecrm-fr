@@ -1,4 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import dynamic from 'next/dynamic';
+import { useSelector } from 'react-redux';
+import type { ApexOptions } from 'apexcharts';
+import { IRootState } from '@/store';
+
+const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
 export interface HorizontalBarItem {
     id: string;
@@ -41,18 +47,18 @@ export const ReportHorizontalBars: React.FC<{
     compact?: boolean;
 }> = ({ title, subtitle, items, compact = false }) => {
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0">
+        <div className="overview-panel flex flex-col gap-4 min-w-0 h-full">
             <div>
                 <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 
             {items.length === 0 ? (
-                <div className="py-8 text-center body-sub-text text-muted">
+                <div className="my-auto py-8 text-center body-sub-text text-muted">
                     No data recorded for this period.
                 </div>
             ) : (
-                <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
+                <div className={compact ? 'my-auto space-y-3' : 'my-auto space-y-3.5'}>
                     {items.map((item) => {
                         const widthPct = Math.max(0, Math.min(100, item.pct));
                         return (
@@ -110,7 +116,9 @@ export const ReportDonutChart: React.FC<{
     centerValue: string | number;
     centerLabel: string;
     slices: DonutSliceItem[];
-}> = ({ title, subtitle, centerValue, centerLabel, slices }) => {
+    rightSlot?: React.ReactNode;
+    stacked?: boolean;
+}> = ({ title, subtitle, centerValue, centerLabel, slices, rightSlot, stacked = false }) => {
     const size = 160;
     const strokeWidth = 22;
     const radius = (size - strokeWidth) / 2;
@@ -120,13 +128,16 @@ export const ReportDonutChart: React.FC<{
     let cumulativeOffset = 0;
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0">
-            <div>
-                <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
-                {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 h-full">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
+                    {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+                </div>
+                {rightSlot}
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-6 my-auto">
+            <div className={`flex flex-col ${stacked ? '' : 'sm:flex-row'} items-center gap-6 my-auto`}>
                 <div className="relative shrink-0" style={{ width: size, height: size }}>
                     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
                         <circle
@@ -207,7 +218,7 @@ export const ReportGroupedBarChart: React.FC<{
     const groupMinWidth = Math.max(42, series.length * 14 + Math.max(0, series.length - 1) * 4 + 10);
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 h-full overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
@@ -319,125 +330,279 @@ export const ReportAreaTrendChart: React.FC<{
     title: string;
     subtitle?: string;
     points: AreaTrendPoint[];
-}> = ({ title, subtitle, points }) => {
-    const width = 460;
-    const height = 165;
-    const padX = 36;
-    const padTop = 22;
-    const padBottom = 18;
-    const usableW = width - padX * 2;
-    const usableH = height - padTop - padBottom;
+    rightSlot?: React.ReactNode;
+    xAxisLabel?: string;
+    yAxisLabel?: string;
+}> = ({ title, subtitle, points, rightSlot, xAxisLabel, yAxisLabel }) => {
+    const isDark = useSelector(
+        (state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode
+    );
+    const theme = useMemo(
+        () => ({
+            text: isDark ? '#94a3b8' : '#64748b',
+            grid: isDark ? '#1e293b' : '#e5e7eb',
+            axis: isDark ? '#334155' : '#d1d5db',
+            panel: isDark ? '#0e1726' : '#ffffff',
+        }),
+        [isDark]
+    );
 
-    const coords = points.map((pt, idx) => {
-        const x = padX + (points.length <= 1 ? usableW / 2 : (idx / (points.length - 1)) * usableW);
-        const y = padTop + usableH - (Math.max(0, Math.min(100, pt.value)) / 100) * usableH;
-        return { ...pt, x, y };
-    });
+    const options: ApexOptions = useMemo(
+        () => ({
+            chart: {
+                type: 'area',
+                fontFamily: 'Inter, sans-serif',
+                toolbar: { show: false },
+                zoom: { enabled: false },
+                background: 'transparent',
+            },
+            colors: ['#246b45'],
+            stroke: { curve: 'straight', width: 2.5, lineCap: 'round' },
+            fill: {
+                type: 'gradient',
+                gradient: {
+                    shade: 'light',
+                    type: 'vertical',
+                    shadeIntensity: 0,
+                    opacityFrom: 0.25,
+                    opacityTo: 0.03,
+                    stops: [0, 100],
+                },
+            },
+            markers: { size: 5, strokeColors: theme.panel, strokeWidth: 2, hover: { sizeOffset: 2 } },
+            dataLabels: {
+                enabled: true,
+                offsetY: -8,
+                style: { fontSize: '11px', fontWeight: 700, colors: ['#246b45'] },
+                background: {
+                    enabled: true,
+                    foreColor: '#ffffff',
+                    padding: 3,
+                    borderRadius: 4,
+                    borderWidth: 0,
+                    opacity: 1,
+                },
+                formatter: (v: any) => `${Number(v)}%`,
+            },
+            xaxis: {
+                categories: points.map((pt) => pt.label),
+                labels: {
+                    style: { colors: theme.text, fontSize: '11.5px' },
+                },
+                title: xAxisLabel
+                    ? {
+                          text: xAxisLabel,
+                          style: { color: theme.text, fontSize: '12px', fontWeight: 600 },
+                      }
+                    : undefined,
+                axisBorder: { show: true, color: theme.axis, height: 1 },
+                axisTicks: { show: false },
+                tooltip: { enabled: false },
+            },
+            yaxis: {
+                min: 0,
+                max: 100,
+                tickAmount: 2,
+                title: yAxisLabel
+                    ? {
+                          text: yAxisLabel,
+                          style: { color: theme.text, fontSize: '12px', fontWeight: 600 },
+                      }
+                    : undefined,
+                axisBorder: { show: true, color: theme.axis, width: 1 },
+                labels: {
+                    style: { colors: theme.text, fontSize: '11.5px' },
+                    formatter: (v: number) => `${Math.round(v)}%`,
+                },
+            },
+            grid: {
+                borderColor: theme.grid,
+                strokeDashArray: 4,
+                padding: { top: 8, right: 20, bottom: 0, left: 8 },
+            },
+            tooltip: {
+                theme: 'dark',
+                y: {
+                    formatter: (val: number) => `${val}%`,
+                },
+            },
+            states: { active: { filter: { type: 'none' } } },
+        }),
+        [points, theme, xAxisLabel, yAxisLabel]
+    );
 
-    const linePath = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
-    const areaPath =
-        coords.length > 0
-            ? `${linePath} L ${coords[coords.length - 1].x} ${padTop + usableH} L ${coords[0].x} ${
-                  padTop + usableH
-              } Z`
-            : '';
+    const series = useMemo(
+        () => [{ name: yAxisLabel || 'Completion Rate', data: points.map((pt) => Math.max(0, Math.min(100, pt.value))) }],
+        [points, yAxisLabel]
+    );
 
     return (
-        <div className="overview-panel flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+        <div className="overview-panel flex flex-col gap-4 min-w-0 overflow-hidden h-full">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
+                    {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
+                </div>
+                {rightSlot}
+            </div>
+
+            {points.length === 0 ? (
+                <div className="flex-1 min-h-[260px] flex items-center justify-center body-sub-text text-muted">
+                    No data recorded for this period.
+                </div>
+            ) : (
+                <div className="w-full flex-1 min-h-[280px]">
+                    <ReactApexChart type="area" width="100%" height="100%" options={options} series={series} />
+                </div>
+            )}
+        </div>
+    );
+};
+
+export const ReportCurvedLineChart: React.FC<{
+    title: string;
+    subtitle?: string;
+    items: HorizontalBarItem[];
+    valueTitle?: string;
+    categoryTitle?: string;
+    color?: string;
+    height?: number;
+}> = ({
+    title,
+    subtitle,
+    items,
+    valueTitle = 'Calls',
+    categoryTitle = 'Status',
+    color = '#246b45',
+    height = 320,
+}) => {
+    const isDark = useSelector(
+        (state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode
+    );
+    const theme = useMemo(
+        () => ({
+            text: isDark ? '#94a3b8' : '#64748b',
+            grid: isDark ? '#1e293b' : '#eef2f6',
+            axis: isDark ? '#334155' : '#d1d5db',
+            panel: isDark ? '#0e1726' : '#ffffff',
+        }),
+        [isDark]
+    );
+
+    const maxValue = Math.max(0, ...items.map((item) => item.value));
+
+    const options: ApexOptions = useMemo(
+        () => ({
+            chart: {
+                type: 'area',
+                fontFamily: 'Inter, sans-serif',
+                toolbar: { show: false },
+                zoom: { enabled: false },
+                background: 'transparent',
+            },
+            colors: [color],
+            stroke: { curve: 'monotoneCubic', width: 3, lineCap: 'round' },
+            fill: {
+                type: 'gradient',
+                gradient: {
+                    shade: 'light',
+                    type: 'vertical',
+                    shadeIntensity: 0,
+                    opacityFrom: 0.45,
+                    opacityTo: 0.05,
+                    stops: [0, 100],
+                },
+            },
+            markers: { size: 5, strokeColors: theme.panel, strokeWidth: 2, hover: { sizeOffset: 2 } },
+            dataLabels: {
+                enabled: items.length <= 15,
+                offsetY: -8,
+                style: { fontSize: '11px', fontWeight: 600, colors: [color] },
+                background: {
+                    enabled: true,
+                    foreColor: '#ffffff',
+                    padding: 4,
+                    borderRadius: 4,
+                    borderWidth: 0,
+                    opacity: 1,
+                },
+                formatter: (v: any) => {
+                    const value = Number(v);
+                    return value > 0 ? String(value) : '';
+                },
+            },
+            xaxis: {
+                categories: items.map((item) => item.label),
+                labels: {
+                    style: { colors: theme.text, fontSize: '11.5px' },
+                    rotate: items.length > 6 ? -25 : 0,
+                    hideOverlappingLabels: false,
+                },
+                title: {
+                    text: categoryTitle,
+                    style: { color: theme.text, fontSize: '12px', fontWeight: 600 },
+                },
+                axisBorder: { show: true, color: theme.axis, height: 1 },
+                axisTicks: { show: false },
+                tooltip: { enabled: false },
+            },
+            yaxis: {
+                title: {
+                    text: valueTitle,
+                    style: { color: theme.text, fontSize: '12px', fontWeight: 600 },
+                },
+                axisBorder: { show: true, color: theme.axis, width: 1 },
+                min: 0,
+                max: maxValue === 0 ? 5 : undefined,
+                forceNiceScale: true,
+                decimalsInFloat: 0,
+                labels: {
+                    style: { colors: theme.text, fontSize: '11.5px' },
+                    formatter: (v: number) => String(Math.round(v)),
+                },
+            },
+            grid: {
+                borderColor: theme.grid,
+                strokeDashArray: 4,
+                padding: { left: 16, right: 24 },
+            },
+            tooltip: {
+                theme: 'dark',
+                y: {
+                    formatter: (val: number, opts: any) => {
+                        const pct = items[opts?.dataPointIndex]?.pct ?? 0;
+                        return `${val} (${pct}%)`;
+                    },
+                },
+            },
+            states: { active: { filter: { type: 'none' } } },
+        }),
+        [items, color, theme, maxValue, categoryTitle, valueTitle]
+    );
+
+    const series = useMemo(
+        () => [{ name: valueTitle, data: items.map((item) => item.value) }],
+        [items, valueTitle]
+    );
+
+    return (
+        <div className="overview-panel flex flex-col gap-4 min-w-0 overflow-hidden">
             <div>
                 <h3 className="m-0 text-[15px] font-semibold leading-5 text-primary dark:text-white">{title}</h3>
                 {subtitle && <p className="section-sub-title m-0">{subtitle}</p>}
             </div>
 
-            <div className="w-full">
-                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-visible">
-                    <defs>
-                        <linearGradient id="reportTrendFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#246b45" stopOpacity="0.22" />
-                            <stop offset="100%" stopColor="#246b45" stopOpacity="0.03" />
-                        </linearGradient>
-                    </defs>
-
-                    {/* Light X / Y axis lines */}
-                    <line
-                        x1={padX}
-                        y1={padTop}
-                        x2={padX}
-                        y2={padTop + usableH}
-                        stroke="#e8ecf0"
-                        strokeWidth="1"
-                    />
-                    <line
-                        x1={padX}
-                        y1={padTop + usableH}
-                        x2={width - padX}
-                        y2={padTop + usableH}
-                        stroke="#e8ecf0"
-                        strokeWidth="1"
-                    />
-
-                    {[0, 50, 100].map((pct) => {
-                        const y = padTop + usableH - (pct / 100) * usableH;
-                        return (
-                            <g key={pct}>
-                                <line
-                                    x1={padX}
-                                    y1={y}
-                                    x2={width - padX}
-                                    y2={y}
-                                    stroke="#f1f5f9"
-                                    strokeDasharray={pct === 0 ? undefined : '3 3'}
-                                />
-                                <text
-                                    x={padX - 8}
-                                    y={y + 4}
-                                    textAnchor="end"
-                                    fontSize="11"
-                                    fill="#6b7280"
-                                >
-                                    {pct}%
-                                </text>
-                            </g>
-                        );
-                    })}
-
-                    {areaPath && <path d={areaPath} fill="url(#reportTrendFill)" />}
-                    {linePath && (
-                        <path
-                            d={linePath}
-                            fill="none"
-                            stroke="#246b45"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                        />
-                    )}
-
-                    {coords.map((pt) => (
-                        <g key={pt.label}>
-                            <circle cx={pt.x} cy={pt.y} r="4.5" fill="#246b45" stroke="#ffffff" strokeWidth="1.5" />
-                            <text
-                                x={pt.x}
-                                y={pt.y - 10}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fontWeight="700"
-                                fill="#111827"
-                            >
-                                {pt.value}%
-                            </text>
-                            <text
-                                x={pt.x}
-                                y={height - 1}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fill="#6b7280"
-                            >
-                                {pt.label}
-                            </text>
-                        </g>
-                    ))}
-                </svg>
-            </div>
+            {items.length === 0 ? (
+                <div className="py-8 text-center body-sub-text text-muted">
+                    No data recorded for this period.
+                </div>
+            ) : (
+                <div className="overflow-x-auto overflow-y-hidden">
+                    <div style={{ minWidth: Math.max(items.length * 76, 420) }}>
+                        <ReactApexChart type="area" height={height} options={options} series={series} />
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

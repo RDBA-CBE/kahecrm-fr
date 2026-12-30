@@ -4,6 +4,7 @@ import {
     ArrowLeft,
     ArrowLeftRight,
     Download,
+    ExternalLink,
     FileText,
     Image as ImageIcon,
     Info,
@@ -701,31 +702,63 @@ const MEDIA_MESSAGE_TYPES = new Set(['image', 'video', 'audio', 'document', 'pdf
 const getAttachmentKind = (
     messageType?: string,
     mimeType?: string,
-    fileName?: string
+    fileName?: string,
+    headerType?: string,
+    fileUrl?: string
 ): WhatsAppAttachmentKind | undefined => {
     const type = String(messageType || '').toLowerCase();
+    const header = String(headerType || '').toLowerCase();
     const mime = String(mimeType || '').toLowerCase();
     const name = String(fileName || '').toLowerCase();
+    const cleanUrl = String(fileUrl || '').split(/[?#]/)[0].toLowerCase();
+    const ref = name || cleanUrl;
 
-    if (type.includes('image') || mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) {
+    if (
+        type.includes('image') ||
+        header.includes('image') ||
+        mime.startsWith('image/') ||
+        /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(ref) ||
+        /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(cleanUrl)
+    ) {
         return 'image';
     }
-    if (type.includes('video') || mime.startsWith('video/') || /\.(mp4|mov|avi|webm|mkv)$/i.test(name)) {
+    if (
+        type.includes('video') ||
+        header.includes('video') ||
+        mime.startsWith('video/') ||
+        /\.(mp4|mov|avi|webm|mkv)$/i.test(ref) ||
+        /\.(mp4|mov|avi|webm|mkv)$/i.test(cleanUrl)
+    ) {
         return 'video';
     }
-    if (type.includes('audio') || mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(name)) {
+    if (
+        type.includes('audio') ||
+        header.includes('audio') ||
+        mime.startsWith('audio/') ||
+        /\.(mp3|wav|ogg|m4a|aac)$/i.test(ref) ||
+        /\.(mp3|wav|ogg|m4a|aac)$/i.test(cleanUrl)
+    ) {
         return 'audio';
     }
-    if (type.includes('pdf') || mime.includes('pdf') || name.endsWith('.pdf')) {
+    if (
+        type.includes('pdf') ||
+        header.includes('pdf') ||
+        mime.includes('pdf') ||
+        ref.endsWith('.pdf') ||
+        cleanUrl.endsWith('.pdf')
+    ) {
         return 'pdf';
     }
     if (
         type.includes('document') ||
+        header.includes('document') ||
         type === 'file' ||
+        header === 'file' ||
         mime.includes('officedocument') ||
         mime.includes('msword') ||
         mime.includes('spreadsheet') ||
-        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(name)
+        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(ref) ||
+        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(cleanUrl)
     ) {
         return 'document';
     }
@@ -755,6 +788,19 @@ const resolveAttachmentName = (item: any) =>
         (typeof item?.file === 'object' ? item?.file?.name : '') ||
         ''
     ).trim();
+
+const extractFileNameFromUrl = (url?: string) => {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    const withoutQueryOrHash = raw.split(/[?#]/)[0];
+    const segment = withoutQueryOrHash.split('/').filter(Boolean).pop() || '';
+    if (!segment) return '';
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return segment;
+    }
+};
 
 const downloadAttachmentFile = async (url: string, fileName: string) => {
     if (!url) return;
@@ -788,17 +834,23 @@ const mapWhatsAppApiMessage = (item: any): WhatsAppMessageItem => {
     const isOutgoing = senderType === 'staff' || senderType === 'system' || senderType === 'bot';
     const deliveryStatus = getSimpleDeliveryLabel(item?.deliveryStatus, item?.failureReason);
     const messageType = item?.messageType ? String(item.messageType) : undefined;
+    const headerType = String(item?.headerType || item?.header_type || '').trim().toLowerCase();
     const mimeType = String(item?.mimeType || item?.contentType || item?.mediaMimeType || '');
     const attachmentUrl = resolveAttachmentUrl(item);
-    const attachmentName = resolveAttachmentName(item);
+    const attachmentName = resolveAttachmentName(item) || extractFileNameFromUrl(attachmentUrl);
     const normalizedType = String(messageType || '').toLowerCase();
     const hasMediaPayload =
         Boolean(attachmentName) ||
         Boolean(attachmentUrl) ||
-        MEDIA_MESSAGE_TYPES.has(normalizedType);
+        MEDIA_MESSAGE_TYPES.has(normalizedType) ||
+        MEDIA_MESSAGE_TYPES.has(headerType);
     const attachmentKind = hasMediaPayload
-        ? getAttachmentKind(messageType, mimeType, attachmentName) ||
-        (normalizedType === 'document' ? 'document' : undefined)
+        ? getAttachmentKind(messageType, mimeType, attachmentName, headerType, attachmentUrl) ||
+        (normalizedType === 'document' || headerType === 'document'
+            ? 'document'
+            : attachmentUrl
+                ? 'file'
+                : undefined)
         : undefined;
 
     const rawTimestamp = item?.timestamp ?? item?.createdAt ?? item?.lastMessageTime ?? undefined;
@@ -2896,8 +2948,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                 const isOutgoing = msg.direction === 'outgoing';
                                                 const statusLabel = msg.deliveryStatus || '';
                                                 const isFailed = statusLabel === 'Failed';
-                                                const hasAttachment = Boolean(
-                                                    msg.attachmentKind && (msg.attachmentUrl || msg.attachmentName)
+                                                const hasAttachment = Boolean(msg.attachmentUrl || msg.attachmentName);
+                                                const hasInlineMedia = Boolean(
+                                                    msg.attachmentUrl &&
+                                                    (msg.attachmentKind === 'image' ||
+                                                        msg.attachmentKind === 'video' ||
+                                                        msg.attachmentKind === 'audio')
                                                 );
                                                 const AttachmentIcon =
                                                     msg.attachmentKind === 'image'
@@ -2930,7 +2986,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                             <img
                                                                                 src={msg.attachmentUrl}
                                                                                 alt={msg.attachmentName || 'Image'}
-                                                                                className="max-h-56 w-full object-cover"
+                                                                                className="max-h-80 w-full object-contain"
                                                                             />
                                                                         </a>
                                                                     ) : null}
@@ -2939,7 +2995,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                         <video
                                                                             src={msg.attachmentUrl}
                                                                             controls
-                                                                            className="max-h-56 w-full rounded-md"
+                                                                            className="max-h-80 w-full object-contain rounded-md"
                                                                         />
                                                                     ) : null}
 
@@ -2951,28 +3007,66 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                         />
                                                                     ) : null}
 
-                                                                    <div className="split-chat-attachment">
-                                                                        <AttachmentIcon className="w-4 h-4 text-green shrink-0" />
-                                                                        <span className="truncate flex-1">
-                                                                            {msg.attachmentName || 'Attachment'}
-                                                                        </span>
-                                                                        {msg.attachmentUrl ? (
-                                                                            <button
-                                                                                type="button"
-                                                                                className="btn-icon-ghost shrink-0"
-                                                                                title="Download"
-                                                                                aria-label={`Download ${msg.attachmentName || 'attachment'}`}
-                                                                                onClick={() =>
-                                                                                    downloadAttachmentFile(
-                                                                                        msg.attachmentUrl || '',
-                                                                                        msg.attachmentName || 'download'
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                <Download className="w-3.5 h-3.5" />
-                                                                            </button>
-                                                                        ) : null}
-                                                                    </div>
+                                                                    {!hasInlineMedia && (
+                                                                        <div className="split-chat-attachment !mb-0 !flex-col !items-stretch !gap-1.5">
+                                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                                <AttachmentIcon className="w-4 h-4 text-green shrink-0" />
+                                                                                {msg.attachmentUrl ? (
+                                                                                    <a
+                                                                                        href={msg.attachmentUrl}
+                                                                                        target="_blank"
+                                                                                        rel="noopener noreferrer"
+                                                                                        className="truncate flex-1 hover:underline"
+                                                                                        title={msg.attachmentName || msg.attachmentUrl}
+                                                                                    >
+                                                                                        {msg.attachmentName || 'Attachment'}
+                                                                                    </a>
+                                                                                ) : (
+                                                                                    <span className="truncate flex-1">
+                                                                                        {msg.attachmentName || 'Attachment'}
+                                                                                    </span>
+                                                                                )}
+                                                                                {msg.attachmentUrl ? (
+                                                                                    <div className="flex items-center gap-1 shrink-0">
+                                                                                        <a
+                                                                                            href={msg.attachmentUrl}
+                                                                                            target="_blank"
+                                                                                            rel="noopener noreferrer"
+                                                                                            className="btn-icon-ghost shrink-0"
+                                                                                            title="Open in new tab"
+                                                                                            aria-label={`Open ${msg.attachmentName || 'attachment'} in new tab`}
+                                                                                        >
+                                                                                            <ExternalLink className="w-3.5 h-3.5" />
+                                                                                        </a>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            className="btn-icon-ghost shrink-0"
+                                                                                            title="Download"
+                                                                                            aria-label={`Download ${msg.attachmentName || 'attachment'}`}
+                                                                                            onClick={() =>
+                                                                                                downloadAttachmentFile(
+                                                                                                    msg.attachmentUrl || '',
+                                                                                                    msg.attachmentName || 'download'
+                                                                                                )
+                                                                                            }
+                                                                                        >
+                                                                                            <Download className="w-3.5 h-3.5" />
+                                                                                        </button>
+                                                                                    </div>
+                                                                                ) : null}
+                                                                            </div>
+                                                                            {msg.attachmentUrl ? (
+                                                                                <a
+                                                                                    href={msg.attachmentUrl}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    className="block break-all text-[11px] font-normal text-green hover:underline"
+                                                                                >
+                                                                                    {msg.attachmentUrl}
+                                                                                </a>
+                                                                            ) : null}
+                                                                        </div>
+                                                                    )}
                                                                 </div>
                                                             )}
 

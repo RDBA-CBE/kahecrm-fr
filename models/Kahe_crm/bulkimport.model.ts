@@ -4,9 +4,25 @@ const bulkimport = {
     
 
     /** POST /imports/batches/validate — parse & validate uploaded spreadsheet */
-    validateBatch: (data: FormData | Record<string, any>) => {
+    validateBatch: (
+        data: FormData | Record<string, any>,
+        params?: { pagination?: boolean; page?: number; page_size?: number }
+    ) => {
         let promise = new Promise((resolve, reject) => {
             let url = `imports/batches/validate`;
+            const query: string[] = [];
+            if (params?.pagination !== undefined) {
+                query.push(`pagination=${encodeURIComponent(String(params.pagination))}`);
+            }
+            if (params?.page !== undefined) {
+                query.push(`page=${encodeURIComponent(String(params.page))}`);
+            }
+            if (params?.page_size !== undefined) {
+                query.push(`page_size=${encodeURIComponent(String(params.page_size))}`);
+            }
+            if (query.length > 0) {
+                url += `?${query.join('&')}`;
+            }
             const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
             instance()
                 .post(url, data, isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined)

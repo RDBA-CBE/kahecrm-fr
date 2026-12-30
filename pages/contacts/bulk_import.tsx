@@ -756,31 +756,11 @@ const BulkImportPage = () => {
         });
 
         const stats = {
-            newContactsCount:
-                batch?.validCount ??
-                batch?.valid_count ??
-                data.filter((r) => r.status === 'Ready').length,
-            duplicatesCount:
-                batch?.duplicateCount ??
-                batch?.duplicate_count ??
-                data.filter(
-                    (r) =>
-                        r.status === 'Excluded' ||
-                        r.issue_type === 'Exact Duplicate' ||
-                        r.issue_type === 'Duplicate Found'
-                ).length,
-            siblingsCount:
-                batch?.siblingCount ??
-                batch?.sibling_count ??
-                data.filter((r) => r.issue_type === 'Possible Sibling').length,
-            needReviewCount:
-                batch?.reviewCount ??
-                batch?.review_count ??
-                data.filter((r) => r.status === 'Under Review').length,
-            invalidCount:
-                batch?.invalidCount ??
-                batch?.invalid_count ??
-                data.filter((r) => r.issue_type === 'Invalid Contact' || r.issue_type === 'Error').length,
+            newContactsCount: Number(batch?.validCount ?? 0),
+            duplicatesCount: Number(batch?.duplicateCount ?? 0),
+            siblingsCount: Number(batch?.siblingCount ?? 0),
+            needReviewCount: Number(batch?.reviewCount ?? 0),
+            invalidCount: Number(batch?.invalidCount ?? 0),
         };
 
         const batchSourceId = batch?.defaultLeadSourceId ?? batch?.default_lead_source_id;
@@ -995,7 +975,7 @@ const BulkImportPage = () => {
             formData.append('academicYearId', String(academicYearId));
             formData.append('defaultLeadSourceId', String(sourceId));
 
-            const res: any = await Models.bulkimport.validateBatch(formData);
+            const res: any = await Models.bulkimport.validateBatch(formData, { pagination: false });
             console.log('imports/batches/validate response:', res);
 
             const rows = tableData(res);
@@ -2562,7 +2542,7 @@ const BulkImportPage = () => {
                                 <div className="bulk-step-toolbar__meta">
                                     Step 2: Preview Parsed Records{' '}
                                     <div className='section-sub-title'>
-                                        File: {state.uploadedFileName || 'Untitled'} · {totalPreviewRows} rows detected.
+                                        File: {state.uploadedFileName || 'Untitled'} · {state.totalRecords} rows detected.
                                     </div>
                                 </div>
                                 <div className="bulk-step-toolbar__actions">
@@ -2663,27 +2643,28 @@ const BulkImportPage = () => {
                             <div className="stat-grid">
                                 <div className="stat-card">
                                     <span className="stat-card-title ">Total Contacts</span>
-                                    <div className="stat-card-value is-compact">{totalPreviewRows}</div>
+                                    <div className="stat-card-value is-compact">{state.totalRecords}</div>
                                     <div className="stat-card-subtitle break-words">
                                         {state.uploadedFileName || 'No file'}
                                     </div>
                                 </div>
                                 <div className="stat-card">
                                     <span className="stat-card-title">Valid Contacts</span>
-                                    <div className="stat-card-value is-compact is-success">{validImportCount}</div>
+                                    <div className="stat-card-value is-compact is-success">{state.newContactsCount}</div>
                                     <div className="stat-card-subtitle">Eligible for import &amp; assignment</div>
                                 </div>
                                 <div className="stat-card">
                                     <span className="stat-card-title">Duplicates / Review Required</span>
-                                    <div className="stat-card-value is-compact is-danger">{duplicateReviewCount}</div>
+                                    <div className="stat-card-value is-compact is-danger">{state.duplicatesCount}</div>
                                     <div className="stat-card-subtitle">
-                                        {excludedCount} duplicate · {pendingSiblingCount} pending review
+                                        {state.duplicatesCount} duplicate 
+                                        {/* · {pendingSiblingCount} pending review */}
                                     </div>
                                 </div>
                                 <div className="stat-card">
                                     <span className="stat-card-title">Invalid Contacts</span>
                                     <div className="stat-card-value is-compact is-warning">
-                                        {state.invalidCount || 0}
+                                        {state.invalidCount}
                                     </div>
                                     <div className="stat-card-subtitle">
                                         Missing / invalid fields — excluded from import

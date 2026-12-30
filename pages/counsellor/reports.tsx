@@ -13,6 +13,7 @@ import {
     GroupedBarGroup,
     HorizontalBarItem,
     ReportAreaTrendChart,
+    ReportCurvedLineChart,
     ReportDonutChart,
     ReportGroupedBarChart,
     ReportHorizontalBars,
@@ -79,42 +80,47 @@ const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = 
 
 const CHART_PALETTE = [
     '#246b45',
-    '#2f7a51',
-    '#408f65',
-    '#3b5998',
-    '#b45309',
-    '#0f766e',
+    '#db6810',
+    '#0f5684',
+    '#6d0792',
     '#64748b',
     '#b91c1c',
+    '#fee32a',
+    '#408f65',
+    '#0f766e',
     '#15803d',
     '#475569',
 ];
 
 const FUNNEL_STAGE_COLORS: Record<string, string> = {
     all: '#246b45',
+    new: '#0f5684',
     contacted: '#246b45',
-    interested: '#2f7a51',
+    interested: '#db6810',
+    'follow up': '#6d0792',
     counselling: '#408f65',
+    'admission process': '#63a983',
     applied: '#63a983',
     admitted: '#14532d',
 };
 
 const OUTCOME_BAR_COLORS: Record<string, string> = {
     interested: '#246b45',
-    callback: '#2b547e',
-    'call back': '#2b547e',
-    'counselling needed': '#0f766e',
-    busy: '#6b7280',
+    callback: '#0f5684',
+    'call back': '#0f5684',
+    'counselling needed': '#408f65',
+    busy: '#db6810',
     'no answer': '#64748b',
     'not interested': '#b91c1c',
-    'wrong number': '#b45309',
+    'wrong number': '#6d0792',
 };
 
 const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
-    'due today': '#b45309',
-    upcoming: '#2b547e',
-    overdue: '#dc2626',
-    completed: '#246b45',
+    scheduled: '#246b45',
+    'due today': '#db6810',
+    upcoming: '#0f5684',
+    overdue: '#b91c1c',
+    completed: '#15803d',
 };
 
 const stagePillClass = (stage: string) => {
@@ -136,61 +142,6 @@ const formatDateShort = (date: Date | null, fallback: string) => {
     const day = String(date.getDate()).padStart(2, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0');
     return `${day}/${month}/${date.getFullYear()}`;
-};
-
-const REPORT_SECTION_KEYS = [
-    'admissionPipeline',
-    'counsellorActivity',
-    'followUpAnalytics',
-    'institutionAdmissions',
-    'telecallerPerformance',
-    'admission_pipeline',
-    'counsellor_activity',
-    'follow_up_analytics',
-    'institution_admissions',
-];
-
-const hasReportSections = (value: any) =>
-    Boolean(
-        value &&
-            typeof value === 'object' &&
-            !Array.isArray(value) &&
-            REPORT_SECTION_KEYS.some((key) => value[key] !== undefined)
-    );
-
-const extractReportPayload = (res: any) => {
-    let payload = res?.data ?? res ?? {};
-
-    if (!hasReportSections(payload) && hasReportSections(payload?.data)) {
-        payload = payload.data;
-    }
-
-    const roleReport = [
-        payload?.counsellorReport,
-        payload?.counsellorReports,
-        payload?.counsellor_report,
-        payload?.myReport,
-        payload?.myReports,
-    ].find((item) => hasReportSections(item));
-
-    if (roleReport) {
-        payload = { ...payload, ...roleReport };
-    }
-
-    return {
-        ...payload,
-        admissionPipeline:
-            payload?.admissionPipeline ?? payload?.admission_pipeline ?? payload?.admissionPipelineData ?? {},
-        counsellorActivity:
-            payload?.counsellorActivity ??
-            payload?.counsellor_activity ??
-            payload?.counsellorCallingActivity ??
-            {},
-        followUpAnalytics:
-            payload?.followUpAnalytics ?? payload?.follow_up_analytics ?? payload?.followUpPerformance ?? {},
-        institutionAdmissions:
-            payload?.institutionAdmissions ?? payload?.institution_admissions ?? {},
-    };
 };
 
 const shortBarName = (name: string) => {
@@ -336,7 +287,7 @@ const CounsellorAnalyticsReportPage = () => {
         const cfg = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.counselling;
 
         if (state.counsellorUserId) {
-            body.user_id = state.counsellorUserId;
+            body.staff_id = state.counsellorUserId;
         }
 
         if (state.period && state.period !== 'all') {
@@ -378,7 +329,7 @@ const CounsellorAnalyticsReportPage = () => {
         try {
             setState({ isLoading: true });
             const res: any = await Models.report.reports(buildReportParams());
-            const payload = extractReportPayload(res);
+            const payload = res?.data ?? {};
             setState({
                 reportData: payload,
                 isLoading: false,
@@ -412,7 +363,7 @@ const CounsellorAnalyticsReportPage = () => {
                 const raw = localStorage.getItem('crmUser');
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    const userId = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? '';
+                    const userId = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? parsed?.staff_id ?? parsed?.staffId ?? '';
                     const name =
                         parsed?.name ||
                         [parsed?.first_name, parsed?.last_name].filter(Boolean).join(' ') ||
@@ -533,13 +484,17 @@ const CounsellorAnalyticsReportPage = () => {
         }
     };
 
-    const loadCourseList = async () => {
+    const loadCourseList = async (institutionId?: string | number | null) => {
         try {
             setState({ courseLoading: true });
-            const res: any = await Models.masters.course_list(1);
+            const body =
+                institutionId && institutionId !== ALL_INSTITUTIONS_OPT.value
+                    ? { institution_id: institutionId }
+                    : undefined;
+            const res: any = await Models.masters.course_list(1, body);
             const list = res?.data ?? res?.results ?? [];
             setState({
-                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'name')],
+                courseOptions: [ALL_COURSES_OPT, ...Dropdown(list, 'courseName')],
                 coursePage: 1,
                 courseHasNext: res?.meta?.next || null,
                 courseLoading: false,
@@ -555,10 +510,15 @@ const CounsellorAnalyticsReportPage = () => {
         try {
             setState({ courseLoading: true });
             const nextPage = (state.coursePage || 1) + 1;
-            const res: any = await Models.masters.course_list(nextPage);
+            const institutionId = state.institution?.value;
+            const body =
+                institutionId && institutionId !== ALL_INSTITUTIONS_OPT.value
+                    ? { institution_id: institutionId }
+                    : undefined;
+            const res: any = await Models.masters.course_list(nextPage, body);
             const list = res?.data ?? res?.results ?? [];
             setState({
-                courseOptions: [...state.courseOptions, ...Dropdown(list, 'name')],
+                courseOptions: [...state.courseOptions, ...Dropdown(list, 'courseName')],
                 coursePage: nextPage,
                 courseHasNext: res?.meta?.next || null,
                 courseLoading: false,
@@ -688,64 +648,43 @@ const CounsellorAnalyticsReportPage = () => {
     const counsellorActivity = report.counsellorActivity || {};
     const followUpAnalytics = report.followUpAnalytics || {};
     const institutionAdmissions = report.institutionAdmissions || {};
-
-    const scopeLabel =
-        state.counsellorScope ||
-        counsellorActivity.counsellorBreakdown?.[0]?.name ||
-        'Counsellor';
-
-    // Tab 1: Counselling Activity
     const counsellorBreakdownList = Array.isArray(counsellorActivity.counsellorBreakdown)
         ? counsellorActivity.counsellorBreakdown
         : [];
-    const assignedCasesFromBreakdown = counsellorBreakdownList.reduce(
-        (sum: number, row: any) =>
-            row?.assignedCases === undefined || row?.assignedCases === null
-                ? sum
-                : sum + Number(row.assignedCases || 0),
-        0
-    );
-    const hasAssignedCases = counsellorBreakdownList.some(
-        (row: any) => row?.assignedCases !== undefined && row?.assignedCases !== null
-    );
-    const myCounsellingCases = hasAssignedCases
-        ? assignedCasesFromBreakdown
-        : Number(
-            report.counsellingActive ?? admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0
-        );
+    const counsellorRow = counsellorBreakdownList[0] || {};
+
+    const scopeLabel = String(counsellorRow.name ?? state.counsellorScope ?? '');
+
+    // Tab 1: Counselling Activity
+    const myCounsellingCases = Number(counsellorRow.assignedCases ?? 0);
     const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
     const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
-    const counsellorPendingFollowUps = Number(
-        counsellorActivity.pendingFollowUps ?? report.counsellingActive ?? 0
-    );
+    const counsellorPendingFollowUps = Number(counsellorActivity.pendingFollowUps ?? 0);
 
     const enquirySourcesSlices: DonutSliceItem[] = useMemo(() => {
         const list = Array.isArray(admissionPipeline.enquirySources)
             ? admissionPipeline.enquirySources
             : [];
         return list.map((s: any, idx: number) => ({
-            id: `${String(s?.source || 'source')}-${idx}`,
-            label: String(s?.source || 'Unknown'),
-            value: Number(s?.count ?? 0),
-            pct: Number(s?.percent ?? 0),
+            id: `${String(s.source)}-${idx}`,
+            label: String(s.source),
+            value: Number(s.count),
+            pct: Number(s.percent),
             color: CHART_PALETTE[idx % CHART_PALETTE.length],
         }));
     }, [admissionPipeline.enquirySources]);
 
-    const enquirySourcesTotal = enquirySourcesSlices.reduce(
-        (sum, slice) => sum + Number(slice.value || 0),
-        0
-    );
+    const enquirySourcesTotal = Number(admissionPipeline.totalEnquiries ?? 0);
 
     const topRequestedCourseItems: HorizontalBarItem[] = useMemo(() => {
         const list = Array.isArray(institutionAdmissions.topRequestedCourses)
             ? institutionAdmissions.topRequestedCourses
             : [];
         return list.map((c: any, idx: number) => ({
-            id: `course-${String(c?.course || idx)}`,
-            label: String(c?.course || '—'),
-            value: Number(c?.count ?? 0),
-            pct: Number(c?.percent ?? 0),
+            id: `course-${String(c.course)}-${idx}`,
+            label: String(c.course),
+            value: Number(c.count),
+            pct: Number(c.percent),
             color: CHART_PALETTE[idx % CHART_PALETTE.length],
         }));
     }, [institutionAdmissions.topRequestedCourses]);
@@ -754,12 +693,12 @@ const CounsellorAnalyticsReportPage = () => {
         const list = Array.isArray(admissionPipeline.currentStageSnapshot)
             ? admissionPipeline.currentStageSnapshot
             : [];
-        return list.map((row: any, idx: number) => ({
-            id: `snap-${String(row?.stage || idx)}`,
-            stage: String(row?.stage || '—'),
-            students: Number(row?.students ?? 0),
-            share: `${Number(row?.sharePercent ?? 0)}%`,
-            topCity: String(row?.topCity || '—'),
+        return list.map((row: any) => ({
+            id: `snap-${String(row.stage)}`,
+            stage: String(row.stage),
+            students: Number(row.students),
+            share: `${Number(row.sharePercent)}%`,
+            topCity: String(row.topCity),
         }));
     }, [admissionPipeline.currentStageSnapshot]);
 
@@ -767,51 +706,43 @@ const CounsellorAnalyticsReportPage = () => {
     const counsellorStudentsContacted = Number(counsellorActivity.studentsContacted ?? 0);
     const counsellorConnectRate = Number(counsellorActivity.connectRatePercent ?? 0);
 
-    const counsellorCallGroups: GroupedBarGroup[] = useMemo(() => {
-        const list = Array.isArray(counsellorActivity.counsellorBreakdown)
-            ? counsellorActivity.counsellorBreakdown
-            : [];
-        return list.map((c: any) => ({
-            label: shortBarName(c?.name || 'Counsellor'),
-            values: {
-                callsMade: Number(c?.callsMade ?? 0),
-                studentsContacted: Number(c?.studentsContacted ?? 0),
-            },
-        }));
-    }, [counsellorActivity.counsellorBreakdown]);
+    const counsellorCallGroups: GroupedBarGroup[] = useMemo(
+        () =>
+            counsellorBreakdownList.map((c: any) => ({
+                label: shortBarName(c.name),
+                values: {
+                    callsMade: Number(c.callsMade),
+                    studentsContacted: Number(c.studentsContacted),
+                },
+            })),
+        [counsellorBreakdownList]
+    );
 
     const counsellorOutcomeItems: HorizontalBarItem[] = useMemo(() => {
         const list = Array.isArray(counsellorActivity.callStatusDistribution)
             ? counsellorActivity.callStatusDistribution
             : [];
-        return list.map((item: any, idx: number) => {
-            const label = String(item?.outcome || item?.status || 'Other');
-            return {
-                id: `cns-outcome-${label}-${idx}`,
-                label,
-                value: Number(item?.count ?? 0),
-                pct: Number(item?.percent ?? 0),
-                color:
-                    OUTCOME_BAR_COLORS[label.toLowerCase()] ||
-                    CHART_PALETTE[idx % CHART_PALETTE.length],
-            };
-        });
+        return list.map((item: any, idx: number) => ({
+            id: `cns-outcome-${item.outcome}-${idx}`,
+            label: String(item.outcome),
+            value: Number(item.count),
+            pct: Number(item.percent),
+            color:
+                OUTCOME_BAR_COLORS[String(item.outcome).toLowerCase()] ||
+                CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
     }, [counsellorActivity.callStatusDistribution]);
 
     const loggedCallRows: CounsellorCallLogRow[] = useMemo(() => {
         const list = Array.isArray(counsellorActivity.callLog) ? counsellorActivity.callLog : [];
-        return list.map((item: any, idx: number) => ({
-            id: `cns-log-${item?.id ?? idx}`,
-            recordNumber: String(item?.recordNumber || item?.enquiryId || '—'),
-            student: capitalizeFLetter(item?.student || item?.studentName) || '—',
-            counsellor: String(item?.counsellorName || item?.counsellor || item?.staffName || 'Counsellor'),
-            dateTime: item?.dateTime
-                ? String(item.dateTime)
-                : item?.timestamp || item?.calledAt || item?.createdAt
-                    ? moment(item.timestamp || item.calledAt || item.createdAt).format('DD MMM YYYY, hh:mm A')
-                    : '—',
-            outcome: capitalizeFLetter(item?.outcome || item?.callOutcome) || '—',
-            remarks: String(item?.remarks || item?.notes || '—'),
+        return list.map((item: any) => ({
+            id: `cns-log-${item.id}`,
+            recordNumber: String(item.enquiryId),
+            student: capitalizeFLetter(String(item.studentName)),
+            counsellor: String(item.counsellorName),
+            dateTime: String(item.dateTime),
+            outcome: capitalizeFLetter(String(item.outcome)),
+            remarks: String(item.remarks || '—'),
         }));
     }, [counsellorActivity.callLog]);
 
@@ -822,14 +753,10 @@ const CounsellorAnalyticsReportPage = () => {
     }, [loggedCallRows, state.callsPage]);
 
     // Tab 3: Admission Progress
-    const totalEnquiries = Number(admissionPipeline.totalEnquiries ?? report.totalContacts ?? 0);
+    const totalEnquiries = Number(admissionPipeline.totalEnquiries ?? 0);
     const outreachReachPercent = Number(admissionPipeline.outreachReachPercent ?? 0);
-    const applicationsSubmitted = Number(
-        admissionPipeline.applicationsSubmitted ?? institutionAdmissions.totalApplied ?? 0
-    );
-    const verifiedAdmitted = Number(
-        admissionPipeline.verifiedAdmitted ?? report.admittedCount ?? 0
-    );
+    const applicationsSubmitted = Number(admissionPipeline.applicationsSubmitted ?? 0);
+    const verifiedAdmitted = Number(admissionPipeline.verifiedAdmitted ?? 0);
     const enquiryToAdmissionPercent = Number(admissionPipeline.enquiryToAdmissionPercent ?? 0);
 
     const admissionFunnelItems: HorizontalBarItem[] = useMemo(() => {
@@ -837,42 +764,39 @@ const CounsellorAnalyticsReportPage = () => {
             ? admissionPipeline.conversionFunnel
             : [];
         return list.map((item: any, idx: number) => {
-            const stageKey = String(item?.stage || '').toLowerCase();
-            const showStep = stageKey && stageKey !== 'all';
+            const stageKey = String(item.stage).toLowerCase();
             return {
-                id: `${stageKey || 'stage'}-${idx}`,
-                label: String(item?.label || item?.stage || 'Stage'),
+                id: `${stageKey}-${idx}`,
+                label: String(item.label),
                 subLabel: stageKey === 'admitted' ? 'Admin verified' : undefined,
-                value: Number(item?.count ?? 0),
-                pct: Number(item?.percentOfTotal ?? 0),
-                stepLabel: showStep
-                    ? `step ${Number(item?.stepConversionPercent ?? 0)}%`
-                    : undefined,
+                value: Number(item.count),
+                pct: Number(item.percentOfTotal),
+                stepLabel: stageKey !== 'all' ? `step ${Number(item.stepConversionPercent)}%` : undefined,
                 color: FUNNEL_STAGE_COLORS[stageKey] || CHART_PALETTE[idx % CHART_PALETTE.length],
             };
         });
     }, [admissionPipeline.conversionFunnel]);
 
     const institutionSummaryRows: InstitutionSummaryRow[] = useMemo(() => {
-        const raw =
-            institutionAdmissions.institutionSummary ?? report.institutionStats ?? [];
-        const list = Array.isArray(raw) ? raw : [];
+        const list = Array.isArray(institutionAdmissions.institutionSummary)
+            ? institutionAdmissions.institutionSummary
+            : [];
         return list.map((item: any, idx: number) => ({
-            id: `inst-${String(item?.code || item?.institution || idx)}`,
-            institution: String(item?.fullName || item?.institution || '—'),
-            code: String(item?.code || item?.institution || '—'),
-            enquiries: Number(item?.enquiries ?? 0),
-            counselling: Number(item?.counselling ?? 0),
-            appliedPlus: Number(item?.appliedPlus ?? item?.applied ?? 0),
-            admitted: Number(item?.admitted ?? 0),
-            conversion: `${Number(item?.conversionRate ?? 0)}%`,
+            id: `inst-${String(item.code)}-${idx}`,
+            institution: String(item.fullName),
+            code: String(item.code),
+            enquiries: Number(item.enquiries),
+            counselling: Number(item.counselling),
+            appliedPlus: Number(item.appliedPlus),
+            admitted: Number(item.admitted),
+            conversion: `${Number(item.conversionRate)}%`,
         }));
-    }, [institutionAdmissions.institutionSummary, report.institutionStats]);
+    }, [institutionAdmissions.institutionSummary]);
 
     const institutionBarGroups: GroupedBarGroup[] = useMemo(
         () =>
             institutionSummaryRows.map((inst) => ({
-                label: shortBarName(inst.code || inst.institution),
+                label: shortBarName(inst.code),
                 values: {
                     enquiries: inst.enquiries,
                     applied: inst.appliedPlus,
@@ -887,27 +811,22 @@ const CounsellorAnalyticsReportPage = () => {
     const completedFollowUps = Number(followUpAnalytics.completed ?? 0);
     const completionRatePercent = Number(followUpAnalytics.completionRatePercent ?? 0);
     const dueAndScheduledFollowUps = Number(followUpAnalytics.dueAndScheduled ?? 0);
-    const overdueFollowUps = Number(
-        followUpAnalytics.overdueFollowUps ?? report.overdueFollowUps ?? 0
-    );
-    const dueTodayFollowUps = Number(report.dueTodayFollowUps ?? 0);
+    const overdueFollowUps = Number(followUpAnalytics.overdueFollowUps ?? 0);
+    const dueTodayFollowUps = Number(followUpAnalytics.dueToday ?? 0);
 
     const followUpStatusSlices: DonutSliceItem[] = useMemo(() => {
         const list = Array.isArray(followUpAnalytics.statusDistribution)
             ? followUpAnalytics.statusDistribution
             : [];
-        return list.map((s: any, idx: number) => {
-            const label = String(s?.status || 'Other');
-            return {
-                id: `flw-st-${label}-${idx}`,
-                label,
-                value: Number(s?.count ?? 0),
-                pct: Number(s?.percent ?? 0),
-                color:
-                    FOLLOWUP_STATUS_COLORS[label.toLowerCase()] ||
-                    CHART_PALETTE[idx % CHART_PALETTE.length],
-            };
-        });
+        return list.map((s: any, idx: number) => ({
+            id: `flw-st-${s.status}-${idx}`,
+            label: String(s.status),
+            value: Number(s.count),
+            pct: Number(s.percent),
+            color:
+                FOLLOWUP_STATUS_COLORS[String(s.status).toLowerCase()] ||
+                CHART_PALETTE[idx % CHART_PALETTE.length],
+        }));
     }, [followUpAnalytics.statusDistribution]);
 
     const followUpTrendPoints: AreaTrendPoint[] = useMemo(() => {
@@ -915,8 +834,8 @@ const CounsellorAnalyticsReportPage = () => {
             ? followUpAnalytics.completionRateTrend
             : [];
         return list.map((pt: any) => ({
-            label: String(pt?.label || ''),
-            value: Number(pt?.completionRatePercent ?? 0),
+            label: String(pt.label),
+            value: Number(pt.completionRatePercent),
         }));
     }, [followUpAnalytics.completionRateTrend]);
 
@@ -924,23 +843,16 @@ const CounsellorAnalyticsReportPage = () => {
         const list = Array.isArray(followUpAnalytics.staffCompliance)
             ? followUpAnalytics.staffCompliance
             : [];
-        const ownRows = state.counsellorUserId
-            ? list.filter((s: any) => String(s?.staffId ?? '') === String(state.counsellorUserId))
-            : [];
-        const counsellorRows = list.filter(
-            (s: any) => String(s?.role || '').toLowerCase() === 'counsellor'
-        );
-        const visibleRows = ownRows.length > 0 ? ownRows : counsellorRows.length > 0 ? counsellorRows : list;
-        return visibleRows.map((s: any, idx: number) => ({
-            id: `comp-${s?.staffId ?? idx}`,
-            staff: String(s?.name || 'Staff'),
-            roleTag: capitalizeFLetter(s?.role) || 'Staff',
-            totalTasks: Number(s?.totalTasks ?? 0),
-            completed: Number(s?.completed ?? 0),
-            dueScheduled: Number(s?.dueOrScheduled ?? 0),
-            overdue: Number(s?.overdue ?? 0),
+        return list.map((s: any) => ({
+            id: `comp-${s.staffId}`,
+            staff: String(s.name),
+            roleTag: capitalizeFLetter(s.role),
+            totalTasks: Number(s.totalTasks),
+            completed: Number(s.completed),
+            dueScheduled: Number(s.dueOrScheduled),
+            overdue: Number(s.overdue),
         }));
-    }, [followUpAnalytics.staffCompliance, state.counsellorUserId]);
+    }, [followUpAnalytics.staffCompliance]);
 
     const hasActiveFilters =
         state.period !== 'all' ||
@@ -1223,9 +1135,14 @@ const CounsellorAnalyticsReportPage = () => {
                             <CustomSelect
                                 options={state.institutionOptions}
                                 value={state.institution}
-                                onChange={(opt) =>
-                                    setState({ institution: opt || ALL_INSTITUTIONS_OPT })
-                                }
+                                onChange={(opt) => {
+                                    const nextInstitution = opt || ALL_INSTITUTIONS_OPT;
+                                    setState({
+                                        institution: nextInstitution,
+                                        course: ALL_COURSES_OPT,
+                                    });
+                                    loadCourseList(nextInstitution.value);
+                                }}
                                 loadMore={loadMoreInstitutionList}
                                 loading={state.institutionLoading}
                                 isSearchable
@@ -1323,7 +1240,13 @@ const CounsellorAnalyticsReportPage = () => {
                                     Institution: {state.institution?.label}
                                     <button
                                         type="button"
-                                        onClick={() => setState({ institution: ALL_INSTITUTIONS_OPT })}
+                                        onClick={() => {
+                                            setState({
+                                                institution: ALL_INSTITUTIONS_OPT,
+                                                course: ALL_COURSES_OPT,
+                                            });
+                                            loadCourseList(null);
+                                        }}
                                     >
                                         <X className="h-3 w-3" />
                                     </button>
@@ -1364,7 +1287,7 @@ const CounsellorAnalyticsReportPage = () => {
                         <button
                             type="button"
                             className="contacts-filters__clear"
-                            onClick={() =>
+                            onClick={() => {
                                 setState({
                                     period: 'all',
                                     academicYear: ALL_YEARS_OPT,
@@ -1374,8 +1297,9 @@ const CounsellorAnalyticsReportPage = () => {
                                     stage: ALL_STAGES_OPT,
                                     source: ALL_SOURCES_OPT,
                                     callsPage: 1,
-                                })
-                            }
+                                });
+                                loadCourseList(null);
+                            }}
                         >
                             Clear all
                         </button>
@@ -1427,20 +1351,25 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ReportDonutChart
-                            title="Enquiry Sources Breakdown"
-                            subtitle="Distribution of assigned cases by intake channel"
-                            centerValue={enquirySourcesSlices.length > 0 ? enquirySourcesTotal : myCounsellingCases}
-                            centerLabel="Cases"
-                            slices={enquirySourcesSlices}
-                        />
-                        <ReportHorizontalBars
-                            title="Top Requested Courses"
-                            subtitle="Most requested courses across counselling cases"
-                            items={topRequestedCourseItems}
-                            compact
-                        />
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-8">
+                            <ReportHorizontalBars
+                                title="Top Requested Courses"
+                                subtitle="Most requested courses across counselling cases"
+                                items={topRequestedCourseItems}
+                                compact
+                            />
+                        </div>
+                        <div className="min-w-0 lg:col-span-4">
+                            <ReportDonutChart
+                                title="Enquiry Sources Breakdown"
+                                subtitle="Distribution of assigned cases by intake channel"
+                                centerValue={enquirySourcesTotal}
+                                centerLabel="Cases"
+                                slices={enquirySourcesSlices}
+                                stacked
+                            />
+                        </div>
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
@@ -1489,21 +1418,22 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                         <ReportGroupedBarChart
                             title="Calls Made vs Students Contacted"
                             subtitle="Counsellor calling outreach in selected period"
                             series={[
-                                { key: 'callsMade', label: 'Calls Made', color: '#8fa399' },
-                                { key: 'studentsContacted', label: 'Students Contacted', color: '#246b45' },
+                                { key: 'callsMade', label: 'Calls Made', color: '#246b45' },
+                                { key: 'studentsContacted', label: 'Students Contacted', color: '#6cc282' },
                             ]}
                             groups={counsellorCallGroups}
                         />
-                        <ReportHorizontalBars
+                        <ReportCurvedLineChart
                             title="My Call Status Distribution"
                             subtitle="Outcomes logged during counsellor calls"
                             items={counsellorOutcomeItems}
-                            compact
+                            valueTitle="Call Count"
+                            categoryTitle="Call Outcome"
                         />
                     </div>
 
@@ -1563,22 +1493,25 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ReportHorizontalBars
-                            title="Admission Conversion Funnel"
-                            subtitle="Cumulative progression across verified admission stages"
-                            items={admissionFunnelItems}
-                        />
-                        <ReportGroupedBarChart
-                            title="Enquiries vs Applied vs Verified Admitted by Institution"
-                            subtitle="Comparison across Karpagam Institutions"
-                            series={[
-                                { key: 'enquiries', label: 'Enquiries', color: '#8fa399' },
-                                { key: 'applied', label: 'Applied+', color: '#2b547e' },
-                                { key: 'admitted', label: 'Verified Admitted', color: '#246b45' },
-                            ]}
-                            groups={institutionBarGroups}
-                        />
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-8">
+                            <ReportGroupedBarChart
+                                title="Enquiries vs Applied by Institution"
+                                subtitle="Comparison across Karpagam Institutions"
+                                series={[
+                                    { key: 'enquiries', label: 'Enquiries', color: '#0f5684' },
+                                    { key: 'applied', label: 'Applied+', color: '#246b45' },
+                                ]}
+                                groups={institutionBarGroups}
+                            />
+                        </div>
+                        <div className="min-w-0 lg:col-span-4">
+                            <ReportHorizontalBars
+                                title="Admission Conversion Funnel"
+                                subtitle="Cumulative progression across verified admission stages"
+                                items={admissionFunnelItems}
+                            />
+                        </div>
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
@@ -1625,19 +1558,26 @@ const CounsellorAnalyticsReportPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ReportDonutChart
-                            title="Follow-up Status Distribution"
-                            subtitle="Operational status split across period tasks"
-                            centerValue={totalFollowUpTasks}
-                            centerLabel="Tasks"
-                            slices={followUpStatusSlices}
-                        />
-                        <ReportAreaTrendChart
-                            title="Follow-up Completion Rate Trend"
-                            subtitle="Percentage of follow-ups completed across period intervals"
-                            points={followUpTrendPoints}
-                        />
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-8">
+                            <ReportAreaTrendChart
+                                title="Follow-up Completion Rate Trend"
+                                subtitle="Percentage of follow-ups completed across period intervals"
+                                points={followUpTrendPoints}
+                                xAxisLabel="Quarter"
+                                yAxisLabel="Completion Rate (%)"
+                            />
+                        </div>
+                        <div className="min-w-0 lg:col-span-4">
+                            <ReportDonutChart
+                                title="Follow-up Status Distribution"
+                                subtitle="Operational status split across period tasks"
+                                centerValue={totalFollowUpTasks}
+                                centerLabel="Tasks"
+                                slices={followUpStatusSlices}
+                                stacked
+                            />
+                        </div>
                     </div>
 
                     <div className="overview-panel contacts-data-table-wrap">
