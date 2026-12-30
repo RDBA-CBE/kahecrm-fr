@@ -290,6 +290,12 @@ const TermsAndConditionsPage = () => {
                                     Privacy Policy
                                 </Link>
                                 <Link
+                                    href="/account-delete"
+                                    className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
+                                >
+                                    Delete Account
+                                </Link>
+                                <Link
                                     href="/auth/signin"
                                     className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
                                 >
