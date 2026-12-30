@@ -20,6 +20,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { DataTable, DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import Tippy from '@tippyjs/react';
 import IconNotesEdit from '@/components/Icon/IconNotesEdit';
 import IconEye from '@/components/Icon/IconEye';
@@ -320,15 +321,15 @@ const Leads = () => {
                 allData: item,
                 lead: item.lead,
                 source: capitalizeFLetter(item.lead_source_category?.name) || '',
-                date: item.created_at ? moment(item.created_at).format('DD-MM-YYYY') : '',
+                date: item.created_at ? moment(item.created_at).format('DD/MM/YYYY') : '',
                 contact_person: capitalizeFLetter(item.college_contact?.student_name) || '',
                 lead_status: capitalizeFLetter(item.stage?.stage),
-                status_date: item.status_date ? moment(item.status_date).format('DD-MM-YYYY') : null,
+                status_date: item.status_date ? moment(item.status_date).format('DD/MM/YYYY') : null,
                 remark: capitalizeFLetter(item.remark),
-                follow_up: moment(item.status_date).format('DD-MM-YYYY'),
+                follow_up: moment(item.status_date).format('DD/MM/YYYY'),
                 contact_number: item.primary_contact?.phone_number,
                 phone_number: item?.college_contact?.phone_number,
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
+                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
                 created_by: item.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : '',
                 assigned: item.assign_to ? capitalizeFLetter(item?.assign_to?.first_name) + ' ' + capitalizeFLetter(item?.assign_to?.last_name) : '',
             };
@@ -567,7 +568,7 @@ const Leads = () => {
                     hasMoreData = false;
                 }
             } catch (error) {
-                console.error('Error fetching data for export:', error);
+                console.log('Error fetching data for export:', error);
                 hasMoreData = false;
             }
         }
@@ -578,15 +579,15 @@ const Leads = () => {
                 allData: item,
                 lead: item.lead,
                 source: capitalizeFLetter(item.lead_source_category?.name) || '',
-                date: item.created_at ? moment(item.created_at).format('DD-MM-YYYY') : '',
+                date: item.created_at ? moment(item.created_at).format('DD/MM/YYYY') : '',
                 contact_person: capitalizeFLetter(item.college_contact?.student_name) || '',
                 lead_status: capitalizeFLetter(item.stage?.stage),
-                status_date: item.status_date ? moment(item.status_date).format('DD-MM-YYYY') : null,
+                status_date: item.status_date ? moment(item.status_date).format('DD/MM/YYYY') : null,
                 remark: capitalizeFLetter(item.remark),
-                follow_up: moment(item.status_date).format('DD-MM-YYYY'),
+                follow_up: moment(item.status_date).format('DD/MM/YYYY'),
                 contact_number: item.primary_contact?.phone_number,
                 phone_number: item?.college_contact?.phone_number,
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
+                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
                 created_by: item.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : '',
                 assigned: item.assign_to ? capitalizeFLetter(item?.assign_to?.first_name) + ' ' + capitalizeFLetter(item?.assign_to?.last_name) : '',
             };
@@ -633,9 +634,8 @@ const Leads = () => {
                         <React.Fragment key={index}>
                             <div
                                 onClick={() => setState({ activeTab: link })}
-                                className={`cursor-pointer border-r px-1 py-2  font-bold md:px-4 ${
-                                    link === state.activeTab ? 'border-primary text-primary' : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
-                                } dark:hover:text-primary-dark hover:text-primary`}
+                                className={`cursor-pointer border-r px-1 py-2  font-bold md:px-4 ${link === state.activeTab ? 'border-primary text-primary' : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
+                                    } dark:hover:text-primary-dark hover:text-primary`}
                             >
                                 {link?.split(' ')?.map((word, i) => (
                                     <React.Fragment key={i}>
@@ -813,7 +813,7 @@ const Leads = () => {
                                 accessor: 'phone_number',
                                 title: 'Contact',
                                 sortable: true,
-                                render: (row:any) => (
+                                render: (row: any) => (
                                     <div className="flex flex-col gap-1">
                                         <div className="text-sm font-medium">{viewPhoneNumber(row?.phone_number)}</div>
                                         <a href={`mailto:${row?.college_contact?.email}`} className="text-xs text-blue-500 hover:underline">
@@ -843,7 +843,22 @@ const Leads = () => {
                             },
                             { accessor: 'created_by', title: 'Created By', sortable: true },
 
-                            { accessor: 'assigned', title: 'Assigned To', sortable: true },
+                            {
+                                accessor: 'assigned',
+                                title: 'Assigned To',
+                                sortable: true,
+                                render: (row: any) => (
+                                    <AssignedToCell
+                                        value={row.assigned}
+                                        role={row.assign_to?.role || row.assign_to?.staff_role}
+                                    />
+                                ),
+                            },
+                            {
+                                accessor: 'assigned_by',
+                                title: 'Assigned By',
+                                render: (row: any) => <AssignedByCell row={row} />,
+                            },
 
                             // { accessor: 'status_date', title: `${ROLE.TM == state.role ? 'Follow Up' : 'Status Date'}` },
 
@@ -914,7 +929,7 @@ const Leads = () => {
                         recordsPerPage={state.pageSize}
                         minHeight={200}
                         page={null}
-                        onPageChange={(p) => {}}
+                        onPageChange={(p) => { }}
                         withBorder={true}
                         sortStatus={sortStatus}
                         onSortStatusChange={setSortStatus}

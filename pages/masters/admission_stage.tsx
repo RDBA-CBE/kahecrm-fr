@@ -144,7 +144,7 @@ const AdmissionStagePage = () => {
                 isLoading: false,
             });
         } catch (error) {
-            console.error('getData error:', error);
+            console.log('getData error:', error);
             setState({ isLoading: false });
         }
     };
@@ -236,7 +236,7 @@ const AdmissionStagePage = () => {
                 setState({ errors: errs });
                 return;
             }
-            console.error('handleFormSubmit error:', error);
+            console.log('handleFormSubmit error:', error);
             Failure(error?.message || 'Failed to save admission stage');
         } finally {
             setState({ isSubmitting: false });
@@ -251,7 +251,7 @@ const AdmissionStagePage = () => {
             Success(`Stage "${item.name}" marked as ${nextStatus}`);
             getData();
         } catch (error: any) {
-            console.error('handleToggleStatus error:', error);
+            console.log('handleToggleStatus error:', error);
             Failure('Failed to update stage status');
         }
     };
@@ -264,7 +264,7 @@ const AdmissionStagePage = () => {
             Success(`Stage "${item.name}" deleted successfully`);
             getData();
         } catch (error: any) {
-            console.error('handleDelete error:', error);
+            console.log('handleDelete error:', error);
             Failure('Failed to delete admission stage');
         }
     };
@@ -365,19 +365,19 @@ const AdmissionStagePage = () => {
         {
             accessor: 'actions',
             title: 'Actions',
-            titleClassName: '!text-right',
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: AdmissionStageItem) => (
-                <div className="flex items-center justify-end gap-1 flex-wrap">
+                <div className="flex items-center justify-center gap-1 flex-wrap">
                     {/* Status Toggle */}
                     <button
                         type="button"
                         onClick={() => handleToggleStatus(row)}
                         title={row.status === 'Active' ? 'Deactivate Stage' : 'Activate Stage'}
-                        className={`w-7 h-7 rounded-md flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                            row.status === 'Active'
+                        className={`w-7 h-7 rounded-md flex items-center justify-center transition active:scale-95 cursor-pointer ${row.status === 'Active'
                                 ? 'bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-950/40'
                                 : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40'
-                        }`}
+                            }`}
                     >
                         {row.status === 'Active' ? <PowerOff className="w-3.5 h-3.5" /> : <Power className="w-3.5 h-3.5" />}
                     </button>
@@ -509,11 +509,10 @@ const AdmissionStagePage = () => {
                     highlightOnHover
                     className="table-hover whitespace-nowrap"
                     records={state.data}
-                    fetching={state.isLoading}
-                    minHeight={260}
+                    fetching={state.isLoading}
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(status) => setState({ sortStatus: status, currentPage: 1 })}
-                    noRecordsText="No admission stages found."
+                    noRecordsText="No data found"
                     columns={columns}
                     customLoader={
                         <div className="flex flex-col items-center justify-center gap-2 py-12">
@@ -671,8 +670,8 @@ const AdmissionStagePage = () => {
                                     {state.isSubmitting
                                         ? 'Saving...'
                                         : state.isEditMode
-                                        ? 'Update Stage'
-                                        : 'Add Stage'}
+                                            ? 'Update Stage'
+                                            : 'Add Stage'}
                                 </button>
                             </div>
                         </form>

@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import moment from 'moment';
+import * as Yup from 'yup';
+import { PrivateRouter, Validation } from '@/utils/imports.utils';
 import {
     UserPlus,
     CloudUpload,
@@ -25,38 +27,63 @@ import {
     Mail,
     MapPin,
     Loader2,
+    Plus,
+    LayoutGrid,
+    BarChart3,
+    Filter,
+    ArrowRight,
+    ArrowUpDown,
+    MoreHorizontal,
+    ArrowRightFromLine,
+    Trash2,
 } from 'lucide-react';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
-import Pagination from '@/components/Pagination';
+import Pagination from '@/common_component/pagination';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import {
+    capitalizeFLetter,
+    confirmAction,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
+    getFollowUpBadgeClass,
+    getStageBadgeClass,
+    Success,
+    useSetState,
+} from '@/utils/functions.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
+import { buildAcademicContactFields, extractMajorGroup, extractSchoolType } from '@/utils/academicContact.utils';
 import useDebounce from '@/common_component/useDebounce';
-import admissionsData from '@/data/admissionsSampleData.json';
-import assignmentData from '@/data/assignmentSampleData.json';
-
-// =============================================================================
-// TYPES & DATA INTERFACES
-// =============================================================================
-export interface AdmissionContact {
-    id: string;
-    student_name: string;
-    badge?: string;
-    enquiry_id: string;
-    qualification: string;
-    phone_number: string;
-    parent_phone: string;
-    city: string;
-    area: string;
-    target_course: string;
-    institution: string;
-    assigned_to: string;
-    assigned_role?: string;
-    status: string;
-    categories?: string[];
-    [key: string]: any;
-}
+import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
+import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
+import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
+import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
+import { requestSendEmail } from '@/components/KAHE/MissingEmailPopup';
+import TableRowActionsMenu, {
+    getTableRowMenuPosition,
+    type RowMenuPosition,
+} from '@/components/KAHE/TableRowActionsMenu';
+import PipelineKanbanBoard from '@/components/KAHE/PipelineKanbanBoard';
+import {
+    extractMasterStageList,
+    mapMasterPipelineStages,
+    resolveKanbanStage,
+    visiblePipelineStages,
+    type MasterPipelineStage,
+} from '@/utils/pipelineStages.utils';
+import WhatsAppSelectionBar from '@/components/KAHE/WhatsAppSelectionBar';
+import type { AudienceStudentOption } from '@/components/KAHE/WhatsAppBroadcastPanel';
+import { storeFilteredWhatsAppAudience } from '@/components/KAHE/WhatsAppBroadcastAudience';
+import { PipelineKanbanCardItem } from '@/components/KAHE/PipelineKanbanCard';
+import {
+    CONTACT_SORT_OPTIONS,
+    DEFAULT_CONTACT_SORT,
+} from '@/components/KAHE/ContactsFilterData';
+import DatePicker from 'react-datepicker';
 
 type StudentDetailsTab = 'personal' | 'academic' | 'preferences' | 'assessment';
 
@@ -65,38 +92,121 @@ type StudentDetailsTab = 'personal' | 'academic' | 'preferences' | 'assessment';
 // =============================================================================
 const toOpt = (v: string) => ({ value: v, label: v });
 
-const statusBadgeClasses: Record<string, string> = {
-    contacted: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    interested: 'bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-[#2563eb] dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-[#dc2626] dark:bg-red-950/40 dark:text-red-400',
-    'no response': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    'no answer': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    busy: 'bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400',
-    'call later': 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
+const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
+type PeriodOption = (typeof PERIOD_OPTIONS)[number];
+
+const ROLE_OPTIONS = [
+    { value: 'all', label: 'All Users' },
+    { value: 'telecaller', label: 'Telecaller' },
+    { value: 'counsellor', label: 'Counsellor' },
+];
+
+const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
+    const today = moment().endOf('day');
+    switch (period) {
+        case 'Today':
+            return { from: moment().startOf('day').toDate(), to: today.toDate() };
+        case 'This Week':
+            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+        case 'This Month':
+            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+        case 'This Year':
+            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+        case 'Custom':
+        case 'All':
+        default:
+            return { from: null, to: null };
+    }
 };
+
+const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY');
+
+const RangeDateButton = React.forwardRef<HTMLButtonElement, { value?: string; onClick?: () => void; date?: Date | null }>(
+    ({ onClick, date }, ref) => (
+        <button
+            type="button"
+            ref={ref}
+            onClick={onClick}
+            className="btn-date"
+        >
+            <span>{formatRangeDate(date ?? null)}</span>
+            <Calendar />
+        </button>
+    )
+);
+RangeDateButton.displayName = 'RangeDateButton';
+
+const RecordType = ['All', 'Created', 'Assigned'] as const;
+
+const normalizePipelineStage = (rawStatus: any): string => {
+    const s = String(
+        typeof rawStatus === 'object' && rawStatus
+            ? rawStatus.status || rawStatus.name || 'New'
+            : rawStatus || 'New'
+    ).trim();
+    const lower = s.toLowerCase();
+    if (lower === 'new' || lower === 'new lead') return 'New';
+    if (lower === 'contacted' || lower === 'no response' || lower === 'no answer' || lower === 'busy' || lower === 'call later')
+        return 'Contacted';
+    if (lower === 'interested') return 'Interested';
+    if (lower === 'counselling' || lower === 'counselling needed') return 'Counselling';
+    if (lower === 'applied' || lower === 'documents pending' || lower === 'fee pending') return 'Applied';
+    if (lower === 'admitted') return 'Admitted';
+    return 'New';
+};
+
+const deriveLevelLabel = (qual?: string): string => {
+    const q = String(qual || '').toLowerCase();
+    if (q.includes('pg') || q.includes('graduate') || q.includes('b.sc') || q.includes('b.e') || q.includes('b.tech') || q.includes('b.com'))
+        return 'PG';
+    if (q.includes('diploma')) return 'Diploma';
+    return 'UG';
+};
+
+const CONTACT_CATEGORY_TABS = [
+    { key: 'all', label: 'All Contacts' },
+    { key: 'new', label: 'New' },
+    { key: 'unassigned', label: 'Unassigned' },
+    { key: 'assigned', label: 'Assigned' },
+    { key: 'overdue', label: 'Overdue Follow-ups' },
+    { key: 'counselling', label: 'Counselling' },
+] as const;
+
+type ContactCategoryKey = (typeof CONTACT_CATEGORY_TABS)[number]['key'];
+
+const SORT_OPTIONS = CONTACT_SORT_OPTIONS;
+
+const normalizeOutcomeRows = (list: any[]) =>
+    (list || []).map((item) => ({
+        ...item,
+        name: item?.name || item?.statusName || item?.status_name || item?.outcome_name || '',
+    }));
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
-    'Call Later': 'Schedule callback at student requested time',
-    'No Answer': 'Retry call in afternoon slot',
+    Callback: 'Schedule callback at student requested time',
     Busy: 'Schedule callback in evening slot',
+    'No Answer': 'Retry call in afternoon slot',
     'Not Interested': 'Archive enquiry & update pipeline',
     'Wrong Number': 'Flag number for verification with master lead list',
-    'Counselling Needed': 'Escalate to Senior Academic Counsellor',
 };
 
 const CALL_OUTCOMES = [
     'Interested',
-    'Call Later',
-    'No Answer',
+    'Callback',
     'Busy',
+    'No Answer',
     'Not Interested',
     'Wrong Number',
-    'Counselling Needed',
 ];
+
+
+const DataType = [
+    { key: 'team', label: 'Team' },
+    { key: 'own', label: 'Own' },
+   
+
+] as const;
 
 const DEFAULT_ADD_FORM = {
     student_name: '',
@@ -104,23 +214,11 @@ const DEFAULT_ADD_FORM = {
     parent_phone: '',
     city: 'Coimbatore',
     area: '',
-    qualification: toOpt('12th Standard'),
-    target_course: 'Computer Science & Engineering',
+    qualification: toOpt('UG Enquiries (12th / HSC)'),
+    target_course: 'B.E. Computer Science & Engineering',
     institution: toOpt('KAHE'),
-    assigned_to: toOpt('P. Malathi'),
+    assigned_to: toOpt('Priya Nair'),
 };
-
-const INSTITUTION_OPTIONS = [
-    'KAHE',
-    'KCE',
-    'KIT',
-    'Karpagam College of Pharmacy',
-    'Karpagam Nursing College',
-    'Karpagam Faculty of Medical Sciences',
-].map(toOpt);
-
-const TELECALLER_OPTIONS = ['P. Malathi', 'S. Ramesh Kumar', 'K. Kavitha', 'Unassigned'].map(toOpt);
-const QUALIFICATION_OPTIONS = ['12th Standard', '10th Standard', 'Diploma', 'Graduate'].map(toOpt);
 
 // =============================================================================
 // MAIN COMPONENT: AllContactsPage
@@ -130,69 +228,130 @@ const AllContactsPage = () => {
 
     // ── Unified State ────────────────────────────────────────────────────────
     const [state, setState] = useSetState({
-        // Contact View Toggle: 'created' vs 'assigned'
-        contactType: 'created' as 'created' | 'assigned',
+        // UI: Table / Kanban, filters visibility, WhatsApp menu, category tab
+        viewMode: 'table' as 'table' | 'kanban',
+        showFilters: true,
+        showWhatsAppMenu: false,
+        activeCategory: 'all' as ContactCategoryKey,
+        datePeriod: 'All' as PeriodOption,
+        from_date: null as Date | null,
+        to_date: null as Date | null,
+        sortBy: DEFAULT_CONTACT_SORT,
+        leadSourceFilter: null as any,
+        outreachFilter: null as any,
+        selectedIds: [] as string[],
+        targetStageForModal: undefined as string | undefined,
 
         // Contacts Table Data & API Loading
-        contactList: [] as AdmissionContact[],
+        contactList: [] as any[],
         allData: null as any,
         isLoading: false,
         totalRecords: 0,
         count: 0,
         next: null as string | null,
         previous: null as string | null,
+        categoryCounts: {
+            all: 0,
+            new: 0,
+            unassigned: 0,
+            assigned: 0,
+            overdue: 0,
+            counselling: 0,
+        } as Record<ContactCategoryKey, number>,
+
+        // Own / team scope and created-vs-assigned record type
+        dataScope: 'team' as 'own' | 'team',
+        recordType: 'All' as (typeof RecordType)[number],
 
         // Filters & Search
         search: '',
-        cityFilter: 'All Cities',
-        institutionFilter: 'All Institutions',
-        qualificationFilter: 'All Qualifications',
-        telecallerFilter: 'All Telecallers',
-        stageFilter: 'All Stages',
+        stateFilter: null as any,
+        districtFilter: null as any,
+        cityFilter: null as any,
+        institutionFilter: null as any,
+        qualificationFilter: null as any,
+        roleFilter: ROLE_OPTIONS[0] as { value: string; label: string } | null,
+        telecallerFilter: null as any,
+        stageFilter: null as any,
 
         // Dropdown Lists & Pagination
-        cityOptions: [toOpt('All Cities')],
+        stateOptions: [{ value: 'All States', label: 'All States' }],
+        statePage: 1,
+        stateHasNext: false,
+        stateLoading: false,
+
+        districtOptions: [{ value: 'All Districts', label: 'All Districts' }],
+        districtPage: 1,
+        districtHasNext: false,
+        districtLoading: false,
+
+        cityOptions: [{ value: 'All Cities', label: 'All Cities' }],
         cityPage: 1,
         cityHasNext: false,
         cityLoading: false,
 
-        institutionOptions: [toOpt('All Institutions')],
+        institutionOptions: [{ value: 'All Institutions', label: 'All Karpagam Institutions' }],
         institutionPage: 1,
         institutionHasNext: false,
         institutionLoading: false,
 
-        qualificationOptions: [toOpt('All Qualifications')],
+        qualificationOptions: [
+            { value: 'All Qualifications', label: 'All Qualifications (UG / PG / Diploma)' },
+        ],
         qualificationPage: 1,
         qualificationHasNext: false,
         qualificationLoading: false,
 
-        telecallerOptions: [toOpt('All Telecallers')],
+        telecallerOptions: [{ value: 'All Telecallers', label: 'Select user' }],
         telecallerPage: 1,
         telecallerHasNext: false,
         telecallerLoading: false,
 
-        stageOptions: [toOpt('All Stages')],
+        stageOptions: [{ value: 'All Stages', label: 'All Admission Stages' }],
         stageHasNext: false,
+        pipelineStages: [] as MasterPipelineStage[],
+
+        leadSourceOptions: [{ value: 'All Lead Sources', label: 'All Lead Sources' }],
+        leadSourcePage: 1,
+        leadSourceHasNext: false,
+        leadSourceLoading: false,
+
+        outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }] as {
+            value: string | number;
+            label: string;
+        }[],
+        outcomePage: 1,
+        outcomeHasNext: null as any,
+        outcomeLoading: false,
 
         // Table Pagination & Sorting
         currentPage: 1,
         recordsPerPage: 10,
-        sortStatus: { columnAccessor: 'student_name', direction: 'asc' } as DataTableSortStatus,
+        sortStatus: { columnAccessor: 'enquiry_id', direction: 'desc' } as DataTableSortStatus,
 
-        // Add Contact Modal State
+        // Add / Edit Contact Modal State
         isOpenAddContact: false,
+        editingContact: null as any | null,
         formData: DEFAULT_ADD_FORM,
         formErrors: {} as Record<string, any>,
         submitLoading: false,
         importLoading: false,
 
-        // Student Details Modal State
-        viewingContact: null as AdmissionContact | null,
+        // Row action modals / menu
+        actionContact: null as any | null,
+        isOpenCallUpdate: false,
+        isOpenViewDetails: false,
+        isOpenUpdateStage: false,
+        openRowMenuId: null as string | null,
+        rowMenuPos: null as RowMenuPosition | null,
+
+        // Student Details Modal State (legacy keep for now)
+        viewingContact: null as any | null,
         loadingDetails: false,
         detailsActiveTab: 'personal' as StudentDetailsTab,
 
         // Log Call Modal State
-        callingContact: null as AdmissionContact | null,
+        callingContact: null as any | null,
         callOutcome: 'Interested',
         callNotes: 'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
         callScheduleFollowUp: true,
@@ -207,28 +366,83 @@ const AllContactsPage = () => {
     const prevDeps = useRef<string | null>(null);
     const isInitialLoad = useRef<boolean>(true);
 
+    useEffect(() => {
+        if (!router.isReady) return;
+        const { outreach, stage, category, city, institution, staff, scope } = router.query;
+        const updates: Record<string, any> = {};
+        if (typeof outreach === 'string' && outreach) updates.outreachFilter = { value: outreach, label: outreach };
+        if (typeof stage === 'string' && stage) {
+            updates.stageFilter = { value: stage, label: stage };
+            loadCallOutcomeList(stage);
+        }
+        if (
+            typeof category === 'string' &&
+            ['all', 'new', 'unassigned', 'assigned', 'overdue', 'counselling'].includes(category)
+        ) {
+            updates.activeCategory = category;
+        }
+        if (typeof scope === 'string' && (scope === 'own' || scope === 'team')) {
+            updates.dataScope = scope;
+            updates.recordType = 'All';
+        }
+        if (typeof city === 'string' && city) updates.cityFilter = { value: city, label: city };
+        if (typeof institution === 'string' && institution)
+            updates.institutionFilter = { value: institution, label: institution };
+        if (typeof staff === 'string' && staff) updates.telecallerFilter = { value: staff, label: staff };
+        if (Object.keys(updates).length > 0) {
+            setState({ ...updates, currentPage: 1 });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router.isReady, router.query]);
+
     const deps = useMemo(
         () => ({
             search: debouncedSearch,
-            contactType: state.contactType,
+            academicYear: state.academicYear?.value,
+            activeCategory: state.activeCategory,
+            stateFilter: state.stateFilter,
+            districtFilter: state.districtFilter,
             cityFilter: state.cityFilter,
             institutionFilter: state.institutionFilter,
             qualificationFilter: state.qualificationFilter,
+            roleFilter: state.roleFilter?.value,
             telecallerFilter: state.telecallerFilter,
             stageFilter: state.stageFilter,
+            leadSourceFilter: state.leadSourceFilter,
+            outreachFilter: state.outreachFilter,
+            dataScope: state.dataScope,
+            recordType: state.recordType,
+            datePeriod: state.datePeriod,
+            from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
+            to_date: state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null,
+            sortBy: state.sortBy?.value,
             sortStatus: state.sortStatus,
             recordsPerPage: state.recordsPerPage,
+            viewMode: state.viewMode,
         }),
         [
             debouncedSearch,
-            state.contactType,
+            state.academicYear,
+            state.activeCategory,
+            state.stateFilter,
+            state.districtFilter,
             state.cityFilter,
             state.institutionFilter,
             state.qualificationFilter,
+            state.roleFilter,
             state.telecallerFilter,
             state.stageFilter,
+            state.leadSourceFilter,
+            state.outreachFilter,
+            state.dataScope,
+            state.recordType,
+            state.datePeriod,
+            state.from_date,
+            state.to_date,
+            state.sortBy,
             state.sortStatus,
             state.recordsPerPage,
+            state.viewMode,
         ]
     );
 
@@ -237,9 +451,11 @@ const AllContactsPage = () => {
 
         if (isInitialLoad.current) {
             getContactList(1);
+            getContactCounts();
             isInitialLoad.current = false;
         } else if (prevDeps.current !== currentDeps) {
             getContactList(1);
+            getContactCounts();
         }
 
         prevDeps.current = currentDeps;
@@ -248,11 +464,16 @@ const AllContactsPage = () => {
 
     // ── Mount: Load Master Dropdowns ─────────────────────────────────────────
     useEffect(() => {
+        loadStateList();
+        loadDistrictList();
         loadCityList();
         loadInstitutionList();
         loadQualificationList();
         loadTelecallerList();
         loadStageList();
+        loadPipelineStages();
+        loadLeadSourceList();
+        loadCallOutcomeList();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -270,33 +491,137 @@ const AllContactsPage = () => {
     // ALL API FUNCTIONS & FUNCTIONALITY FUNCTIONS (TOGETHER AT TOP BEFORE DOM)
     // =========================================================================
 
-    // ── 1. City Dropdown API Functions ───────────────────────────────────────
-    const loadCityList = async () => {
+    // ── 1. State, District & City Dropdown API Functions ────────────────────
+    const loadStateList = async () => {
+        try {
+            setState({ stateLoading: true });
+            const res: any = await Models.masters.state_list(null, { pagination: false });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All States', label: 'All States' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ stateOptions: opts, statePage: 1, stateHasNext: hasNext, stateLoading: false });
+        } catch (error) {
+            setState({ stateLoading: false });
+            console.log('loadStateList error:', error);
+        }
+    };
+
+    const loadMoreStateList = async () => {
+        try {
+            setState({ stateLoading: true });
+            const nextPage = (state.statePage || 1) + 1;
+            const res: any = await Models.masters.state_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                stateOptions: [...state.stateOptions, ...opts],
+                statePage: nextPage,
+                stateHasNext: hasNext,
+                stateLoading: false,
+            });
+        } catch (error) {
+            setState({ stateLoading: false });
+            console.log('loadMoreStateList error:', error);
+        }
+    };
+
+    const loadDistrictList = async (stateId?: string | number | null) => {
+        try {
+            setState({ districtLoading: true });
+            const body = stateId ? { stateId } : undefined;
+            const res: any = await Models.masters.district_list(1, body);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Districts', label: 'All Districts' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                districtOptions: opts,
+                districtPage: 1,
+                districtHasNext: hasNext,
+                districtLoading: false,
+            });
+        } catch (error) {
+            setState({ districtLoading: false });
+            console.log('loadDistrictList error:', error);
+        }
+    };
+
+    const loadMoreDistrictList = async () => {
+        try {
+            setState({ districtLoading: true });
+            const nextPage = (state.districtPage || 1) + 1;
+            const body = state.stateFilter?.value ? { stateId: state.stateFilter.value } : undefined;
+            const res: any = await Models.masters.district_list(nextPage, body);
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                districtOptions: [...state.districtOptions, ...opts],
+                districtPage: nextPage,
+                districtHasNext: hasNext,
+                districtLoading: false,
+            });
+        } catch (error) {
+            setState({ districtLoading: false });
+            console.log('loadMoreDistrictList error:', error);
+        }
+    };
+
+    const loadCityList = async (
+        districtId?: string | number | null,
+        stateId?: string | number | null
+    ) => {
         try {
             setState({ cityLoading: true });
-            const res: any = await Models.contact.dropdowns('city');
-            const opts = [toOpt('All Cities'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ cityOptions: opts, cityPage: 1, cityHasNext: !!res?.next, cityLoading: false });
+            const body: Record<string, any> = {};
+            if (stateId) body.stateId = stateId;
+            if (districtId) body.districtId = districtId;
+            const res: any = await Models.masters.city_list(
+                1,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Cities', label: 'All Cities' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ cityOptions: opts, cityPage: 1, cityHasNext: hasNext, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
     const loadMoreCityList = async () => {
         try {
             setState({ cityLoading: true });
-            const res: any = await Models.contact.dropdowns('city');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const nextPage = (state.cityPage || 1) + 1;
+            const body: Record<string, any> = {};
+            if (state.stateFilter?.value) body.stateId = state.stateFilter.value;
+            if (state.districtFilter?.value) body.districtId = state.districtFilter.value;
+            const res: any = await Models.masters.city_list(
+                nextPage,
+                Object.keys(body).length ? body : undefined
+            );
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 cityOptions: [...state.cityOptions, ...opts],
-                cityPage: state.cityPage + 1,
-                cityHasNext: !!res?.next,
+                cityPage: nextPage,
+                cityHasNext: hasNext,
                 cityLoading: false,
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -304,29 +629,42 @@ const AllContactsPage = () => {
     const loadInstitutionList = async () => {
         try {
             setState({ institutionLoading: true });
-            const res: any = await Models.contact.dropdowns('institution');
-            const opts = [toOpt('All Institutions'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: !!res?.next, institutionLoading: false });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Institutions', label: 'All Karpagam Institutions' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                institutionOptions: opts,
+                institutionPage: 1,
+                institutionHasNext: hasNext,
+                institutionLoading: false,
+            });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
     const loadMoreInstitutionList = async () => {
         try {
             setState({ institutionLoading: true });
-            const res: any = await Models.contact.dropdowns('institution');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 institutionOptions: [...state.institutionOptions, ...opts],
-                institutionPage: state.institutionPage + 1,
-                institutionHasNext: !!res?.next,
+                institutionPage: nextPage,
+                institutionHasNext: hasNext,
                 institutionLoading: false,
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -334,390 +672,1100 @@ const AllContactsPage = () => {
     const loadQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
-            const res: any = await Models.contact.dropdowns('qualification');
-            const opts = [toOpt('All Qualifications'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ qualificationOptions: opts, qualificationPage: 1, qualificationHasNext: !!res?.next, qualificationLoading: false });
+            const res: any = await Models.masters.qualification_list(1);
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Qualifications', label: 'All Qualifications (UG / PG / Diploma)' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                qualificationOptions: opts,
+                qualificationPage: 1,
+                qualificationHasNext: hasNext,
+                qualificationLoading: false,
+            });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
     const loadMoreQualificationList = async () => {
         try {
             setState({ qualificationLoading: true });
-            const res: any = await Models.contact.dropdowns('qualification');
-            const opts = Dropdown(res?.results ?? res, 'name');
+            const nextPage = (state.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            const list = res?.data ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
             setState({
                 qualificationOptions: [...state.qualificationOptions, ...opts],
-                qualificationPage: state.qualificationPage + 1,
-                qualificationHasNext: !!res?.next,
+                qualificationPage: nextPage,
+                qualificationHasNext: hasNext,
                 qualificationLoading: false,
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
-    // ── 4. Telecaller Dropdown API Functions ─────────────────────────────────
-    const loadTelecallerList = async () => {
-        try {
-            setState({ telecallerLoading: true });
-            const res: any = await Models.contact.dropdowns('telecaller');
-            const opts = [toOpt('All Telecallers'), ...Dropdown(res?.results ?? res, 'name')];
-            setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: !!res?.next, telecallerLoading: false });
-        } catch (error) {
-            setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
-        }
-    };
-
-    const loadMoreTelecallerList = async () => {
-        try {
-            setState({ telecallerLoading: true });
-            const res: any = await Models.contact.dropdowns('telecaller');
-            const opts = Dropdown(res?.results ?? res, 'name');
+    // ── 4. Telecaller / Assigned Staff Dropdown API Functions ────────────────
+    const loadTelecallerList = async (role?: string | null) => {
+        const roleValue = role ?? state.roleFilter?.value ?? null;
+        if (!roleValue) {
             setState({
-                telecallerOptions: [...state.telecallerOptions, ...opts],
-                telecallerPage: state.telecallerPage + 1,
-                telecallerHasNext: !!res?.next,
+                telecallerOptions: [{ value: 'All Telecallers', label: 'Select user' }],
+                telecallerPage: 1,
+                telecallerHasNext: false,
+                telecallerLoading: false,
+                telecallerFilter: null,
+            });
+            return;
+        }
+        try {
+            setState({ telecallerLoading: true });
+            const res: any = await Models.user.userList(1, { role: roleValue });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = [
+                { value: 'All Telecallers', label: 'Select user' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                telecallerOptions: opts,
+                telecallerPage: 1,
+                telecallerHasNext: hasNext,
                 telecallerLoading: false,
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
+        }
+    };
+
+    const loadMoreTelecallerList = async () => {
+        const roleValue = state.roleFilter?.value;
+        if (!roleValue || !state.telecallerHasNext || state.telecallerLoading) return;
+        try {
+            setState({ telecallerLoading: true });
+            const nextPage = (state.telecallerPage || 1) + 1;
+            const res: any = await Models.user.userList(nextPage, { role: roleValue });
+            const list = res?.data ?? res?.results ?? [];
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                telecallerOptions: [...state.telecallerOptions, ...opts],
+                telecallerPage: nextPage,
+                telecallerHasNext: hasNext,
+                telecallerLoading: false,
+            });
+        } catch (error) {
+            setState({ telecallerLoading: false });
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
     // ── 5. Admission Stage Dropdown API Function ─────────────────────────────
     const loadStageList = async () => {
         try {
-            const res: any = await Models.contact.status();
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? [];
             const opts = [
-                toOpt('All Stages'),
-                ...(res ?? []).map((item: any) => ({
-                    value: item?.name ?? item?.id,
-                    label: capitalizeFLetter(item?.name ?? item?.label ?? ''),
-                })),
+                { value: 'All Stages', label: 'All Admission Stages' },
+                ...Dropdown(list, 'name'),
             ];
-            setState({ stageOptions: opts, stageHasNext: false });
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({ stageOptions: opts, stageHasNext: hasNext });
         } catch (error) {
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
-    
-    // ── 6. Filter Body Builder (Same pattern as /leads bodyData) ────────────
+    // Pipeline Kanban columns come from the master stages API.
+    const loadPipelineStages = async () => {
+        try {
+            const collected: any[] = [];
+            let page = 1;
+            let hasNext = true;
+            while (hasNext && page <= 50) {
+                const res: any = await Models.masters.stage_list(page, { pagination: false });
+                collected.push(...extractMasterStageList(res));
+                hasNext = Boolean(res?.meta?.next);
+                page += 1;
+            }
+            setState({ pipelineStages: mapMasterPipelineStages(collected) });
+        } catch (error) {
+            console.log('loadPipelineStages error:', error);
+        }
+    };
+
+    // ── 5b. Lead Source Dropdown API Functions ───────────────────────────────
+    const loadLeadSourceList = async () => {
+        try {
+            setState({ leadSourceLoading: true });
+            const res: any = await Models.masters.source_list(1);
+            const list = res?.data ?? [];
+            const opts = [
+                { value: 'All Lead Sources', label: 'All Lead Sources' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                leadSourceOptions: opts,
+                leadSourcePage: 1,
+                leadSourceHasNext: hasNext,
+                leadSourceLoading: false,
+            });
+        } catch (error) {
+            setState({ leadSourceLoading: false });
+            console.log('loadLeadSourceList error:', error);
+        }
+    };
+
+    const loadCallOutcomeList = async (stageId?: string | number | null) => {
+        const effectiveStageId =
+            stageId !== undefined ? stageId : state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') {
+            setState({
+                outcomeOptions: [{ value: 'All Call Status', label: 'All Call Status' }],
+                outcomePage: 1,
+                outcomeHasNext: null,
+                outcomeLoading: false,
+            });
+            return;
+        }
+        try {
+            setState({ outcomeLoading: true });
+            const res: any = await Models.masters.stage_status_list(1, {
+                stage_id: effectiveStageId,
+            });
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = [
+                { value: 'All Call Status', label: 'All Call Status' },
+                ...Dropdown(list, 'name'),
+            ];
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                outcomeOptions: opts,
+                outcomePage: 1,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.log('loadCallOutcomeList error:', error);
+        }
+    };
+
+    const loadMoreCallOutcomeList = async () => {
+        if (!state.outcomeHasNext || state.outcomeLoading) return;
+        const effectiveStageId = state.stageFilter?.value ?? null;
+        if (!effectiveStageId || String(effectiveStageId) === 'All Stages') return;
+        try {
+            setState({ outcomeLoading: true });
+            const nextPage = (state.outcomePage || 1) + 1;
+            const res: any = await Models.masters.stage_status_list(nextPage, {
+                stage_id: effectiveStageId,
+            });
+            const list = normalizeOutcomeRows(res?.data ?? res?.results ?? []);
+            const opts = Dropdown(list, 'name');
+            const hasNext = res?.meta?.next ? res?.meta?.next : null;
+            setState({
+                outcomeOptions: [...state.outcomeOptions, ...opts],
+                outcomePage: nextPage,
+                outcomeHasNext: hasNext,
+                outcomeLoading: false,
+            });
+        } catch (error) {
+            setState({ outcomeLoading: false });
+            console.log('loadMoreCallOutcomeList error:', error);
+        }
+    };
+
+    // ── 6. Filter Body Builder ───────────────────────────────────────────────
     const bodyData = () => {
-        const body: any = {};
+        const body: any = {
+            page_size: state.recordsPerPage || 10,
+            pagination: state.viewMode !== 'kanban',
+        };
 
-        // Toggle Filter: Created Contacts vs Assigned Contacts
-        body.contact_type = state.contactType;
-        body.filter_type = state.contactType;
-
-        if (state.contactType === 'created') {
-            body.created_contacts = 'Yes';
-            body.my_contacts = 'Yes';
-            body.my_leads = 'Yes';
-            try {
-                const userString = typeof window !== 'undefined' ? localStorage.getItem('crmUser') : null;
-                const user = userString ? JSON.parse(userString) : null;
-                if (user?.id) {
-                    body.created_by = user.id;
-                }
-            } catch (e) {
-                // Ignore parse errors
-            }
-        } else if (state.contactType === 'assigned') {
-            body.assigned_contacts = 'Yes';
-            body.assigned_leads = 'Yes';
-            try {
-                const userString = typeof window !== 'undefined' ? localStorage.getItem('crmUser') : null;
-                const user = userString ? JSON.parse(userString) : null;
-                if (user?.id) {
-                    body.assigned_to_user = user.id;
-                }
-            } catch (e) {
-                // Ignore parse errors
-            }
+        if (state.academicYear?.value) {
+            body.academic_year = state.academicYear.value;
         }
 
         if (state.search?.trim()) {
             body.search = state.search.trim();
         }
 
-        if (state.stageFilter && state.stageFilter !== 'All Stages') {
-            body.status = state.stageFilter;
+        if (state.activeCategory && state.activeCategory !== 'all') {
+            body.quick_tab = state.activeCategory;
         }
 
-        if (state.cityFilter && state.cityFilter !== 'All Cities') {
-            body.city = state.cityFilter;
+        if (state.outreachFilter?.value && state.outreachFilter.value !== 'All Call Status') {
+            const outreachMap: Record<string, string> = {
+                'Newly Assigned (Today)': 'newly_assigned',
+                'Not Contacted': 'not_contacted',
+                Contacted: 'contacted',
+                'Follow-up Required': 'followup_required',
+            };
+            const key = String(state.outreachFilter.value);
+            if (outreachMap[key]) {
+                body.outreach_filter = outreachMap[key];
+            } else {
+                body.stage_status_id = state.outreachFilter.value;
+            }
         }
 
-        if (state.telecallerFilter && state.telecallerFilter !== 'All Telecallers') {
-            body.userId = state.telecallerFilter;
-            body.assigned_to = state.telecallerFilter;
+        if (state.stateFilter?.value) {
+            body.state_id = state.stateFilter.value;
         }
+
+        if (state.districtFilter?.value) {
+            body.district_id = state.districtFilter.value;
+        }
+
+        if (state.cityFilter?.value) {
+            body.city_id = state.cityFilter.value;
+        }
+
+        if (state.institutionFilter?.value) {
+            body.institution = state.institutionFilter.value;
+        }
+
+        if (state.qualificationFilter?.value) {
+            const q = String(state.qualificationFilter.label || state.qualificationFilter.value).toLowerCase();
+            if (q.includes('ug')) body.qualification_level = 'UG';
+            else if (q.includes('pg')) body.qualification_level = 'PG';
+            else if (q.includes('diploma')) body.qualification_level = 'Diploma';
+            else body.qualification_level = state.qualificationFilter.value;
+        }
+
+        if (state.stageFilter?.value) {
+            body.stage_id = state.stageFilter.value;
+        }
+
+        const selectedStaffId =
+            state.telecallerFilter?.value &&
+                String(state.telecallerFilter.value) !== 'All Telecallers'
+                ? state.telecallerFilter.value
+                : null;
+
+        if (state.dataScope === 'team') {
+            body.team = true;
+            if (state.roleFilter?.value) {
+                body.role = state.roleFilter.value;
+            }
+            if (selectedStaffId != null && selectedStaffId !== '') {
+                body.staff_id = selectedStaffId;
+            }
+        } else {
+            body.own = true;
+        }
+
+        body.team_filter_mode = state.recordType.toLowerCase();
+
+        if (state.leadSourceFilter?.value) {
+            body.source = state.leadSourceFilter.value;
+        }
+
+        if (state.datePeriod && state.datePeriod !== 'All') {
+            const periodMap: Record<string, string> = {
+                Today: 'today',
+                'This Week': 'this_week',
+                'This Month': 'this_month',
+                'This Year': 'this_year',
+                Custom: 'custom',
+            };
+            body.date_preset = periodMap[state.datePeriod] || 'all';
+            if (state.datePeriod === 'Custom') {
+                if (state.from_date) body.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                if (state.to_date) body.date_to = moment(state.to_date).format('YYYY-MM-DD');
+            }
+        }
+
+        // if (state.sortBy?.value) {
+        //     body.sort = state.sortBy.value;
+        // }
 
         if (state.sortStatus?.columnAccessor && state.sortStatus?.direction) {
-            const prefix = state.sortStatus.direction === 'desc' ? '-' : '';
-            const columnMapping: Record<string, string> = {
-                student_name: 'student_name',
-                phone_number: 'phone_number',
-                city: 'city__city_name',
-                target_course: 'target_course',
-                assigned_to: 'assigned_to__first_name',
-                status: 'status__status',
-            };
-            const field = columnMapping[state.sortStatus.columnAccessor] || state.sortStatus.columnAccessor;
-            body.ordering = `${prefix}${field}`;
+            body.sort_field = state.sortStatus.columnAccessor;
+            body.sort_dir = state.sortStatus.direction;
         }
 
         return body;
     };
 
-    // ── 7. Client-side Search & Param Filter Fallback ────────────────────────
-    const filterContactListByParams = (list: any[]) => {
-        let result = [...list];
-        const query = (state.search || '').trim().toLowerCase();
-        if (query) {
-            result = result.filter((item: any) => {
-                const sName = String(item?.student_name || '').toLowerCase();
-                const pName = String(item?.parent_name || item?.father_name || item?.mother_name || item?.name || item?.contact_person || '').toLowerCase();
-                const phone = String(item?.phone_number || item?.mobile || item?.contact_number || '').toLowerCase();
-                const pPhone = String(item?.secondary_phone_number || item?.parent_phone || '').toLowerCase();
-                const enqId = String(item?.enquiry_id || item?.id || '').toLowerCase();
-                const course = String(item?.target_course || item?.course || item?.education_qualification?.qualification || '').toLowerCase();
-                const city = String(item?.city?.city_name || item?.city || '').toLowerCase();
-                const area = String(item?.preferred_location || item?.address || item?.location || item?.area || item?.batch || '').toLowerCase();
-                const assigned = String(
-                    item?.assigned_to?.first_name ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}` : (item?.assigned_to || '')
-                ).toLowerCase();
-
-                return (
-                    sName.includes(query) ||
-                    pName.includes(query) ||
-                    phone.includes(query) ||
-                    pPhone.includes(query) ||
-                    enqId.includes(query) ||
-                    course.includes(query) ||
-                    city.includes(query) ||
-                    area.includes(query) ||
-                    assigned.includes(query)
-                );
-            });
-        }
-
-        if (state.cityFilter && state.cityFilter !== 'All Cities') {
-            const cFilter = state.cityFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const c = String(item?.city?.city_name || item?.city || '').toLowerCase();
-                return c.includes(cFilter);
-            });
-        }
-
-        if (state.institutionFilter && state.institutionFilter !== 'All Institutions') {
-            const instFilter = state.institutionFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const inst = String(item?.preferred_institution?.name || item?.institution || '').toLowerCase();
-                return inst.includes(instFilter);
-            });
-        }
-
-        if (state.qualificationFilter && state.qualificationFilter !== 'All Qualifications') {
-            const qFilter = state.qualificationFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const q = String(item?.education_qualification?.qualification || item?.qualification || '').toLowerCase();
-                return q.includes(qFilter);
-            });
-        }
-
-        if (state.telecallerFilter && state.telecallerFilter !== 'All Telecallers') {
-            const tFilter = state.telecallerFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const t = String(
-                    item?.assigned_to?.first_name ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}` : (item?.assigned_to || '')
-                ).toLowerCase();
-                return t.includes(tFilter);
-            });
-        }
-
-        if (state.stageFilter && state.stageFilter !== 'All Stages') {
-            const sFilter = state.stageFilter.toLowerCase();
-            result = result.filter((item: any) => {
-                const s = String(item?.status?.status || item?.status || '').toLowerCase();
-                return s.includes(sFilter);
-            });
-        }
-
-        return result;
-    };
-
-    // ── 7b. Table Data Mapper (Same pattern as /leads tableData) ──────────────
+    // ── 7b. Table Data Mapper ────────────────────────────────────────────────
     const tableData = (res: any) => {
-        const rawList = res?.results || res?.data || (Array.isArray(res) ? res : []);
-        const filteredList = filterContactListByParams(rawList);
-        const data = filteredList.map((item: any) => {
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        const data = rawList.map((item: any) => {
+            const assignee = resolveAssigneeDisplay(item);
+            const apiAssignedName = String(item?.assignedToName || '').trim();
+            const assignedName = assignee.name || apiAssignedName;
+            const assignedToId = item?.assignedToId ?? item?.assigned_to?.id ?? item?.assignedTo?.id ?? null;
+
             return {
                 ...item,
                 allData: item,
-                student_name: capitalizeFLetter(item?.student_name) || '',
+                id: item?.id,
+                student_name: capitalizeFLetter(item?.studentName || item?.student_name) || '',
                 badge: item?.siblings_count && Number(item?.siblings_count) > 0 ? 'Sibling' : item?.badge || '',
-                enquiry_id: item?.enquiry_id || (item?.id ? `ENQ-${String(item?.id).padStart(4, '0')}` : '—'),
-                qualification: capitalizeFLetter(item?.education_qualification?.qualification) || capitalizeFLetter(item?.qualification) || '—',
-                phone_number: item?.phone_number || '',
-                parent_phone: item?.secondary_phone_number || item?.parent_phone || '-',
-                parent_name: capitalizeFLetter(item?.parent_name) || capitalizeFLetter(item?.father_name) || capitalizeFLetter(item?.mother_name) || '',
-                parent: item?.parent_name ? (item?.secondary_phone_number ? capitalizeFLetter(item?.parent_name) + ' (' + item?.secondary_phone_number + ')' : capitalizeFLetter(item?.parent_name)) : (item?.secondary_phone_number || '-'),
-                city: capitalizeFLetter(item?.city?.city_name) || capitalizeFLetter(item?.city) || '—',
-                area: capitalizeFLetter(item?.preferred_location) || capitalizeFLetter(item?.address) || capitalizeFLetter(item?.location) || '',
-                target_course: capitalizeFLetter(item?.target_course) || capitalizeFLetter(item?.education_qualification?.qualification) || '—',
-                institution: capitalizeFLetter(item?.preferred_institution?.name) || capitalizeFLetter(item?.school_name) || capitalizeFLetter(item?.institution) || 'KAHE',
-                assigned_to: item?.assigned_to ? (capitalizeFLetter(item?.assigned_to?.first_name) + ' ' + capitalizeFLetter(item?.assigned_to?.last_name)).trim() || capitalizeFLetter(item?.assigned_to?.username) || 'Unassigned' : 'Unassigned',
-                assigned_role: item?.assigned_to?.groups?.includes(1) ? 'Admin' : item?.assigned_to?.groups?.includes(2) ? 'Telecaller' : (item?.assigned_role || 'Telecaller'),
-                status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
-                date: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY') : '',
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
-                created_by: item?.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : (item?.created_by || ''),
-                updated_by: item?.updated_by ? capitalizeFLetter(item?.updated_by?.first_name) + ' ' + capitalizeFLetter(item?.updated_by?.last_name) : '',
+                enquiry_id: item?.enquiryId || item?.enquiry_id || (item?.id ? `KRP-2026-${String(item?.id).padStart(5, '0')}` : '—'),
+                record_number:
+                    item?.enquiryId ||
+                    item?.record_number ||
+                    item?.record_no ||
+                    item?.enquiry_id ||
+                    (item?.id ? `KRP-2026-${String(item?.id).replace(/\D/g, '').padStart(5, '0') || '00000'}` : '—'),
+                qualification:
+                    capitalizeFLetter(item?.currentQualification) ||
+                    capitalizeFLetter(item?.educationLevel) ||
+                    capitalizeFLetter(item?.education_qualification?.qualification) ||
+                    capitalizeFLetter(item?.qualification) ||
+                    '—',
+                qualification_detail:
+                    item?.qualification_detail ||
+                    item?.result_status ||
+                    (item?.resultPending || item?.result_pending ? 'Result Pending' : item?.streamOrDegree || item?.stream || ''),
+                phone_number: item?.mobile || item?.phone_number || '',
+                parent_phone: item?.parentMobile || item?.secondary_phone_number || item?.parent_phone || '-',
+                parent_name: capitalizeFLetter(item?.parentName || item?.parent_name) || '',
+                parent: item?.parentName
+                    ? item?.parentMobile
+                        ? `${capitalizeFLetter(item.parentName)} (${item.parentMobile})`
+                        : capitalizeFLetter(item.parentName)
+                    : item?.parentMobile || '-',
+                city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
+                area: capitalizeFLetter(item?.address || item?.preferred_location || item?.location || item?.area) || '',
+                target_course:
+                    capitalizeFLetter(item?.interestedCourse) ||
+                    capitalizeFLetter(item?.target_course) ||
+                    capitalizeFLetter(item?.course_specialization?.name) ||
+                    '—',
+                institution:
+                    item?.interestedInstitution ||
+                    capitalizeFLetter(item?.preferred_institution?.name) ||
+                    capitalizeFLetter(item?.institution),
+                lead_source:
+                    item?.enquirySource ||
+                    capitalizeFLetter(item?.lead_source_category?.name) ||
+                    capitalizeFLetter(item?.lead_source?.source) ||
+                    capitalizeFLetter(item?.lead_source),
+                outreach_status: item?.callOutcome || item?.outreach_status || '',
+                assigned_to: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                assignedToName: apiAssignedName || assignedName,
+                assignedToId,
+                assigned_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
+                assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                created_by_id: item?.createdById ?? item?.created_by_id ?? null,
+                assigned_to_id: assignedToId,
+                status:
+                    item?.admissionStage ||
+                    capitalizeFLetter(item?.status?.status) ||
+                    capitalizeFLetter(item?.status),
+                follow_up_status: item?.followUpStatus || item?.follow_up_status || null,
+                follow_up_date: item?.nextFollowUpDate || item?.follow_up_date || item?.next_followup || '',
+                next_followup: item?.nextFollowUpDate || item?.next_followup || '',
+                counselling_status: item?.counsellingStatus || null,
+                referred_counsellor: item?.referredByStaffName || item?.referred_counsellor || undefined,
+                calls_count: item?.callAttempts ?? item?.callsCompleted ?? 0,
+                calls_connected: item?.successfulContacts ?? 0,
+                next_action: item?.nextActionText || '',
+                created_at: item?.createdAt || item?.created_at || '',
+                updated_at: item?.updatedAt || item?.updated_at || '',
+                date: item?.createdAt || item?.created_at ? moment(item?.createdAt || item?.created_at).format('DD/MM/YYYY') : '',
+                updated_on: item?.updatedAt || item?.updated_at ? moment(item?.updatedAt || item?.updated_at).format('DD/MM/YYYY') : '',
                 remark: capitalizeFLetter(item?.remark) || '',
                 personal_remarks: capitalizeFLetter(item?.personal_remarks) || '',
             };
         });
-        console.log('✌️data --->', data);
 
+        const meta = res?.meta || {};
         setState({
             contactList: data,
             allData: res,
-            totalRecords: (state.search?.trim() || state.cityFilter !== 'All Cities' || state.institutionFilter !== 'All Institutions' || state.qualificationFilter !== 'All Qualifications' || state.telecallerFilter !== 'All Telecallers' || state.stageFilter !== 'All Stages') ? data.length : (res?.count ?? data.length),
-            count: (state.search?.trim() || state.cityFilter !== 'All Cities' || state.institutionFilter !== 'All Institutions' || state.qualificationFilter !== 'All Qualifications' || state.telecallerFilter !== 'All Telecallers' || state.stageFilter !== 'All Stages') ? data.length : (res?.count ?? data.length),
+            totalRecords: meta.total || 0,
+            count: meta.total || 0,
+            next: meta.next || null,
+            previous: meta.previous || null,
+            currentPage: meta.page || 1,
         });
     };
 
-    // ── 8. Get Contact List API Function (Filtered by Created vs Assigned) ───
+    // ── 8. Get Contact List ──────────────────────────────────────────────────
     const getContactList = async (page = 1) => {
         try {
             setState({ isLoading: true });
             const body = bodyData();
-            let res: any = await Models.contact.list(page, body).catch(() => null);
-            if (!res || (!res.results && !res.data && !Array.isArray(res))) {
-                res = await Models.lead.list(body, page, null).catch(() => null);
-            }
-            if (!res || (!res.results && !res.data && !Array.isArray(res))) {
-                // Offline fallback based on contactType:
-                if (state.contactType === 'created') {
-                    const createdList = (assignmentData.unassignedQueue || []).map((item: any, idx: number) => ({
-                        id: item.id || `ENQ-2026-CR${idx + 1}`,
-                        student_name: item.student_name,
-                        enquiry_id: item.enquiry_id || item.id,
-                        qualification: '12th Standard',
-                        phone_number: item.phone_number,
-                        parent_phone: '-',
-                        city: item.city,
-                        area: item.batch || 'Campus Walk-In',
-                        target_course: item.target_course,
-                        institution: 'KAHE',
-                        assigned_to: 'Unassigned',
-                        assigned_role: 'Admissions Desk',
-                        status: item.status || 'New',
-                        created_by: 'Staff Portal',
-                        created_at: item.imported_date || '2026-05-05',
-                    }));
-                    res = { results: createdList, count: createdList.length };
-                } else {
-                    const assignedList = (admissionsData as any[]) || [];
-                    res = { results: assignedList, count: assignedList.length };
-                }
-            }
-            console.log('contact list API response:', res);
+            const res = await Models.contacts.list(page, body);
             tableData(res);
-            setState({
-                isLoading: false,
-                next: res?.next ?? null,
-                previous: res?.previous ?? null,
-                currentPage: page,
-            });
+            setState({ isLoading: false });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
         }
     };
 
-    // ── 8b. Toggle Handler for Created vs Assigned Contacts ──────────────────
-    const handleToggleContactType = (type: 'created' | 'assigned') => {
-        if (state.contactType === type) return;
-        setState({ contactType: type, currentPage: 1 });
+    const getContactCounts = async () => {
+        try {
+            const res: any = await Models.contacts.counts(bodyData());
+            const data = res?.data || {};
+            setState({
+                categoryCounts: {
+                    all: data.allContacts || 0,
+                    new: data.new || 0,
+                    unassigned: data.unassigned || 0,
+                    assigned: data.assigned || data.allAssigned || 0,
+                    overdue: data.overdueFollowUps || 0,
+                    counselling: data.counselling || 0,
+                },
+            });
+        } catch (error) {
+            console.log('getContactCounts error:', error);
+        }
+    };
+
+    const handleDeleteContact = (contact: any) => {
+        const id = contact?.id;
+        if (!id) {
+            Failure('Contact id not found');
+            return;
+        }
+        setState({ openRowMenuId: null, rowMenuPos: null });
+        confirmAction({
+            title: 'Delete this contact?',
+            text: `Delete ${contact?.student_name || contact?.enquiry_id || 'this contact'}? This cannot be undone.`,
+            confirmButtonText: 'Yes, Delete',
+            onConfirm: async () => {
+                try {
+                    await Models.contacts.delete(id);
+                    Success('Contact deleted successfully');
+                    getContactList(state.currentPage || 1);
+                    getContactCounts();
+                } catch (error: any) {
+                    Failure(typeof error === 'string' ? error : error?.message || 'Failed to delete contact');
+                }
+            },
+        });
     };
 
 
 
-    // ── 8. View Contact Details API & Action Function ────────────────────────
-    const handleViewContact = async (contact: AdmissionContact) => {
+    const dash = (value: any) => {
+        if (value === null || value === undefined) return '-';
+        if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+        const text = String(value).trim();
+        return text ? text : '-';
+    };
+
+    const mapContactToSidebar = (contact: any | null): ContactDetailData | null => {
+        if (!contact) return null;
+        const countryStr =
+            typeof contact.country === 'object' && contact.country
+                ? contact.country?.name || contact.country?.country_name
+                : contact.countryName ||
+                (typeof contact.country === 'string' && !/^\d+$/.test(contact.country)
+                    ? contact.country
+                    : '');
+        const countryId =
+            contact.countryId ??
+            contact.country_id ??
+            (typeof contact.country === 'object' && contact.country ? contact.country?.id : null) ??
+            null;
+        const stateStr =
+            typeof contact.state === 'object' && contact.state
+                ? contact.state?.name || contact.state?.state_name
+                : contact.stateName ||
+                (typeof contact.state === 'string' && !/^\d+$/.test(contact.state)
+                    ? contact.state
+                    : '');
+        const stateId =
+            contact.stateId ??
+            contact.state_id ??
+            (typeof contact.state === 'object' && contact.state ? contact.state?.id : null) ??
+            null;
+        const districtStr =
+            typeof contact.district === 'object' && contact.district
+                ? contact.district?.name || contact.district?.district_name
+                : contact.districtName ||
+                (typeof contact.district === 'string' && !/^\d+$/.test(contact.district)
+                    ? contact.district
+                    : '');
+        const districtId =
+            contact.districtId ??
+            contact.district_id ??
+            (typeof contact.district === 'object' && contact.district ? contact.district?.id : null) ??
+            null;
+        const cityStr =
+            typeof contact.city === 'object' && contact.city
+                ? contact.city?.city_name || contact.city?.name
+                : contact.cityName || contact.city;
+        const cityId =
+            contact.cityId ??
+            contact.city_id ??
+            (typeof contact.city === 'object' && contact.city ? contact.city?.id : null) ??
+            null;
+        const assigned =
+            contact.assigned_to ||
+            contact.assignedToName ||
+            contact.assignedByName ||
+            contact.assignmentStatus ||
+            '';
+
+        return {
+            id: contact.id,
+            studentName: dash(contact.student_name || contact.studentName),
+            statusBadge: dash(contact.status || contact.admissionStage),
+            recordNumber: dash(contact.record_number || contact.enquiry_id || contact.enquiryId),
+            academicYear: dash(contact.academicYear || contact.academic_year),
+            academicYearId: contact.academicYearId ?? contact.academic_year_id ?? null,
+            leadSource: dash(contact.lead_source || contact.enquirySource),
+            assignedOwner: dash(assigned),
+            assignedToId: contact.assignedToId ?? contact.assigned_to_id ?? null,
+            assignedToRole: contact.assignedToRole || contact.assigned_role || null,
+            followUpOwner: dash(assigned),
+            owner: dash(assigned),
+            createdByName:
+                contact.createdByName ||
+                contact.created_by_name ||
+                (typeof contact.createdBy === 'string'
+                    ? contact.createdBy
+                    : contact.createdBy?.name ||
+                    `${contact.createdBy?.first_name || ''} ${contact.createdBy?.last_name || ''}`.trim() ||
+                    contact.createdBy?.username) ||
+                (typeof contact.created_by === 'string'
+                    ? contact.created_by
+                    : contact.created_by?.name ||
+                    `${contact.created_by?.first_name || ''} ${contact.created_by?.last_name || ''}`.trim() ||
+                    contact.created_by?.username) ||
+                null,
+            assignedDate: contact.assignedDateTime
+                ? moment(contact.assignedDateTime).format('DD/MM/YYYY')
+                : dash(contact.assignedDate),
+            assignedDateTime: contact.assignedDateTime || '',
+            createdDate: dash(
+                contact.createdAt || contact.created_at
+                    ? moment(contact.createdAt || contact.created_at).format('DD/MM/YYYY')
+                    : ''
+            ),
+            mobile: dash(contact.phone_number || contact.mobile),
+            email: dash(contact.email),
+            country: dash(countryStr),
+            countryId,
+            state: dash(stateStr),
+            stateId,
+            district: dash(districtStr),
+            districtId,
+            city: dash(cityStr),
+            cityId,
+            parentName: dash(contact.parent_name || contact.parentName),
+            parentRelation: dash(contact.parentRelation || contact.parent_relation),
+            parentMobile: dash(
+                contact.parent_phone === '-'
+                    ? ''
+                    : contact.parent_phone || contact.parentMobile
+            ),
+            address: dash(contact.address),
+            qualification: dash(
+                contact.qualification ||
+                contact.currentQualification ||
+                contact.educationLevel
+            ),
+            qualificationId:
+                contact.currentQualificationId ??
+                contact.qualificationId ??
+                contact.qualification_id ??
+                null,
+            educationLevel: contact.educationLevel || '',
+            twelfthPercentage: String(contact.twelfthPercentage || contact.twelfthMarks || '').trim(),
+            marksPercentage: String(contact.marksPercentage || '').trim(),
+            cutoffScore: String(contact.cutoffScore || '').trim(),
+            admissionEntryType: contact.admissionEntryType || '',
+            resultMarks: dash(
+                contact.resultPending || contact.result_pending ? 'Result Pending' : contact.resultMarks
+            ),
+            batch: dash(contact.passingYear || contact.passing_year || contact.batch),
+            school: dash(contact.schoolOrCollege || contact.school),
+            board: dash(contact.boardOrUniversity || contact.board),
+            stream: dash(contact.streamOrDegree || contact.stream),
+            majorGroup: dash(extractMajorGroup(contact).name),
+            majorGroupId: extractMajorGroup(contact).id,
+            marks10th: dash(contact.tenthPercentage || contact.marks10th),
+            specialization: dash(contact.interestedSpecialization || contact.specialization),
+            schoolType: dash(extractSchoolType(contact).name),
+            schoolTypeId: extractSchoolType(contact).id,
+            institution: dash(contact.institution || contact.interestedInstitution),
+            institutionId: contact.interestedInstitutionId ?? null,
+            interestStream: dash(contact.interestedStream || contact.streamName),
+            interestStreamId: contact.interestedStreamId ?? contact.streamId ?? null,
+            degreeLevel: dash(contact.interestedDegreeLevel || contact.degreeLevelName || contact.degreeLevel),
+            degreeLevelId: contact.interestedDegreeLevelId ?? contact.degreeLevelId ?? null,
+            course: dash(contact.target_course || contact.interestedCourse),
+            courseId: contact.interestedCourseId ?? null,
+            leadSourceId: contact.enquirySourceId ?? null,
+            applicationNo: dash(contact.applicationNumber || contact.application_no),
+            hostel: dash(
+                contact.hostelRequired === undefined && contact.hostel === undefined
+                    ? ''
+                    : contact.hostel ?? contact.hostelRequired
+            ),
+            transport: dash(
+                contact.transportRequired === undefined && contact.transport === undefined
+                    ? ''
+                    : contact.transport ?? contact.transportRequired
+            ),
+            scholarship: dash(
+                contact.scholarshipInterest === undefined && contact.scholarship === undefined
+                    ? ''
+                    : contact.scholarship ?? contact.scholarshipInterest
+            ),
+            referenceType: dash(contact.refSourceType || contact.referenceType),
+            callsAttempted: contact.callAttempts ?? contact.calls_count ?? contact.callsAttempted ?? 0,
+            callsConnected:
+                contact.successfulContacts ?? contact.calls_connected ?? contact.callsConnected ?? 0,
+            callsCompleted: contact.callsCompleted ?? contact.calls_completed ?? null,
+            lastOutcome: contact.callOutcome || contact.outreach_status || contact.lastOutcome || '',
+            nextAction: contact.nextActionText || contact.next_action || contact.nextAction || '',
+            remarks: contact.remarks ?? contact.remark ?? null,
+            followUpStatus: contact.followUpStatus ?? contact.follow_up_status ?? null,
+            nextFollowUpDate:
+                contact.nextFollowUpDate ||
+                contact.next_follow_up_date ||
+                contact.follow_up_date ||
+                contact.next_followup ||
+                null,
+            nextFollowUpTime:
+                contact.nextFollowUpTime ||
+                contact.next_follow_up_time ||
+                contact.follow_up_time ||
+                null,
+            counsellingStatus: contact.counsellingStatus ?? contact.counselling_status ?? null,
+            counsellingRemark:
+                contact.counselling_remark ?? contact.counsellingRemark ?? null,
+            counsellingFollowUpDate:
+                contact.counselling_followUpDate ?? contact.counsellingFollowUpDate ?? null,
+            counsellingFollowUpTime:
+                contact.counselling_followUpTime ?? contact.counsellingFollowUpTime ?? null,
+            referredByStaffName:
+                contact.referredByStaffName ?? contact.referred_by_staff_name ?? null,
+            referralReason: contact.referralReason ?? contact.referral_reason ?? null,
+            upcomingCounsellingAppointment:
+                contact.upcomingCounsellingAppointment ??
+                contact.upcoming_counselling_appointment ??
+                null,
+            admissionStage: contact.admissionStage || contact.status || null,
+            admissionStageId: contact.admissionStageId ?? contact.admission_stage_id ?? null,
+            resultPending: Boolean(contact.resultPending ?? contact.result_pending),
+        };
+    };
+
+    // ── 8. View Contact Details → ContactDetailSidebar ───────────────────────
+    const handleViewContact = async (contact: any) => {
         setState({
+            actionContact: contact,
+            isOpenViewDetails: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
             viewingContact: contact,
-            loadingDetails: true,
-            detailsActiveTab: 'personal',
         });
 
-        const contactId = contact.id || contact.enquiry_id;
-        if (contactId) {
-            try {
-                const res: any = await Models.contact.details(contactId);
-                if (res) {
-                    setState({
-                        viewingContact: { ...contact, ...res },
-                        loadingDetails: false,
-                    });
-                } else {
-                    setState({ loadingDetails: false });
-                }
-            } catch (err) {
-                console.error('Details fetch error:', err);
-                setState({ loadingDetails: false });
-            }
-        } else {
-            setState({ loadingDetails: false });
+        if (!contact?.id) return;
+        try {
+            const res: any = await Models.contacts.details(contact.id);
+            const d = res?.data;
+            if (!d) return;
+
+            const assignedName =
+                d.assignedToName ||
+                d.assignedByName ||
+                (d.assignmentStatus && String(d.assignmentStatus).trim()) ||
+                '';
+
+            const detailedContact: any = {
+                ...d,
+                id: d.id,
+                student_name: d.studentName || '',
+                studentName: d.studentName || '',
+                enquiry_id: d.enquiryId || '',
+                enquiryId: d.enquiryId || '',
+                record_number: d.enquiryId || '',
+                phone_number: d.mobile || '',
+                mobile: d.mobile || '',
+                email: d.email || '',
+                parent_name: d.parentName || '',
+                parentName: d.parentName || '',
+                parent_phone: d.parentMobile || '',
+                parentMobile: d.parentMobile || '',
+                parentRelation: d.parentRelation || '',
+                country: d.country || '',
+                countryId:
+                    d.countryId ??
+                    (typeof d.country === 'object' && d.country ? d.country?.id : null) ??
+                    null,
+                state: d.state || '',
+                stateId:
+                    d.stateId ??
+                    (typeof d.state === 'object' && d.state ? d.state?.id : null) ??
+                    null,
+                district: d.district || '',
+                districtId:
+                    d.districtId ??
+                    (typeof d.district === 'object' && d.district ? d.district?.id : null) ??
+                    null,
+                city: d.city || '',
+                cityId:
+                    d.cityId ??
+                    (typeof d.city === 'object' && d.city ? d.city?.id : null) ??
+                    null,
+                qualification: d.currentQualification || d.educationLevel || '',
+                currentQualification: d.currentQualification || '',
+                currentQualificationId: d.currentQualificationId ?? d.qualificationId ?? null,
+                educationLevel: d.educationLevel || '',
+                schoolOrCollege: d.schoolOrCollege || '',
+                boardOrUniversity: d.boardOrUniversity || '',
+                streamOrDegree: d.streamOrDegree || '',
+                tenthPercentage: d.tenthPercentage || '',
+                twelfthPercentage: d.twelfthPercentage || '',
+                marksPercentage: d.marksPercentage || '',
+                cutoffScore: d.cutoffScore || '',
+                admissionEntryType: d.admissionEntryType || '',
+                passingYear: d.passingYear || '',
+                resultPending: Boolean(d.resultPending),
+                institution: d.interestedInstitution || '',
+                interestedInstitution: d.interestedInstitution || '',
+                interestedInstitutionId: d.interestedInstitutionId ?? null,
+                interestedStream: d.interestedStream || '',
+                interestedStreamId: d.interestedStreamId ?? null,
+                interestedDegreeLevel: d.interestedDegreeLevel || '',
+                interestedDegreeLevelId: d.interestedDegreeLevelId ?? null,
+                target_course: d.interestedCourse || '',
+                interestedCourse: d.interestedCourse || '',
+                interestedCourseId: d.interestedCourseId ?? null,
+                interestedSpecialization: d.interestedSpecialization || '',
+                interestedSpecializationId: d.interestedSpecializationId ?? null,
+                lead_source: d.enquirySource || '',
+                enquirySource: d.enquirySource || '',
+                enquirySourceId: d.enquirySourceId ?? null,
+                refSourceType: d.refSourceType || '',
+                status: d.admissionStage || '',
+                admissionStage: d.admissionStage || '',
+                admissionStageId: d.admissionStageId ?? null,
+                assigned_to: assignedName,
+                assignedToName: assignedName,
+                assignedToId: d.assignedToId ?? null,
+                assigned_to_id: d.assignedToId ?? null,
+                assignedToRole: d.assignedToRole || d.assigned_role || '',
+                assigned_role: d.assignedToRole || d.assigned_role || '',
+                assignmentStatus: d.assignmentStatus || '',
+                assignedDate: d.assignedDateTime
+                    ? moment(d.assignedDateTime).format('DD/MM/YYYY')
+                    : '',
+                assignedDateTime: d.assignedDateTime || '',
+                follow_up_status: d.followUpStatus ?? null,
+                followUpStatus: d.followUpStatus ?? null,
+                follow_up_date: d.nextFollowUpDate || d.next_follow_up_date || '',
+                nextFollowUpDate: d.nextFollowUpDate || d.next_follow_up_date || '',
+                nextFollowUpTime: d.nextFollowUpTime || d.next_follow_up_time || null,
+                next_follow_up_time: d.nextFollowUpTime || d.next_follow_up_time || null,
+                nextActionText: d.nextActionText || '',
+                remarks: d.remarks ?? null,
+                counselling_status: d.counsellingStatus ?? null,
+                counsellingStatus: d.counsellingStatus ?? null,
+                counselling_remark: d.counselling_remark ?? d.counsellingRemark ?? null,
+                counsellingRemark: d.counselling_remark ?? d.counsellingRemark ?? null,
+                counselling_followUpDate:
+                    d.counselling_followUpDate ?? d.counsellingFollowUpDate ?? null,
+                counsellingFollowUpDate:
+                    d.counselling_followUpDate ?? d.counsellingFollowUpDate ?? null,
+                counselling_followUpTime:
+                    d.counselling_followUpTime ?? d.counsellingFollowUpTime ?? null,
+                counsellingFollowUpTime:
+                    d.counselling_followUpTime ?? d.counsellingFollowUpTime ?? null,
+                referredByStaffName: d.referredByStaffName ?? null,
+                referralReason: d.referralReason ?? null,
+                upcomingCounsellingAppointment: d.upcomingCounsellingAppointment ?? null,
+                callOutcome: d.callOutcome ?? null,
+                callAttempts: d.callAttempts ?? 0,
+                callsCompleted: d.callsCompleted ?? 0,
+                successfulContacts: d.successfulContacts ?? 0,
+                hostelRequired: Boolean(d.hostelRequired),
+                transportRequired: Boolean(d.transportRequired),
+                scholarshipInterest: Boolean(d.scholarshipInterest),
+                whatsappOptIn: d.whatsappOptIn ?? true,
+                applicationNumber: d.applicationNumber || '',
+                academicYear: d.academicYear || getActiveAcademicYearLabel() || '',
+                academicYearId: d.academicYearId ?? getActiveAcademicYearId(),
+                address: d.address || '',
+                createdAt: d.createdAt || '',
+                updatedAt: d.updatedAt || '',
+            };
+
+            setState({
+                actionContact: detailedContact,
+                viewingContact: detailedContact,
+            });
+        } catch (error) {
+            console.log('contacts.details error:', error);
         }
+    };
+
+    const buildContactPayload = (payload: Record<string, any>) => {
+        const track = payload.academicTrack ? String(payload.academicTrack) : '';
+        let educationLevel: string | null = payload.educationLevel || null;
+        if (!educationLevel && track) {
+            if (track.includes('PG')) educationLevel = 'PG';
+            else if (track.includes('Diploma')) educationLevel = 'Diploma';
+            else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+        }
+
+        return {
+            academicYearId:
+                payload.academicYearId ??
+                state.academicYear?.value ??
+                getActiveAcademicYearId(),
+            academicYear:
+                payload.academicYear ||
+                state.academicYear?.label ||
+                getActiveAcademicYearLabel() ||
+                null,
+            studentName: payload.studentName?.trim() || '',
+            mobile: payload.mobile?.trim() || '',
+            email: payload.email?.trim() || '',
+            parentName: payload.parentName?.trim() || '',
+            parentRelation: payload.relation?.value ?? null,
+            parentMobile: payload.parentMobile?.trim() || '',
+            country: payload.country?.value ?? null,
+            state: payload.state?.value ?? null,
+            district: payload.district?.value ?? null,
+            countryId: payload.country?.value ?? null,
+            stateId: payload.state?.value ?? null,
+            districtId: payload.district?.value ?? null,
+            city: payload.city?.value ?? null,
+            educationLevel,
+            ...buildAcademicContactFields({
+                academicTrack: track,
+                resultPending: payload.resultPending,
+                qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
+                schoolOrCollege: payload.schoolName,
+                boardOrUniversity: payload.board,
+                streamOrDegree: payload.stream,
+                majorGroupId: payload.majorGroup?.value ?? payload.majorGroupId ?? null,
+                tenthPercentage: payload.tenthMarks,
+                twelfthPercentage: payload.twelfthMarks,
+                passingYear: payload.passingYear,
+                cutoffScore: payload.cutoffScore,
+                degreeMarks: payload.degreeMarks,
+                entranceScore: payload.entranceScore,
+                admissionEntryType: payload.admissionEntryType,
+            }),
+            schoolTypeId: payload.schoolType?.value ?? payload.schoolTypeId ?? null,
+            interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
+            interestedCourse: payload.course?.value ?? null,
+            interestedSpecialization: payload.specialization?.value ?? null,
+            enquirySource: payload.leadSource?.value ?? null,
+            refSourceType: payload.reference?.value ?? null,
+            assignedToId:
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
+            whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
+        };
+    };
+
+    const formatFileSizeLabel = (bytes: number) => {
+        if (!bytes || bytes < 1024) return `${Math.max(1, bytes || 0)} B`;
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    };
+
+    const handleCreateContact = async (payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+
+
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
+
+            const res: any = await Models.contacts.create(body);
+            const contactId = res?.data?.id ?? res?.id;
+
+            if (contactId && payload.documentFile instanceof File) {
+                const file: File = payload.documentFile;
+                const documentBody = {
+                    contactId,
+                    docType:
+                        typeof payload.documentType === 'object'
+                            ? payload.documentType?.label || ''
+                            : payload.documentType || '',
+                    fileName: file.name,
+                    storagePath: `/uploads/${file.name}`,
+                    fileSizeLabel: formatFileSizeLabel(file.size),
+                    mimeType: file.type || 'application/octet-stream',
+                    notes: payload.notes?.trim() || '',
+                };
+
+                await Models.contacts.upload_document(documentBody);
+            }
+
+            Success('Contact created successfully');
+            if (state.dataScope !== 'own' || state.recordType !== 'All') {
+                setState({ dataScope: 'own', recordType: 'All', currentPage: 1 });
+            } else {
+                getContactList(1);
+                getContactCounts();
+            }
+        } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
+                throw error;
+            }
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            }
+            throw error;
+        }
+    };
+
+    const handleUpdateContact = async (id: string | number, payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
+            await Models.contacts.update(body, id);
+
+            if (payload.documentFile instanceof File) {
+                const file: File = payload.documentFile;
+                const documentBody = {
+                    contactId: id,
+                    docType:
+                        typeof payload.documentType === 'object'
+                            ? payload.documentType?.label || ''
+                            : payload.documentType || '',
+                    fileName: file.name,
+                    storagePath: `/uploads/${file.name}`,
+                    fileSizeLabel: formatFileSizeLabel(file.size),
+                    mimeType: file.type || 'application/octet-stream',
+                    notes: payload.notes?.trim() || '',
+                };
+                await Models.contacts.upload_document(documentBody);
+            }
+
+            Success('Contact updated successfully');
+            getContactList(state.currentPage || 1);
+            getContactCounts();
+            if (state.isOpenViewDetails) {
+                await handleViewContact({ id });
+            }
+        } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
+                throw error;
+            }
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to update contact');
+            }
+            throw error;
+        }
+    };
+
+    const handleEditContact = (contact?: any) => {
+        const target = contact || state.actionContact || state.viewingContact;
+        if (!target?.id) {
+            Failure('Contact not found');
+            return;
+        }
+        setState({
+            editingContact: target,
+            isOpenAddContact: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
+        });
     };
 
     const handleCloseViewContact = () => {
-        setState({ viewingContact: null });
+        setState({ isOpenViewDetails: false, viewingContact: null });
     };
 
-    // ── 9. WhatsApp Direct Action ────────────────────────────────────────────
-    const handleWhatsAppClick = (phoneNum?: string) => {
-        const cleanPhone = String(phoneNum || state.viewingContact?.phone_number || '').replace(
-            /[^0-9]/g,
-            ''
-        );
-        if (cleanPhone) {
-            window.open(`https://wa.me/${cleanPhone}`, '_blank');
-        } else {
+    // ── 9. Open an in-app WhatsApp conversation ──────────────────────────────
+    const handleWhatsAppClick = (phoneNum?: string, selectedContact?: any) => {
+        const contact = selectedContact || state.actionContact || state.viewingContact;
+        const cleanPhone = String(
+            phoneNum || contact?.phone_number || ''
+        ).replace(/[^0-9]/g, '');
+        if (!cleanPhone) {
             Failure('No valid phone number found for WhatsApp');
+            return;
         }
+
+        const assignedTo = contact?.assigned_to;
+        const city =
+            typeof contact?.city === 'object' ? contact.city?.city_name || '' : contact?.city || '';
+        const institution =
+            typeof contact?.institution === 'object'
+                ? contact.institution?.name || ''
+                : contact?.institution || '';
+
+        router.push({
+            pathname: '/apps/chat',
+            query: {
+                contactId: String(contact?.id || contact?.enquiry_id || ''),
+                phone: cleanPhone,
+                contactName: contact?.student_name || '',
+                recordNumber: contact?.record_number || contact?.record_no || contact?.enquiry_id || '',
+                email: contact?.email || contact?.student_email || contact?.email_id || '',
+                city,
+                institution,
+                course: contact?.target_course || '',
+                stage:
+                    typeof contact?.status === 'object'
+                        ? contact.status?.status || ''
+                        : contact?.status || '',
+                owner:
+                    typeof assignedTo === 'object'
+                        ? `${assignedTo?.first_name || ''} ${assignedTo?.last_name || ''}`.trim()
+                        : assignedTo || '',
+            },
+        });
     };
 
-    // ── 10. Log Call API & Action Functions ──────────────────────────────────
-    const handleOpenLogCall = (contact: AdmissionContact) => {
+    // ── 10. Call & Update → CallAndUpdateModal ───────────────────────────────
+    const handleOpenLogCall = (contact: any) => {
         setState({
+            actionContact: contact,
+            isOpenCallUpdate: true,
+            openRowMenuId: null,
+            rowMenuPos: null,
             callingContact: contact,
-            viewingContact: null,
-            callOutcome: 'Interested',
-            callNotes:
-                'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
-            callScheduleFollowUp: true,
-            callCallbackDate: '2026-05-08',
-            callCallbackTime: '11:00 AM',
-            callReferCounsellor: true,
-            callPriority: 'High',
-            callReferralReason:
-                'Student waiting for 12th PCM results. Father enquired about merit scholarship cutoff.',
         });
     };
 
     const handleCloseLogCall = () => {
-        setState({ callingContact: null });
+        setState({ isOpenCallUpdate: false, callingContact: null });
+    };
+
+    const handleOpenUpdateStage = (contact: any, targetStage?: string) => {
+        setState({
+            actionContact: contact,
+            isOpenUpdateStage: true,
+            targetStageForModal: targetStage,
+            openRowMenuId: null,
+            rowMenuPos: null,
+        });
     };
 
     const handleSaveCallSubmit = () => {
@@ -742,58 +1790,218 @@ const AllContactsPage = () => {
     const handleResetAllFilters = () => {
         setState({
             search: '',
-            cityFilter: 'All Cities',
-            institutionFilter: 'All Institutions',
-            qualificationFilter: 'All Qualifications',
-            telecallerFilter: 'All Telecallers',
-            stageFilter: 'All Stages',
+            stateFilter: null,
+            districtFilter: null,
+            cityFilter: null,
+            institutionFilter: null,
+            qualificationFilter: null,
+            roleFilter: ROLE_OPTIONS[0],
+            telecallerFilter: null,
+            stageFilter: null,
+            leadSourceFilter: null,
+            outreachFilter: null,
+            datePeriod: 'All',
+            from_date: null,
+            to_date: null,
+            dataScope: 'own',
+            recordType: 'All',
+            activeCategory: 'all',
             currentPage: 1,
         });
-        getContactList(1);
+        loadTelecallerList(ROLE_OPTIONS[0].value);
+        loadDistrictList();
+        loadCityList();
+        loadCallOutcomeList(null);
+    };
+
+    const handlePeriodChange = (period: PeriodOption) => {
+        if (period === 'Custom') {
+            setState({
+                datePeriod: period,
+                from_date: null,
+                to_date: null,
+                currentPage: 1,
+            });
+            return;
+        }
+        const { from, to } = getPeriodDates(period);
+        setState({ datePeriod: period, from_date: from, to_date: to, currentPage: 1 });
+    };
+
+    const periodChipLabel =
+        state.datePeriod === 'Custom'
+            ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
+            }`
+            : `Period: ${state.datePeriod}`;
+
+    const clearCustomDates = () => {
+        setState({ datePeriod: 'All', from_date: null, to_date: null, currentPage: 1 });
+    };
+
+    const toggleRowSelection = (id: string) => {
+        const exists = state.selectedIds.includes(id);
+        setState({
+            selectedIds: exists ? state.selectedIds.filter((x) => x !== id) : [...state.selectedIds, id],
+        });
+    };
+
+    const selectCurrentPageRows = () => {
+        const ids = (state.contactList || []).map((r) => String(r.id || r.enquiry_id));
+        setState({ selectedIds: ids, showWhatsAppMenu: false });
+    };
+
+    const selectAllMatchingRows = () => {
+        const ids = (state.contactList || []).map((row) => String(row.id || row.enquiry_id));
+        setState({ selectedIds: Array.from(new Set(ids)) });
+    };
+
+    const mapContactToAudienceOption = (contact: any): AudienceStudentOption => {
+        const phone = String(contact.phone_number || contact.mobile || '');
+        const city =
+            typeof contact.city === 'object' && contact.city
+                ? contact.city.city_name || contact.city.name || '—'
+                : contact.city || '—';
+        const institution =
+            typeof contact.institution === 'object' && contact.institution
+                ? contact.institution.name || 'KAHE'
+                : contact.interestedInstitution || contact.institution || 'KAHE';
+
+        return {
+            id: String(contact.id || contact.enquiry_id || contact.enquiryId || ''),
+            recordNumber:
+                contact.record_number ||
+                contact.record_no ||
+                contact.enquiry_id ||
+                contact.enquiryId ||
+                '—',
+            studentName:
+                contact.student_name || contact.studentName || 'Contact',
+            mobile: phone,
+            city: String(city),
+            institution: String(institution || 'KAHE'),
+            course:
+                contact.target_course ||
+                contact.interestedCourse ||
+                'Course not collected',
+            qualification:
+                contact.qualification ||
+                contact.currentQualification ||
+                contact.educationLevel ||
+                '—',
+            stage: contact.status || contact.admissionStage || 'New',
+            source:
+                contact.lead_source || contact.enquirySource || 'Website',
+            academicYear:
+                contact.academic_year ||
+                contact.academicYear ||
+                getActiveAcademicYearLabel(),
+            consent: phone.replace(/\D/g, '') ? 'Opted In' : 'Opted Out',
+        };
+    };
+
+    /** Open broadcasts with contactIds preselected (full table still loads). */
+    const openBroadcastWithContactIds = (
+        contacts: any[],
+        emptyMessage = 'No WhatsApp-eligible contacts to open.'
+    ) => {
+        const audience = contacts
+            .map(mapContactToAudienceOption)
+            .filter(
+                (c) =>
+                    Boolean(String(c.id || '').trim()) &&
+                    c.consent === 'Opted In' &&
+                    Boolean(String(c.mobile || '').replace(/\D/g, ''))
+            );
+
+        const contactIds = (
+            audience.length > 0
+                ? audience.map((c) => c.id)
+                : contacts
+                    .map((c) => String(c.id || c.enquiry_id || c.enquiryId || ''))
+                    .filter(Boolean)
+        ).join(',');
+
+        if (!contactIds) {
+            Failure(emptyMessage);
+            return;
+        }
+
+        if (audience.length > 0) {
+            try {
+                storeFilteredWhatsAppAudience(audience);
+            } catch (error) {
+                console.log('Failed to store WhatsApp audience:', error);
+            }
+        }
+
+        setState({ showWhatsAppMenu: false });
+        router.push({
+            pathname: '/apps/chat',
+            query: {
+                view: 'broadcasts',
+                audience: 'selected',
+                contactIds,
+            },
+        });
+    };
+
+    /** Fetch all contacts matching current filters (not just current page). */
+    const fetchAllFilteredContacts = async () => {
+        const total =
+            Number(state.totalRecords || state.categoryCounts?.[state.activeCategory] || 0) ||
+            0;
+        const pageSize = Math.max(total, state.recordsPerPage || 10, 1);
+        const body = {
+            ...bodyData(),
+            page_size: pageSize,
+            pagination: true,
+        };
+        const res: any = await Models.contacts.list(1, body);
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        return Array.isArray(rawList) ? rawList : [];
+    };
+
+    /** Menu 1: filtered/matching contacts → pass ALL matching contactIds */
+    const handleBroadcastFilteredContacts = async () => {
+        try {
+            setState({ showWhatsAppMenu: false });
+            const allFiltered = await fetchAllFilteredContacts();
+            openBroadcastWithContactIds(
+                allFiltered,
+                'No filtered WhatsApp-eligible contacts to open.'
+            );
+        } catch (error) {
+            console.log('fetchAllFilteredContacts error:', error);
+            // Failure('Unable to load filtered contacts for WhatsApp bulk message.');
+        }
+    };
+
+    /** Menu 2: current page rows → pass contactIds */
+    const handleBroadcastCurrentPageContacts = () => {
+        const pageRows = state.contactList || [];
+        const ids = pageRows.map((r) => String(r.id || r.enquiry_id));
+        setState({ selectedIds: ids, showWhatsAppMenu: false });
+        openBroadcastWithContactIds(
+            pageRows,
+            'No WhatsApp-eligible contacts on this page.'
+        );
+    };
+
+    /** Selection bar / kanban: checked rows → pass contactIds */
+    const handleBroadcastSelectedContacts = () => {
+        const selectedRows = (state.contactList || []).filter((contact) => {
+            const id = String(contact.id || contact.enquiry_id);
+            return state.selectedIds.includes(id);
+        });
+        openBroadcastWithContactIds(
+            selectedRows,
+            'Select at least one WhatsApp-eligible contact.'
+        );
     };
 
     // =========================================================================
     // DATA PROCESSING: FILTERING, SORTING & PAGINATION
     // =========================================================================
-    const staticCities = useMemo(
-        () => ['All Cities', 'Coimbatore', 'Chennai', 'Tiruppur', 'Salem', 'Erode', 'Madurai'].map(toOpt),
-        []
-    );
-    const staticInstitutions = useMemo(
-        () =>
-            [
-                'All Institutions',
-                'KAHE',
-                'KCE',
-                'KIT',
-                'Karpagam College of Pharmacy',
-                'Karpagam Nursing College',
-                'Karpagam Faculty of Medical Sciences',
-            ].map(toOpt),
-        []
-    );
-    const staticQualifications = useMemo(
-        () => ['All Qualifications', '12th Standard', '10th Standard', 'B.Tech / B.E', 'Diploma', 'Graduate'].map(toOpt),
-        []
-    );
-    const staticTelecallers = useMemo(
-        () => ['All Telecallers', 'Unassigned'].map(toOpt),
-        []
-    );
-    const staticStages = useMemo(
-        () => ['All Stages', 'No Response', 'Contacted', 'Interested', 'Applied', 'Admitted', 'New', 'Not Interested'].map(toOpt),
-        []
-    );
-
-    const citySelectOptions = state.cityOptions.length > 1 ? state.cityOptions : staticCities;
-    const institutionSelectOptions =
-        state.institutionOptions.length > 1 ? state.institutionOptions : staticInstitutions;
-    const qualificationSelectOptions =
-        state.qualificationOptions.length > 1 ? state.qualificationOptions : staticQualifications;
-    const telecallerSelectOptions =
-        state.telecallerOptions.length > 1 ? state.telecallerOptions : staticTelecallers;
-    const stageSelectOptions = state.stageOptions.length > 1 ? state.stageOptions : staticStages;
-
     const totalRecords = state.totalRecords ?? state.contactList?.length ?? 0;
     const totalPages = Math.ceil(totalRecords / state.recordsPerPage) || 1;
     const startIndex = (state.currentPage - 1) * state.recordsPerPage;
@@ -801,165 +2009,332 @@ const AllContactsPage = () => {
 
     const hasActiveFilters =
         state.search.trim() !== '' ||
-        state.cityFilter !== 'All Cities' ||
-        state.institutionFilter !== 'All Institutions' ||
-        state.qualificationFilter !== 'All Qualifications' ||
-        state.telecallerFilter !== 'All Telecallers' ||
-        state.stageFilter !== 'All Stages';
+        !!state.stateFilter?.value ||
+        !!state.districtFilter?.value ||
+        !!state.cityFilter?.value ||
+        !!state.institutionFilter?.value ||
+        !!state.qualificationFilter?.value ||
+        (state.dataScope === 'team' &&
+            !!state.roleFilter?.value &&
+            state.roleFilter.value !== ROLE_OPTIONS[0].value) ||
+        (state.dataScope === 'team' && !!state.telecallerFilter?.value) ||
+        !!state.stageFilter?.value ||
+        !!state.leadSourceFilter?.value ||
+        !!state.outreachFilter?.value ||
+        state.datePeriod !== 'All';
 
-    // ── DataTable Columns ────────────────────────────────────────────────────
-    const columns = [
+    const filteredCount = totalRecords || state.contactList?.length || 0;
+    // API already returns the current page sorted by `sort` — do not re-sort client-side
+    const pagedContactList = state.contactList || [];
+    const pageRowCount = pagedContactList.length;
+    const selectedWhatsAppEligibleCount = (state.contactList || []).filter((row) => {
+        const id = String(row.id || row.enquiry_id);
+        return state.selectedIds.includes(id) && Boolean(String(row.phone_number || '').replace(/\D/g, ''));
+    }).length;
+    const allPageSelected =
+        pageRowCount > 0 &&
+        state.contactList.every((r) => state.selectedIds.includes(String(r.id || r.enquiry_id)));
+
+    const kanbanItems = useMemo<PipelineKanbanCardItem[]>(() => {
+        return (state.contactList || []).map((row) => {
+            const id = String(row.id || row.enquiry_id);
+            const recordNo = (row as any).record_number || row.enquiry_id || id;
+            const cityStr =
+                typeof row.city === 'object' && row.city
+                    ? (row.city as any).city_name || (row.city as any).name || '—'
+                    : row.city || '—';
+            let assignedStr = row.assigned_to as any;
+            if (typeof assignedStr === 'object' && assignedStr) {
+                assignedStr =
+                    `${assignedStr.first_name || ''} ${assignedStr.last_name || ''}`.trim() ||
+                    assignedStr.username ||
+                    'Unassigned';
+            }
+            const followDateRaw =
+                (row as any).follow_up_date ||
+                (row as any).next_follow_up ||
+                (row as any).callback_date ||
+                '';
+            const parsedFollow = followDateRaw && moment(followDateRaw).isValid()
+                ? moment(followDateRaw).format('YYYY-MM-DD')
+                : followDateRaw
+                    ? String(followDateRaw)
+                    : '';
+            let followupBadge: PipelineKanbanCardItem['followup_badge'];
+            if (parsedFollow) {
+                const today = moment().format('YYYY-MM-DD');
+                if (parsedFollow === today) followupBadge = 'Due Today';
+                else if (moment(parsedFollow).isBefore(today, 'day')) followupBadge = 'Overdue';
+                else followupBadge = 'Upcoming';
+            }
+            const stage = resolveKanbanStage(row, state.pipelineStages);
+            const callsCount = Number(
+                (row as any).calls_count ??
+                (row as any).call_attempts ??
+                (row as any).attempts ??
+                (stage === 'New' ? 0 : 1)
+            );
+
+            return {
+                id,
+                student_name: row.student_name || 'Candidate',
+                record_number: String(recordNo),
+                city: String(cityStr),
+                target_course:
+                    row.target_course && row.target_course !== '—'
+                        ? row.target_course
+                        : row.qualification || 'Pending',
+                institution: row.institution || 'KAHE',
+                level: deriveLevelLabel(row.qualification),
+                assigned_to: assignedStr || 'Unassigned',
+                calls_count: callsCount,
+                followup_badge: followupBadge,
+                followup_date: parsedFollow || undefined,
+                stage,
+                raw: row,
+            };
+        });
+    }, [state.contactList, state.pipelineStages]);
+
+    const kanbanStages = useMemo(
+        () => visiblePipelineStages(state.pipelineStages, kanbanItems),
+        [state.pipelineStages, kanbanItems]
+    );
+
+    // ── DataTable Columns (Student Contacts screenshot layout) ───────────────
+    const columns: DataTableColumn<any>[] = [
         {
-            accessor: 'student_name',
-            title: 'Student Name',
-            sortable: true,
-            render: (row: AdmissionContact) => {
-                const qualStr =
-                    typeof (row as any).education_qualification === 'object' && (row as any).education_qualification
-                        ? (row as any).education_qualification?.qualification ||
-                          (row as any).education_qualification?.name
-                        : row.qualification || '12th Standard';
-                const enqId = row.enquiry_id || (row.id ? `ENQ-${String(row.id).padStart(4, '0')}` : '—');
+            accessor: 'select',
+            title: (
+                <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={() => {
+                        if (allPageSelected) {
+                            setState({ selectedIds: [] });
+                        } else {
+                            selectCurrentPageRows();
+                        }
+                    }}
+                    className="h-3.5 w-3.5 rounded border-gray-300"
+                    aria-label="Select all rows on page"
+                />
+            ),
+            render: (row: any) => {
+                const id = String(row.id || row.enquiry_id);
                 return (
-                    <div className="flex flex-col">
-                        <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-gray-900 dark:text-white">
-                                {row.student_name}
-                            </span>
-                            {row.badge && (
-                                <span className="rounded-full bg-[#dcfce7] px-2 py-0.5 text-[10px] font-bold text-[#16a34a]">
-                                    {row.badge}
-                                </span>
-                            )}
-                        </div>
-                        <span className="mt-0.5 text-xs text-gray-400">
-                            {enqId} · {qualStr}
-                        </span>
-                    </div>
+                    <input
+                        type="checkbox"
+                        checked={state.selectedIds.includes(id)}
+                        onChange={() => toggleRowSelection(id)}
+                        onClick={(event) => event.stopPropagation()}
+                        className="h-3.5 w-3.5 rounded border-gray-300"
+                        aria-label={`Select ${row.student_name}`}
+                    />
                 );
             },
         },
         {
+            accessor: 'enquiry_id',
+            title: 'Record Number',
+            sortable: true,
+            render: (row: any) => (
+                <button
+                    type="button"
+                    onClick={() => handleViewContact(row)}
+                    className="record-number hover:underline"
+                >
+                    {(row as any).record_number || row.enquiry_id || '—'}
+                </button>
+            ),
+        },
+        {
+            accessor: 'student_name',
+            title: (
+                <span className="inline-flex items-center gap-1">
+                    Student Name
+                    {/* <ArrowUpDown className="h-3 w-3 text-muted" /> */}
+                </span>
+            ),
+            sortable: true,
+            render: (row: any) => (
+                <button
+                    type="button"
+                    onClick={() => handleViewContact(row)}
+                    className="body-text text-left font-semibold text-primary hover:text-green"
+                >
+                    {row.student_name}
+                </button>
+            ),
+        },
+        {
             accessor: 'phone_number',
-            title: 'Mobile & Parent',
-            render: (row: AdmissionContact) => {
-                const parentText =
-                    row.parent ||
-                    (row.parent_name && row.parent_phone && row.parent_phone !== '-'
-                        ? `${row.parent_name} (${row.parent_phone})`
-                        : row.parent_name || (row.parent_phone !== '-' ? row.parent_phone : ''));
+            title: 'Mobile',
+            noWrap: true,
+            render: (row: any) => {
+                const parentPhone =
+                    row.parent_phone && row.parent_phone !== '-'
+                        ? row.parent_phone
+                        : '';
                 return (
-                    <div className="flex flex-col">
-                        <div className="flex items-center gap-1 font-semibold text-gray-800 dark:text-gray-200">
-                            <span>{row.phone_number}</span>
-                        </div>
-                        {parentText && (
-                            <span className="mt-0.5 text-xs text-gray-400">Parent: {parentText}</span>
-                        )}
+                    <div className="flex min-w-[8.5rem] flex-col whitespace-nowrap">
+                        <span className="body-text font-semibold text-primary">
+                            {row.phone_number || '—'}
+                        </span>
+                        {/* {parentPhone && (
+                            <span className="body-sub-text mt-0.5 font-normal text-secondary">
+                                P: {parentPhone}
+                            </span>
+                        )} */}
                     </div>
                 );
             },
         },
         {
             accessor: 'city',
-            title: 'City / Area',
+            title: 'City',
             sortable: true,
-            render: (row: AdmissionContact) => {
+            render: (row: any) => {
                 const cityStr =
                     typeof row.city === 'object' && row.city
                         ? (row.city as any).city_name || (row.city as any).name
                         : row.city;
-                const areaStr = row.area || (row as any).preferred_location || (row as any).address || '';
                 return (
-                    <div className="flex flex-col">
-                        <span className="font-semibold text-gray-900 dark:text-white">{cityStr}</span>
-                        {areaStr && <span className="mt-0.5 text-xs text-gray-400">{areaStr}</span>}
-                    </div>
+                    <span className="body-text font-medium text-primary">
+                        {cityStr || '—'}
+                    </span>
                 );
             },
         },
         {
+            accessor: 'lead_source',
+            title: 'Lead Source',
+            render: (row: any) => (
+                <span className="lead-source-badge">
+                    {(row as any).lead_source || 'Website'}
+                </span>
+            ),
+        },
+        {
             accessor: 'target_course',
-            title: 'Target Course',
+            title: 'Interested Course',
             sortable: true,
-            render: (row: AdmissionContact) => {
-                const courseStr =
-                    row.target_course && row.target_course !== '—'
-                        ? row.target_course
-                        : typeof (row as any).education_qualification === 'object'
-                        ? (row as any).education_qualification?.qualification
-                        : row.qualification || '—';
-                const instStr =
-                    typeof (row as any).preferred_institution === 'object'
-                        ? (row as any).preferred_institution?.name
-                        : row.institution || (row as any).school_name || 'KAHE';
+            render: (row: any) => {
+                const inst = row.institution || 'KAHE';
+                const course = row.target_course && row.target_course !== '—' ? row.target_course : '—';
+                const isPending = String(course).toLowerCase() === '—';
                 return (
-                    <div className="flex max-w-[220px] flex-col">
-                        <span className="truncate font-semibold text-gray-900 dark:text-white">
-                            {courseStr}
+                    <div className="flex max-w-[200px] flex-col">
+                        {/* <span className="body-text truncate font-semibold text-primary">
+                            {inst}
+                        </span> */}
+                        <span
+                            className={`body-text truncate ${isPending ? ' text-secondary' : 'font-normal text-primary'
+                                }`} title={course}
+                        >
+                            {course}
                         </span>
-                        <span className="mt-0.5 truncate text-xs text-gray-400">{instStr}</span>
                     </div>
                 );
             },
         },
         {
             accessor: 'assigned_to',
-            title: state.contactType === 'created' ? 'Created By / Assigned' : 'Assigned To',
+            title: 'Assigned To',
             sortable: true,
-            render: (row: AdmissionContact) => {
-                let nameStr = row.assigned_to;
-                if (typeof row.assigned_to === 'object' && row.assigned_to) {
-                    const a = row.assigned_to as any;
-                    nameStr =
-                        `${a.first_name || ''} ${a.last_name || ''}`.trim() ||
-                        a.username ||
-                        a.email ||
-                        'Unassigned';
-                }
-                const createdByStr = row.created_by || (row as any).created_by_name || '';
+            render: (row: any) => <AssignedToCell row={row} />,
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            sortable: false,
+            render: (row: any) => <AssignedByCell row={row} />,
+        },
+        {
+            accessor: 'status',
+            title: (
+                <span className="inline-flex items-center gap-1">
+                    Stage
+                    {/* <ArrowUpDown className="h-3 w-3 text-secondary" /> */}
+                </span>
+            ),
+            sortable: true,
+            render: (row: any) => {
+                const statusStr =
+                    typeof row.status === 'object' && row.status
+                        ? (row.status as any).status || (row.status as any).name || 'New'
+                        : row.status || 'New';
+                const cls = getStageBadgeClass(String(statusStr));
                 return (
-                    <div className="flex flex-col">
-                        <span className="font-semibold text-gray-900 dark:text-gray-200">
-                            {nameStr}
-                        </span>
-                        {createdByStr && (
-                            <span className="mt-0.5 text-xs text-gray-400">
-                                Created: {createdByStr}
-                            </span>
-                        )}
-                        {row.assigned_role && (
-                            <span
-                                className={`mt-0.5 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    row.assigned_role === 'Counsellor'
-                                        ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
-                                        : 'bg-emerald-100 text-[#39854a] dark:bg-emerald-950/50 dark:text-emerald-300'
-                                }`}
-                            >
-                                {row.assigned_role}
-                            </span>
-                        )}
-                    </div>
+                    <span className={`body-sub-text inline-flex rounded-md px-2 py-0.5 font-semibold ${cls}`}>
+                        {statusStr}
+                    </span>
                 );
             },
         },
         {
-            accessor: 'status',
-            title: 'Status',
-            sortable: true,
-            titleClassName: '!text-center',
-            render: (row: AdmissionContact) => {
-                const statusStr =
-                    typeof row.status === 'object' && row.status
-                        ? (row.status as any).status || (row.status as any).name || 'Contacted'
-                        : row.status || 'Contacted';
-                const cls =
-                    statusBadgeClasses[String(statusStr).toLowerCase()] ??
-                    'bg-gray-100 text-gray-700';
+            accessor: 'follow_up',
+            title: (
+                <span className="inline-flex items-center gap-1">
+                   Scheduled Follow-up
+                    {/* <ArrowUpDown className="h-3 w-3 text-muted" /> */}
+                </span>
+            ),
+            render: (row: any) => {
+                const stage = normalizePipelineStage(row.status);
+                if (stage === 'Applied' || stage === 'Admitted') {
+                    return (
+                        <div className="flex flex-col">
+                            <span
+                                className={`body-sub-text inline-flex w-fit rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                                    'Completed'
+                                )}`}
+                            >
+                                Completed
+                            </span>
+                        </div>
+                    );
+                }
+                const apiFollowStatus = String(
+                    (row as any).follow_up_status || (row as any).followUpStatus || ''
+                ).trim();
+                const followDate =
+                    (row as any).follow_up_date ||
+                    (row as any).next_follow_up ||
+                    (row as any).next_followup ||
+                    (row as any).callback_date ||
+                    '';
+                if (!followDate || !moment(followDate).isValid()) {
+                    const label = apiFollowStatus || 'Not scheduled';
+                    return (
+                        <span
+                            className={`body-sub-text inline-flex w-fit rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                                label
+                            )}`}
+                        >
+                            {label}
+                        </span>
+                    );
+                }
+                const today = moment().startOf('day');
+                const follow = moment(followDate).startOf('day');
+                const derivedLabel = follow.isBefore(today, 'day')
+                    ? 'Overdue'
+                    : follow.isSame(today, 'day')
+                        ? 'Due Today'
+                        : 'Upcoming';
+                const label = apiFollowStatus || derivedLabel;
                 return (
-                    <div className="flex justify-center">
-                        <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${cls}`}>
-                            {statusStr}
+                    <div className="flex flex-col">
+                        <span
+                            className={`body-sub-text inline-flex w-fit rounded-md px-2 py-0.5 font-semibold ${getFollowUpBadgeClass(
+                                label
+                            )}`}
+                        >
+                            {label}
+                        </span>
+                        <span className="body-sub-text mt-0.5 font-mono font-medium text-secondary">
+                            {moment(followDate).format('DD/MM/YYYY')}
                         </span>
                     </div>
                 );
@@ -969,343 +2344,794 @@ const AllContactsPage = () => {
             accessor: 'actions',
             title: 'Actions',
             titleClassName: '!text-center',
-            render: (row: AdmissionContact) => (
-                <div className="flex items-center justify-end gap-2">
-                    <button
-                        type="button"
-                        onClick={() => handleOpenLogCall(row)}
-                        title="Call Student"
-                        className="rounded-lg border border-gray-200 p-1.5 text-[#39854a] transition hover:bg-green-50 dark:border-gray-700 dark:hover:bg-gray-800 cursor-pointer"
+            textAlignment: 'center',
+            render: (row: any) => {
+                const rowId = String(row.id || row.enquiry_id);
+                const menuOpen = state.openRowMenuId === rowId;
+                return (
+                    <div
+                        className="relative flex items-center justify-center gap-2"
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        <Phone className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleViewContact(row)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 cursor-pointer"
-                    >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>View</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() =>
-                            router.push(`/contacts/edit_contact/${row.id || row.enquiry_id}`)
-                        }
-                        title="Edit Contact"
-                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-green-50 hover:text-[#39854a] dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 cursor-pointer"
-                    >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                    </button>
-                </div>
-            ),
+                        {/* <button
+                            type="button"
+                            onClick={() => handleOpenLogCall(row)}
+                            className="btn-sm-green"
+                        >
+                            <Phone className="h-3.5 w-3.5" />
+                            <span>Call &amp; Update</span>
+                        </button> */}
+                        <button
+                            type="button"
+                            onClick={() => handleViewContact(row)}
+                            className="btn-sm-outline"
+                        >
+                            <span>Update & View</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-icon"
+                            aria-label="More actions"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpen) {
+                                    setState({ openRowMenuId: null, rowMenuPos: null });
+                                    return;
+                                }
+                                setState({
+                                    openRowMenuId: rowId,
+                                    rowMenuPos: getTableRowMenuPosition(
+                                        e.currentTarget as HTMLElement,
+                                        192,
+                                        200
+                                    ),
+                                });
+                            }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                    </div>
+                );
+            },
         },
     ];
+
+    const menuRow = state.openRowMenuId
+        ? pagedContactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+        state.contactList.find((r: any) => String(r.id || r.enquiry_id) === state.openRowMenuId) ||
+        null
+        : null;
+
+    const closeRowMenu = () => setState({ openRowMenuId: null, rowMenuPos: null });
+
+    const rowActionsMenu = (
+        <TableRowActionsMenu
+            open={Boolean(menuRow && state.rowMenuPos)}
+            position={state.rowMenuPos}
+            onClose={closeRowMenu}
+            width={192}
+        >
+            {/* <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    handleOpenUpdateStage(menuRow);
+                }}
+            >
+                <ArrowRightFromLine />
+                <span>Update Stage</span>
+            </button> */}
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    handleWhatsAppClick(menuRow?.phone_number, menuRow);
+                }}
+            >
+                <MessageCircle />
+                <span>WhatsApp Chat</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item"
+                onClick={() => {
+                    closeRowMenu();
+                    requestSendEmail({
+                        contact: menuRow,
+                        send: (email) => {
+                            router.push({
+                                pathname: '/email',
+                                query: { tab: 'compose', to: email },
+                            });
+                        },
+                        onUpdated: () => getContactList(state.currentPage || 1),
+                    });
+                }}
+            >
+                <Mail />
+                <span>Send Email</span>
+            </button>
+            <button
+                type="button"
+                className="btn-menu-item !text-red-600 hover:!bg-red-50 hover:!text-red-700 [&>svg]:!text-red-600 hover:[&>svg]:!text-red-700"
+                onClick={() => {
+                    closeRowMenu();
+                    handleDeleteContact(menuRow);
+                }}
+            >
+                <Trash2 />
+                <span>Delete</span>
+            </button>
+        </TableRowActionsMenu>
+    );
 
     // =========================================================================
     // MAIN PAGE DOM (RETURN)
     // =========================================================================
     return (
-        <div className="min-h-screen space-y-6 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="main-page">
             <Head>
-                <title>All Contacts Directory - KAHE CRM</title>
+                <title>Student Contacts - KAHE CRM</title>
             </Head>
+            {rowActionsMenu}
 
             {/* PAGE HEADER */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between flex-wrap">
                 <div>
-                    <h1 className="page-title text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-3xl">
-                        All Contacts Directory
-                    </h1>
-                    <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">
-                        All Contacts · Academic Year 2026–27
+                    <h1 className="page-title">Student Contacts</h1>
+                    <p className="page-subtitle">
+                        {(state.categoryCounts[state.activeCategory] ?? filteredCount)} of{' '}
+                        {state.categoryCounts.all || filteredCount} contacts
+                        {getActiveAcademicYearLabel()
+                            ? ` · ${getActiveAcademicYearLabel()}`
+                            : ''}
                     </p>
                 </div>
-                {/* <div className="flex flex-wrap items-center gap-3">
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="contacts-view-toggle">
+                        <button
+                            type="button"
+                            className={`contacts-view-toggle__btn ${state.viewMode === 'table' ? 'is-active' : ''}`}
+                            onClick={() => setState({ viewMode: 'table' })}
+                        >
+                            <LayoutGrid />
+                            <span>Table</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`contacts-view-toggle__btn ${state.viewMode === 'kanban' ? 'is-active' : ''}`}
+                            onClick={() => setState({ viewMode: 'kanban' })}
+                        >
+                            <BarChart3 />
+                            <span>Pipeline Kanban</span>
+                        </button>
+                    </div>
+
                     <button
                         type="button"
-                        onClick={() => router.push('/contacts/create_contact')}
-                        className="btn-action-solid flex items-center gap-2 cursor-pointer"
+                        className="btn-action-outline"
+                        onClick={() => setState({ showFilters: !state.showFilters })}
                     >
-                        <UserPlus className="h-4 w-4 text-white" />
-                        <span>+ Add Contact</span>
+                        <Filter />
+                        <span>{state.showFilters ? 'Hide Filters' : 'Show Filters'}</span>
                     </button>
+
+                    <div className="relative">
+                        <button
+                            type="button"
+                            className="btn-action-outline"
+                            onClick={() => setState({ showWhatsAppMenu: !state.showWhatsAppMenu })}
+                        >
+                            <MessageCircle />
+                            <span>WhatsApp</span>
+                        </button>
+
+                        {state.showWhatsAppMenu && (
+                            <>
+                                <button
+                                    type="button"
+                                    className="fixed inset-0 z-30 cursor-default"
+                                    aria-label="Close WhatsApp menu"
+                                    onClick={() => setState({ showWhatsAppMenu: false })}
+                                />
+                                <div className="wa-actions-menu">
+                                    <div className="wa-actions-menu__hint">
+                                        Select rows with checkboxes below or choose a quick group action:
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="wa-actions-menu__item"
+                                        onClick={handleBroadcastFilteredContacts}
+                                    >
+                                        <span>Bulk Message to Filtered Contacts</span>
+                                        <span className="wa-actions-menu__count">{filteredCount || 7}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="wa-actions-menu__item"
+                                        onClick={handleBroadcastCurrentPageContacts}
+                                    >
+                                        <span>Select Current Page Rows</span>
+                                        <span className="wa-actions-menu__count wa-actions-menu__count--muted">
+                                            {pageRowCount || 7}
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="wa-actions-menu__link"
+                                        onClick={() => {
+                                            setState({ showWhatsAppMenu: false });
+                                            router.push('/apps/chat?view=broadcasts');
+                                        }}
+                                    >
+                                        <span>Open WhatsApp Bulk Messages</span>
+                                        <ArrowRight className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+
                     <button
                         type="button"
-                        onClick={() => router.push('/contacts/bulk_import')}
-                        disabled={state.importLoading}
-                        className="btn-action-outline flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                        className="btn-action-solid"
+                        onClick={() => setState({ isOpenAddContact: true, editingContact: null })}
                     >
-                        <CloudUpload className="h-4 w-4 text-[#39854a]" />
-                        <span>{state.importLoading ? 'Importing...' : 'Import Contacts'}</span>
+                        <Plus />
+                        <span>Add Contact</span>
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => router.push('/contacts/assign_contact')}
-                        className="inline-flex items-center gap-2 rounded-xl border border-green-200 bg-green-50/50 px-4 py-2.5 text-xs font-bold text-[#39854a] shadow-sm transition hover:bg-green-100 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-400 sm:text-sm cursor-pointer"
-                    >
-                        <Users className="h-4 w-4 text-[#39854a]" />
-                        <span>Assign Contacts</span>
-                    </button>
+                </div>
+            </div>
+
+            {/* CATEGORY TABS + SORT */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="contacts-category-tabs">
+                    {CONTACT_CATEGORY_TABS.map((tab) => {
+                        const isActive = state.activeCategory === tab.key;
+                        const tabCount = state.categoryCounts[tab.key] ?? 0;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
+                                onClick={() =>
+                                    setState({
+                                        activeCategory: tab.key,
+                                        currentPage: 1,
+                                    })
+                                }
+                            >
+                                <span>{tab.label}</span>
+                                <span className="contacts-category-tab__count">{tabCount}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="contacts-category-tabs">
+                    {DataType.map((tab) => {
+                        const isActive = state.dataScope === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                className={`contacts-category-tab ${isActive ? 'is-active' : ''}`}
+                                onClick={() => {
+                                    if (state.dataScope === tab.key) return;
+                                    setState({
+                                        dataScope: tab.key,
+                                        recordType: 'All',
+                                        currentPage: 1,
+                                    });
+                                }}
+                            >
+                                <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* <div className="flex items-center gap-2 self-start lg:self-auto">
+                    <span className="detail-field-label !mt-0 whitespace-nowrap">Sort by</span>
+                    <div className="min-w-[180px]">
+                        <CustomSelect
+                            options={SORT_OPTIONS}
+                            value={state.sortBy}
+                            onChange={(opt) =>
+                                setState({
+                                    sortBy: opt || DEFAULT_CONTACT_SORT,
+                                    currentPage: 1,
+                                })
+                            }
+                            placeholder="Newest Enquiry"
+                            isClearable={false}
+                            isSearchable={false}
+                            bgColor="#f7f9f7"
+                        />
+                    </div>
                 </div> */}
             </div>
 
-            {/* SEARCH & FILTERS BAR */}
-            <div className="overview-panel space-y-3">
-                {/* Search Bar & Compact View Toggle */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                    {/* Small Compact Toggle Button */}
-                    <div className="inline-flex shrink-0 self-start sm:self-auto rounded-xl bg-gray-100 p-0.5 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700">
-                        <button
-                            type="button"
-                            onClick={() => handleToggleContactType('created')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.contactType === 'created'
-                                    ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
-                                    : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                            }`}
-                        >
-                            <UserPlus className="h-3.5 w-3.5" />
-                            <span>Created</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleToggleContactType('assigned')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.contactType === 'assigned'
-                                    ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
-                                    : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                            }`}
-                        >
-                            <Users className="h-3.5 w-3.5" />
-                            <span>Assigned</span>
-                        </button>
-                    </div>
-
-                    {/* Search Input */}
-                    <div className="relative flex-1 flex items-center">
-                        <Search className="absolute left-3.5 h-4 w-4 text-gray-400" />
-                        <input
-                            type="text"
+            {/* FILTERS PANEL */}
+            {state.showFilters && (
+                <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
+                        <TextInput
                             value={state.search}
-                            onChange={(e) => {
-                                setState({ search: e.target.value, currentPage: 1 });
-                            }}
-                            placeholder="Search student name, phone number, enquiry ID, city, or course..."
-                            className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-10 pr-4 text-xs font-semibold text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
+                            onChange={(val: string) => setState({ search: val, currentPage: 1 })}
+                            placeholder="Name, Record No., mobile"
+                            bgColor="#f7f9f7"
+                            icon={<Search />}
+                            className="!font-medium"
                         />
-                        {state.search && (
-                            <button
-                                type="button"
-                                onClick={() => setState({ search: '', currentPage: 1 })}
-                                className="absolute right-3 text-gray-400 hover:text-gray-600"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* Filter Dropdowns using CustomSelect */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                    {/* City */}
-                    <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            CITY / AREA
-                        </label>
                         <CustomSelect
-                            options={citySelectOptions.filter((o) => o.value !== 'All Cities')}
+                            options={state.stateOptions}
                             value={
-                                state.cityFilter !== 'All Cities'
-                                    ? citySelectOptions.find((o) => o.value === state.cityFilter) ?? null
-                                    : null
+                                state.stateFilter ??
+                                state.stateOptions.find((o) => o.value === 'All States') ??
+                                null
+                            }
+                            placeholder="All States"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            loading={state.stateLoading}
+                            onChange={(e) => {
+                                const nextState = e?.value === 'All States' ? null : e;
+                                setState({
+                                    stateFilter: nextState,
+                                    districtFilter: null,
+                                    cityFilter: null,
+                                    currentPage: 1,
+                                });
+                                const nextStateId = nextState?.value ?? null;
+                                loadDistrictList(nextStateId);
+                                loadCityList(null, nextStateId);
+                            }}
+                            loadMore={loadMoreStateList}
+                        />
+                        <CustomSelect
+                            options={state.districtOptions}
+                            value={
+                                state.districtFilter ??
+                                state.districtOptions.find((o) => o.value === 'All Districts') ??
+                                null
+                            }
+                            placeholder="All Districts"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            loading={state.districtLoading}
+                            onChange={(e) => {
+                                const nextDistrict = e?.value === 'All Districts' ? null : e;
+                                setState({
+                                    districtFilter: nextDistrict,
+                                    cityFilter: null,
+                                    currentPage: 1,
+                                });
+                                loadCityList(
+                                    nextDistrict?.value ?? null,
+                                    state.stateFilter?.value ?? null
+                                );
+                            }}
+                            loadMore={loadMoreDistrictList}
+                        />
+                        <CustomSelect
+                            options={state.cityOptions}
+                            value={
+                                state.cityFilter ??
+                                state.cityOptions.find((o) => o.value === 'All Cities') ??
+                                null
                             }
                             placeholder="All Cities"
-                            isClearable={true}
+                            isClearable={false}
                             isSearchable
-                            loadMore={state.cityHasNext ? loadMoreCityList : undefined}
-                            onChange={(opt) => {
+                            bgColor="#f7f9f7"
+                            loading={state.cityLoading}
+                            onChange={(e) =>
                                 setState({
-                                    cityFilter: opt ? String(opt.value) : 'All Cities',
+                                    cityFilter: e?.value === 'All Cities' ? null : e,
                                     currentPage: 1,
-                                });
-                            }}
+                                })
+                            }
+                            loadMore={loadMoreCityList}
                         />
                     </div>
 
-                    {/* Institution */}
-                    <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            COLLEGE / INSTITUTION
-                        </label>
+                    <div className="contacts-filters__row contacts-filters__row--4 items-center">
                         <CustomSelect
-                            options={institutionSelectOptions.filter((o) => o.value !== 'All Institutions')}
+                            options={state.institutionOptions}
                             value={
-                                state.institutionFilter !== 'All Institutions'
-                                    ? institutionSelectOptions.find((o) => o.value === state.institutionFilter) ?? null
-                                    : null
+                                state.institutionFilter ??
+                                state.institutionOptions.find((o) => o.value === 'All Institutions') ??
+                                null
                             }
-                            placeholder="All Institutions"
-                            isClearable={true}
+                            placeholder="All Karpagam Institutions"
+                            isClearable={false}
                             isSearchable
-                            loadMore={state.institutionHasNext ? loadMoreInstitutionList : undefined}
-                            onChange={(opt) => {
+                            bgColor="#f7f9f7"
+                            onChange={(e) =>
                                 setState({
-                                    institutionFilter: opt ? String(opt.value) : 'All Institutions',
+                                    institutionFilter: e?.value === 'All Institutions' ? null : e,
+                                    currentPage: 1,
+                                })
+                            }
+                            loadMore={loadMoreInstitutionList}
+                        />
+                        {/* <CustomSelect
+                            options={state.qualificationOptions}
+                            value={
+                                state.qualificationFilter ??
+                                state.qualificationOptions.find((o) => o.value === 'All Qualifications') ??
+                                null
+                            }
+                            placeholder="All Qualifications (UG / PG / Diploma)"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            onChange={(e) =>
+                                setState({
+                                    qualificationFilter: e?.value === 'All Qualifications' ? null : e,
+                                    currentPage: 1,
+                                })
+                            }
+                            loadMore={loadMoreQualificationList}
+                        /> */}
+                        <CustomSelect
+                            options={state.stageOptions}
+                            value={
+                                state.stageFilter ??
+                                state.stageOptions.find((o) => o.value === 'All Stages') ??
+                                null
+                            }
+                            placeholder="All Admission Stages"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            onChange={(e) => {
+                                const nextStage = e?.value === 'All Stages' ? null : e;
+                                setState({
+                                    stageFilter: nextStage,
+                                    outreachFilter: null,
                                     currentPage: 1,
                                 });
+                                loadCallOutcomeList(nextStage?.value ?? null);
                             }}
+                        />
+                        <CustomSelect
+                            options={state.outcomeOptions}
+                            value={state.outreachFilter ?? state.outcomeOptions[0]}
+                            loadMore={loadMoreCallOutcomeList}
+                            loading={state.outcomeLoading}
+                            placeholder="All Call Status"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            disabled={!state.stageFilter?.value}
+                            onChange={(e) =>
+                                setState({
+                                    outreachFilter: e?.value === 'All Call Status' ? null : e,
+                                    currentPage: 1,
+                                })
+                            }
+                        />
+                        <CustomSelect
+                            options={state.leadSourceOptions}
+                            value={
+                                state.leadSourceFilter ??
+                                state.leadSourceOptions.find((o) => o.value === 'All Lead Sources') ??
+                                null
+                            }
+                            placeholder="All Lead Sources"
+                            isClearable={false}
+                            isSearchable
+                            bgColor="#f7f9f7"
+                            onChange={(e) =>
+                                setState({
+                                    leadSourceFilter: e?.value === 'All Lead Sources' ? null : e,
+                                    currentPage: 1,
+                                })
+                            }
                         />
                     </div>
 
-                    {/* Qualification */}
-                    <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            QUALIFICATION
-                        </label>
-                        <CustomSelect
-                            options={qualificationSelectOptions.filter((o) => o.value !== 'All Qualifications')}
-                            value={
-                                state.qualificationFilter !== 'All Qualifications'
-                                    ? qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ?? null
-                                    : null
-                            }
-                            placeholder="All Qualifications"
-                            isClearable={true}
-                            isSearchable
-                            loadMore={state.qualificationHasNext ? loadMoreQualificationList : undefined}
-                            onChange={(opt) => {
-                                setState({
-                                    qualificationFilter: opt ? String(opt.value) : 'All Qualifications',
-                                    currentPage: 1,
-                                });
-                            }}
-                        />
-                    </div>
+                    {state.dataScope === 'team' && (
+                        <div className="contacts-filters__row contacts-filters__row--3 items-center">
+                            <CustomSelect
+                                options={ROLE_OPTIONS}
+                                value={state.roleFilter}
+                                onChange={(e) => {
+                                    const nextRole = e
+                                        ? { value: String(e.value), label: String(e.label || '') }
+                                        : null;
+                                    setState({
+                                        roleFilter: nextRole,
+                                        telecallerFilter: null,
+                                        currentPage: 1,
+                                    });
+                                    loadTelecallerList(nextRole?.value ?? null);
+                                }}
+                                placeholder="Choose Role"
+                                isClearable={false}
+                                isSearchable={false}
+                                bgColor="#f7f9f7"
+                            />
+                            <CustomSelect
+                                options={state.telecallerOptions}
+                                value={
+                                    state.telecallerFilter ??
+                                    state.telecallerOptions.find((o) => o.value === 'All Telecallers') ??
+                                    null
+                                }
+                                placeholder="Select user"
+                                isClearable={false}
+                                isSearchable
+                                bgColor="#f7f9f7"
+                                onChange={(e) =>
+                                    setState({
+                                        telecallerFilter: e?.value === 'All Telecallers' ? null : e,
+                                        currentPage: 1,
+                                    })
+                                }
+                                loadMore={loadMoreTelecallerList}
+                                loading={state.telecallerLoading}
+                            />
+                        </div>
+                    )}
 
-                    {/* Telecaller */}
-                    <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            TELECALLER
-                        </label>
-                        <CustomSelect
-                            options={telecallerSelectOptions.filter((o) => o.value !== 'All Telecallers')}
-                            value={
-                                state.telecallerFilter !== 'All Telecallers'
-                                    ? telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ?? null
-                                    : null
-                            }
-                            placeholder="All Telecallers"
-                            isClearable={true}
-                            isSearchable
-                            loadMore={state.telecallerHasNext ? loadMoreTelecallerList : undefined}
-                            onChange={(opt) => {
-                                setState({
-                                    telecallerFilter: opt ? String(opt.value) : 'All Telecallers',
-                                    currentPage: 1,
-                                });
-                            }}
-                        />
-                    </div>
+                    <div className="flex flex-wrap items-center gap-3 justify-between">
+                        <div className='flex  gap-3'>
+                            <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                                {PERIOD_OPTIONS.map((period) => (
+                                    <button
+                                        key={period}
+                                        type="button"
+                                        onClick={() => handlePeriodChange(period)}
+                                        className={`contacts-period__btn ${state.datePeriod === period ? 'is-active' : ''}`}
+                                        style={
+                                            state.datePeriod === period
+                                                ? { backgroundColor: '#ffffff' }
+                                                : undefined
+                                        }
+                                    >
+                                        {period === 'Custom' && <Calendar />}
+                                        <span>{period}</span>
+                                    </button>
+                                ))}
+                            </div>
 
-                    {/* Admission Stage */}
-                    <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            ADMISSION STAGE
-                        </label>
-                        <CustomSelect
-                            options={stageSelectOptions.filter((o) => o.value !== 'All Stages')}
-                            value={
-                                state.stageFilter !== 'All Stages'
-                                    ? stageSelectOptions.find((o) => o.value === state.stageFilter) ?? null
-                                    : null
-                            }
-                            placeholder="All Stages"
-                            isClearable={true}
-                            isSearchable={false}
-                            onChange={(opt) => {
-                                setState({
-                                    stageFilter: opt ? String(opt.value) : 'All Stages',
-                                    currentPage: 1,
-                                });
-                            }}
-                        />
+                            {state.datePeriod === 'Custom' && (
+                                <div className="contacts-custom-range">
+                                    <DatePicker
+                                        selected={state.from_date}
+                                        onChange={(date: Date | null) =>
+                                            setState({
+                                                from_date: date,
+                                                to_date:
+                                                    state.to_date && date && moment(state.to_date).isBefore(date)
+                                                        ? date
+                                                        : state.to_date,
+                                                currentPage: 1,
+                                            })
+                                        }
+                                        selectsStart
+                                        startDate={state.from_date}
+                                        endDate={state.to_date}
+                                        dateFormat="dd/MM/yyyy"
+                                        customInput={<RangeDateButton date={state.from_date} />}
+                                        wrapperClassName="!w-auto"
+                                        shouldCloseOnSelect
+                                        portalId="root-portal"
+                                        popperClassName="z-[9999]"
+                                    />
+                                    <span className="body-text font-inter font-medium text-muted">to</span>
+                                    <DatePicker
+                                        selected={state.to_date}
+                                        onChange={(date: Date | null) => setState({ to_date: date, currentPage: 1 })}
+                                        selectsEnd
+                                        startDate={state.from_date}
+                                        endDate={state.to_date}
+                                        minDate={state.from_date || undefined}
+                                        dateFormat="dd/MM/yyyy"
+                                        customInput={<RangeDateButton date={state.to_date} />}
+                                        wrapperClassName="!w-auto"
+                                        shouldCloseOnSelect
+                                        portalId="root-portal"
+                                        popperClassName="z-[9999]"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={clearCustomDates}
+                                        className="btn-icon-ghost"
+                                        aria-label="Clear custom dates"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+
+                        <div className="contacts-period" style={{ backgroundColor: '#F1F5F3' }}>
+                            {RecordType.map((type) => (
+                                <button
+                                    key={type}
+                                    type="button"
+                                    onClick={() => setState({ recordType: type, currentPage: 1 })}
+                                    className={`contacts-period__btn ${state.recordType === type ? 'is-active' : ''}`}
+                                    style={
+                                        state.recordType === type
+                                            ? { backgroundColor: '#ffffff' }
+                                            : undefined
+                                    }
+                                >
+                                    <span>{type}</span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
+            )}
 
-                {/* Active Filter Chips */}
-                {hasActiveFilters && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 text-xs dark:border-gray-800">
-                        <span className="font-semibold text-gray-500 dark:text-gray-400">Filtered By:</span>
+            {(hasActiveFilters || state.activeCategory !== 'all') && (
+                <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="contacts-filters__active !border-t-0 !pt-0">
+                        <span className="contacts-filters__active-label">Active filters:</span>
+                        {state.activeCategory !== 'all' && (
+                            <span className="filter-chip">
+                                View: {state.activeCategory}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ activeCategory: 'all', currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
                         {state.search.trim() && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
+                            <span className="filter-chip">
                                 Search: &ldquo;{state.search.trim()}&rdquo;
+                                <button type="button" onClick={() => setState({ search: '', currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.stateFilter?.value && (
+                            <span className="filter-chip">
+                                State: {state.stateFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ search: '', currentPage: 1 })}
-                                    className="hover:text-red-500"
+                                    onClick={() => {
+                                        setState({
+                                            stateFilter: null,
+                                            districtFilter: null,
+                                            cityFilter: null,
+                                            currentPage: 1,
+                                        });
+                                        loadDistrictList(null);
+                                        loadCityList(null, null);
+                                    }}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.cityFilter !== 'All Cities' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                City: {state.cityFilter}
+                        {state.districtFilter?.value && (
+                            <span className="filter-chip">
+                                District: {state.districtFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ cityFilter: 'All Cities', currentPage: 1 })}
-                                    className="hover:text-red-500"
+                                    onClick={() => {
+                                        setState({
+                                            districtFilter: null,
+                                            cityFilter: null,
+                                            currentPage: 1,
+                                        });
+                                        loadCityList(null, state.stateFilter?.value ?? null);
+                                    }}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.institutionFilter !== 'All Institutions' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                College: {state.institutionFilter}
+                        {state.cityFilter?.value && (
+                            <span className="filter-chip">
+                                City: {state.cityFilter.label}
+                                <button type="button" onClick={() => setState({ cityFilter: null, currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.institutionFilter?.value && (
+                            <span className="filter-chip">
+                                Institution: {state.institutionFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ institutionFilter: 'All Institutions', currentPage: 1 })}
-                                    className="hover:text-red-500"
+                                    onClick={() => setState({ institutionFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.qualificationFilter !== 'All Qualifications' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                Qualification: {state.qualificationFilter}
+                        {/* {state.qualificationFilter?.value && (
+                            <span className="filter-chip">
+                                Qualification: {state.qualificationFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ qualificationFilter: 'All Qualifications', currentPage: 1 })}
-                                    className="hover:text-red-500"
+                                    onClick={() => setState({ qualificationFilter: null, currentPage: 1 })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )} */}
+                        {state.dataScope === 'team' &&
+                            state.roleFilter?.value &&
+                            state.roleFilter.value !== ROLE_OPTIONS[0].value && (
+                                <span className="filter-chip">
+                                    Role: {state.roleFilter.label}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setState({
+                                                roleFilter: ROLE_OPTIONS[0],
+                                                telecallerFilter: null,
+                                                currentPage: 1,
+                                            });
+                                            loadTelecallerList(ROLE_OPTIONS[0].value);
+                                        }}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            )}
+                        {state.dataScope === 'team' && state.telecallerFilter?.value && (
+                            <span className="filter-chip">
+                                Staff: {state.telecallerFilter.label}
+                                <button
+                                    type="button"
+                                    onClick={() => setState({ telecallerFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.telecallerFilter !== 'All Telecallers' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                Telecaller: {state.telecallerFilter}
+                        {state.stageFilter?.value && (
+                            <span className="filter-chip">
+                                Stage: {state.stageFilter.label}
+                                <button type="button" onClick={() => setState({ stageFilter: null, currentPage: 1 })}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.leadSourceFilter?.value && (
+                            <span className="filter-chip">
+                                Lead Source: {state.leadSourceFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ telecallerFilter: 'All Telecallers', currentPage: 1 })}
-                                    className="hover:text-red-500"
+                                    onClick={() => setState({ leadSourceFilter: null, currentPage: 1 })}
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
                         )}
-                        {state.stageFilter !== 'All Stages' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 font-semibold text-[#39854a]">
-                                Stage: {state.stageFilter}
+                        {state.outreachFilter?.value && (
+                            <span className="filter-chip">
+                                Outreach: {state.outreachFilter.label}
                                 <button
                                     type="button"
-                                    onClick={() => setState({ stageFilter: 'All Stages', currentPage: 1 })}
-                                    className="hover:text-red-500"
+                                    onClick={() => setState({ outreachFilter: null, currentPage: 1 })}
                                 >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+                        {state.datePeriod !== 'All' && (
+                            <span className="filter-chip">
+                                {periodChipLabel}
+                                <button type="button" onClick={clearCustomDates}>
                                     <X className="h-3 w-3" />
                                 </button>
                             </span>
@@ -1313,132 +3139,257 @@ const AllContactsPage = () => {
                         <button
                             type="button"
                             onClick={handleResetAllFilters}
-                            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400"
+                            className="contacts-filters__clear"
                         >
-                            <RotateCcw className="h-3 w-3" />
-                            <span>Clear All</span>
+                            Clear all
                         </button>
                     </div>
-                )}
-            </div>
+                </div>
+            )}
 
-            {/* MANTINE DATATABLE */}
-            <div className="overview-panel overflow-hidden p-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-[#0e1726]">
-                <DataTable
-                    className="table-responsive"
-                    records={state.contactList}
-                    columns={columns}
-                    fetching={state.isLoading}
-                    minHeight={240}
-                    withBorder={false}
-                    highlightOnHover
-                    noRecordsText="No contacts found matching criteria."
-                    sortStatus={state.sortStatus}
-                    onSortStatusChange={(s) => setState({ sortStatus: s })}
-                    totalRecords={totalRecords}
-                    recordsPerPage={state.recordsPerPage}
-                    page={state.currentPage}
-                    onPageChange={(page) => getContactList(page)}
-                    styles={{
-                        header: {
-                            background: '#fafafa',
-                            borderBottom: '1px solid #f3f4f6',
-                            fontSize: '0.875rem',
-                            fontWeight: 600,
-                            color: '#374151',
-                        },
-                        pagination: { display: 'none' },
+            {/* TABLE / KANBAN */}
+            {state.viewMode === 'kanban' ? (
+                <PipelineKanbanBoard
+                    stages={kanbanStages}
+                    items={kanbanItems}
+                    selectedIds={state.selectedIds}
+                    totalMatchingCount={filteredCount}
+                    onToggleSelect={toggleRowSelection}
+                    onSelectAllMatching={() =>
+                        setState({ selectedIds: kanbanItems.map((i) => i.id) })
+                    }
+                    onClearSelection={() => setState({ selectedIds: [] })}
+                    onOpenChat={() => {
+                        const firstSelected = state.contactList.find((c) =>
+                            state.selectedIds.includes(String(c.id || c.enquiry_id))
+                        );
+                        if (firstSelected?.phone_number) {
+                            handleWhatsAppClick(firstSelected.phone_number, firstSelected);
+                        } else {
+                            router.push('/apps/chat');
+                        }
+                    }}
+                    onWhatsAppBroadcast={handleBroadcastSelectedContacts}
+                    onCall={(item) => handleOpenLogCall(item.raw)}
+                    onMoveStage={(item) => handleOpenUpdateStage(item.raw)}
+                    onDetails={(item) => handleViewContact(item.raw)}
+                    onDropStage={(item, targetStage) => {
+                        handleOpenUpdateStage(item.raw, targetStage);
                     }}
                 />
+            ) : (
+                <>
+                    {state.selectedIds.length > 0 && (
+                        <div className="mt-3 mb-4">
+                            <WhatsAppSelectionBar
+                                selectedCount={state.selectedIds.length}
+                                whatsappEligibleCount={selectedWhatsAppEligibleCount}
+                                matchingCount={filteredCount}
+                                onSelectAllMatching={selectAllMatchingRows}
+                                onClearSelection={() => setState({ selectedIds: [] })}
+                                onWhatsAppBroadcast={handleBroadcastSelectedContacts}
+                            />
+                        </div>
+                    )}
+                    <div className="overview-panel contacts-data-table-wrap">
+                        <DataTable
+                            className="contacts-data-table table-responsive"
+                            minHeight={240}
+                            records={pagedContactList}
+                            columns={columns}
+                            fetching={state.isLoading}
 
-                {/* TABLE FOOTER & PAGINATION */}
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        <span>
-                            Showing{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {totalRecords === 0 ? 0 : startIndex + 1}
-                            </span>{' '}
-                            to{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {endIndex}
-                            </span>{' '}
-                            of{' '}
-                            <span className="font-bold text-gray-800 dark:text-gray-200">
-                                {totalRecords}
-                            </span>{' '}
-                            contacts
-                        </span>
+                            withBorder={false}
+                            highlightOnHover
+                            noRecordsText="No data found"
+                            sortStatus={state.sortStatus}
+                            onSortStatusChange={(s) => setState({ sortStatus: s })}
+                        />
 
-                        {/* Records per page selector */}
-                        <div className="flex items-center gap-1.5 ml-2">
-                            <span className="text-[11px] text-gray-400">Rows:</span>
-                            <select
-                                value={state.recordsPerPage}
-                                onChange={(e) => {
-                                    setState({ recordsPerPage: Number(e.target.value), currentPage: 1 });
-                                }}
-                                className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-700 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                            >
-                                <option value={10}>10</option>
-                                <option value={20}>20</option>
-                                <option value={50}>50</option>
-                                <option value={100}>100</option>
-                            </select>
+                        <div className="contacts-data-table-footer">
+                            <Pagination
+                                totalPage={state.totalRecords}
+                                pageSize={state.recordsPerPage}
+                                currentPages={state.currentPage}
+                                activeNumber={getContactList}
+                                infoLabel="contacts"
+                                showInfo
+                                leftExtra={
+                                    <div className="pagination__rows">
+                                        <span className="pagination__rows-label">Rows:</span>
+                                        <div className="pagination__rows-select">
+                                            <CustomSelect
+                                                options={[10, 20, 50, 100].map((n) => ({
+                                                    value: String(n),
+                                                    label: String(n),
+                                                }))}
+                                                value={{
+                                                    value: String(state.recordsPerPage),
+                                                    label: String(state.recordsPerPage),
+                                                }}
+                                                onChange={(opt) =>
+                                                    setState({
+                                                        recordsPerPage: Number(opt?.value || 10),
+                                                        currentPage: 1,
+                                                    })
+                                                }
+                                                isClearable={false}
+                                                isSearchable={false}
+                                                bgColor="#ffffff"
+                                                compact
+                                            />
+                                        </div>
+                                    </div>
+                                }
+                            />
                         </div>
                     </div>
+                </>
+            )}
 
-                    <Pagination
-                        currentPage={state.currentPage}
-                        totalRecords={totalRecords}
-                        recordsPerPage={state.recordsPerPage}
-                        onPageChange={(page) => getContactList(page)}
-                        hasNext={state.next !== null}
-                        hasPrevious={state.previous !== null}
-                    />
-                </div>
-            </div>
+            <AddStudentContactModal
+                open={state.isOpenAddContact}
+                onClose={() => setState({ isOpenAddContact: false, editingContact: null })}
+                editContact={state.editingContact}
+                onSave={async (payload) => {
+                    if (state.editingContact?.id) {
+                        await handleUpdateContact(state.editingContact.id, payload);
+                    } else {
+                        await handleCreateContact(payload);
+                    }
+                }}
+                mode="admin"
+            />
 
-            {/* DETAILS & MODALS (RENDERED VIA BOTTOM HELPER FUNCTIONS) */}
-            {renderStudentDetailsModal({
-                contact: state.viewingContact,
-                loadingDetails: state.loadingDetails,
-                activeTab: state.detailsActiveTab,
-                onTabChange: (tab) => setState({ detailsActiveTab: tab }),
-                onClose: handleCloseViewContact,
-                onLogCall: handleOpenLogCall,
-                onWhatsApp: handleWhatsAppClick,
-                onEditContact: (id) => router.push(`/contacts/edit_contact/${id}`),
-            })}
+            <CallAndUpdateModal
+                open={state.isOpenCallUpdate}
+                onClose={handleCloseLogCall}
+                contactId={state.actionContact?.id}
+                studentName={state.actionContact?.student_name}
+                recordNumber={
+                    (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id
+                }
+                mobile={state.actionContact?.phone_number}
+                qualification={state.actionContact?.qualification || state.actionContact?.currentQualification}
+                qualificationId={
+                    state.actionContact?.currentQualificationId ??
+                    state.actionContact?.qualificationId ??
+                    null
+                }
+                statusBadge={String(state.actionContact?.status || 'New')}
+                institutionShort={state.actionContact?.institution || 'KAHE'}
+                course={state.actionContact?.target_course}
+                city={
+                    typeof state.actionContact?.city === 'object'
+                        ? (state.actionContact?.city as any)?.city_name
+                        : state.actionContact?.city
+                }
+                referredCounsellor={
+                    (state.actionContact as any)?.referred_counsellor ||
+                    (normalizePipelineStage(state.actionContact?.status) === 'Counselling'
+                        ? 'Prof. Rajesh Kumar'
+                        : undefined)
+                }
+                onSave={(payload) => {
+                    const targetId = String(state.actionContact?.id || state.actionContact?.enquiry_id || '');
+                    if (!targetId) return;
+                    setState({
+                        contactList: state.contactList.map((c) => {
+                            if (String(c.id || c.enquiry_id) !== targetId) return c;
+                            return {
+                                ...c,
+                                ...(payload.nextAction === 'refer'
+                                    ? {
+                                        status: 'Counselling',
+                                        referred_counsellor: payload.referredCounsellor || 'Prof. Rajesh Kumar',
+                                    }
+                                    : {}),
+                                ...(payload.nextAction === 'schedule' && payload.followUpDate
+                                    ? { follow_up_date: moment(payload.followUpDate).format('YYYY-MM-DD') }
+                                    : {}),
+                            };
+                        }),
+                    });
+                    getContactCounts();
+                }}
+                onContactUpdated={async () => {
+                    if (state.actionContact?.id) {
+                        await handleViewContact({ id: state.actionContact.id });
+                    }
+                    getContactList(state.currentPage || 1);
+                    getContactCounts();
+                }}
+            />
 
-            {renderLogCallModal({
-                contact: state.callingContact,
-                outcome: state.callOutcome,
-                notes: state.callNotes,
-                scheduleFollowUp: state.callScheduleFollowUp,
-                callbackDate: state.callCallbackDate,
-                callbackTime: state.callCallbackTime,
-                referCounsellor: state.callReferCounsellor,
-                priority: state.callPriority,
-                referralReason: state.callReferralReason,
-                onOutcomeChange: (val) => setState({ callOutcome: val }),
-                onNotesChange: (val) => setState({ callNotes: val }),
-                onScheduleFollowUpChange: (val) => setState({ callScheduleFollowUp: val }),
-                onCallbackDateChange: (val) => setState({ callCallbackDate: val }),
-                onCallbackTimeChange: (val) => setState({ callCallbackTime: val }),
-                onReferCounsellorChange: (val) => setState({ callReferCounsellor: val }),
-                onPriorityChange: (val) => setState({ callPriority: val }),
-                onReferralReasonChange: (val) => setState({ callReferralReason: val }),
-                onClose: handleCloseLogCall,
-                onSave: handleSaveCallSubmit,
-            })}
+            <ContactDetailSidebar
+                open={state.isOpenViewDetails}
+                onClose={handleCloseViewContact}
+                contact={mapContactToSidebar(state.actionContact)}
+                mode="admin"
+                onEditContact={() => handleEditContact(state.actionContact)}
+                onContactUpdated={async (contactId) => {
+                    await handleViewContact({ id: contactId });
+                    getContactList(state.currentPage || 1);
+                    getContactCounts();
+                }}
+            />
 
-           
+            <UpdateAdmissionStageModal
+                open={state.isOpenUpdateStage}
+                onClose={() => setState({ isOpenUpdateStage: false, targetStageForModal: undefined })}
+                contactId={state.actionContact?.id}
+                studentName={state.actionContact?.student_name}
+                recordNumber={
+                    (state.actionContact as any)?.record_number || state.actionContact?.enquiry_id
+                }
+                institutionShort={state.actionContact?.institution || 'KAHE'}
+                currentStage={String(state.actionContact?.status || 'New')}
+                currentStageId={(state.actionContact as any)?.admissionStageId}
+                initialTargetStage={state.targetStageForModal}
+                initialCounsellorId={
+                    (state.actionContact as any)?.counsellor_id ??
+                    (state.actionContact as any)?.counsellorId ??
+                    (state.actionContact as any)?.upcomingCounsellingAppointment?.counsellorId ??
+                    (state.actionContact as any)?.upcoming_counselling_appointment?.counsellor_id ??
+                    null
+                }
+                initialCounsellorName={
+                    (state.actionContact as any)?.counsellorName ||
+                    (state.actionContact as any)?.counsellor_name ||
+                    (state.actionContact as any)?.upcomingCounsellingAppointment?.counsellorName ||
+                    null
+                }
+                mode="admin"
+                onConfirm={({ stage }) => {
+                    const nextLabel = String(stage.label || '');
+                    const nextStageId = stage.value ?? null;
+                    const targetId = String(state.actionContact?.id || state.actionContact?.enquiry_id || '');
+                    if (targetId && nextLabel) {
+                        setState({
+                            contactList: state.contactList.map((c) =>
+                                String(c.id || c.enquiry_id) === targetId
+                                    ? {
+                                          ...c,
+                                          status: nextLabel,
+                                          admissionStage: nextLabel,
+                                          admission_stage: nextLabel,
+                                          admissionStageId: nextStageId,
+                                          admission_stage_id: nextStageId,
+                                      }
+                                    : c
+                            ),
+                            targetStageForModal: undefined,
+                        });
+                    }
+                    getContactList(state.currentPage || 1);
+                    getContactCounts();
+                }}
+            />
         </div>
     );
 };
 
-export default AllContactsPage;
+export default PrivateRouter(AllContactsPage);
 
 // =============================================================================
 // SEPARATE MODAL & HELPER DOM FUNCTIONS (BELOW AFTER AllContactsPage)
@@ -1446,12 +3397,12 @@ export default AllContactsPage;
 
 // ── 1. Student Details Modal DOM Function ─────────────────────────────────────
 interface StudentDetailsModalRenderProps {
-    contact: AdmissionContact | any | null;
+    contact: any | any | null;
     loadingDetails: boolean;
     activeTab: StudentDetailsTab;
     onTabChange: (tab: StudentDetailsTab) => void;
     onClose: () => void;
-    onLogCall: (contact: AdmissionContact) => void;
+    onLogCall: (contact: any) => void;
     onWhatsApp: (phone?: string) => void;
     onEditContact: (id: string) => void;
 }
@@ -1480,7 +3431,7 @@ const renderStudentDetailsModal = ({
     const assignedStaff =
         typeof c.assigned_to === 'object' && c.assigned_to
             ? `${c.assigned_to.first_name || ''} ${c.assigned_to.last_name || ''}`.trim() ||
-              c.assigned_to.username
+            c.assigned_to.username
             : c.assigned_to || 'Unassigned';
 
     const initials = studentName
@@ -1498,7 +3449,7 @@ const renderStudentDetailsModal = ({
                     type="button"
                     onClick={onClose}
                     aria-label="Close modal"
-                    className="absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-600 shadow-sm transition hover:bg-gray-200 hover:text-gray-900 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:right-6 sm:top-6"
+                    className="btn-icon-round absolute right-4 top-4 z-20 sm:right-6 sm:top-6"
                 >
                     <X className="h-5 w-5" />
                 </button>
@@ -1507,27 +3458,30 @@ const renderStudentDetailsModal = ({
                 <div className="flex flex-col gap-4 border-b border-gray-200 p-5 pr-14 dark:border-gray-800 sm:p-6 sm:pr-16">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3.5">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#f0f4f1] text-sm font-bold tracking-wider text-[#39854a] dark:bg-green-950/40">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#f0f4f1] body-text font-bold tracking-wider text-green dark:bg-green-950/40">
                                 {initials}
                             </div>
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h2 className="truncate text-xl font-black text-gray-900 dark:text-white sm:text-2xl">
+                                    <h2 className="truncate text-xl font-black text-primary sm:text-2xl">
                                         {studentName}
                                     </h2>
-                                    <span className="rounded-md border border-gray-300 bg-gray-100 px-2.5 py-1 font-mono text-xs font-bold text-gray-800 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+                                    <span className="body-sub-text rounded-md border border-gray-300 bg-gray-100 px-2.5 py-1 font-mono font-bold text-primary dark:border-gray-600 dark:bg-gray-800">
                                         {enquiryId}
                                     </span>
                                     {loadingDetails && (
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#39854a]" /> Loading details...
+                                        <span className="body-sub-text inline-flex items-center gap-1.5 font-medium text-muted">
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-green" /> Loading details...
                                         </span>
                                     )}
                                 </div>
-                                <p className="mt-1 text-sm font-medium text-gray-600 dark:text-gray-300">
+                                <p className="body-text mt-1 font-medium text-secondary">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-green">{targetCourse}</span>
+                                    {getActiveAcademicYearLabel()
+                                        ? ` · ${getActiveAcademicYearLabel()}`
+                                        : ''}
                                 </p>
                             </div>
                         </div>
@@ -1536,7 +3490,7 @@ const renderStudentDetailsModal = ({
                             <button
                                 type="button"
                                 onClick={() => onLogCall(contact)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#39854a] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#2e6d3c]"
+                                className="btn-action-solid body-sub-text rounded-xl px-3.5 py-2"
                             >
                                 <Phone className="h-3.5 w-3.5" />
                                 <span>Log Call</span>
@@ -1544,7 +3498,7 @@ const renderStudentDetailsModal = ({
                             <button
                                 type="button"
                                 onClick={() => onWhatsApp(phone)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#39854a]/30 bg-white px-3.5 py-2 text-xs font-bold text-[#39854a] shadow-sm transition hover:bg-[#39854a]/10 dark:bg-gray-800"
+                                className="btn-soft-green body-sub-text rounded-xl px-3.5 py-2"
                             >
                                 <MessageCircle className="h-3.5 w-3.5" />
                                 <span>WhatsApp</span>
@@ -1555,15 +3509,15 @@ const renderStudentDetailsModal = ({
                     {/* Status & Staff Banner */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-3.5 dark:border-gray-800">
                         <div className="flex items-center gap-2.5">
-                            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">Admission Stage:</span>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7] px-3.5 py-1 text-xs font-bold text-[#15803d] dark:bg-green-950/60 dark:text-green-300">
+                            <span className="body-text font-bold text-secondary">Admission Stage:</span>
+                            <span className="badge-soft-green body-sub-text inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-bold">
                                 <span className="h-2 w-2 rounded-full bg-[#16a34a]" />
                                 {currentStage}
                             </span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">Assigned Staff:</span>
-                            <span className="rounded-lg border border-gray-300 bg-white px-3.5 py-1 text-xs font-bold text-gray-900 shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 sm:text-sm">
+                            <span className="body-text font-bold text-secondary">Assigned Staff:</span>
+                            <span className="body-text rounded-lg border border-gray-300 bg-white px-3.5 py-1 font-bold text-primary shadow-sm dark:border-gray-600 dark:bg-gray-800">
                                 {assignedStaff}
                             </span>
                         </div>
@@ -1571,36 +3525,36 @@ const renderStudentDetailsModal = ({
 
                     {/* Summary Strip */}
                     <div className="rounded-2xl border border-gray-200 bg-[#f3f7f4] p-4 dark:border-gray-700 dark:bg-[#132238]">
-                        <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
+                        <div className="body-sub-text grid grid-cols-2 gap-4 sm:grid-cols-4">
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     PHONE NUMBER
                                 </span>
-                                <span className="mt-1 inline-block text-sm font-bold text-gray-900 dark:text-white">
+                                <span className="body-text mt-1 inline-block font-bold text-primary">
                                     {phone || '—'}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     EMAIL ID
                                 </span>
-                                <span className="mt-1 inline-block truncate text-sm font-bold text-gray-900 dark:text-white">
+                                <span className="body-text mt-1 inline-block truncate font-bold text-primary">
                                     {contact.email || '—'}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     QUALIFICATION
                                 </span>
-                                <span className="mt-1 inline-block text-sm font-bold text-gray-900 dark:text-white">
+                                <span className="body-text mt-1 inline-block font-bold text-primary">
                                     {contact.qualification || '12th Standard'}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                                <span className="body-sub-text block font-bold uppercase tracking-wider text-secondary">
                                     INTEREST LEVEL
                                 </span>
-                                <span className="mt-1 inline-block text-sm font-bold text-[#16a34a] dark:text-emerald-400">
+                                <span className="body-text mt-1 inline-block font-bold text-green">
                                     {contact.student_interest_level || 'High'}
                                 </span>
                             </div>
@@ -1623,11 +3577,7 @@ const renderStudentDetailsModal = ({
                                     key={key}
                                     type="button"
                                     onClick={() => onTabChange(key)}
-                                    className={`relative flex items-center gap-2 pb-3 pt-2 text-xs font-bold transition sm:text-sm ${
-                                        isSelected
-                                            ? 'text-[#39854a] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#39854a]'
-                                            : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                                    }`}
+                                    className={`btn-tab ${isSelected ? 'is-active' : ''}`}
                                 >
                                     <Icon className="h-4 w-4" />
                                     <span>{label}</span>
@@ -1698,14 +3648,17 @@ const renderStudentDetailsModal = ({
 
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
-                    <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 sm:text-sm">
-                        Contact Record · Academic Year 2026–27
+                    <span className="body-text font-semibold text-secondary">
+                        Contact Record
+                        {getActiveAcademicYearLabel()
+                            ? ` · ${getActiveAcademicYearLabel()}`
+                            : ''}
                     </span>
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
                             onClick={() => onEditContact(contact.id || contact.enquiry_id)}
-                            className="inline-flex items-center gap-2 rounded-xl border border-[#39854a]/40 bg-white px-4 py-2 text-xs font-bold text-[#2e743e] shadow-sm transition hover:bg-[#39854a]/10 dark:border-[#39854a]/60 dark:bg-gray-800 dark:text-emerald-400 sm:text-sm"
+                            className="btn-soft-green body-text rounded-xl px-4 py-2 font-bold"
                         >
                             <Pencil className="h-4 w-4" />
                             <span>Edit Contact</span>
@@ -1713,7 +3666,7 @@ const renderStudentDetailsModal = ({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-xl border border-gray-300 bg-white px-5 py-2 text-xs font-bold text-gray-800 shadow-sm transition hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 sm:text-sm"
+                            className="btn-modal-outline"
                         >
                             Close
                         </button>
@@ -1730,7 +3683,7 @@ const renderStudentDetailsModal = ({
 
 // ── 2. Log Call Modal DOM Function ────────────────────────────────────────────
 interface LogCallModalRenderProps {
-    contact: AdmissionContact | null;
+    contact: any | null;
     outcome: string;
     notes: string;
     scheduleFollowUp: boolean;
@@ -1780,14 +3733,14 @@ const renderLogCallModal = ({
                 {/* Header */}
                 <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-800">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-[#39854a] dark:bg-green-950/40">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green dark:bg-green-950/40">
                             <Phone className="h-5 w-5" />
                         </div>
                         <div>
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                            <h3 className="text-base font-bold text-primary">
                                 Call Update: {contact.student_name}
                             </h3>
-                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                            <p className="body-sub-text mt-0.5 text-muted">
                                 {contact.phone_number} · {contact.city} · {contact.target_course}
                             </p>
                         </div>
@@ -1795,7 +3748,7 @@ const renderLogCallModal = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                        className="btn-icon-ghost"
                     >
                         <X className="h-5 w-5" />
                     </button>
@@ -1803,10 +3756,10 @@ const renderLogCallModal = ({
 
                 {/* Body */}
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Outcome */}
+                    {/* Call Status */}
                     <div>
-                        <label className="mb-2 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Call Outcome <span className="text-red-500">*</span>
+                        <label className="body-sub-text mb-2 block font-bold text-primary">
+                            Call Status <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {CALL_OUTCOMES.map((item) => {
@@ -1816,11 +3769,7 @@ const renderLogCallModal = ({
                                         key={item}
                                         type="button"
                                         onClick={() => onOutcomeChange(item)}
-                                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold transition ${
-                                            isSelected
-                                                ? 'border-[#39854a] bg-[#39854a] font-bold text-white shadow-sm'
-                                                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-                                        }`}
+                                        className={`btn-choice ${isSelected ? 'is-selected' : ''}`}
                                     >
                                         {item}
                                     </button>
@@ -1830,16 +3779,16 @@ const renderLogCallModal = ({
                     </div>
 
                     {/* Next Action Banner */}
-                    <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-xs dark:bg-gray-800/50">
-                        <span className="font-semibold text-gray-700 dark:text-gray-300">Next Action:</span>
-                        <span className="font-bold text-[#39854a]">
+                    <div className="body-sub-text flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 dark:bg-gray-800/50">
+                        <span className="font-semibold text-secondary">Next Action:</span>
+                        <span className="font-bold text-green">
                             {outcomeActions[outcome] || 'Follow-up as required'}
                         </span>
                     </div>
 
                     {/* Call Notes */}
                     <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-800 dark:text-gray-200">
+                        <label className="body-sub-text mb-1.5 block font-bold text-primary">
                             Call Notes / Student Feedback <span className="text-red-500">*</span>
                         </label>
                         <textarea
@@ -1847,24 +3796,24 @@ const renderLogCallModal = ({
                             value={notes}
                             onChange={(e) => onNotesChange(e.target.value)}
                             placeholder="e.g. Student enquired about B.Tech CSE fee concessions and hostel facilities."
-                            className="w-full rounded-xl border border-gray-200 p-3 text-xs text-gray-800 placeholder-gray-400 focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:text-sm"
+                            className="body-text w-full rounded-xl border border-gray-200 p-3 text-primary placeholder:text-muted focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-700 dark:bg-gray-800"
                         />
                     </div>
 
                     {/* Follow-up Section */}
                     <div className="space-y-3 rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
                         <div className="flex items-center justify-between">
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
+                            <label className="body-sub-text flex cursor-pointer items-center gap-2 font-bold text-primary">
                                 <input
                                     type="checkbox"
                                     checked={scheduleFollowUp}
                                     onChange={(e) => onScheduleFollowUpChange(e.target.checked)}
-                                    className="h-4 w-4 cursor-pointer rounded border-gray-300 text-[#39854a] accent-[#39854a] focus:ring-[#39854a]"
+                                    className="h-4 w-4 cursor-pointer rounded border-gray-300"
                                 />
                                 <span>Schedule Next Follow-up Callback</span>
                             </label>
                             {scheduleFollowUp && (
-                                <span className="rounded-md bg-green-50 px-2 py-0.5 text-[10px] font-bold text-[#39854a] dark:bg-green-950/40">
+                                <span className="badge-soft-green body-sub-text font-bold">
                                     Callback Required
                                 </span>
                             )}
@@ -1872,7 +3821,7 @@ const renderLogCallModal = ({
                         {scheduleFollowUp && (
                             <div className="grid grid-cols-2 gap-3 pt-1">
                                 <div>
-                                    <label className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    <label className="body-sub-text mb-1 block font-medium text-muted">
                                         Callback Date
                                     </label>
                                     <div className="relative">
@@ -1881,13 +3830,13 @@ const renderLogCallModal = ({
                                             value={callbackDate}
                                             onChange={(e) => onCallbackDateChange(e.target.value)}
                                             placeholder="DD/MM/YYYY"
-                                            className="w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 text-xs font-semibold text-gray-800 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            className="body-sub-text w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
                                         />
-                                        <Calendar className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                                        <Calendar className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    <label className="body-sub-text mb-1 block font-medium text-muted">
                                         Callback Time
                                     </label>
                                     <div className="relative">
@@ -1896,9 +3845,9 @@ const renderLogCallModal = ({
                                             value={callbackTime}
                                             onChange={(e) => onCallbackTimeChange(e.target.value)}
                                             placeholder="HH:MM AM/PM"
-                                            className="w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 text-xs font-semibold text-gray-800 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            className="body-sub-text w-full rounded-xl border border-gray-200 py-1.5 pl-3 pr-8 font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
                                         />
-                                        <Clock className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                                        <Clock className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
                                     </div>
                                 </div>
                             </div>
@@ -1908,20 +3857,20 @@ const renderLogCallModal = ({
                     {/* Refer to Senior Counsellor Section */}
                     <div className="space-y-3 rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
                         <div className="flex items-center justify-between">
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
+                            <label className="body-sub-text flex cursor-pointer items-center gap-2 font-bold text-primary">
                                 <input
                                     type="checkbox"
                                     checked={referCounsellor}
                                     onChange={(e) => onReferCounsellorChange(e.target.checked)}
-                                    className="h-4 w-4 cursor-pointer rounded border-gray-300 text-[#39854a] accent-[#39854a] focus:ring-[#39854a]"
+                                    className="h-4 w-4 cursor-pointer rounded border-gray-300"
                                 />
                                 <span className="flex items-center gap-1.5">
-                                    <GraduationCap className="h-4 w-4 text-[#39854a]" />
+                                    <GraduationCap className="h-4 w-4 text-green" />
                                     Refer to Senior Academic Counsellor
                                 </span>
                             </label>
                             {referCounsellor && (
-                                <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/40">
+                                <span className="badge-soft-warning body-sub-text font-bold">
                                     Escalation
                                 </span>
                             )}
@@ -1929,7 +3878,7 @@ const renderLogCallModal = ({
                         {referCounsellor && (
                             <div className="space-y-3 pt-1">
                                 <div>
-                                    <label className="mb-1.5 block text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    <label className="body-sub-text mb-1.5 block font-medium text-muted">
                                         Referral Priority
                                     </label>
                                     <div className="flex items-center gap-2">
@@ -1940,11 +3889,7 @@ const renderLogCallModal = ({
                                                     key={p}
                                                     type="button"
                                                     onClick={() => onPriorityChange(p)}
-                                                    className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
-                                                        isSelected
-                                                            ? 'border-gray-900 bg-gray-900 font-bold text-white dark:border-white dark:bg-white dark:text-gray-900'
-                                                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
-                                                    }`}
+                                                    className={`btn-choice ${isSelected ? 'is-selected-dark' : ''}`}
                                                 >
                                                     {p}
                                                 </button>
@@ -1953,7 +3898,7 @@ const renderLogCallModal = ({
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    <label className="body-sub-text mb-1 block font-medium text-muted">
                                         Specific Reason for Referral
                                     </label>
                                     <input
@@ -1961,7 +3906,7 @@ const renderLogCallModal = ({
                                         value={referralReason}
                                         onChange={(e) => onReferralReasonChange(e.target.value)}
                                         placeholder="e.g. Student enquired about merit scholarship cutoff..."
-                                        className="w-full rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-800 focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                        className="body-sub-text w-full rounded-xl border border-gray-200 px-3 py-1.5 font-semibold text-primary focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800"
                                     />
                                 </div>
                             </div>
@@ -1974,14 +3919,14 @@ const renderLogCallModal = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                        className="btn-modal-outline"
                     >
                         Cancel
                     </button>
                     <button
                         type="button"
                         onClick={onSave}
-                        className="btn-action-solid flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
+                        className="btn-action-solid body-sub-text flex items-center gap-1.5 px-4 py-2 font-bold"
                     >
                         <Send className="h-3.5 w-3.5" />
                         <span>Save Call & Update CRM</span>
@@ -2023,17 +3968,17 @@ interface InfoItemProps {
 const InfoItem: React.FC<InfoItemProps> = ({ label, value, icon: Icon, badge }) => (
     <div className="rounded-xl border border-gray-200/90 bg-[#f8faf9] p-3.5 transition dark:border-gray-700/80 dark:bg-[#152033]">
         <div className="mb-1.5 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-600 dark:text-gray-300">
-                {Icon && <Icon className="h-3.5 w-3.5 text-[#39854a]" />}
+            <span className="body-sub-text flex items-center gap-1.5 font-bold uppercase tracking-wide text-secondary">
+                {Icon && <Icon className="h-3.5 w-3.5 text-green" />}
                 {label}
             </span>
             {badge}
         </div>
-        <div className="break-words text-sm font-bold text-gray-900 dark:text-white">
+        <div className="body-text break-words font-bold text-primary">
             {value != null && value !== '' ? (
                 value
             ) : (
-                <span className="font-medium text-gray-400 dark:text-gray-500">Not specified</span>
+                <span className="font-medium text-muted">Not specified</span>
             )}
         </div>
     </div>

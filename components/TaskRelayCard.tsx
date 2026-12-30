@@ -14,7 +14,7 @@ const TaskReplayCard = (props: any) => {
                 <div className="mx-auto ">
                     {data?.map((item) => (
                         <div className="flex">
-                            <p className="mr-2  py-2.5 text-base font-semibold text-[#3b3f5c] dark:text-white-light">{moment(item?.created_on).format('DD-MM-YYYY')}</p>
+                            <p className="mr-2  py-2.5 text-base font-semibold text-[#3b3f5c] dark:text-white-light">{moment(item?.created_on).format('DD/MM/YYYY')}</p>
                             <div className="relative before:absolute before:left-1/2 before:top-[15px] before:h-2.5 before:w-2.5 before:-translate-x-1/2 before:rounded-full before:border-2 before:border-primary after:absolute after:-bottom-[15px] after:left-1/2 after:top-[25px] after:h-auto after:w-0 after:-translate-x-1/2 after:rounded-full after:border-l-2 after:border-primary"></div>
                             <div className="self-center p-2.5 ltr:ml-2.5 rtl:ml-2.5 rtl:ltr:mr-2.5">
                                 <div className="flex items-center">

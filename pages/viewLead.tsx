@@ -658,7 +658,7 @@ export default function ViewLead() {
                 isEditLead1: !state.isEditLead1,
                 isOpenLeadInfo: true,
                 preferred_location: response?.preferred_location || '',
-                best_time_to_contact: response?.best_time_to_contact ? moment(response.best_time_to_contact).format('DD-MM-YYYY HH:mm:ss') : null,
+                best_time_to_contact: response?.best_time_to_contact ? moment(response.best_time_to_contact).format('DD/MM/YYYY HH:mm:ss') : null,
                 lead_status: response?.stage ? { value: response?.stage?.id, label: response?.stage?.stage } : null,
                 lead_source_category: response?.lead_source_category ? { value: response?.lead_source_category?.id, label: response?.lead_source_category?.name } : null,
                 source_details: response?.source_details || '',
@@ -1204,7 +1204,7 @@ export default function ViewLead() {
                                                     <TextWithValue value={state.detail?.lead_source_category?.name} label="lead_source" />
                                                     <TextWithValue value={state.detail?.preferred_location} label="preferred_location" />
                                                     <TextWithValue
-                                                        value={state.detail?.best_time_to_contact ? moment(state.detail?.best_time_to_contact).format('DD-MM-YYYY HH:mm A') : null}
+                                                        value={state.detail?.best_time_to_contact ? moment(state.detail?.best_time_to_contact).format('DD/MM/YYYY HH:mm A') : null}
                                                         label="best_time_to_contact"
                                                     />
                                                     <TextWithValue value={state.detail?.source_details} label="source_details" />

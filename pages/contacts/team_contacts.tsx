@@ -4,6 +4,11 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { UserPlus, CloudUpload, Users, X } from 'lucide-react';
 import AdmissionsContactsTable from '@/components/KAHE/AdmissionsContactsTable';
+import {
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import { useSetState } from '@/utils/functions.utils';
@@ -11,18 +16,9 @@ import { useSetState } from '@/utils/functions.utils';
 // ── option helpers ────────────────────────────────────────────────────────────
 const toOpt = (v: string) => ({ value: v, label: v });
 
-const INSTITUTION_OPTIONS = [
-    'KAHE',
-    'KCE',
-    'KIT',
-    'Karpagam College of Pharmacy',
-    'Karpagam Nursing College',
-    'Karpagam Faculty of Medical Sciences',
-].map(toOpt);
-
-const TELECALLER_OPTIONS = ['P. Malathi', 'S. Ramesh Kumar', 'K. Kavitha', 'Unassigned'].map(toOpt);
-
-const QUALIFICATION_OPTIONS = ['12th Standard', '10th Standard', 'Diploma', 'Graduate'].map(toOpt);
+const INSTITUTION_OPTIONS = CONTACT_INSTITUTION_OPTIONS.filter((o) => o.value !== 'All Institutions');
+const TELECALLER_OPTIONS = CONTACT_STAFF_OPTIONS.filter((o) => o.value !== 'All Telecallers');
+const QUALIFICATION_OPTIONS = CONTACT_QUALIFICATION_OPTIONS.filter((o) => o.value !== 'All Qualifications');
 
 const DEFAULT_FORM = {
     student_name: '',
@@ -30,10 +26,10 @@ const DEFAULT_FORM = {
     parent_phone: '',
     city: 'Coimbatore',
     area: '',
-    qualification: toOpt('12th Standard'),
+    qualification: QUALIFICATION_OPTIONS[0] || toOpt('UG Enquiries (12th / HSC)'),
     target_course: 'Computer Science & Engineering',
-    institution: toOpt('KAHE'),
-    assigned_to: toOpt('P. Malathi'),
+    institution: INSTITUTION_OPTIONS[0] || toOpt('KAHE'),
+    assigned_to: TELECALLER_OPTIONS.find((o) => o.value === 'Priya Nair') || TELECALLER_OPTIONS[0],
 };
 
 const TeamContactsPage = () => {
@@ -74,7 +70,7 @@ const TeamContactsPage = () => {
                     </div>
                     <div>
                         <h3 className="text-lg font-bold text-gray-900 dark:text-white">Add New Enquiry Contact</h3>
-                        <p className="text-xs text-gray-500">Academic Year 2026–27 · Karpagam Group</p>
+                        <p className="text-xs text-gray-500">Academic Year 2027–28 · Karpagam Group</p>
                     </div>
                 </div>
 
@@ -131,7 +127,7 @@ const TeamContactsPage = () => {
                         value={state.formData.qualification}
                         onChange={setField('qualification')}
                         placeholder="Select qualification"
-                        isClearable={false}
+                        isClearable
                     />
 
                     <TextInput
@@ -151,7 +147,7 @@ const TeamContactsPage = () => {
                             onChange={setField('institution')}
                             placeholder="Select institution"
                             isSearchable={false}
-                            isClearable={false}
+                            isClearable
                         />
                         <CustomSelect
                             title="Assigned Telecaller"
@@ -160,7 +156,7 @@ const TeamContactsPage = () => {
                             onChange={setField('assigned_to')}
                             placeholder="Select telecaller"
                             isSearchable={false}
-                            isClearable={false}
+                            isClearable
                         />
                     </div>
 
@@ -182,7 +178,7 @@ const TeamContactsPage = () => {
     );
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen">
+        <div className="main-page min-h-screen">
             <Head>
                 <title>Team Contacts Directory - KAHE CRM</title>
             </Head>
@@ -193,7 +189,7 @@ const TeamContactsPage = () => {
                         Team Contacts Directory
                     </h1>
                     <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 sm:text-sm dark:text-gray-400">
-                        Displaying enquiry contacts assigned across Telecalling & Counselling teams for Academic Year 2026–27
+                        Displaying enquiry contacts assigned across Telecalling & Counselling teams for Academic Year 2027–28
                     </p>
                 </div>
 

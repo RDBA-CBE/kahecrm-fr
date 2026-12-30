@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import XLSX from 'sheetjs-style';
 import * as FileSaver from 'file-saver';
@@ -256,7 +256,7 @@ export const getImageSizeIntoKB = async (imageUrl) => {
             return null;
         }
     } catch (error) {
-        console.error('Error fetching the image:', error);
+        console.log('Error fetching the image:', error);
         return null;
     }
 };
@@ -264,13 +264,49 @@ export const getImageSizeIntoKB = async (imageUrl) => {
 export const formatDate = (dateString) => {
     const date: any = new Date(dateString);
     if (isNaN(date)) {
-        console.error('Invalid date format:', dateString);
+        console.log('Invalid date format:', dateString);
         return 'Invalid Date';
     }
     const day = String(date.getDate()).padStart(2, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
     const year = date.getFullYear();
-    return `${day}-${month}-${year}`;
+    return `${day}/${month}/${year}`;
+};
+
+/** User-facing date text. Leaves relative labels (Today, Yesterday) unchanged. */
+export const formatDisplayDate = (value: any): string => {
+    if (value == null || value === '') return '';
+    if (value instanceof Date) {
+        return moment(value).isValid() ? moment(value).format('DD/MM/YYYY') : '';
+    }
+    const text = String(value).trim();
+    if (!text) return '';
+    if (/^(today|yesterday|tomorrow|just now|\d+\s+days?\s+ago)$/i.test(text)) return text;
+    if (/^\d{2}\/\d{2}\/\d{4}/.test(text)) return text;
+
+    const dmy = text.match(/^(\d{2})-(\d{2})-(\d{4})([\s\S]*)$/);
+    if (dmy) return `${dmy[1]}/${dmy[2]}/${dmy[3]}${dmy[4] || ''}`;
+
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})([\s\S]*)$/);
+    if (iso) {
+        const suffix = (iso[4] || '').replace(
+            /^T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?/,
+            ' $1'
+        );
+        return `${iso[3]}/${iso[2]}/${iso[1]}${suffix}`;
+    }
+
+    const months: Record<string, string> = {
+        jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+        jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+    };
+    const named = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})([\s\S]*)$/);
+    if (named) {
+        const month = months[named[2].slice(0, 3).toLowerCase()];
+        if (month) return `${named[1].padStart(2, '0')}/${month}/${named[3]}${named[4] || ''}`;
+    }
+
+    return text;
 };
 
 export const chartData = (rawData) => {
@@ -376,6 +412,106 @@ export const showDeleteAlert = (onConfirm, onCancel, title) => {
                 onCancel();
             }
         });
+};
+
+export const confirmAction = ({
+    title,
+    text,
+    confirmButtonText = 'Yes, confirm',
+    cancelButtonText = 'Cancel',
+    onConfirm,
+    onCancel,
+}: {
+    title: string;
+    text?: string;
+    confirmButtonText?: string;
+    cancelButtonText?: string;
+    onConfirm: () => void;
+    onCancel?: () => void;
+}) => {
+    const isDestructive = /delete|remove|deactivate/i.test(`${title} ${confirmButtonText}`);
+
+    Swal.fire({
+        title,
+        text,
+        icon: 'warning',
+        iconColor: isDestructive ? '#dc2626' : '#39854a',
+        showCancelButton: true,
+        confirmButtonText,
+        cancelButtonText,
+        reverseButtons: true,
+        buttonsStyling: false,
+        didOpen: (popup) => {
+            popup.style.borderRadius = '12px';
+            popup.style.padding = '24px';
+            popup.style.width = '460px';
+            popup.style.maxWidth = '92vw';
+            popup.style.fontFamily = 'Inter, sans-serif';
+            popup.style.boxShadow = '0 20px 25px -5px rgba(0,0,0,0.12), 0 8px 10px -6px rgba(0,0,0,0.08)';
+            popup.style.textAlign = 'center';
+
+            const titleEl = popup.querySelector('.swal2-title') as HTMLElement | null;
+            if (titleEl) {
+                titleEl.style.fontSize = '18px';
+                titleEl.style.fontWeight = '600';
+                titleEl.style.color = '#111827';
+                titleEl.style.setProperty('padding', '8px 0 0 0', 'important');
+                titleEl.style.lineHeight = '1.4';
+                titleEl.style.textAlign = 'center';
+                titleEl.style.width = '100%';
+            }
+
+            const htmlEl = popup.querySelector('.swal2-html-container') as HTMLElement | null;
+            if (htmlEl) {
+                htmlEl.style.fontSize = '15.5px';
+                htmlEl.style.fontWeight = '400';
+                htmlEl.style.color = '#6b7280';
+                htmlEl.style.margin = '10px 0 0 0';
+                htmlEl.style.setProperty('padding', '0', 'important');
+                htmlEl.style.lineHeight = '1.5';
+                htmlEl.style.textAlign = 'center';
+                htmlEl.style.width = '100%';
+            }
+
+            const actionsEl = popup.querySelector('.swal2-actions') as HTMLElement | null;
+            if (actionsEl) {
+                actionsEl.style.marginTop = '20px';
+                actionsEl.style.gap = '10px';
+                actionsEl.style.justifyContent = 'center';
+                actionsEl.style.width = '100%';
+            }
+
+            const confirmBtn = popup.querySelector('.swal2-confirm') as HTMLElement | null;
+            if (confirmBtn) {
+                confirmBtn.style.backgroundColor = isDestructive ? '#dc2626' : '#39854a';
+                confirmBtn.style.color = '#ffffff';
+                confirmBtn.style.border = 'none';
+                confirmBtn.style.borderRadius = '6px';
+                confirmBtn.style.padding = '9px 20px';
+                confirmBtn.style.fontSize = '14px';
+                confirmBtn.style.fontWeight = '600';
+                confirmBtn.style.cursor = 'pointer';
+            }
+
+            const cancelBtn = popup.querySelector('.swal2-cancel') as HTMLElement | null;
+            if (cancelBtn) {
+                cancelBtn.style.backgroundColor = '#ffffff';
+                cancelBtn.style.color = '#374151';
+                cancelBtn.style.border = '1px solid #d1d5db';
+                cancelBtn.style.borderRadius = '6px';
+                cancelBtn.style.padding = '9px 20px';
+                cancelBtn.style.fontSize = '14px';
+                cancelBtn.style.fontWeight = '600';
+                cancelBtn.style.cursor = 'pointer';
+            }
+        },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            onConfirm();
+        } else if (onCancel && (result.isDismissed || result.isDenied)) {
+            onCancel();
+        }
+    });
 };
 
 export const convertToFormData = (body) => {
@@ -491,7 +627,7 @@ export const pageCounts = (currentPage, totalRecords) => {
 export const getDate = (taskDateTime) => {
     const dateObj = new Date(taskDateTime);
     // const formattedDate = dateObj.toISOString().split('T')[0];
-    const formattedDate = moment(taskDateTime).utc().format('DD-MM-YYYY HH:mm a');
+    const formattedDate = moment(taskDateTime).utc().format('DD/MM/YYYY HH:mm a');
     return formattedDate;
 };
 
@@ -636,4 +772,150 @@ export const leadSourceColor = (source) => {
         case 'whatsapp': return 'bg-emerald-100 text-emerald-800';
         default: return 'bg-gray-100 text-gray-800';
     }
+};
+
+/** 10 distinct stage badge colors (all_contacts Stage col + ContactDetailSidebar) */
+export const STAGE_BADGE_PALETTE = [
+    'bg-[#fef3c7] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300',
+    'bg-[#e5e7eb] text-[#374151] dark:bg-gray-800 dark:text-gray-200',
+    'bg-[#dcfce7] text-[#15803d] dark:bg-green-950/40 dark:text-green-400',
+    'bg-[#ede9fe] text-[#6d28d9] dark:bg-violet-950/40 dark:text-violet-300',
+    'bg-[#dbeafe] text-[#1d4ed8] dark:bg-blue-950/40 dark:text-blue-400',
+    'bg-[#d1fae5] text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-400',
+    'bg-[#fee2e2] text-[#b91c1c] dark:bg-red-950/40 dark:text-red-400',
+    'bg-[#ffedd5] text-[#c2410c] dark:bg-orange-950/40 dark:text-orange-300',
+    'bg-[#e0f2fe] text-[#0369a1] dark:bg-sky-950/40 dark:text-sky-300',
+    'bg-[#fce7f3] text-[#be185d] dark:bg-pink-950/40 dark:text-pink-300',
+] as const;
+
+const STAGE_BADGE_BY_KEY: Record<string, string> = {
+    new: STAGE_BADGE_PALETTE[0],
+    'new lead': STAGE_BADGE_PALETTE[0],
+    contacted: STAGE_BADGE_PALETTE[1],
+    interested: STAGE_BADGE_PALETTE[2],
+    counselling: STAGE_BADGE_PALETTE[3],
+    'counselling needed': STAGE_BADGE_PALETTE[3],
+    applied: STAGE_BADGE_PALETTE[4],
+    admitted: STAGE_BADGE_PALETTE[5],
+    'not interested': STAGE_BADGE_PALETTE[6],
+    'documents pending': STAGE_BADGE_PALETTE[7],
+    'fee pending': STAGE_BADGE_PALETTE[8],
+    'no response': STAGE_BADGE_PALETTE[9],
+    'no answer': STAGE_BADGE_PALETTE[9],
+    busy: STAGE_BADGE_PALETTE[7],
+    'call later': STAGE_BADGE_PALETTE[8],
+    callback: STAGE_BADGE_PALETTE[8],
+};
+
+export const getStageBadgeClass = (status: string) => {
+    const key = String(status || '').trim().toLowerCase();
+    if (STAGE_BADGE_BY_KEY[key]) return STAGE_BADGE_BY_KEY[key];
+    if (!key) return STAGE_BADGE_PALETTE[1];
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+        hash = (hash + key.charCodeAt(i) * (i + 1)) % STAGE_BADGE_PALETTE.length;
+    }
+    return STAGE_BADGE_PALETTE[hash];
+};
+
+/** 10 distinct follow-up status badge colors */
+export const FOLLOWUP_BADGE_PALETTE = [
+    'bg-[#d1fae5] text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-400',
+    'bg-[#fee2e2] text-[#b91c1c] dark:bg-red-950/40 dark:text-red-400',
+    'bg-[#ffedd5] text-[#c2410c] dark:bg-orange-950/40 dark:text-orange-300',
+    'bg-[#dbeafe] text-[#1d4ed8] dark:bg-blue-950/40 dark:text-blue-400',
+    'bg-[#f3f4f6] text-[#4b5563] dark:bg-gray-800 dark:text-gray-300',
+    'bg-[#fef3c7] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300',
+    'bg-[#e0f2fe] text-[#0369a1] dark:bg-sky-950/40 dark:text-sky-300',
+    'bg-[#ede9fe] text-[#6d28d9] dark:bg-violet-950/40 dark:text-violet-300',
+    'bg-[#fce7f3] text-[#be185d] dark:bg-pink-950/40 dark:text-pink-300',
+    'bg-[#e5e7eb] text-[#374151] dark:bg-gray-800 dark:text-gray-200',
+] as const;
+
+const FOLLOWUP_BADGE_BY_KEY: Record<string, string> = {
+    completed: FOLLOWUP_BADGE_PALETTE[0],
+    done: FOLLOWUP_BADGE_PALETTE[0],
+    overdue: FOLLOWUP_BADGE_PALETTE[1],
+    'due today': FOLLOWUP_BADGE_PALETTE[2],
+    due: FOLLOWUP_BADGE_PALETTE[2],
+    upcoming: FOLLOWUP_BADGE_PALETTE[3],
+    'not scheduled': FOLLOWUP_BADGE_PALETTE[4],
+    none: FOLLOWUP_BADGE_PALETTE[4],
+    pending: FOLLOWUP_BADGE_PALETTE[5],
+    scheduled: FOLLOWUP_BADGE_PALETTE[6],
+    rescheduled: FOLLOWUP_BADGE_PALETTE[7],
+    callback: FOLLOWUP_BADGE_PALETTE[8],
+    cancelled: FOLLOWUP_BADGE_PALETTE[9],
+    canceled: FOLLOWUP_BADGE_PALETTE[9],
+};
+
+export const getFollowUpBadgeClass = (status: string) => {
+    const key = String(status || '').trim().toLowerCase();
+    if (FOLLOWUP_BADGE_BY_KEY[key]) return FOLLOWUP_BADGE_BY_KEY[key];
+    if (!key) return FOLLOWUP_BADGE_PALETTE[4];
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+        hash = (hash + key.charCodeAt(i) * (i + 1)) % FOLLOWUP_BADGE_PALETTE.length;
+    }
+    return FOLLOWUP_BADGE_PALETTE[hash];
+};
+
+/** Active academic year stored at login (`localStorage.activeAcademicYear`). */
+export const getActiveAcademicYear = (): {
+    id?: string | number;
+    label?: string;
+    year_name?: string;
+    name?: string;
+    [key: string]: any;
+} | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw = localStorage.getItem('activeAcademicYear');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+};
+
+export const getActiveAcademicYearLabel = (fallback = '') => {
+    const year = getActiveAcademicYear();
+    if (!year) return fallback;
+    const label =
+        year.label ||
+        year.year_name ||
+        year.name ||
+        year.code ||
+        (year.id != null ? `AY #${year.id}` : '');
+    return label ? String(label) : fallback;
+};
+
+export const getActiveAcademicYearId = (): string | number | null => {
+    const year = getActiveAcademicYear();
+    if (!year || year.id === '' || year.id == null) return null;
+    return year.id;
+};
+
+let activeModalScrollLocks = 0;
+
+/** Reference-counted scroll lock across nested/concurrent modals and drawers. */
+export const useModalScrollLock = (isOpen: boolean) => {
+    useEffect(() => {
+        if (!isOpen || typeof document === 'undefined') return;
+
+        activeModalScrollLocks += 1;
+        if (activeModalScrollLocks === 1) {
+            document.documentElement.classList.add('modal-scroll-lock');
+            document.body.classList.add('modal-scroll-lock');
+        }
+
+        return () => {
+            activeModalScrollLocks = Math.max(0, activeModalScrollLocks - 1);
+            if (activeModalScrollLocks === 0) {
+                document.documentElement.classList.remove('modal-scroll-lock');
+                document.body.classList.remove('modal-scroll-lock');
+            }
+        };
+    }, [isOpen]);
 };

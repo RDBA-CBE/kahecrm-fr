@@ -21,6 +21,7 @@ import IconLoader from '@/components/Icon/IconLoader';
 import * as Yup from 'yup';
 import { PrivateRouter, Validation } from '@/utils/imports.utils';
 import TextInput from '@/components/TextInput';
+import { AssignedByCell, AssignedToCell } from '@/components/KAHE/AssignmentTableCells';
 import NumberInput from '@/components/NumberInput';
 import IconSquareRotated from '@/components/Icon/IconSquareRotated';
 import IconQuickEdit from '@/components/Icon/IconQuickEdit';
@@ -191,7 +192,7 @@ const Contacts = () => {
                 remark: item?.remark ? item?.remark : '',
                 status: item?.status?.status,
                 allData: item,
-                date: moment(item?.created_on).format('DD-MM-YYYY'),
+                date: moment(item?.created_on).format('DD/MM/YYYY'),
                 assigned_to: item?.assigned_to ? `${capitalizeFLetter(item?.assigned_to?.first_name)} ${capitalizeFLetter(item?.assigned_to?.last_name)}` : '',
             };
         });
@@ -587,7 +588,7 @@ const Contacts = () => {
                     hasMoreData = false;
                 }
             } catch (error) {
-                console.error('Error fetching data for export:', error);
+                console.log('Error fetching data for export:', error);
                 hasMoreData = false;
             }
         }
@@ -603,7 +604,7 @@ const Contacts = () => {
                 remark: item?.remark,
                 status: item?.status?.status,
                 allData: item,
-                date: moment(item?.created_on).format('DD-MM-YYYY'),
+                date: moment(item?.created_on).format('DD/MM/YYYY'),
             };
         });
 
@@ -773,7 +774,19 @@ const Contacts = () => {
                                         );
                                     }
                                 },
-                                { accessor: 'assigned_to', title: 'Assigned To', sortable: true },
+                                {
+                                    accessor: 'assigned_to',
+                                    title: 'Assigned To',
+                                    sortable: true,
+                                    render: (row: any) => (
+                                        <AssignedToCell value={row.assigned_to} role={row.assigned_role} />
+                                    ),
+                                },
+                                {
+                                    accessor: 'assigned_by',
+                                    title: 'Assigned By',
+                                    render: (row: any) => <AssignedByCell row={row} />,
+                                },
 
                                 // ] : []),
                                 {

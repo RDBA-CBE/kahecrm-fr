@@ -101,7 +101,7 @@ export default function CustomFullCalendar(props) {
                                 </div>
                                 <div className="text-sm">
                                     <span className="font-medium text-gray-700">Task Date:</span>
-                                    <p className="mt-1 text-gray-900">{currentEvent.start ? moment(currentEvent.start).format('MMM DD, YYYY') : ''}</p>
+                                    <p className="mt-1 text-gray-900">{currentEvent.start ? moment(currentEvent.start).format('DD/MM/YYYY') : ''}</p>
                                 </div>
                                 {/* <div className="text-sm">
                                     <span className="font-medium text-gray-700">End Date:</span>

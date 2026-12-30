@@ -114,9 +114,9 @@ const DefaultLayout = ({ children }: PropsWithChildren) => {
                         {/* BEGIN FOOTER */}
                         <Footer />
                         {/* END FOOTER */}
-                        <Portals />
                     </div>
                 </div>
+                <Portals />
             </div>
         </App>
     );

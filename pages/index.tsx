@@ -20,12 +20,13 @@ import IconSearch from '@/components/Icon/IconSearch';
 import CustomeDatePicker from '@/common_component/datePicker';
 import useDebounce from '@/common_component/useDebounce';
 import { Text } from '@mantine/core';
+import { PrivateRouter } from '@/utils/imports.utils';
 
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
 
 
-export default function DashboardCustomTabs() {
+function DashboardCustomTabs() {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState('summary');
     const [isMount, setIsMount] = useState(false);
@@ -137,7 +138,7 @@ export default function DashboardCustomTabs() {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8]">
+        <div className="main-page">
 
             <div className="overview-panel">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -146,7 +147,7 @@ export default function DashboardCustomTabs() {
                             Central Admissions Overview
                         </div>
                         <p className="page-subtitle">
-                            Academic Year 2026–27 · Karpagam Group of Institutions
+                            Academic Year 2027–28 · Karpagam Group of Institutions
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
@@ -182,28 +183,28 @@ export default function DashboardCustomTabs() {
                             title: 'Total Contacts',
                             value: state.counts?.total_contacts > 0 ? state.counts.total_contacts : 23,
                             subtitle: '4 unassigned contacts',
-                            icon: <Users className="h-5 w-5 text-[#39854a]" />,
+                            icon: <Users className="h-8 w-8" strokeWidth={1.5} />,
                         },
                         {
                             id: 'assigned',
                             title: 'Assigned',
                             value: 19,
                             subtitle: '83% allocation rate',
-                            icon: <UserCheck className="h-5 w-5 text-[#39854a]" />,
+                            icon: <UserCheck className="h-8 w-8" strokeWidth={1.5} />,
                         },
                         {
                             id: 'follow_ups',
                             title: 'Follow-ups',
                             value: state.taskStats?.pending_tasks > 0 ? state.taskStats.pending_tasks : 11,
                             subtitle: '3 requiring immediate attention',
-                            icon: <Phone className="h-5 w-5 text-[#39854a]" />,
+                            icon: <Phone className="h-8 w-8" strokeWidth={1.5} />,
                         },
                         {
                             id: 'interested',
                             title: 'Interested',
                             value: state.counts?.total_leads > 0 ? state.counts.total_leads : 17,
                             subtitle: 'Qualified candidates in pipeline',
-                            icon: <HandHeart className="h-5 w-5 text-[#39854a]" />,
+                            icon: <HandHeart className="h-8 w-8" strokeWidth={1.5} />,
                         },
                     ]}
                 />
@@ -279,46 +280,11 @@ export default function DashboardCustomTabs() {
                 </div>
                 <div className="flex flex-col lg:col-span-5">
                     <RecentActivity
-                        className="h-[380px]"
-                        title="Recent Activity"
-                        subtitle="Live audit log"
-                        activities={[
-                            {
-                                id: '1',
-                                title: 'Bulk Imported',
-                                time: '06:07',
-                                targetName: 'M. Naveen Kumar',
-                                performedBy: 'Prof. R. Natarajan',
-                            },
-                            {
-                                id: '2',
-                                title: 'Bulk Imported',
-                                time: '06:07',
-                                targetName: 'G. Gokulraj',
-                                performedBy: 'Prof. R. Natarajan',
-                            },
-                            {
-                                id: '3',
-                                title: 'Morning Call Attempt',
-                                time: '11:00',
-                                targetName: 'G. Harini',
-                                performedBy: 'P. Malathi',
-                            },
-                            {
-                                id: '4',
-                                title: 'Enquiry Added via Bulk Import',
-                                time: '10:30',
-                                targetName: 'G. Arvind',
-                                performedBy: 'Admin',
-                            },
-                            {
-                                id: '5',
-                                title: 'Morning Call Attempt',
-                                time: '10:15',
-                                targetName: 'A. Dinesh',
-                                performedBy: 'P. Malathi',
-                            },
-                        ]}
+                        className="h-full"
+                        title="Today's Work"
+                        subtitle="Immediate outreach & assignment tasks"
+                        actionText="View Follow-ups"
+                        actionUrl="/my_tasks"
                     />
                 </div>
             </div>
@@ -338,5 +304,7 @@ export default function DashboardCustomTabs() {
         </div>
     );
 }
+
+export default PrivateRouter(DashboardCustomTabs);
 
 

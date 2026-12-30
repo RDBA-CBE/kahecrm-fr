@@ -8,8 +8,8 @@ interface Option {
 
 interface SelectProps {
     options: Option[];
-    value: Option | null;
-    onChange: (selectedOption: Option | null) => void;
+    value: Option | readonly Option[] | null;
+    onChange: (selectedOption: any) => void;
     placeholder?: string;
     title?: string;
     isSearchable?: boolean;
@@ -22,6 +22,13 @@ interface SelectProps {
     disabled?: boolean;
     isClearable?: boolean;
     loading?: boolean;
+    bgColor?: string;
+    compact?: boolean;
+    /** Larger control height/padding (e.g. dashboard filters). */
+    size?: 'default' | 'lg';
+    /** Control + menu corner radius. */
+    rounded?: 'md' | '2xl';
+    menuPlacement?: 'auto' | 'bottom' | 'top';
 }
 
 // Custom clear indicator — small X shown when a value is selected
@@ -52,79 +59,104 @@ const CustomSelect = (props: SelectProps) => {
         menuOpen,
         isClearable,
         loading,
+        bgColor = '#ffffff',
+        compact = false,
+        size = 'default',
+        rounded = 'md',
+        menuPlacement = 'auto',
     } = props;
 
+    const isLg = size === 'lg';
+    const radius = rounded === '2xl' ? '1rem' : '0.375rem';
+    const fontSize = compact ? '0.75rem' : isLg ? '0.875rem' : '0.8125rem';
+
     const customStyles = {
+        container: (provided: any, state: any) => ({
+            ...provided,
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
+            pointerEvents: state.isDisabled ? 'none' : provided.pointerEvents,
+        }),
         control: (provided: any, state: any) => ({
             ...provided,
-            borderRadius: '0.75rem', // rounded-xl
+            borderRadius: radius,
             borderWidth: '1px',
-            borderColor: error ? '#ef4444' : state.isFocused ? '#39854a' : '#e5e7eb',
-            backgroundColor: 'transparent',
+            borderColor: error ? '#ef4444' : state.isFocused ? '#246B45' : '#e5e7eb',
+            backgroundColor: state.isDisabled ? '#f3f4f6' : bgColor,
+            opacity: state.isDisabled ? 0.65 : 1,
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
+            pointerEvents: state.isDisabled ? 'none' : 'auto',
             boxShadow: 'none',
-            fontSize: '0.75rem', // text-xs
-            fontWeight: 600,
-            color: '#1f2937', // gray-800
-            minHeight: 'unset',
-            paddingTop: '0.6rem',    // matches p-2.5 (10px) minus valueContainer padding
-            paddingBottom: '0.6rem',
-            paddingLeft: '0.5rem',
-            paddingRight: '0.25rem',
+            fontSize,
+            fontWeight: isLg ? 600 : 500,
+            color: '#26332c',
+            minHeight: compact ? '30px' : isLg ? '44px' : 'unset',
+            height: compact ? '30px' : isLg ? '44px' : 'auto',
+            paddingTop: compact ? '0.2rem' : isLg ? '0.65rem' : '0.55rem',
+            paddingBottom: compact ? '0.2rem' : isLg ? '0.65rem' : '0.55rem',
+            paddingLeft: isLg ? '0.85rem' : '0.5rem',
+            paddingRight: isLg ? '0.5rem' : '0.25rem',
             '&:hover': {
-                borderColor: error ? '#ef4444' : '#39854a',
+                borderColor: error ? '#ef4444' : state.isDisabled ? '#e5e7eb' : '#246B45',
+                cursor: state.isDisabled ? 'not-allowed' : 'default',
             },
         }),
-        valueContainer: (provided: any) => ({
+        valueContainer: (provided: any, state: any) => ({
             ...provided,
             padding: '0',
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
         }),
-        input: (provided: any) => ({
+        input: (provided: any, state: any) => ({
             ...provided,
             margin: '0',
             padding: '0',
-            fontSize: '0.75rem',
-            fontWeight: 600,
+            fontSize,
+            fontWeight: isLg ? 600 : 500,
+            cursor: state.isDisabled ? 'not-allowed' : 'text',
         }),
-        singleValue: (provided: any) => ({
+        singleValue: (provided: any, state: any) => ({
             ...provided,
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            color: 'inherit',
+            fontSize,
+            fontWeight: isLg ? 600 : 500,
+            color: '#26332c',
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
         }),
-        placeholder: (provided: any) => ({
+        placeholder: (provided: any, state: any) => ({
             ...provided,
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            color: '#9ca3af', // gray-400
+            fontSize,
+            fontWeight: 400,
+            color: '#9ca3af',
+            cursor: state.isDisabled ? 'not-allowed' : 'default',
         }),
         indicatorSeparator: () => ({ display: 'none' }),
         dropdownIndicator: (provided: any, state: any) => ({
             ...provided,
-            padding: '0 4px',
-            color: '#6b7280',
-            // hide the arrow entirely — we show a clear icon instead when value exists
-            display: state.hasValue ? 'none' : 'flex',
-        }),
-        clearIndicator: (provided: any) => ({
-            ...provided,
-            padding: '0 4px',
+            padding: isLg ? '0 8px' : '0 4px',
             color: '#9ca3af',
-            cursor: 'pointer',
-            '&:hover': { color: '#ef4444' },
+            cursor: state.isDisabled ? 'not-allowed' : 'pointer',
+            // When clearable + has value, show X instead of arrow; otherwise keep chevron
+            display: (isClearable ?? true) && state.hasValue ? 'none' : 'flex',
+        }),
+        clearIndicator: (provided: any, state: any) => ({
+            ...provided,
+            padding: isLg ? '0 8px' : '0 4px',
+            color: '#9ca3af',
+            cursor: state.isDisabled ? 'not-allowed' : 'pointer',
+            '&:hover': { color: state.isDisabled ? '#9ca3af' : '#ef4444' },
         }),
         menu: (provided: any) => ({
             ...provided,
-            borderRadius: '0.75rem',
-            fontSize: '0.75rem',
-            fontWeight: 600,
+            borderRadius: radius,
+            fontSize,
+            fontWeight: 400,
             zIndex: 9999,
             overflow: 'hidden',
         }),
         menuPortal: (base: any) => ({ ...base, zIndex: 9999 }),
         option: (provided: any, state: any) => ({
             ...provided,
-            fontSize: '0.75rem',
-            fontWeight: 600,
+            fontSize,
+            fontWeight: 400,
+            padding: isLg ? '10px 14px' : provided.padding,
             backgroundColor: state.isSelected
                 ? '#39854a'
                 : state.isFocused
@@ -152,9 +184,9 @@ const CustomSelect = (props: SelectProps) => {
     };
 
     return (
-        <div className={`w-full ${className ?? ''}`}>
+        <div className={`w-full ${disabled ? 'cursor-not-allowed' : ''} ${className ?? ''}`}>
             {title && (
-                <label className="mb-1 block font-bold text-gray-700 dark:text-gray-300">
+                <label className={`field-label ${disabled ? 'cursor-not-allowed' : ''}`}>
                     {title} {required && <span className="text-red-500">*</span>}
                 </label>
             )}
@@ -173,6 +205,9 @@ const CustomSelect = (props: SelectProps) => {
                 onMenuClose={() => menuOpen && menuOpen(false)}
                 onMenuScrollToBottom={loadMore}
                 isLoading={loading ?? false}
+                menuPlacement={menuPlacement}
+                menuPosition="fixed"
+                maxMenuHeight={220}
                 menuPortalTarget={typeof window !== 'undefined' ? document.body : undefined}
             />
             {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}

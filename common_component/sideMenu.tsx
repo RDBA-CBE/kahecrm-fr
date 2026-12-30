@@ -1,6 +1,6 @@
 import IconLoader from '@/components/Icon/IconLoader';
 import IconX from '@/components/Icon/IconX';
-import { useEffect } from 'react';
+import { useModalScrollLock } from '@/utils/functions.utils';
 
 interface SidebarProps {
     open: boolean;
@@ -19,21 +19,11 @@ interface SidebarProps {
 export default function SideMenu(props: SidebarProps) {
     const { open, close, title, renderComponent, width = 450, cancelOnClick, submitOnClick, submitTitle, canceTitle, submitLoading, btn } = props; 
 
-    useEffect(() => {
-        if (open) {
-            document.body.style.overflow = 'hidden';
-        } else {
-            document.body.style.overflow = '';
-        }
-
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [open]);
+    useModalScrollLock(open);
 
     return (
-        <div>
-            <div className={`${open ? '!block' : 'hidden'} fixed inset-0 z-[51] bg-[black]/60 px-4 transition-[display]`} onClick={() => close()}></div>
+        <div className="!m-0">
+            <div className={`${open ? '!block' : 'hidden'} fixed inset-0 !m-0 z-[51] bg-[black]/60 px-4 transition-[display]`} onClick={() => close()}></div>
 
             <nav
                 className={`${

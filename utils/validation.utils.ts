@@ -138,6 +138,8 @@ export const createLog = Yup.object().shape({
     focus_segment: Yup.string().required('Focus Segment is required'),
 });
 
+
+
 export const createContact = Yup.object().shape({
     student_name: Yup.string().required('Student name is required'),
     email: Yup.string().required('Email is required').email('Must be a valid email'),
@@ -495,13 +497,13 @@ export const whatsapp_templates = whatsappTemplateValidation;
 // 6. Qualification Validation
 export const qualificationValidation = Yup.object().shape({
     name: Yup.string().trim().required('Please enter qualification title (e.g. 12th / HSC)'),
-    stream_type: Yup.string().trim().required('Please enter stream / subject group (e.g. Science PCM)'),
+    stream_type: Yup.string().trim().required('Please enter  group (e.g. Science PCM)'),
     target_level: Yup.string().required('Please select qualification level'),
     min_eligibility: Yup.string().trim().required('Please enter minimum eligibility criteria'),
 });
 export const qualifications = qualificationValidation;
 
-// 7. Call Outcome Validation
+// 7. Call Status Validation
 export const callOutcomeValidation = Yup.object().shape({
     outcome_name: Yup.string().trim().required('Please enter outcome label (e.g. Interested in Campus Visit)'),
     sentiment: Yup.string().required('Please select response sentiment'),
@@ -520,12 +522,12 @@ export const reference_types = referenceTypeValidation;
 // 9. CRM Staff & User Roles Validation
 export const crmUserValidation = Yup.object().shape({
     fullName: Yup.string().trim().required('Please enter staff full name'),
-    assignedRole: Yup.string().required('Please select assigned role'),
     mobileNumber: Yup.string()
         .trim()
-        .required('Please enter mobile number')
+        .transform((value) => (value === '' ? null : value))
+        .nullable()
         .test('valid-mobile', 'Please enter a valid 10-digit mobile number', (val) => {
-            if (!val) return false;
+            if (!val) return true;
             const clean = val.replace(/[^0-9]/g, '');
             return clean.length >= 10;
         }),
@@ -534,6 +536,58 @@ export const crmUserValidation = Yup.object().shape({
         .required('Please enter institutional email')
         .email('Please enter a valid email format'),
 });
+
+
+// KAHE MASTERS VALIDATIONS
+
+export const createStudentContactValidation = Yup.object().shape({
+    studentName: Yup.string().trim().required('Student name is required'),
+    mobile: Yup.string()
+        .trim()
+        .required('Mobile number is required')
+        .matches(/^\d{10}$/, 'Enter a valid 10-digit mobile number'),
+    email: Yup.string()
+        .trim()
+        .transform((value) => (value === '' ? null : value))
+        .nullable()
+        .email('Enter a valid email address'),
+    parentMobile: Yup.string()
+        .trim()
+        .transform((value) => (value === '' ? null : value))
+        .nullable()
+        .matches(/^\d{10}$/, 'Enter a valid 10-digit parent mobile number'),
+});
+
+export const callLogValidation = (nextAction: 'schedule' | 'refer_counsellor' | 'complete') => {
+    const schema = Yup.object().shape({
+        outcomeId: Yup.mixed().required('Please select a Call Status'),
+        remarks: Yup.string().trim().required('Please enter call remarks'),
+    });
+
+    if (nextAction === 'schedule') {
+        return schema.shape({
+            followUpDate: Yup.string()
+                .required('Please select a follow-up date')
+                .matches(/^\d{4}-\d{2}-\d{2}$/, 'Please select a valid follow-up date'),
+            followUpTime: Yup.string()
+                .required('Please select preferred time')
+                .matches(
+                    /^(?:[1-9]|1[0-2]):[0-5]\d (?:AM|PM)$/i,
+                    'Please select a valid preferred time'
+                ),
+        });
+    }
+
+    if (nextAction === 'refer_counsellor') {
+        return schema.shape({
+            referToCounsellorId: Yup.mixed().required('Please select a counsellor'),
+            referralReason: Yup.string().trim().required('Please enter referral reason'),
+        });
+    }
+
+    return schema;
+};
+
 export const crm_users = crmUserValidation;
 
 

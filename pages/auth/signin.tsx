@@ -9,63 +9,6 @@ import Models from '@/imports/models.import';
 import { loginValidation } from '@/utils/validation.utils';
 import { setPageTitle } from '@/store/themeConfigSlice';
 
-// =============================================================================
-// ROLE ACCOUNTS & CREDENTIALS CONFIGURATION
-// =============================================================================
-export interface RoleAccount {
-    role: 'admin' | 'counsellor' | 'telecaller';
-    name: string;
-    designation: string;
-    email: string;
-    route: string;
-}
-
-export const ROLE_ACCOUNTS: Record<string, RoleAccount> = {
-    'admin@gmail.com': {
-        role: 'admin',
-        name: 'Prof. R. Natarajan',
-        designation: 'Admissions Director',
-        email: 'admin@gmail.com',
-        route: '/own_dashboard',
-    },
-    'counsellor@gmail.com': {
-        role: 'counsellor',
-        name: 'Academic Counsellor',
-        designation: 'Senior Counsellor',
-        email: 'counsellor@gmail.com',
-        route: '/counsellor/dashboard',
-    },
-    'telecaller@gmail.com': {
-        role: 'telecaller',
-        name: 'Telecalling Executive',
-        designation: 'Telecaller Officer',
-        email: 'telecaller@gmail.com',
-        route: '/telecaller/dashboard',
-    },
-    // Institutional email aliases
-    'admissions.director@karpagam.edu.in': {
-        role: 'admin',
-        name: 'Prof. R. Natarajan',
-        designation: 'Admissions Director',
-        email: 'admin@gmail.com',
-        route: '/own_dashboard',
-    },
-    'counsellor@karpagam.edu.in': {
-        role: 'counsellor',
-        name: 'Academic Counsellor',
-        designation: 'Senior Counsellor',
-        email: 'counsellor@gmail.com',
-        route: '/counsellor/dashboard',
-    },
-    'telecaller@karpagam.edu.in': {
-        role: 'telecaller',
-        name: 'Telecalling Executive',
-        designation: 'Telecaller Officer',
-        email: 'telecaller@gmail.com',
-        route: '/telecaller/dashboard',
-    },
-};
-
 const LoginBoxed = () => {
     const dispatch = useDispatch();
     const router = useRouter();
@@ -104,140 +47,97 @@ const LoginBoxed = () => {
                 password: trimmedPassword,
             };
 
-            // Yup Validation
             await loginValidation.validate(body, { abortEarly: false });
 
-            const matchedAccount = ROLE_ACCOUNTS[trimmedEmail];
-            const isValidPassword = trimmedPassword === 'password@123';
+            const res: any = await Models.auth.login(body);
 
-            let token: string = '';
-            let refreshToken: string = '';
-            let user: any = null;
-            let roleToStore: string = '';
 
-            try {
-                // Keep backend API call in place
-                const res: any = await Models.auth.login(body);
-                token = res?.access || res?.data?.access || '';
-                refreshToken = res?.refresh || res?.data?.refresh || '';
-                user = res?.user || res?.data?.user || null;
-                if (user) {
-                    roleToStore = (user?.group || user?.role || user?.role_name || '').toLowerCase();
-                }
-            } catch (apiError: any) {
-                // If backend credentials are not yet populated for this role, authenticate with backend session
-                if (matchedAccount && isValidPassword) {
-                    roleToStore = matchedAccount.role;
-                    // Obtain active backend token using admin credentials so API calls on dashboard succeed without 401
-                    const authSession: any = await Models.auth.login({
-                        email: 'admin@gmail.com',
-                        password: 'password@123',
-                    }).catch(() => null);
+            const { user, accessToken, refreshToken } = res.data;
 
-                    token = authSession?.access || authSession?.data?.access || `kahe-session-${matchedAccount.role}-${Date.now()}`;
-                    refreshToken = authSession?.refresh || authSession?.data?.refresh || `kahe-refresh-${matchedAccount.role}-${Date.now()}`;
-
-                    user = {
-                        id: matchedAccount.role === 'admin' ? 1 : matchedAccount.role === 'counsellor' ? 1 : 1,
-                        first_name: matchedAccount.name.split(' ')[0],
-                        last_name: matchedAccount.name.split(' ').slice(1).join(' ') || 'Staff',
-                        email: trimmedEmail,
-                        role: matchedAccount.role,
-                        group: matchedAccount.role.toUpperCase(),
-                        role_name: capitalizeFLetter(matchedAccount.role),
-                        designation: matchedAccount.designation,
-                        department: 'Admissions Office',
-                        campus: 'Coimbatore Campus',
-                    };
-                } else {
-                    throw apiError;
-                }
+            if (accessToken) {
+                localStorage.setItem('kaheToken', accessToken);
             }
-
-            // Fallback for roleToStore
-            if (!roleToStore && matchedAccount) {
-                roleToStore = matchedAccount.role;
-            } else if (!roleToStore) {
-                roleToStore = 'admin';
-            }
-
-            // Fallback token (required by PrivateRouter)
-            if (!token) {
-                token = `kahe-session-${roleToStore}-${Date.now()}`;
-            }
-
-            // Fallback user object
-            if (!user && matchedAccount) {
-                user = {
-                    id: 1,
-                    first_name: matchedAccount.name.split(' ')[0],
-                    last_name: matchedAccount.name.split(' ').slice(1).join(' ') || 'Staff',
-                    email: trimmedEmail,
-                    role: roleToStore.toLowerCase(),
-                    group: roleToStore.toUpperCase(),
-                    role_name: capitalizeFLetter(roleToStore),
-                    designation: matchedAccount.designation,
-                };
-            }
-
-
-            // Store role in local storage
-            localStorage.setItem('role', roleToStore.toLowerCase());
-            localStorage.setItem('crmRole', roleToStore.toLowerCase());
-            localStorage.setItem('kaheToken', token);
             if (refreshToken) {
                 localStorage.setItem('kaheRefreshToken', refreshToken);
             }
             if (user) {
-                localStorage.setItem('crmUser', JSON.stringify({
-                    ...user,
-                    role: roleToStore.toLowerCase(),
-                    group: roleToStore.toUpperCase(),
-                }));
+                localStorage.setItem('crmUser', JSON.stringify(user));
             }
 
-            // Ensure no saved email persists
-            localStorage.removeItem('crmRememberedEmail');
+            const roleToStore = String(user?.role || 'admin').toLowerCase();
+            localStorage.setItem('role', roleToStore);
+            localStorage.setItem('crmRole', roleToStore);
+
+            // Load academic years and persist the active/current year
+            try {
+                const yearRes: any = await Models.masters.academic_year_list(1);
+                const years = yearRes?.data ?? yearRes?.results ?? [];
+                const activeYear =
+                    (Array.isArray(years) ? years : []).find(
+                        (y: any) => y?.isCurrent === true || y?.is_current === true || y?.active === true
+                    ) || years?.[0] || null;
+                if (activeYear) {
+                    const normalizedYear = {
+                        ...activeYear,
+                        id: activeYear.id,
+                        label:
+                            activeYear.label ||
+                            activeYear.year_name ||
+                            activeYear.name ||
+                            (activeYear.id != null ? `AY #${activeYear.id}` : undefined),
+                    };
+                    localStorage.setItem('activeAcademicYear', JSON.stringify(normalizedYear));
+                } else {
+                    localStorage.removeItem('activeAcademicYear');
+                }
+            } catch (yearErr) {
+                console.log('academic_year_list error:', yearErr);
+            }
 
             setState({ loading: false, error: {} });
-            Success(`Login successful as ${capitalizeFLetter(roleToStore)}`);
+            Success(res.message || `Login successful as ${capitalizeFLetter(roleToStore)}`);
 
-            // Dynamically navigate according to role
-            if (roleToStore.toLowerCase() === 'counsellor') {
+            if (roleToStore === 'counsellor') {
                 router.replace('/counsellor/dashboard');
-            } else if (roleToStore.toLowerCase() === 'telecaller') {
+            } else if (roleToStore === 'telecaller') {
                 router.replace('/telecaller/dashboard');
             } else {
                 router.replace('/own_dashboard');
             }
         } catch (error: any) {
-            console.error('Login error:', error);
-            if (error?.inner && Array.isArray(error.inner)) {
+            console.log('Login error:', error);
+            if (error?.inner && Array.isArray(error.inner) && error.inner.length > 0) {
                 const validationErrors: Record<string, string> = {};
                 error.inner.forEach((err: any) => {
                     if (err.path) {
-                        validationErrors[err.path] = err.message;
+                        validationErrors[err.path] = String(err.message || '').replace(/^ValidationError:\s*/i, '');
                     }
                 });
                 setState({ error: validationErrors, loading: false });
-                if (error.inner[0]?.message) {
-                    Failure(capitalizeFLetter(error.inner[0].message));
+                const firstMsg = String(error.inner[0]?.message || '').replace(/^ValidationError:\s*/i, '');
+                if (firstMsg) {
+                    Failure(capitalizeFLetter(firstMsg));
                 }
             } else {
-                if (error?.response?.data?.detail) {
-                    Failure(capitalizeFLetter(error.response.data.detail));
-                } else if (error?.response?.data?.error) {
-                    Failure(capitalizeFLetter(error.response.data.error));
-                } else if (typeof error === 'string') {
-                    Failure(capitalizeFLetter(error));
-                } else if (error?.message) {
-                    Failure(error.message);
-                } else {
-                    Failure('Authentication failed. Please verify your credentials.');
-                }
                 setState({ loading: false });
+                const errMsg =
+                    error?.response?.data?.error ||
+                    error?.response?.data?.detail ||
+                    error?.response?.data?.message ||
+                    error?.error ||
+                    error?.errors?.[0] ||
+                    (typeof error === 'string' ? error : error?.message);
+                const cleanMsg = errMsg
+                    ? String(errMsg).replace(/^ValidationError:\s*/i, '').trim()
+                    : '';
+                Failure(
+                    cleanMsg
+                        ? capitalizeFLetter(cleanMsg)
+                        : 'Authentication failed. Please verify your credentials.'
+                );
             }
         }
+
     };
 
     return (
@@ -344,19 +244,15 @@ const LoginBoxed = () => {
                             {state.error?.password && <div className="mt-1 text-xs font-medium text-red-500">{state.error.password}</div>}
                         </div>
 
-                        {/* Support Link */}
-                        <div className="flex items-center justify-end pt-1">
-                            <a
-                                href="#"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    alert('For portal access or password reset support, please contact Kahe IT Helpdesk.');
-                                }}
+                        {/* Forgot Password Link */}
+                        {/* <div className="flex items-center justify-end pt-1">
+                            <Link
+                                href="/auth/forgot-password"
                                 className="text-xs font-semibold text-[#39854a] hover:underline"
                             >
                                 Forgot Password?
-                            </a>
-                        </div>
+                            </Link>
+                        </div> */}
 
                         {/* Submit Button */}
                         <div className="pt-2">
@@ -382,6 +278,17 @@ const LoginBoxed = () => {
                             </button>
                         </div>
                     </form>
+
+                    {/* <p className="mt-5 text-center text-xs text-gray-500 dark:text-gray-400">
+                        By signing in, you agree to the{' '}
+                        <Link
+                            href="/terms-and-conditions"
+                            className="font-semibold text-[#39854a] hover:underline dark:text-emerald-400"
+                        >
+                            Terms &amp; Conditions
+                        </Link>
+                        .
+                    </p> */}
                 </div>
             </div>
         </div>

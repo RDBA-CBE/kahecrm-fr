@@ -459,7 +459,7 @@ const EditContact = () => {
             }
         } catch (error) {
             setState({ pageLoading: false, notFound: true });
-            console.error('getContactDetails error:', error);
+            console.log('getContactDetails error:', error);
             Failure('Failed to load contact details.');
         }
     };
@@ -473,7 +473,7 @@ const EditContact = () => {
             const res: any = await Models.master.lead_cat_List(1);
             setState({ sourceList: Dropdown(res.results, 'name'), sourcePage: 1, sourceHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const sourceLoadMore = async () => {
@@ -485,7 +485,7 @@ const EditContact = () => {
                 sourceHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -494,7 +494,7 @@ const EditContact = () => {
             const res: any = await Models.master.college_list(1);
             setState({ collegeList: Dropdown(res.results, 'name'), collegePage: 1, collegeHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const collegeLoadMore = async () => {
@@ -506,7 +506,7 @@ const EditContact = () => {
                 collegeHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -515,7 +515,7 @@ const EditContact = () => {
             const res: any = await Models.master.course_list(1);
             setState({ courseList: Dropdown(res.results, 'name'), coursePage: 1, courseHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const courseLoadMore = async () => {
@@ -527,7 +527,7 @@ const EditContact = () => {
                 courseHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -540,7 +540,7 @@ const EditContact = () => {
                 qualificationHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const qualificationLoadMore = async () => {
@@ -552,7 +552,7 @@ const EditContact = () => {
                 qualificationHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -561,7 +561,7 @@ const EditContact = () => {
             const res: any = await Models.master.lead_status_list(1);
             setState({ leadStatusList: Dropdown(res.results, 'stage'), leadStatusPage: 1, leadStatusHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -574,7 +574,7 @@ const EditContact = () => {
                 contactStatusHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const contactStatusLoadMore = async () => {
@@ -586,7 +586,7 @@ const EditContact = () => {
                 contactStatusHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -595,7 +595,7 @@ const EditContact = () => {
             const res: any = await Models.master.country_list(1);
             setState({ countryList: Dropdown(res?.results, 'country_name'), countryPage: 1, countryHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const countryLoadMore = async () => {
@@ -607,7 +607,7 @@ const EditContact = () => {
                 countryHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -628,7 +628,7 @@ const EditContact = () => {
             });
         } catch (e) {
             setState({ stateLoading: false });
-            console.error(e);
+            console.log(e);
         }
     };
     const stateLoadMore = async (country: any) => {
@@ -640,7 +640,7 @@ const EditContact = () => {
                 stateHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -650,7 +650,7 @@ const EditContact = () => {
             const res: any = await Models.master.city_list(stateVal?.value);
             setState({ cityList: Dropdown(res?.results, 'city_name'), cityPage: 1, cityHasNext: !!res?.next });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
     const cityLoadMore = async (stateVal: any) => {
@@ -662,7 +662,7 @@ const EditContact = () => {
                 cityHasNext: !!res?.next,
             });
         } catch (e) {
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -682,7 +682,7 @@ const EditContact = () => {
             setState({ usersList: list, userloading: false, userPage: 1, userHasNext: !!res?.next });
         } catch (e) {
             setState({ userloading: false });
-            console.error(e);
+            console.log(e);
         }
     };
     const usersListLoadMore = async () => {
@@ -703,7 +703,7 @@ const EditContact = () => {
             });
         } catch (e) {
             setState({ leadStatusloadMore: false });
-            console.error(e);
+            console.log(e);
         }
     };
 
@@ -903,7 +903,7 @@ const EditContact = () => {
                         )}
                     </div>
                     <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">
-                        Academic Year 2026–27 · Karpagam Group
+                        Academic Year 2027–28 · Karpagam Group
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">

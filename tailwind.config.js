@@ -8,7 +8,7 @@ const rotateX = plugin(function ({ addUtilities }) {
     });
 });
 module.exports = {
-    content: ['./App.tsx', './app/**/*.{js,ts,jsx,tsx}', './pages/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}', './src/**/*.{js,ts,jsx,tsx}'],
+    content: ['./App.tsx', './app/**/*.{js,ts,jsx,tsx}', './pages/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}', './common_component/**/*.{js,ts,jsx,tsx}', './utils/**/*.{js,ts,jsx,tsx}', './src/**/*.{js,ts,jsx,tsx}'],
     darkMode: 'class',
     theme: {
         container: {
@@ -70,7 +70,9 @@ module.exports = {
                 },
             },
             fontFamily: {
+                sans: ['Inter', 'sans-serif'],
                 nunito: ['Nunito', 'sans-serif'],
+                inter: ['Inter', 'sans-serif'],
             },
             spacing: {
                 4.5: '18px',

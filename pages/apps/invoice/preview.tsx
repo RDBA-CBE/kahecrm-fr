@@ -135,7 +135,7 @@ const Preview = () => {
                             </div>
                             <div className="mb-2 flex w-full items-center justify-between">
                                 <div className="text-white-dark">Issue Date :</div>
-                                <div>13 Sep 2022</div>
+                                <div>13/09/2022</div>
                             </div>
                             <div className="mb-2 flex w-full items-center justify-between">
                                 <div className="text-white-dark">Order ID :</div>

@@ -1,8 +1,9 @@
 'use client';
 import axios from 'axios';
+import { baseUrl } from './constant.utils';
 
 export const createApiInstance = () => {
-    let baseURL = process.env.NEXT_PUBLIC_BASE_URL;
+    let baseURL = baseUrl || process.env.NEXT_PUBLIC_BASE_URL;
 
     const api = axios.create({
         baseURL,
@@ -66,7 +67,7 @@ export const createApiInstance = () => {
                             return;
                         }
                         if (error.response) {
-                            console.error('Refresh token failed:', error.response.data);
+                            console.log('Refresh token failed:', error.response.data);
 
                             if (error.response.data.code === 'token_not_valid') {
                                 console.log('Token expired. Logging out...');
@@ -74,9 +75,9 @@ export const createApiInstance = () => {
                                 redirectToLogin();
                             }
                         } else if (error.request) {
-                            console.error('No response received:', error.request);
+                            console.log('No response received:', error.request);
                         } else {
-                            console.error('Error setting up request:', error.message);
+                            console.log('Error setting up request:', error.message);
                         }
 
                         reject(error);
@@ -148,23 +149,4 @@ export const createApiInstance = () => {
 
 export default createApiInstance;
 
-// import axios from 'axios';
 
-// export const instance = () => {
-//   const data = axios.create({
-//     baseURL: 'http://121.200.52.133:8000/api/',
-
-//   });
-
-//   data.interceptors.request.use(async function (config) {
-//     const accessToken = localStorage.getItem('kaheToken');
-//     if (accessToken) {
-//       config.headers['authorization'] = `Bearer ${accessToken}`;
-//     }
-//     return config;
-//   });
-
-//   return data;
-// };
-
-// export default instance;x

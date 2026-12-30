@@ -7,8 +7,16 @@ import crmStaffData from '@/data/crmStaffSampleData.json';
 import StudentDetailsModal from './StudentDetailsModal';
 import LogCallModal from './LogCallModal';
 import CustomSelect from '@/components/Select';
-import { useSetState } from '@/utils/functions.utils';
+import {
+    CONTACT_CITY_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_STAGE_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+} from '@/components/KAHE/ContactsFilterData';
+import { useSetState, getStageBadgeClass } from '@/utils/functions.utils';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { AssignedByCell } from '@/components/KAHE/AssignmentTableCells';
 
 const toOpt = (v: string) => ({ value: v, label: v });
 
@@ -55,15 +63,7 @@ export interface AdmissionsContactsTableProps {
     onStageLoadMore?: () => void;
 }
 
-// ── status badge colours ──────────────────────────────────────────────────────
-const statusBadgeClasses: Record<string, string> = {
-    contacted: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    interested: 'bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-[#2563eb] dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-[#dc2626] dark:bg-red-950/40 dark:text-red-400',
-};
+
 
 // ── component ─────────────────────────────────────────────────────────────────
 const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
@@ -110,30 +110,45 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
 
     const resetPage = () => setState({ currentPage: 1 });
 
-    // ── dropdown option lists (injected props take priority over static data) ──
-    const staticCities = useMemo(() => ['All Cities', ...Array.from(new Set(admissionsData.map((i) => i.city)))], []);
-    const staticInstitutions = useMemo(() => ['All Institutions', ...Array.from(new Set(admissionsData.map((i) => i.institution)))], []);
-    const staticQualifications = useMemo(() => ['All Qualifications', ...Array.from(new Set(admissionsData.map((i) => i.qualification)))], []);
-    const staticTelecallers = useMemo(() => ['All Telecallers', ...Array.from(new Set(admissionsData.map((i) => i.assigned_to)))], []);
-    const stages = useMemo(() => ['All Stages', 'Contacted', 'Interested', 'Applied', 'Admitted', 'New'], []);
-
-    const cities = staticCities.map(toOpt) ?? cityOptions;
-    const institutions = staticInstitutions.map(toOpt) ?? institutionOptions;
-    const qualifications = staticQualifications.map(toOpt) ?? qualificationOptions;
-    const telecallers = staticTelecallers.map(toOpt) ?? telecallerOptions;
-    const stagesOpts = stages.map(toOpt) ?? stageOptions;
-    const rolesOpts = ['All Roles', 'Telecaller', 'Counsellor'].map(toOpt) ?? roleOptions;
+    // ── dropdown option lists (always full shared ContactsFilterData) ──
+    const cities =
+        cityOptions && cityOptions.length > 1 ? cityOptions : CONTACT_CITY_OPTIONS;
+    const institutions =
+        institutionOptions && institutionOptions.length > 1
+            ? institutionOptions
+            : CONTACT_INSTITUTION_OPTIONS;
+    const qualifications =
+        qualificationOptions && qualificationOptions.length > 1
+            ? qualificationOptions
+            : CONTACT_QUALIFICATION_OPTIONS;
+    const telecallers =
+        telecallerOptions && telecallerOptions.length > 1 ? telecallerOptions : CONTACT_STAFF_OPTIONS;
+    const stagesOpts =
+        stageOptions && stageOptions.length > 1 ? stageOptions : CONTACT_STAGE_OPTIONS;
+    const rolesOpts = roleOptions?.length ? roleOptions : ['All Roles', 'Telecaller', 'Counsellor'].map(toOpt);
 
     const telecallerList = useMemo(() => {
+        const fromShared = CONTACT_STAFF_OPTIONS.filter(
+            (o) => o.label.includes('(Telecaller)') || ['Priya Nair', 'Arunachalam S.', 'Deepika M.'].includes(o.value)
+        ).map((o) => o.value);
         const a = crmStaffData.filter((s) => s.role === 'TELECALLER').map((s) => s.name);
         const b = (admissionsData as any[]).filter((d) => d.assigned_role === 'Telecaller').map((d) => d.assigned_to);
-        return Array.from(new Set([...a, ...b])).filter(Boolean);
+        return Array.from(new Set([...fromShared, ...a, ...b])).filter(
+            (n) => n && n !== 'All Telecallers' && n !== 'Unassigned'
+        );
     }, []);
 
     const counsellorList = useMemo(() => {
+        const fromShared = CONTACT_STAFF_OPTIONS.filter(
+            (o) =>
+                o.label.includes('(Counsellor)') ||
+                ['Prof. Rajesh Kumar', 'Dr. Meenakshi V.'].includes(o.value)
+        ).map((o) => o.value);
         const a = crmStaffData.filter((s) => s.role === 'COUNSELLOR').map((s) => s.name);
         const b = (admissionsData as any[]).filter((d) => d.assigned_role === 'Counsellor').map((d) => d.assigned_to);
-        return Array.from(new Set([...a, ...b])).filter(Boolean);
+        return Array.from(new Set([...fromShared, ...a, ...b])).filter(
+            (n) => n && n !== 'All Telecallers' && n !== 'Unassigned'
+        );
     }, []);
 
     const allTeamUsers = useMemo(() => Array.from(new Set([...telecallerList, ...counsellorList])), [telecallerList, counsellorList]);
@@ -264,12 +279,17 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             ),
         },
         {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: AdmissionContact) => <AssignedByCell row={row} />,
+        },
+        {
             accessor: 'status',
             title: 'Status',
             sortable: true,
             titleClassName: '!text-center',
             render: (row: any) => {
-                const cls = statusBadgeClasses[String(row?.status ?? '').toLowerCase()] ?? 'bg-gray-100 text-gray-700';
+                const cls = getStageBadgeClass(String(row?.status ?? ''));
                 return (
                     <div className="flex justify-center">
                         <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${cls}`}>
@@ -283,8 +303,9 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             accessor: 'actions',
             title: 'Actions',
             titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: any) => (
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex items-center justify-center gap-2">
                     <button
                         type="button"
                         onClick={() => setState({ callingContact: row })}
@@ -344,15 +365,15 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     )}
                 </div>
 
-                {/* Filter dropdowns */}
+                {/* Filter dropdowns — full shared option lists for every filter */}
                 <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${showRoleFilter ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
                     <div>
                         <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">CITY / AREA</label>
                         <CustomSelect
-                            options={cities.filter((o) => o.value !== 'All Cities')}
-                            value={state.cityFilter !== 'All Cities' ? (cities.find((o) => o.value === state.cityFilter) ?? null) : null}
-                            placeholder="All Cities"
-                            isClearable={true}
+                            options={cities}
+                            value={cities.find((o) => o.value === state.cityFilter) ?? cities[0]}
+                            placeholder="All Cities / Districts"
+                            isClearable={false}
                             isSearchable
                             loadMore={onCityLoadMore}
                             onChange={(opt) => { setState({ cityFilter: opt ? String(opt.value) : 'All Cities' }); resetPage(); }} />
@@ -360,10 +381,10 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     <div>
                         <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">INSTITUTION / COLLEGE</label>
                         <CustomSelect
-                            options={institutions.filter((o) => o.value !== 'All Institutions')}
-                            value={state.institutionFilter !== 'All Institutions' ? (institutions.find((o) => o.value === state.institutionFilter) ?? null) : null}
-                            placeholder="All Institutions"
-                            isClearable={true}
+                            options={institutions}
+                            value={institutions.find((o) => o.value === state.institutionFilter) ?? institutions[0]}
+                            placeholder="All Karpagam Institutions"
+                            isClearable={false}
                             isSearchable
                             loadMore={onInstitutionLoadMore}
                             onChange={(opt) => { setState({ institutionFilter: opt ? String(opt.value) : 'All Institutions' }); resetPage(); }} />
@@ -371,10 +392,10 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     <div>
                         <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">QUALIFICATION</label>
                         <CustomSelect
-                            options={qualifications.filter((o) => o.value !== 'All Qualifications')}
-                            value={state.qualificationFilter !== 'All Qualifications' ? (qualifications.find((o) => o.value === state.qualificationFilter) ?? null) : null}
-                            placeholder="All Qualifications"
-                            isClearable={true}
+                            options={qualifications}
+                            value={qualifications.find((o) => o.value === state.qualificationFilter) ?? qualifications[0]}
+                            placeholder="All Qualifications (UG / PG / Diploma)"
+                            isClearable={false}
                             isSearchable
                             loadMore={onQualificationLoadMore}
                             onChange={(opt) => { setState({ qualificationFilter: opt ? String(opt.value) : 'All Qualifications' }); resetPage(); }} />
@@ -382,12 +403,12 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
 
                     {!showRoleFilter && (
                         <div>
-                            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">TELECALLER</label>
+                            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">ASSIGNED STAFF</label>
                             <CustomSelect
-                                options={telecallers.filter((o) => o.value !== 'All Telecallers')}
-                                value={state.telecallerFilter !== 'All Telecallers' ? (telecallers.find((o) => o.value === state.telecallerFilter) ?? null) : null}
-                                placeholder="All Telecallers"
-                                isClearable={true}
+                                options={telecallers}
+                                value={telecallers.find((o) => o.value === state.telecallerFilter) ?? telecallers[0]}
+                                placeholder="All Assigned Staff"
+                                isClearable={false}
                                 isSearchable
                                 loadMore={onTelecallerLoadMore}
                                 onChange={(opt) => { setState({ telecallerFilter: opt ? String(opt.value) : 'All Telecallers' }); resetPage(); }} />
@@ -399,10 +420,10 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                             <div>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">ROLE</label>
                                 <CustomSelect
-                                    options={rolesOpts.filter((o) => o.value !== 'All Roles')}
-                                    value={state.roleFilter !== 'All Roles' ? (rolesOpts.find((o) => o.value === state.roleFilter) ?? null) : null}
+                                    options={rolesOpts}
+                                    value={rolesOpts.find((o) => o.value === state.roleFilter) ?? rolesOpts[0]}
                                     placeholder="All Roles"
-                                    isClearable={true}
+                                    isClearable={false}
                                     isSearchable={false}
                                     onChange={(opt) => {
                                         const role = opt ? String(opt.value) : 'All Roles';
@@ -417,10 +438,10 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                             <div>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{userDropdownTitle}</label>
                                 <CustomSelect
-                                    options={userOptions.map(toOpt).filter((o) => !['All Users', 'All Telecallers', 'All Counsellors'].includes(String(o.value)))}
-                                    value={!['All Users', 'All Telecallers', 'All Counsellors'].includes(state.userFilter) ? (userOptions.map(toOpt).find((o) => o.value === state.userFilter) ?? null) : null}
+                                    options={userOptions.map(toOpt)}
+                                    value={userOptions.map(toOpt).find((o) => o.value === state.userFilter) ?? toOpt(userOptions[0])}
                                     placeholder="All Users"
-                                    isClearable={true}
+                                    isClearable={false}
                                     isSearchable
                                     onChange={(opt) => { setState({ userFilter: opt ? String(opt.value) : 'All Users' }); resetPage(); }} />
                             </div>
@@ -430,10 +451,10 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     <div className={showRoleFilter ? '' : 'col-span-2 sm:col-span-1'}>
                         <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">ADMISSION STAGE</label>
                         <CustomSelect
-                            options={stagesOpts.filter((o) => o.value !== 'All Stages')}
-                            value={state.stageFilter !== 'All Stages' ? (stagesOpts.find((o) => o.value === state.stageFilter) ?? null) : null}
-                            placeholder="All Stages"
-                            isClearable={true}
+                            options={stagesOpts}
+                            value={stagesOpts.find((o) => o.value === state.stageFilter) ?? stagesOpts[0]}
+                            placeholder="All Admission Stages"
+                            isClearable={false}
                             isSearchable={false}
                             loadMore={onStageLoadMore}
                             onChange={(opt) => { setState({ stageFilter: opt ? String(opt.value) : 'All Stages' }); resetPage(); }} />
@@ -460,15 +481,12 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
 
                     if (activeFilters.length === 0) return null;
                     return (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Active Filters:</span>
+                        <div className="contacts-filters__active">
+                            <span className="contacts-filters__active-label">Active filters:</span>
                             {activeFilters.map((f) => (
-                                <span
-                                    key={f.key}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-[#39854a] dark:bg-green-950/30 dark:text-green-400"
-                                >
+                                <span key={f.key} className="filter-chip">
                                     {f.label}
-                                    <button type="button" onClick={f.clear} className="ml-0.5 rounded-full hover:text-red-500">
+                                    <button type="button" onClick={f.clear}>
                                         <X className="h-3 w-3" />
                                     </button>
                                 </span>
@@ -488,9 +506,9 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                                         currentPage: 1,
                                     });
                                 }}
-                                className="ml-auto rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-600 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400"
+                                className="contacts-filters__clear"
                             >
-                                Clear All
+                                Clear all
                             </button>
                         </div>
                     );
@@ -523,14 +541,14 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
             {/* ── DataTable ────────────────────────────────────────────────── */}
             <div className="overview-panel overflow-hidden p-0">
                 <DataTable
-                    className="table-responsive"
+                    className="contacts-data-table table-responsive"
+                    minHeight={240}
                     records={paginatedRecords}
                     columns={columns}
-                    fetching={false}
-                    minHeight={240}
+                    fetching={false}
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No contacts found matching criteria."
+                    noRecordsText="No data found"
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(s) => setState({ sortStatus: s })}
                     // hide mantine's built-in pagination — we use our own below
@@ -539,13 +557,6 @@ const AdmissionsContactsTable: React.FC<AdmissionsContactsTableProps> = ({
                     page={null}
                     onPageChange={() => { }}
                     styles={{
-                        header: {
-                            background: '#fafafa',
-                            borderBottom: '1px solid #f3f4f6',
-                            fontSize: '0.875rem',
-                            fontWeight: 600,
-                            color: '#374151',
-                        },
                         pagination: { display: 'none' },
                     }}
                     paginationText={() => ''}

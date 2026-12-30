@@ -47,7 +47,9 @@ body.swal2-toast-shown .swal2-container.swal2-top .swal2-popup.swal2-toast,
     width: 100%;
     color: #3b3f5c;
     font-size: 24px;
-    @apply ltr:!pr-10 rtl:!pl-10;
+    text-align: center;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 
 .swal2-popup .swal2-styled {
@@ -88,7 +90,9 @@ body.swal2-toast-shown .swal2-container.swal2-top .swal2-popup.swal2-toast,
     margin: 0 !important;
     color: #e95f2b;
     font-weight: 300;
-    @apply ltr:!pr-10 rtl:!pl-10;
+    text-align: center;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 
 .swal2-popup .swal2-close {
@@ -126,6 +130,11 @@ body.swal2-toast-shown .swal2-container.swal2-top .swal2-popup.swal2-toast,
     color: #f3f4f6 !important;
     border: 1.5px solid #1f293d !important;
     box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.5) !important;
+}
+
+.swal2-popup.swal2-toast .swal2-title,
+.swal2-popup.swal2-toast .swal2-html-container {
+    text-align: left !important;
 }
 
 .swal2-popup.swal2-toast .swal2-title {

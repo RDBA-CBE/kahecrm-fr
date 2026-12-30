@@ -10,7 +10,7 @@ export default function Test() {
             <div className="relative flex h-[100vh] w-[70px] items-center bg-white px-5 py-2.5 dark:bg-black">
                 <div className="horizontal-logo flex items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                     <Link href="/" className="main-logo flex shrink-0 items-center">
-                        <img className="inline w-8 ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.png" alt="logo" />
+                        <img className="inline w-8 ltr:-ml-1 rtl:-mr-1" src="/assets/images/kahe-logo.webp" alt="logo" />
                     </Link>
                 </div>
 

@@ -59,7 +59,7 @@ const AssignContactPage = () => {
     const [fromDate, setFromDate] = useState('01/05/2026');
     const [toDate, setToDate] = useState('31/05/2026');
     const [telecallerFilter, setTelecallerFilter] = useState('All Telecallers');
-    const [academicYearFilter, setAcademicYearFilter] = useState('AY 2026–27');
+    const [academicYearFilter, setAcademicYearFilter] = useState('AY 2027–28');
 
     // Modals
     const [assignedModalTelecaller, setAssignedModalTelecaller] = useState<string | null>(null);
@@ -167,7 +167,7 @@ const AssignContactPage = () => {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen">
+        <div className="main-page min-h-screen">
             <Head>
                 <title>Contact Assignment Management - KAHE CRM</title>
             </Head>
@@ -236,7 +236,7 @@ const AssignContactPage = () => {
 
                 {/* Total Contacts */}
                 <div className="stat-card">
-                    <span className="stat-card-title">Total Contacts (AY 2026–27)</span>
+                    <span className="stat-card-title">Total Contacts (AY 2027–28)</span>
                     <div className="stat-card-value">{assignmentData.stats.total_contacts}</div>
                     <p className="stat-card-subtitle">All valid student enquiries</p>
                 </div>
@@ -624,7 +624,7 @@ const AssignContactPage = () => {
                                     <th className="py-3.5 px-4 text-center">Current Assigned</th>
                                     <th className="py-3.5 px-4 text-center">Called Contacts</th>
                                     <th className="py-3.5 px-4 text-center">Pending Calls</th>
-                                    <th className="py-3.5 px-4 text-right">Actions</th>
+                                    <th className="py-3.5 px-4 text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -680,8 +680,8 @@ const AssignContactPage = () => {
                                         </td>
 
                                         {/* Actions */}
-                                        <td className="py-4 px-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
+                                        <td className="py-4 px-4 text-center">
+                                            <div className="flex items-center justify-center gap-2">
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenAssignedContacts(telecaller.name)}
@@ -770,7 +770,7 @@ const AssignContactPage = () => {
                                         onChange={(e) => setAcademicYearFilter(e.target.value)}
                                         className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pl-4 pr-10 text-sm font-semibold text-gray-800 shadow-sm transition focus:border-[#39854a] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 cursor-pointer"
                                     >
-                                        <option value="AY 2026–27">AY 2026–27</option>
+                                        <option value="AY 2027–28">AY 2027–28</option>
                                         <option value="AY 2025–26">AY 2025–26</option>
                                     </select>
                                     <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-gray-400" />
@@ -857,7 +857,7 @@ const AssignContactPage = () => {
                                         <th className="py-3.5 px-4 text-center">Contacts Assigned</th>
                                         <th className="py-3.5 px-4">Assigned By</th>
                                         <th className="py-3.5 px-4 text-center">Action Type</th>
-                                        <th className="py-3.5 px-4 text-right">Action</th>
+                                        <th className="py-3.5 px-4 text-center">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -896,7 +896,7 @@ const AssignContactPage = () => {
                                                     <span>{log.action_type}</span>
                                                 </span>
                                             </td>
-                                            <td className="py-3.5 px-4 text-right">
+                                            <td className="py-3.5 px-4 text-center">
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenAssignedContacts(log.telecaller)}

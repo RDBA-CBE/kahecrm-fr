@@ -178,7 +178,7 @@ const Contacts = () => {
                 remark: item?.remark ? item?.remark : '',
                 status: item?.status?.status,
                 allData: item,
-                date: moment(item?.created_on).format('DD-MM-YYYY'),
+                date: moment(item?.created_on).format('DD/MM/YYYY'),
             };
         });
         console.log('data: ', data);
@@ -541,7 +541,7 @@ const Contacts = () => {
                     hasMoreData = false;
                 }
             } catch (error) {
-                console.error('Error fetching data for export:', error);
+                console.log('Error fetching data for export:', error);
                 hasMoreData = false;
             }
         }
@@ -557,7 +557,7 @@ const Contacts = () => {
                 remark: item?.remark,
                 status: item?.status?.status,
                 allData: item,
-                date: moment(item?.created_on).format('DD-MM-YYYY'),
+                date: moment(item?.created_on).format('DD/MM/YYYY'),
             };
         });
 
@@ -787,7 +787,7 @@ const Contacts = () => {
                             recordsPerPage={state.pageSize}
                             minHeight={200}
                             page={null}
-                            onPageChange={(p) => {}}
+                            onPageChange={(p) => { }}
                             withBorder={true}
                             sortStatus={sortStatus}
                             onSortStatusChange={setSortStatus}

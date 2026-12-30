@@ -63,13 +63,13 @@ export default function CounsellorStudentProfiles() {
             });
             setAddErrors({});
         } catch (error) {
-            console.error('Failed to create student profile:', error);
+            console.log('Failed to create student profile:', error);
             setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 bg-[#f7faf8] min-h-screen">
+        <div className="main-page min-h-screen">
             <Head>
                 <title>Enquiry Contacts Directory · KAHE Senior Academic Counselling</title>
             </Head>
@@ -81,7 +81,7 @@ export default function CounsellorStudentProfiles() {
                         Enquiry Contacts Directory
                     </h1>
                     <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 sm:text-sm dark:text-gray-400">
-                        Displaying 21 student records for Academic Year 2026–27
+                        Displaying 21 student records for Academic Year 2027–28
                     </p>
                 </div>
 

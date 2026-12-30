@@ -2,10 +2,10 @@
   "counsellor": {
     "name": "Dr. K. Swaminathan",
     "role": "Senior Academic Counsellor",
-    "academic_year": "2026–27",
+    "academic_year": "2027–28",
     "institution": "Karpagam Academy of Higher Education (KAHE)",
     "desk_title": "Academic Counselling Desk: Dr. K. Swaminathan",
-    "desk_subtitle": "Senior Academic Consultations, Merit Evaluations & Direct Spot Admissions · AY 2026–27",
+    "desk_subtitle": "Senior Academic Consultations, Merit Evaluations & Direct Spot Admissions · AY 2027–28",
     "stats": {
       "referred_students": 2,
       "pending_counselling": 1,
@@ -175,18 +175,53 @@
       "confirmed_admitted": 19
     },
     "course_demand": [
-      { "course": "Computer Science & Engineering", "enquiries": 18, "admitted": 8 },
-      { "course": "B.Sc Nursing", "enquiries": 12, "admitted": 5 },
-      { "course": "Bachelor of Pharmacy", "enquiries": 9, "admitted": 3 },
-      { "course": "Artificial Intelligence & Data Science", "enquiries": 6, "admitted": 2 },
-      { "course": "MCA / MBA", "enquiries": 3, "admitted": 1 }
+      {
+        "course": "Computer Science & Engineering",
+        "enquiries": 18,
+        "admitted": 8
+      },
+      {
+        "course": "B.Sc Nursing",
+        "enquiries": 12,
+        "admitted": 5
+      },
+      {
+        "course": "Bachelor of Pharmacy",
+        "enquiries": 9,
+        "admitted": 3
+      },
+      {
+        "course": "Artificial Intelligence & Data Science",
+        "enquiries": 6,
+        "admitted": 2
+      },
+      {
+        "course": "MCA / MBA",
+        "enquiries": 3,
+        "admitted": 1
+      }
     ],
     "referral_breakdown": [
-      { "source": "Telecaller Referrals", "count": 28, "pct": "58.3%" },
-      { "source": "Direct Campus Walk-in", "count": 12, "pct": "25.0%" },
-      { "source": "Website Direct Enquiry", "count": 5, "pct": "10.4%" },
-      { "source": "Outreach & Education Fair", "count": 3, "pct": "6.3%" }
+      {
+        "source": "Telecaller Referrals",
+        "count": 28,
+        "pct": "58.3%"
+      },
+      {
+        "source": "Direct Campus Walk-in",
+        "count": 12,
+        "pct": "25.0%"
+      },
+      {
+        "source": "Website Direct Enquiry",
+        "count": 5,
+        "pct": "10.4%"
+      },
+      {
+        "source": "Outreach & Education Fair",
+        "count": 3,
+        "pct": "6.3%"
+      }
     ]
   }
 }
-

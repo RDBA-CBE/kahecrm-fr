@@ -30,11 +30,18 @@ import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import TextInput from '@/components/TextInput';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/components/Pagination';
+import { AssignedByCell } from '@/components/KAHE/AssignmentTableCells';
 import Models from '@/imports/models.import';
-import { capitalizeFLetter, Dropdown, Failure, Success, useSetState } from '@/utils/functions.utils';
+import { capitalizeFLetter, Dropdown, Failure, getStageBadgeClass, Success, useSetState } from '@/utils/functions.utils';
 import useDebounce from '@/common_component/useDebounce';
-import admissionsData from '@/data/admissionsSampleData.json';
-import assignmentData from '@/data/assignmentSampleData.json';
+import {
+    CONTACT_CITY_OPTIONS,
+    CONTACT_INSTITUTION_OPTIONS,
+    CONTACT_QUALIFICATION_OPTIONS,
+    CONTACT_STAGE_OPTIONS,
+    CONTACT_STAFF_OPTIONS,
+    CONTACTS_SAMPLE_LIST,
+} from '@/components/KAHE/ContactsFilterData';
 
 // =============================================================================
 // TYPES & DATA INTERFACES
@@ -65,18 +72,7 @@ type StudentDetailsTab = 'personal' | 'academic' | 'preferences' | 'assessment';
 // =============================================================================
 const toOpt = (v: string) => ({ value: v, label: v });
 
-const statusBadgeClasses: Record<string, string> = {
-    contacted: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    interested: 'bg-[#dcfce7] text-[#16a34a] dark:bg-green-950/40 dark:text-green-400',
-    applied: 'bg-[#dbeafe] text-[#2563eb] dark:bg-blue-950/40 dark:text-blue-400',
-    admitted: 'bg-[#d1fae5] text-[#059669] dark:bg-emerald-950/40 dark:text-emerald-400',
-    new: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-950/40 dark:text-amber-400',
-    'not interested': 'bg-[#fee2e2] text-[#dc2626] dark:bg-red-950/40 dark:text-red-400',
-    'no response': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    'no answer': 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    busy: 'bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400',
-    'call later': 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
-};
+
 
 const outcomeActions: Record<string, string> = {
     Interested: 'Save admission interest & follow-up',
@@ -104,23 +100,11 @@ const DEFAULT_ADD_FORM = {
     parent_phone: '',
     city: 'Coimbatore',
     area: '',
-    qualification: toOpt('12th Standard'),
-    target_course: 'Computer Science & Engineering',
+    qualification: toOpt('UG Enquiries (12th / HSC)'),
+    target_course: 'B.E. Computer Science & Engineering',
     institution: toOpt('KAHE'),
-    assigned_to: toOpt('P. Malathi'),
+    assigned_to: toOpt('Priya Nair'),
 };
-
-const INSTITUTION_OPTIONS = [
-    'KAHE',
-    'KCE',
-    'KIT',
-    'Karpagam College of Pharmacy',
-    'Karpagam Nursing College',
-    'Karpagam Faculty of Medical Sciences',
-].map(toOpt);
-
-const TELECALLER_OPTIONS = ['P. Malathi', 'S. Ramesh Kumar', 'K. Kavitha', 'Unassigned'].map(toOpt);
-const QUALIFICATION_OPTIONS = ['12th Standard', '10th Standard', 'Diploma', 'Graduate'].map(toOpt);
 
 // =============================================================================
 // MAIN COMPONENT: AllContactsPage
@@ -196,7 +180,7 @@ const AllContactsPage = () => {
         callOutcome: 'Interested',
         callNotes: 'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
         callScheduleFollowUp: true,
-        callCallbackDate: '2026-05-08',
+        callCallbackDate: '',
         callCallbackTime: '11:00 AM',
         callReferCounsellor: true,
         callPriority: 'High' as 'Medium' | 'High' | 'Urgent',
@@ -279,7 +263,7 @@ const AllContactsPage = () => {
             setState({ cityOptions: opts, cityPage: 1, cityHasNext: !!res?.next, cityLoading: false });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadCityList error:', error);
+            console.log('loadCityList error:', error);
         }
     };
 
@@ -296,7 +280,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ cityLoading: false });
-            console.error('loadMoreCityList error:', error);
+            console.log('loadMoreCityList error:', error);
         }
     };
 
@@ -309,7 +293,7 @@ const AllContactsPage = () => {
             setState({ institutionOptions: opts, institutionPage: 1, institutionHasNext: !!res?.next, institutionLoading: false });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadInstitutionList error:', error);
+            console.log('loadInstitutionList error:', error);
         }
     };
 
@@ -326,7 +310,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ institutionLoading: false });
-            console.error('loadMoreInstitutionList error:', error);
+            console.log('loadMoreInstitutionList error:', error);
         }
     };
 
@@ -339,7 +323,7 @@ const AllContactsPage = () => {
             setState({ qualificationOptions: opts, qualificationPage: 1, qualificationHasNext: !!res?.next, qualificationLoading: false });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadQualificationList error:', error);
+            console.log('loadQualificationList error:', error);
         }
     };
 
@@ -356,7 +340,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ qualificationLoading: false });
-            console.error('loadMoreQualificationList error:', error);
+            console.log('loadMoreQualificationList error:', error);
         }
     };
 
@@ -369,7 +353,7 @@ const AllContactsPage = () => {
             setState({ telecallerOptions: opts, telecallerPage: 1, telecallerHasNext: !!res?.next, telecallerLoading: false });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadTelecallerList error:', error);
+            console.log('loadTelecallerList error:', error);
         }
     };
 
@@ -386,7 +370,7 @@ const AllContactsPage = () => {
             });
         } catch (error) {
             setState({ telecallerLoading: false });
-            console.error('loadMoreTelecallerList error:', error);
+            console.log('loadMoreTelecallerList error:', error);
         }
     };
 
@@ -403,11 +387,11 @@ const AllContactsPage = () => {
             ];
             setState({ stageOptions: opts, stageHasNext: false });
         } catch (error) {
-            console.error('loadStageList error:', error);
+            console.log('loadStageList error:', error);
         }
     };
 
-    
+
     // ── 6. Filter Body Builder (Same pattern as /leads bodyData) ────────────
     const bodyData = () => {
         const body: any = {};
@@ -537,8 +521,13 @@ const AllContactsPage = () => {
             const tFilter = state.telecallerFilter.toLowerCase();
             result = result.filter((item: any) => {
                 const t = String(
-                    item?.assigned_to?.first_name ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}` : (item?.assigned_to || '')
+                    item?.assigned_to?.first_name
+                        ? `${item.assigned_to.first_name} ${item.assigned_to.last_name || ''}`
+                        : item?.assigned_to || ''
                 ).toLowerCase();
+                if (tFilter === 'unassigned') {
+                    return !t || t === 'unassigned';
+                }
                 return t.includes(tFilter);
             });
         }
@@ -571,15 +560,38 @@ const AllContactsPage = () => {
                 parent_name: capitalizeFLetter(item?.parent_name) || capitalizeFLetter(item?.father_name) || capitalizeFLetter(item?.mother_name) || '',
                 parent: item?.parent_name ? (item?.secondary_phone_number ? capitalizeFLetter(item?.parent_name) + ' (' + item?.secondary_phone_number + ')' : capitalizeFLetter(item?.parent_name)) : (item?.secondary_phone_number || '-'),
                 city: capitalizeFLetter(item?.city?.city_name) || capitalizeFLetter(item?.city) || '—',
-                area: capitalizeFLetter(item?.preferred_location) || capitalizeFLetter(item?.address) || capitalizeFLetter(item?.location) || '',
+                area:
+                    capitalizeFLetter(item?.preferred_location) ||
+                    capitalizeFLetter(item?.address) ||
+                    capitalizeFLetter(item?.location) ||
+                    capitalizeFLetter(item?.area) ||
+                    '',
                 target_course: capitalizeFLetter(item?.target_course) || capitalizeFLetter(item?.education_qualification?.qualification) || '—',
                 institution: capitalizeFLetter(item?.preferred_institution?.name) || capitalizeFLetter(item?.school_name) || capitalizeFLetter(item?.institution) || 'KAHE',
-                assigned_to: item?.assigned_to ? (capitalizeFLetter(item?.assigned_to?.first_name) + ' ' + capitalizeFLetter(item?.assigned_to?.last_name)).trim() || capitalizeFLetter(item?.assigned_to?.username) || 'Unassigned' : 'Unassigned',
-                assigned_role: item?.assigned_to?.groups?.includes(1) ? 'Admin' : item?.assigned_to?.groups?.includes(2) ? 'Telecaller' : (item?.assigned_role || 'Telecaller'),
+                assigned_to:
+                    typeof item?.assigned_to === 'object' && item?.assigned_to
+                        ? (
+                            capitalizeFLetter(item.assigned_to.first_name) +
+                            ' ' +
+                            capitalizeFLetter(item.assigned_to.last_name)
+                        ).trim() ||
+                        capitalizeFLetter(item.assigned_to.username) ||
+                        'Unassigned'
+                        : capitalizeFLetter(item?.assigned_to) || 'Unassigned',
+                assigned_role:
+                    typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(1)
+                        ? 'Admin'
+                        : typeof item?.assigned_to === 'object' && item?.assigned_to?.groups?.includes(2)
+                            ? 'Telecaller'
+                            : item?.assigned_role || 'Telecaller',
                 status: capitalizeFLetter(item?.status?.status) || capitalizeFLetter(item?.status) || 'Contacted',
-                date: item?.created_at ? moment(item?.created_at).format('DD-MM-YYYY') : '',
-                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD-MM-YYYY') : '',
+                date: item?.created_at ? moment(item?.created_at).format('DD/MM/YYYY') : '',
+                updated_on: item?.updated_at ? moment(item?.updated_at).format('DD/MM/YYYY') : '',
                 created_by: item?.created_by ? capitalizeFLetter(item?.created_by?.first_name) + ' ' + capitalizeFLetter(item?.created_by?.last_name) : (item?.created_by || ''),
+                assigned_by: item?.assignedByName || item?.assigned_by || item?.created_by || '',
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                assigned_to_id: item?.assignedToId ?? item?.assigned_to?.id ?? item?.assigned_to_id ?? null,
+                created_by_id: item?.createdById ?? item?.created_by?.id ?? item?.created_by_id ?? null,
                 updated_by: item?.updated_by ? capitalizeFLetter(item?.updated_by?.first_name) + ' ' + capitalizeFLetter(item?.updated_by?.last_name) : '',
                 remark: capitalizeFLetter(item?.remark) || '',
                 personal_remarks: capitalizeFLetter(item?.personal_remarks) || '',
@@ -595,52 +607,30 @@ const AllContactsPage = () => {
         });
     };
 
-    // ── 8. Get Contact List API Function (Filtered by Created vs Assigned) ───
+    // ── 8. Get Contact List (static sample data for now) ─────────────────────
     const getContactList = async (page = 1) => {
         try {
             setState({ isLoading: true });
-            const body = bodyData();
-            let res: any = await Models.contact.list(page, body).catch(() => null);
-            if (!res || (!res.results && !res.data && !Array.isArray(res))) {
-                res = await Models.lead.list(body, page, null).catch(() => null);
+            let rows = [...CONTACTS_SAMPLE_LIST];
+            if (state.contactType === 'created') {
+                rows = rows.filter(
+                    (r) =>
+                        !r.assigned_to ||
+                        r.assigned_to.toLowerCase() === 'unassigned' ||
+                        r.categories?.includes('unassigned')
+                );
             }
-            if (!res || (!res.results && !res.data && !Array.isArray(res))) {
-                // Offline fallback based on contactType:
-                if (state.contactType === 'created') {
-                    const createdList = (assignmentData.unassignedQueue || []).map((item: any, idx: number) => ({
-                        id: item.id || `ENQ-2026-CR${idx + 1}`,
-                        student_name: item.student_name,
-                        enquiry_id: item.enquiry_id || item.id,
-                        qualification: '12th Standard',
-                        phone_number: item.phone_number,
-                        parent_phone: '-',
-                        city: item.city,
-                        area: item.batch || 'Campus Walk-In',
-                        target_course: item.target_course,
-                        institution: 'KAHE',
-                        assigned_to: 'Unassigned',
-                        assigned_role: 'Admissions Desk',
-                        status: item.status || 'New',
-                        created_by: 'Staff Portal',
-                        created_at: item.imported_date || '2026-05-05',
-                    }));
-                    res = { results: createdList, count: createdList.length };
-                } else {
-                    const assignedList = (admissionsData as any[]) || [];
-                    res = { results: assignedList, count: assignedList.length };
-                }
-            }
-            console.log('contact list API response:', res);
+            const res = { results: rows, count: rows.length, next: null, previous: null };
             tableData(res);
             setState({
                 isLoading: false,
-                next: res?.next ?? null,
-                previous: res?.previous ?? null,
+                next: null,
+                previous: null,
                 currentPage: page,
             });
         } catch (error) {
             setState({ isLoading: false });
-            console.error('getContactList error:', error);
+            console.log('getContactList error:', error);
         }
     };
 
@@ -673,7 +663,7 @@ const AllContactsPage = () => {
                     setState({ loadingDetails: false });
                 }
             } catch (err) {
-                console.error('Details fetch error:', err);
+                console.log('Details fetch error:', err);
                 setState({ loadingDetails: false });
             }
         } else {
@@ -707,7 +697,7 @@ const AllContactsPage = () => {
             callNotes:
                 'Student enquired about B.Tech CSE fee concessions and AI lab facilities. Parents willing to visit campus this Saturday.',
             callScheduleFollowUp: true,
-            callCallbackDate: '2026-05-08',
+            callCallbackDate: '',
             callCallbackTime: '11:00 AM',
             callReferCounsellor: true,
             callPriority: 'High',
@@ -755,44 +745,11 @@ const AllContactsPage = () => {
     // =========================================================================
     // DATA PROCESSING: FILTERING, SORTING & PAGINATION
     // =========================================================================
-    const staticCities = useMemo(
-        () => ['All Cities', 'Coimbatore', 'Chennai', 'Tiruppur', 'Salem', 'Erode', 'Madurai'].map(toOpt),
-        []
-    );
-    const staticInstitutions = useMemo(
-        () =>
-            [
-                'All Institutions',
-                'KAHE',
-                'KCE',
-                'KIT',
-                'Karpagam College of Pharmacy',
-                'Karpagam Nursing College',
-                'Karpagam Faculty of Medical Sciences',
-            ].map(toOpt),
-        []
-    );
-    const staticQualifications = useMemo(
-        () => ['All Qualifications', '12th Standard', '10th Standard', 'B.Tech / B.E', 'Diploma', 'Graduate'].map(toOpt),
-        []
-    );
-    const staticTelecallers = useMemo(
-        () => ['All Telecallers', 'Unassigned'].map(toOpt),
-        []
-    );
-    const staticStages = useMemo(
-        () => ['All Stages', 'No Response', 'Contacted', 'Interested', 'Applied', 'Admitted', 'New', 'Not Interested'].map(toOpt),
-        []
-    );
-
-    const citySelectOptions = state.cityOptions.length > 1 ? state.cityOptions : staticCities;
-    const institutionSelectOptions =
-        state.institutionOptions.length > 1 ? state.institutionOptions : staticInstitutions;
-    const qualificationSelectOptions =
-        state.qualificationOptions.length > 1 ? state.qualificationOptions : staticQualifications;
-    const telecallerSelectOptions =
-        state.telecallerOptions.length > 1 ? state.telecallerOptions : staticTelecallers;
-    const stageSelectOptions = state.stageOptions.length > 1 ? state.stageOptions : staticStages;
+    const citySelectOptions = CONTACT_CITY_OPTIONS;
+    const institutionSelectOptions = CONTACT_INSTITUTION_OPTIONS;
+    const qualificationSelectOptions = CONTACT_QUALIFICATION_OPTIONS;
+    const telecallerSelectOptions = CONTACT_STAFF_OPTIONS;
+    const stageSelectOptions = CONTACT_STAGE_OPTIONS;
 
     const totalRecords = state.totalRecords ?? state.contactList?.length ?? 0;
     const totalPages = Math.ceil(totalRecords / state.recordsPerPage) || 1;
@@ -817,7 +774,7 @@ const AllContactsPage = () => {
                 const qualStr =
                     typeof (row as any).education_qualification === 'object' && (row as any).education_qualification
                         ? (row as any).education_qualification?.qualification ||
-                          (row as any).education_qualification?.name
+                        (row as any).education_qualification?.name
                         : row.qualification || '12th Standard';
                 const enqId = row.enquiry_id || (row.id ? `ENQ-${String(row.id).padStart(4, '0')}` : '—');
                 return (
@@ -841,20 +798,22 @@ const AllContactsPage = () => {
         },
         {
             accessor: 'phone_number',
-            title: 'Mobile & Parent',
+            title: 'Mobile',
+            noWrap: true,
             render: (row: AdmissionContact) => {
-                const parentText =
-                    row.parent ||
-                    (row.parent_name && row.parent_phone && row.parent_phone !== '-'
-                        ? `${row.parent_name} (${row.parent_phone})`
-                        : row.parent_name || (row.parent_phone !== '-' ? row.parent_phone : ''));
+                const parentPhone =
+                    row.parent_phone && row.parent_phone !== '-'
+                        ? row.parent_phone
+                        : '';
                 return (
-                    <div className="flex flex-col">
-                        <div className="flex items-center gap-1 font-semibold text-gray-800 dark:text-gray-200">
-                            <span>{row.phone_number}</span>
-                        </div>
-                        {parentText && (
-                            <span className="mt-0.5 text-xs text-gray-400">Parent: {parentText}</span>
+                    <div className="flex min-w-[8.5rem] flex-col whitespace-nowrap">
+                        <span className="body-text font-semibold text-primary">
+                            {row.phone_number || '—'}
+                        </span>
+                        {parentPhone && (
+                            <span className="body-sub-text mt-0.5 font-normal text-muted">
+                                P: {parentPhone}
+                            </span>
                         )}
                     </div>
                 );
@@ -887,8 +846,8 @@ const AllContactsPage = () => {
                     row.target_course && row.target_course !== '—'
                         ? row.target_course
                         : typeof (row as any).education_qualification === 'object'
-                        ? (row as any).education_qualification?.qualification
-                        : row.qualification || '—';
+                            ? (row as any).education_qualification?.qualification
+                            : row.qualification || '—';
                 const instStr =
                     typeof (row as any).preferred_institution === 'object'
                         ? (row as any).preferred_institution?.name
@@ -917,24 +876,17 @@ const AllContactsPage = () => {
                         a.email ||
                         'Unassigned';
                 }
-                const createdByStr = row.created_by || (row as any).created_by_name || '';
                 return (
                     <div className="flex flex-col">
                         <span className="font-semibold text-gray-900 dark:text-gray-200">
                             {nameStr}
                         </span>
-                        {createdByStr && (
-                            <span className="mt-0.5 text-xs text-gray-400">
-                                Created: {createdByStr}
-                            </span>
-                        )}
                         {row.assigned_role && (
                             <span
-                                className={`mt-0.5 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    row.assigned_role === 'Counsellor'
-                                        ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
-                                        : 'bg-emerald-100 text-[#39854a] dark:bg-emerald-950/50 dark:text-emerald-300'
-                                }`}
+                                className={`mt-0.5 inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${row.assigned_role === 'Counsellor'
+                                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
+                                    : 'bg-emerald-100 text-[#39854a] dark:bg-emerald-950/50 dark:text-emerald-300'
+                                    }`}
                             >
                                 {row.assigned_role}
                             </span>
@@ -942,6 +894,11 @@ const AllContactsPage = () => {
                     </div>
                 );
             },
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: AdmissionContact) => <AssignedByCell row={row} />,
         },
         {
             accessor: 'status',
@@ -953,12 +910,9 @@ const AllContactsPage = () => {
                     typeof row.status === 'object' && row.status
                         ? (row.status as any).status || (row.status as any).name || 'Contacted'
                         : row.status || 'Contacted';
-                const cls =
-                    statusBadgeClasses[String(statusStr).toLowerCase()] ??
-                    'bg-gray-100 text-gray-700';
                 return (
                     <div className="flex justify-center">
-                        <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${cls}`}>
+                        <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${getStageBadgeClass(statusStr)}`}>
                             {statusStr}
                         </span>
                     </div>
@@ -969,8 +923,9 @@ const AllContactsPage = () => {
             accessor: 'actions',
             title: 'Actions',
             titleClassName: '!text-center',
+            textAlignment: 'center' as const,
             render: (row: AdmissionContact) => (
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex items-center justify-center gap-2">
                     <button
                         type="button"
                         onClick={() => handleOpenLogCall(row)}
@@ -1007,7 +962,7 @@ const AllContactsPage = () => {
     // MAIN PAGE DOM (RETURN)
     // =========================================================================
     return (
-        <div className="min-h-screen space-y-6 bg-[#f7faf8] p-4 sm:p-6 dark:bg-[#060818]">
+        <div className="min-h-screen main-page dark:bg-[#060818]">
             <Head>
                 <title>My Contacts Directory - KAHE CRM</title>
             </Head>
@@ -1019,7 +974,7 @@ const AllContactsPage = () => {
                         My Contacts Directory
                     </h1>
                     <p className="page-subtitle mt-1 text-xs font-normal text-gray-500 dark:text-gray-400 sm:text-sm">
-                        My Contacts · Academic Year 2026–27
+                        My Contacts · Academic Year 2027–28
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1060,11 +1015,10 @@ const AllContactsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleToggleContactType('created')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.contactType === 'created'
-                                    ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
-                                    : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${state.contactType === 'created'
+                                ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
+                                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <UserPlus className="h-3.5 w-3.5" />
                             <span>Created</span>
@@ -1072,11 +1026,10 @@ const AllContactsPage = () => {
                         <button
                             type="button"
                             onClick={() => handleToggleContactType('assigned')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                                state.contactType === 'assigned'
-                                    ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
-                                    : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${state.contactType === 'assigned'
+                                ? 'bg-white text-[#39854a] shadow-xs dark:bg-[#1a2942] dark:text-emerald-400 font-bold'
+                                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
+                                }`}
                         >
                             <Users className="h-3.5 w-3.5" />
                             <span>Assigned</span>
@@ -1115,16 +1068,13 @@ const AllContactsPage = () => {
                             CITY / AREA
                         </label>
                         <CustomSelect
-                            options={citySelectOptions.filter((o) => o.value !== 'All Cities')}
+                            options={citySelectOptions}
                             value={
-                                state.cityFilter !== 'All Cities'
-                                    ? citySelectOptions.find((o) => o.value === state.cityFilter) ?? null
-                                    : null
+                                citySelectOptions.find((o) => o.value === state.cityFilter) ?? citySelectOptions[0]
                             }
-                            placeholder="All Cities"
-                            isClearable={true}
+                            placeholder="All Cities / Districts"
+                            isClearable={false}
                             isSearchable
-                            loadMore={state.cityHasNext ? loadMoreCityList : undefined}
                             onChange={(opt) => {
                                 setState({
                                     cityFilter: opt ? String(opt.value) : 'All Cities',
@@ -1140,16 +1090,14 @@ const AllContactsPage = () => {
                             COLLEGE / INSTITUTION
                         </label>
                         <CustomSelect
-                            options={institutionSelectOptions.filter((o) => o.value !== 'All Institutions')}
+                            options={institutionSelectOptions}
                             value={
-                                state.institutionFilter !== 'All Institutions'
-                                    ? institutionSelectOptions.find((o) => o.value === state.institutionFilter) ?? null
-                                    : null
+                                institutionSelectOptions.find((o) => o.value === state.institutionFilter) ??
+                                institutionSelectOptions[0]
                             }
-                            placeholder="All Institutions"
-                            isClearable={true}
+                            placeholder="All Karpagam Institutions"
+                            isClearable={false}
                             isSearchable
-                            loadMore={state.institutionHasNext ? loadMoreInstitutionList : undefined}
                             onChange={(opt) => {
                                 setState({
                                     institutionFilter: opt ? String(opt.value) : 'All Institutions',
@@ -1165,16 +1113,14 @@ const AllContactsPage = () => {
                             QUALIFICATION
                         </label>
                         <CustomSelect
-                            options={qualificationSelectOptions.filter((o) => o.value !== 'All Qualifications')}
+                            options={qualificationSelectOptions}
                             value={
-                                state.qualificationFilter !== 'All Qualifications'
-                                    ? qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ?? null
-                                    : null
+                                qualificationSelectOptions.find((o) => o.value === state.qualificationFilter) ??
+                                qualificationSelectOptions[0]
                             }
-                            placeholder="All Qualifications"
-                            isClearable={true}
+                            placeholder="All Qualifications (UG / PG / Diploma)"
+                            isClearable={false}
                             isSearchable
-                            loadMore={state.qualificationHasNext ? loadMoreQualificationList : undefined}
                             onChange={(opt) => {
                                 setState({
                                     qualificationFilter: opt ? String(opt.value) : 'All Qualifications',
@@ -1184,22 +1130,20 @@ const AllContactsPage = () => {
                         />
                     </div>
 
-                    {/* Telecaller */}
-                    {/* <div>
+                    {/* Assigned Staff */}
+                    <div>
                         <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            TELECALLER
+                            ASSIGNED STAFF
                         </label>
                         <CustomSelect
-                            options={telecallerSelectOptions.filter((o) => o.value !== 'All Telecallers')}
+                            options={telecallerSelectOptions}
                             value={
-                                state.telecallerFilter !== 'All Telecallers'
-                                    ? telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ?? null
-                                    : null
+                                telecallerSelectOptions.find((o) => o.value === state.telecallerFilter) ??
+                                telecallerSelectOptions[0]
                             }
-                            placeholder="All Telecallers"
-                            isClearable={true}
+                            placeholder="All Assigned Staff"
+                            isClearable={false}
                             isSearchable
-                            loadMore={state.telecallerHasNext ? loadMoreTelecallerList : undefined}
                             onChange={(opt) => {
                                 setState({
                                     telecallerFilter: opt ? String(opt.value) : 'All Telecallers',
@@ -1207,7 +1151,7 @@ const AllContactsPage = () => {
                                 });
                             }}
                         />
-                    </div> */}
+                    </div>
 
                     {/* Admission Stage */}
                     <div>
@@ -1215,14 +1159,12 @@ const AllContactsPage = () => {
                             ADMISSION STAGE
                         </label>
                         <CustomSelect
-                            options={stageSelectOptions.filter((o) => o.value !== 'All Stages')}
+                            options={stageSelectOptions}
                             value={
-                                state.stageFilter !== 'All Stages'
-                                    ? stageSelectOptions.find((o) => o.value === state.stageFilter) ?? null
-                                    : null
+                                stageSelectOptions.find((o) => o.value === state.stageFilter) ?? stageSelectOptions[0]
                             }
-                            placeholder="All Stages"
-                            isClearable={true}
+                            placeholder="All Admission Stages"
+                            isClearable={false}
                             isSearchable={false}
                             onChange={(opt) => {
                                 setState({
@@ -1329,10 +1271,10 @@ const AllContactsPage = () => {
                     records={state.contactList}
                     columns={columns}
                     fetching={state.isLoading}
-                    minHeight={240}
+
                     withBorder={false}
                     highlightOnHover
-                    noRecordsText="No contacts found matching criteria."
+                    noRecordsText="No data found"
                     sortStatus={state.sortStatus}
                     onSortStatusChange={(s) => setState({ sortStatus: s })}
                     totalRecords={totalRecords}
@@ -1345,7 +1287,7 @@ const AllContactsPage = () => {
                             borderBottom: '1px solid #f3f4f6',
                             fontSize: '0.875rem',
                             fontWeight: 600,
-                            color: '#374151',
+                            color: '#26332c',
                         },
                         pagination: { display: 'none' },
                     }}
@@ -1433,7 +1375,7 @@ const AllContactsPage = () => {
                 onSave: handleSaveCallSubmit,
             })}
 
-           
+
         </div>
     );
 };
@@ -1480,7 +1422,7 @@ const renderStudentDetailsModal = ({
     const assignedStaff =
         typeof c.assigned_to === 'object' && c.assigned_to
             ? `${c.assigned_to.first_name || ''} ${c.assigned_to.last_name || ''}`.trim() ||
-              c.assigned_to.username
+            c.assigned_to.username
             : c.assigned_to || 'Unassigned';
 
     const initials = studentName
@@ -1527,7 +1469,7 @@ const renderStudentDetailsModal = ({
                                 <p className="mt-1 text-sm font-medium text-gray-600 dark:text-gray-300">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2027–28
                                 </p>
                             </div>
                         </div>
@@ -1623,11 +1565,10 @@ const renderStudentDetailsModal = ({
                                     key={key}
                                     type="button"
                                     onClick={() => onTabChange(key)}
-                                    className={`relative flex items-center gap-2 pb-3 pt-2 text-xs font-bold transition sm:text-sm ${
-                                        isSelected
-                                            ? 'text-[#39854a] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#39854a]'
-                                            : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                                    }`}
+                                    className={`relative flex items-center gap-2 pb-3 pt-2 text-xs font-bold transition sm:text-sm ${isSelected
+                                        ? 'text-[#39854a] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#39854a]'
+                                        : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                                        }`}
                                 >
                                     <Icon className="h-4 w-4" />
                                     <span>{label}</span>
@@ -1699,7 +1640,7 @@ const renderStudentDetailsModal = ({
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
                     <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 sm:text-sm">
-                        Contact Record · Academic Year 2026–27
+                        Contact Record · Academic Year 2027–28
                     </span>
                     <div className="flex items-center gap-3">
                         <button
@@ -1803,10 +1744,10 @@ const renderLogCallModal = ({
 
                 {/* Body */}
                 <div className="custom-scroll max-h-[75vh] space-y-4 overflow-y-auto p-5">
-                    {/* Call Outcome */}
+                    {/* Call Status */}
                     <div>
                         <label className="mb-2 block text-xs font-bold text-gray-800 dark:text-gray-200">
-                            Call Outcome <span className="text-red-500">*</span>
+                            Call Status <span className="text-red-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {CALL_OUTCOMES.map((item) => {
@@ -1816,11 +1757,10 @@ const renderLogCallModal = ({
                                         key={item}
                                         type="button"
                                         onClick={() => onOutcomeChange(item)}
-                                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold transition ${
-                                            isSelected
-                                                ? 'border-[#39854a] bg-[#39854a] font-bold text-white shadow-sm'
-                                                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-                                        }`}
+                                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold transition ${isSelected
+                                            ? 'border-[#39854a] bg-[#39854a] font-bold text-white shadow-sm'
+                                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
+                                            }`}
                                     >
                                         {item}
                                     </button>
@@ -1940,11 +1880,10 @@ const renderLogCallModal = ({
                                                     key={p}
                                                     type="button"
                                                     onClick={() => onPriorityChange(p)}
-                                                    className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
-                                                        isSelected
-                                                            ? 'border-gray-900 bg-gray-900 font-bold text-white dark:border-white dark:bg-white dark:text-gray-900'
-                                                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
-                                                    }`}
+                                                    className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${isSelected
+                                                        ? 'border-gray-900 bg-gray-900 font-bold text-white dark:border-white dark:bg-white dark:text-gray-900'
+                                                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                                                        }`}
                                                 >
                                                     {p}
                                                 </button>

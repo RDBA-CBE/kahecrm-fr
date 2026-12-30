@@ -326,7 +326,7 @@ const states = () => {
                             options={state.countryList}
                             required
                             error={state.errors?.country}
-                            isClearable={false}
+                            isClearable
                         />
                         <TextInput title={'State Name'} placeholder={'State Name'} value={state.state_name} onChange={(e) => setState({ state_name: e })} error={state.errors?.state_name} required />
 

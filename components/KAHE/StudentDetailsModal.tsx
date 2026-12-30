@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import Models from '@/imports/models.import';
 import moment from 'moment';
-import { useSetState } from '@/utils/functions.utils';
+import { useModalScrollLock, useSetState } from '@/utils/functions.utils';
 import { AdmissionContact } from './AdmissionsContactsTable';
 
 export interface StudentDetailsModalProps {
@@ -105,12 +105,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [contact]);
 
-    useEffect(() => {
-        document.body.style.overflow = isOpen ? 'hidden' : '';
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [isOpen]);
+    useModalScrollLock(Boolean(isOpen && fullContact));
 
     if (!isOpen || !fullContact) return null;
 
@@ -126,7 +121,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
     const assignedStaff =
         typeof fullContact.assigned_to === 'object' && fullContact.assigned_to
             ? `${fullContact.assigned_to.first_name || ''} ${fullContact.assigned_to.last_name || ''}`.trim() ||
-              fullContact.assigned_to.username
+            fullContact.assigned_to.username
             : fullContact.assigned_to || 'Unassigned';
 
     const initials = studentName
@@ -155,7 +150,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
     };
 
     const modal = (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-6">
+        <div className="fixed inset-0 !m-0 z-[999] flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-6">
             <div className="relative my-6 w-full max-w-4xl rounded-3xl border border-gray-200 bg-white shadow-2xl dark:border-gray-800 dark:bg-[#0e1726]">
                 {/* PINNED CLOSE BUTTON (ALWAYS TOP-RIGHT ON ALL SCREEN SIZES) */}
                 <button
@@ -191,7 +186,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
                                 <p className="mt-1 text-sm font-medium text-gray-600 dark:text-gray-300">
                                     {city}
                                     {area ? `, ${area}` : ''} · Preferred:{' '}
-                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2026–27
+                                    <span className="font-bold text-[#2e743e] dark:text-emerald-400">{targetCourse}</span> · AY 2027–28
                                 </p>
                             </div>
                         </div>
@@ -287,11 +282,10 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
                                     key={tab}
                                     type="button"
                                     onClick={() => setState({ activeTab: tab })}
-                                    className={`whitespace-nowrap border-b-2 py-4 text-sm font-bold transition ${
-                                        activeTab === tab
+                                    className={`whitespace-nowrap border-b-2 py-4 text-sm font-bold transition ${activeTab === tab
                                             ? 'border-[#39854a] text-[#39854a]'
                                             : 'border-transparent text-gray-600 hover:text-gray-950 dark:text-gray-300 dark:hover:text-white'
-                                    }`}
+                                        }`}
                                 >
                                     {labels[tab]}
                                 </button>
@@ -319,10 +313,10 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
                                         label="Date of Birth"
                                         value={
                                             fullContact.dob
-                                                ? `${moment(fullContact.dob).format('DD MMM YYYY')} (${moment().diff(
-                                                      moment(fullContact.dob),
-                                                      'years'
-                                                  )} yrs)`
+                                                ? `${moment(fullContact.dob).format('DD/MM/YYYY')} (${moment().diff(
+                                                    moment(fullContact.dob),
+                                                    'years'
+                                                )} yrs)`
                                                 : null
                                         }
                                         icon={Calendar}
@@ -637,7 +631,7 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
                 {/* MODAL FOOTER */}
                 <div className="flex items-center justify-between rounded-b-3xl border-t border-gray-200 bg-gray-50/80 p-4 px-6 dark:border-gray-800 dark:bg-[#121e32]">
                     <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 sm:text-sm">
-                        Contact Record · Academic Year 2026–27
+                        Contact Record · Academic Year 2027–28
                     </span>
                     <div className="flex items-center gap-3">
                         <button
@@ -664,7 +658,8 @@ const StudentDetailsModal: React.FC<StudentDetailsModalProps> = ({
         </div>
     );
 
-    return typeof window !== 'undefined' ? ReactDOM.createPortal(modal, document.getElementById('modal-portal')!) : null;
+    const portalTarget = typeof window !== 'undefined' ? document.getElementById('modal-portal') || document.body : null;
+    return portalTarget ? ReactDOM.createPortal(modal, portalTarget) : modal;
 };
 
 export default StudentDetailsModal;
