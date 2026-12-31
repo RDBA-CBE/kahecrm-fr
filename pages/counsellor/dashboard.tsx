@@ -15,6 +15,13 @@ import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/Conta
 import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
+import {
+    buildEmailTableColumns,
+    buildWhatsappTableColumns,
+    DashboardEmailPreviewModal,
+    fetchEmailSentData,
+    fetchWhatsappChatsData,
+} from '@/components/KAHE/DashboardCommTables';
 import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import {
     Calendar,
@@ -67,7 +74,9 @@ type StatCardId =
     | 'completed_followups'
     | 'counselling'
     | 'counselling_appointments'
-    | 'admitted';
+    | 'admitted'
+    | 'whatsapp_sent'
+    | 'email_sent';
 
 const ALL_CITIES_OPTION: SelectOption = { value: 'All Cities', label: 'All Cities / Districts' };
 const ALL_INSTITUTIONS_OPTION: SelectOption = { value: 'All Institutions', label: 'All Karpagam Institutions' };
@@ -114,6 +123,8 @@ const STAT_CARD_TITLES: Record<StatCardId, string> = {
     counselling: 'Counselling',
     counselling_appointments: 'Counselling Appointments',
     admitted: 'Admission Process',
+    whatsapp_sent: 'Total WhatsApp Sent',
+    email_sent: 'Total Email Sent',
 };
 
 const STAT_CARD_TABLE_LAYOUT: Partial<Record<StatCardId, CounsellorDashboardTableLayout>> = {
@@ -144,6 +155,8 @@ const STAT_CARD_TABLE_ICONS: Record<StatCardId, React.ReactNode> = {
     counselling: <ClipboardList />,
     counselling_appointments: <Calendar />,
     admitted: <GraduationCap />,
+    whatsapp_sent: <MessageCircle />,
+    email_sent: <Mail />,
 };
 
 const readCurrentUser = (): { id: string; name: string } => {
@@ -342,6 +355,10 @@ function CounsellorDashboard() {
             // Stat Card Table Data State
             tableLoading: false,
             contactList: [] as any[],
+            whatsappAllList: [] as any[],
+            whatsappList: [] as any[],
+            emailList: [] as any[],
+            previewEmail: null as any,
             tableTotalRecords: 0,
             tablePage: 1,
             tablePageSize: 10,
@@ -836,6 +853,64 @@ function CounsellorDashboard() {
         }
     };
 
+    const fetchWhatsappChatsTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const result = await fetchWhatsappChatsData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId: state.currentUserId || null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
+            updateState({
+                whatsappAllList: result.allRows,
+                whatsappList: result.pageRows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                whatsappAllList: [],
+                whatsappList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchWhatsappChatsTable error:', error);
+        }
+    };
+
+    const fetchEmailTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const result = await fetchEmailSentData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId: state.currentUserId || null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
+            updateState({
+                emailList: result.rows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                emailList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchEmailTable error:', error);
+        }
+    };
+
     const fetchTableForCard = (cardId: StatCardId, page = 1) => {
         switch (cardId) {
             case 'created_contacts':
@@ -884,6 +959,10 @@ function CounsellorDashboard() {
                 return getCounsellingAppointmentsTableData(page);
             case 'admitted':
                 return fetchContactsTable(page, { stage: 'Admitted', team_filter_mode: 'all' });
+            case 'whatsapp_sent':
+                return fetchWhatsappChatsTable(page);
+            case 'email_sent':
+                return fetchEmailTable(page);
         }
     };
 
@@ -1345,39 +1424,76 @@ function CounsellorDashboard() {
         },
     ];
 
-    const tableColumns = layoutColumns ?? defaultTableColumns;
+    const isWhatsappCard = selectedStatCard === 'whatsapp_sent';
+    const isEmailCard = selectedStatCard === 'email_sent';
+    const isCommCard = isWhatsappCard || isEmailCard;
     const isAppointmentsTable = selectedStatCard === 'counselling_appointments';
 
-    const activeTableFilters = [
-        state.tableSearch.trim() && {
-            key: 'search',
-            label: `Search: "${state.tableSearch.trim()}"`,
-            clear: () => updateState({ tableSearch: '', tablePage: 1 }),
-        },
-        !isAppointmentsTable &&
-            state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
-                key: 'city',
-                label: `City: ${state.cityFilter?.label}`,
-                clear: () => updateState({ cityFilter: ALL_CITIES_OPTION, tablePage: 1 }),
-            },
-        state.institutionFilter?.value !== ALL_INSTITUTIONS_OPTION.value && {
-            key: 'institution',
-            label: `Institution: ${state.institutionFilter?.label}`,
-            clear: () => updateState({ institutionFilter: ALL_INSTITUTIONS_OPTION, tablePage: 1 }),
-        },
-        !isAppointmentsTable &&
-            state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
-                key: 'qualification',
-                label: `Qualification: ${state.qualificationFilter?.label}`,
-                clear: () => updateState({ qualificationFilter: ALL_QUALIFICATIONS_OPTION, tablePage: 1 }),
-            },
-        !isAppointmentsTable &&
-            state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
-                key: 'stage',
-                label: `Stage: ${state.stageFilter?.label}`,
-                clear: () => updateState({ stageFilter: ALL_STAGES_OPTION, tablePage: 1 }),
-            },
-    ].filter(Boolean) as { key: string; label: string; clear: () => void }[];
+    const whatsappTableColumns = buildWhatsappTableColumns({
+        router,
+        chatPath: '/counsellor/chat',
+        onViewContact: handleViewContact,
+    });
+
+    const emailTableColumns = buildEmailTableColumns({
+        router,
+        emailPath: '/counsellor/email',
+        onViewContact: handleViewContact,
+        onPreviewEmail: (email) => updateState({ previewEmail: email }),
+    });
+
+    const tableColumns = isWhatsappCard
+        ? whatsappTableColumns
+        : isEmailCard
+          ? emailTableColumns
+          : layoutColumns ?? defaultTableColumns;
+
+    const activeTableRecords = isWhatsappCard
+        ? state.whatsappList
+        : isEmailCard
+          ? state.emailList
+          : state.contactList;
+
+    const activeTableFilters = (
+        isCommCard
+            ? [
+                  state.tableSearch.trim() && {
+                      key: 'search',
+                      label: `Search: "${state.tableSearch.trim()}"`,
+                      clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+                  },
+              ]
+            : [
+                  state.tableSearch.trim() && {
+                      key: 'search',
+                      label: `Search: "${state.tableSearch.trim()}"`,
+                      clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+                  },
+                  !isAppointmentsTable &&
+                      state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
+                          key: 'city',
+                          label: `City: ${state.cityFilter?.label}`,
+                          clear: () => updateState({ cityFilter: ALL_CITIES_OPTION, tablePage: 1 }),
+                      },
+                  state.institutionFilter?.value !== ALL_INSTITUTIONS_OPTION.value && {
+                      key: 'institution',
+                      label: `Institution: ${state.institutionFilter?.label}`,
+                      clear: () => updateState({ institutionFilter: ALL_INSTITUTIONS_OPTION, tablePage: 1 }),
+                  },
+                  !isAppointmentsTable &&
+                      state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
+                          key: 'qualification',
+                          label: `Qualification: ${state.qualificationFilter?.label}`,
+                          clear: () => updateState({ qualificationFilter: ALL_QUALIFICATIONS_OPTION, tablePage: 1 }),
+                      },
+                  !isAppointmentsTable &&
+                      state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
+                          key: 'stage',
+                          label: `Stage: ${state.stageFilter?.label}`,
+                          clear: () => updateState({ stageFilter: ALL_STAGES_OPTION, tablePage: 1 }),
+                      },
+              ]
+    ).filter(Boolean) as { key: string; label: string; clear: () => void }[];
 
     return (
         <div className="main-page">
@@ -1647,7 +1763,6 @@ function CounsellorDashboard() {
                     },
                     {
                         id: 'whatsapp_sent',
-                        clickable: false,
                         title: 'Total WhatsApp Sent',
                         value: overview.whatsapp_sent,
                         subtitle: 'WhatsApp messages sent',
@@ -1656,7 +1771,6 @@ function CounsellorDashboard() {
                     },
                     {
                         id: 'email_sent',
-                        clickable: false,
                         title: 'Total Email Sent',
                         value: overview.email_sent,
                         subtitle: 'Emails sent to students',
@@ -1678,7 +1792,13 @@ function CounsellorDashboard() {
                                 type="text"
                                 value={state.tableSearch}
                                 onChange={(e) => updateState({ tableSearch: e.target.value, tablePage: 1 })}
-                                placeholder="Search student name, phone number, enquiry ID, city, or course..."
+                                placeholder={
+                                    isWhatsappCard
+                                        ? 'Search student name, phone number, or enquiry ID...'
+                                        : isEmailCard
+                                          ? 'Search student name, email address, or subject...'
+                                          : 'Search student name, phone number, enquiry ID, city, or course...'
+                                }
                                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-xs text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
                             />
                             {state.tableSearch && (
@@ -1692,6 +1812,7 @@ function CounsellorDashboard() {
                             )}
                         </div>
 
+                        {!isCommCard && (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className={isAppointmentsTable ? 'hidden' : undefined}>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
@@ -1764,6 +1885,7 @@ function CounsellorDashboard() {
                                 />
                             </div>
                         </div>
+                        )}
 
                         {activeTableFilters.length > 0 && (
                             <div className="contacts-filters__active">
@@ -1831,15 +1953,23 @@ function CounsellorDashboard() {
                             key={selectedStatCard}
                             className="contacts-data-table table-responsive"
                             minHeight={240}
-                            records={state.contactList}
+                            records={activeTableRecords}
                             columns={tableColumns}
                             fetching={state.tableLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText={isAppointmentsTable ? 'No appointments found' : 'No contacts found'}
+                            noRecordsText={
+                                isWhatsappCard
+                                    ? 'No WhatsApp chats found'
+                                    : isEmailCard
+                                      ? 'No emails found'
+                                      : isAppointmentsTable
+                                        ? 'No appointments found'
+                                        : 'No contacts found'
+                            }
                             sortStatus={state.tableSortStatus}
                             onSortStatusChange={(s) => updateState({ tableSortStatus: s, tablePage: 1 })}
-                            totalRecords={state.contactList.length}
+                            totalRecords={activeTableRecords.length}
                             recordsPerPage={state.tablePageSize}
                             page={null}
                             onPageChange={() => {}}
@@ -1855,9 +1985,27 @@ function CounsellorDashboard() {
                                     currentPages={state.tablePage}
                                     activeNumber={(page: number) => {
                                         updateState({ tablePage: page });
-                                        fetchTableForCard(selectedStatCard, page);
+                                        if (isWhatsappCard) {
+                                            const startIdx = (page - 1) * (state.tablePageSize || 10);
+                                            updateState({
+                                                whatsappList: state.whatsappAllList.slice(
+                                                    startIdx,
+                                                    startIdx + (state.tablePageSize || 10)
+                                                ),
+                                            });
+                                        } else {
+                                            fetchTableForCard(selectedStatCard, page);
+                                        }
                                     }}
-                                    infoLabel={isAppointmentsTable ? 'appointments' : 'contacts'}
+                                    infoLabel={
+                                        isWhatsappCard
+                                            ? 'chats'
+                                            : isEmailCard
+                                              ? 'emails'
+                                              : isAppointmentsTable
+                                                ? 'appointments'
+                                                : 'contacts'
+                                    }
                                 />
                             </div>
                         )}
@@ -1924,6 +2072,13 @@ function CounsellorDashboard() {
                         fetchTableForCard(selectedStatCard, state.tablePage || 1);
                     }
                 }}
+            />
+
+            <DashboardEmailPreviewModal
+                email={state.previewEmail}
+                emailPath="/counsellor/email"
+                router={router}
+                onClose={() => updateState({ previewEmail: null })}
             />
         </div>
     );

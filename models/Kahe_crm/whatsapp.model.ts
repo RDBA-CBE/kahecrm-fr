@@ -8,7 +8,10 @@ const whatsapp = {
         page?: any,
         mode?: 'permitted' | 'unread' | string,
         date_preset?: 'all' | 'today' | 'this_week' | 'this_month' | 'this_year' | string,
-        search?: string
+        search?: string,
+        staff_id?: string | number | null,
+        team?: boolean | null,
+        staff_role?: string | null
     ) => {
         let promise = new Promise((resolve, reject) => {
             const params = new URLSearchParams();
@@ -17,6 +20,15 @@ const whatsapp = {
             params.append('pagination', 'false');
             if (date_preset) params.append('date_preset', String(date_preset));
             if (search && String(search).trim()) params.append('search', String(search).trim());
+            if (staff_id != null && String(staff_id).trim() !== '') {
+                params.append('staff_id', String(staff_id));
+            }
+            if (team !== undefined && team !== null) {
+                params.append('team', String(team));
+            }
+            if (staff_role && String(staff_role).trim() !== '') {
+                params.append('staff_role', String(staff_role).trim());
+            }
             const query = params.toString();
             let url = query ? `whatsapp/chats?${query}` : `whatsapp/chats`;
             instance()

@@ -15,6 +15,8 @@ import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/Conta
 import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
+import Modal from '@/common_component/modal';
+import { navigateToContactChat } from '@/utils/contactCommunication.utils';
 import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import {
     Calendar,
@@ -36,6 +38,8 @@ import {
     CalendarCheck,
     MessageCircle,
     Mail,
+    Paperclip,
+    ExternalLink,
 } from 'lucide-react';
 import Models from '@/imports/models.import';
 import moment from 'moment';
@@ -64,7 +68,9 @@ type StatCardId =
     | 'upcoming_followups'
     | 'completed_followups'
     | 'counselling'
-    | 'admitted';
+    | 'admitted'
+    | 'whatsapp_sent'
+    | 'email_sent';
 
 const ALL_CITIES_OPTION: SelectOption = { value: 'All Cities', label: 'All Cities / Districts' };
 const ALL_INSTITUTIONS_OPTION: SelectOption = { value: 'All Institutions', label: 'All Karpagam Institutions' };
@@ -109,6 +115,8 @@ const STAT_CARD_TITLES: Record<StatCardId, string> = {
     completed_followups: 'Completed Follow-ups',
     counselling: 'Counselling',
     admitted: 'Admission Process',
+    whatsapp_sent: 'Total WhatsApp Sent',
+    email_sent: 'Total Email Sent',
 };
 
 const STAT_CARD_TABLE_LAYOUT: Partial<Record<StatCardId, TelecallerDashboardTableLayout>> = {
@@ -135,6 +143,47 @@ const STAT_CARD_TABLE_ICONS: Record<StatCardId, React.ReactNode> = {
     completed_followups: <CheckCircle2 />,
     counselling: <ClipboardList />,
     admitted: <GraduationCap />,
+    whatsapp_sent: <MessageCircle />,
+    email_sent: <Mail />,
+};
+
+const WHATSAPP_SUPPORTED_PERIODS: Partial<Record<PeriodOption, string>> = {
+    All: 'all',
+    Today: 'today',
+    'This Week': 'this_week',
+    'This Month': 'this_month',
+    'This Year': 'this_year',
+};
+
+const cleanWhatsappPreview = (text?: string) =>
+    String(text || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const stripEmailHtml = (body?: string, isHtml?: boolean) => {
+    const raw = String(body || '').replace(/\r\n/g, '\n');
+    if (!raw.trim()) return '';
+    const looksHtml = isHtml === true || /<\/?(?:p|div|br|span|strong|em|b|i|u|ul|ol|li|a|table|tr|td|th|h[1-6])\b/i.test(raw);
+    if (!looksHtml) return raw.replace(/\n{3,}/g, '\n\n').trim();
+    return raw
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n[ \t]+/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+};
+
+const formatEmailDateTime = (iso?: string | null) => {
+    if (!iso) return '—';
+    const m = moment(iso);
+    return m.isValid() ? m.format('DD/MM/YYYY · hh:mm A') : String(iso);
 };
 
 const readCurrentUser = (): { id: string; name: string } => {
@@ -326,6 +375,10 @@ function TelecallerDashboard() {
         // Stat Card Table Data State
         tableLoading: false,
         contactList: [] as any[],
+        whatsappAllList: [] as any[],
+        whatsappList: [] as any[],
+        emailList: [] as any[],
+        previewEmail: null as any,
         tableTotalRecords: 0,
         tablePage: 1,
         tablePageSize: 10,
@@ -731,6 +784,100 @@ function TelecallerDashboard() {
         }
     };
 
+    const fetchWhatsappChatsTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const supportedPreset = WHATSAPP_SUPPORTED_PERIODS[datePeriod];
+            const apiPreset = supportedPreset || 'all';
+            const search = debouncedTableSearch?.trim() || '';
+            const res: any = await Models.whatsapp.whatsapp_contact_list(
+                1,
+                'permitted',
+                apiPreset,
+                search,
+                state.currentUserId || null
+            );
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            let rows = Array.isArray(rawList) ? rawList : [];
+
+            // For periods not directly supported as a date_preset by whatsapp/chats, filter client-side
+            if (!supportedPreset && datePeriod !== 'All' && (state.from_date || state.to_date)) {
+                const start = state.from_date ? moment(state.from_date).startOf('day') : null;
+                const end = state.to_date ? moment(state.to_date).endOf('day') : null;
+                rows = rows.filter((item: any) => {
+                    const ts = item?.lastMessageTime ?? item?.updatedAt ?? item?.createdAt;
+                    if (!ts) return false;
+                    const m = moment(ts);
+                    if (!m.isValid()) return false;
+                    if (start && m.isBefore(start)) return false;
+                    if (end && m.isAfter(end)) return false;
+                    return true;
+                });
+            }
+
+            const pageSize = state.tablePageSize || 10;
+            const total = rows.length;
+            const safePage = Math.max(1, Math.min(page, Math.max(1, Math.ceil(total / pageSize))));
+            const startIdx = (safePage - 1) * pageSize;
+
+            updateState({
+                whatsappAllList: rows,
+                whatsappList: rows.slice(startIdx, startIdx + pageSize),
+                tableTotalRecords: total,
+                tablePage: safePage,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                whatsappAllList: [],
+                whatsappList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchWhatsappChatsTable error:', error);
+        }
+    };
+
+    const fetchEmailTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const supportedPreset = WHATSAPP_SUPPORTED_PERIODS[datePeriod];
+            const datePreset = supportedPreset || 'custom';
+            const dateFrom =
+                datePreset === 'custom' && state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null;
+            const dateTo =
+                datePreset === 'custom' && state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null;
+            const pageSize = state.tablePageSize || 10;
+            const res: any = await Models.email.email_list(
+                'sent',
+                page,
+                pageSize,
+                debouncedTableSearch?.trim() || '',
+                datePreset,
+                dateFrom,
+                dateTo,
+                null,
+                state.currentUserId || null
+            );
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const rows = Array.isArray(rawList) ? rawList : [];
+            const meta = res?.meta || {};
+            updateState({
+                emailList: rows,
+                tableTotalRecords: Number(meta.total ?? rows.length),
+                tablePage: Number(meta.page ?? page),
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                emailList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchEmailTable error:', error);
+        }
+    };
+
     const fetchTableForCard = (cardId: StatCardId, page = 1) => {
         switch (cardId) {
             case 'created_contacts':
@@ -768,6 +915,10 @@ function TelecallerDashboard() {
                 return fetchContactsTable(page, { quick_tab: 'counselling', team_filter_mode:'all' });
             case 'admitted':
                 return fetchContactsTable(page, { stage: 'Admitted', team_filter_mode:'all' });
+            case 'whatsapp_sent':
+                return fetchWhatsappChatsTable(page);
+            case 'email_sent':
+                return fetchEmailTable(page);
         }
     };
 
@@ -1195,35 +1346,323 @@ function TelecallerDashboard() {
         },
     ];
 
-    const tableColumns = layoutColumns ?? defaultTableColumns;
+    const isWhatsappCard = selectedStatCard === 'whatsapp_sent';
+    const isEmailCard = selectedStatCard === 'email_sent';
+    const isCommCard = isWhatsappCard || isEmailCard;
 
-    const activeTableFilters = [
-        state.tableSearch.trim() && {
-            key: 'search',
-            label: `Search: "${state.tableSearch.trim()}"`,
-            clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+    const whatsappTableColumns: DataTableColumn<any>[] = [
+        {
+            accessor: 'studentName',
+            title: 'Student Name',
+            render: (row: any) => (
+                <button
+                    type="button"
+                    onClick={() => handleViewContact(row)}
+                    className="flex flex-col text-left"
+                >
+                    <span className="font-semibold text-gray-900 hover:text-[#39854a] dark:text-white">
+                        {row.studentName || 'Unknown'}
+                    </span>
+                    <span className="mt-0.5 text-xs text-gray-400">
+                        {[row.enquiryId || (row.id ? `ID: ${row.id}` : ''), row.currentQualification || row.educationLevel]
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
+                    </span>
+                </button>
+            ),
         },
-        state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
-            key: 'city',
-            label: `City: ${state.cityFilter?.label}`,
-            clear: () => updateState({ cityFilter: ALL_CITIES_OPTION, tablePage: 1 }),
+        {
+            accessor: 'mobile',
+            title: 'Mobile',
+            render: (row: any) => (
+                <span className="whitespace-nowrap font-semibold text-gray-900 dark:text-white">
+                    {row.mobile || row.mobileNormalized || '—'}
+                </span>
+            ),
         },
-        state.institutionFilter?.value !== ALL_INSTITUTIONS_OPTION.value && {
-            key: 'institution',
-            label: `Institution: ${state.institutionFilter?.label}`,
-            clear: () => updateState({ institutionFilter: ALL_INSTITUTIONS_OPTION, tablePage: 1 }),
+        {
+            accessor: 'lastMessage',
+            title: 'Last Message',
+            render: (row: any) => {
+                const preview = cleanWhatsappPreview(row.lastMessage);
+                const isOutgoing = String(row.lastMessageDirection || '').toLowerCase() === 'outgoing';
+                return (
+                    <div className="flex max-w-[300px] flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                            {row.lastMessageDirection && (
+                                <span
+                                    className={`inline-flex shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                        isOutgoing
+                                            ? 'bg-[#eaf5ed] text-[#1b5e3a] dark:bg-[#14532d]/40 dark:text-[#86efac]'
+                                            : 'bg-[#fef7e6] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300'
+                                    }`}
+                                >
+                                    {isOutgoing ? 'Sent' : 'Received'}
+                                </span>
+                            )}
+                            {row.lastMessageAttachment && (
+                                <span
+                                    className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#39854a]"
+                                    title={String(row.lastMessageAttachment)}
+                                >
+                                    <Paperclip className="h-3 w-3" />
+                                </span>
+                            )}
+                        </div>
+                        <span
+                            className="truncate text-xs text-gray-700 dark:text-gray-300"
+                            title={row.lastMessage || ''}
+                        >
+                            {preview || (row.lastMessageAttachment ? String(row.lastMessageAttachment) : '—')}
+                        </span>
+                    </div>
+                );
+            },
         },
-        state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
-            key: 'qualification',
-            label: `Qualification: ${state.qualificationFilter?.label}`,
-            clear: () => updateState({ qualificationFilter: ALL_QUALIFICATIONS_OPTION, tablePage: 1 }),
+        {
+            accessor: 'lastMessageSenderName',
+            title: 'Sent By',
+            render: (row: any) => (
+                <span className="whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                    {row.lastMessageSenderName || row.assignedToName || '—'}
+                </span>
+            ),
         },
-        state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
-            key: 'stage',
-            label: `Stage: ${state.stageFilter?.label}`,
-            clear: () => updateState({ stageFilter: ALL_STAGES_OPTION, tablePage: 1 }),
+        {
+            accessor: 'lastMessageTime',
+            title: 'Last Activity',
+            render: (row: any) => (
+                <span className="whitespace-nowrap font-mono text-xs text-gray-600 dark:text-gray-300">
+                    {row.lastMessageDisplay ||
+                        (row.lastMessageTime ? moment(row.lastMessageTime).format('DD MMM, hh:mm A') : '—')}
+                </span>
+            ),
         },
-    ].filter(Boolean) as { key: string; label: string; clear: () => void }[];
+        {
+            accessor: 'admissionStage',
+            title: 'Stage',
+            render: (row: any) => {
+                const statusStr = row.admissionStage || 'New';
+                return (
+                    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${getStageBadgeClass(String(statusStr))}`}>
+                        {statusStr}
+                    </span>
+                );
+            },
+        },
+        // {
+        //     accessor: 'unreadCount',
+        //     title: 'Unread',
+        //     textAlignment: 'center' as const,
+        //     render: (row: any) => {
+        //         const count = Number(row.unreadCount ?? 0);
+        //         return count > 0 ? (
+        //             <span className="inline-flex min-w-[1.5rem] items-center justify-center rounded-full bg-[#39854a] px-2 py-0.5 text-xs font-bold text-white">
+        //                 {count}
+        //             </span>
+        //         ) : (
+        //             <span className="text-xs text-gray-400">0</span>
+        //         );
+        //     },
+        // },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
+            render: (row: any) => (
+                <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                    <button
+                        type="button"
+                        onClick={() =>
+                            navigateToContactChat(router, '/telecaller/chat', row, row.mobile || row.mobileNormalized)
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-1 text-xs font-semibold text-[#1b5e3a] transition hover:bg-[#d8eedf]"
+                    >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Chat</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleViewContact(row)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>View</span>
+                    </button>
+                </div>
+            ),
+        },
+    ];
+
+    const emailTableColumns: DataTableColumn<any>[] = [
+        {
+            accessor: 'studentName',
+            title: 'Student',
+            render: (row: any) => (
+                <button
+                    type="button"
+                    disabled={!row.contactId}
+                    onClick={() => {
+                        if (row.contactId) {
+                            handleViewContact({ id: row.contactId, student_name: row.studentName });
+                        }
+                    }}
+                    className={`text-left text-sm font-semibold text-gray-900 dark:text-white ${
+                        row.contactId ? 'hover:text-[#39854a]' : 'cursor-default'
+                    }`}
+                >
+                    {row.studentName || 'Unknown'}
+                </button>
+            ),
+        },
+        {
+            accessor: 'toEmail',
+            title: 'To Email',
+            render: (row: any) => (
+                <span className="block max-w-[210px] truncate text-sm text-gray-600 dark:text-gray-300" title={row.toEmail || ''}>
+                    {row.toEmail || '—'}
+                </span>
+            ),
+        },
+        {
+            accessor: 'subject',
+            title: 'Subject',
+            render: (row: any) => {
+                const subject = String(row.subject || '(No Subject)').trim();
+                const snippet = stripEmailHtml(row.body, row.isHtml).replace(/\s+/g, ' ').trim();
+                return (
+                    <div className="flex max-w-[280px] flex-col">
+                        <span className="truncate text-sm font-semibold text-gray-900 dark:text-white" title={subject}>
+                            {subject}
+                        </span>
+                        <span className="mt-0.5 truncate text-xs text-secondary" title={snippet}>
+                            {snippet || '—'}
+                        </span>
+                    </div>
+                );
+            },
+        },
+        {
+            accessor: 'sentByName',
+            title: 'Sent By',
+            render: (row: any) => (
+                <span className="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                    {row.sentByName || row.fromEmail || '—'}
+                </span>
+            ),
+        },
+        {
+            accessor: 'sentAt',
+            title: 'Sent At',
+            render: (row: any) => (
+                <span className="whitespace-nowrap font-mono text-xs text-gray-600 dark:text-gray-300">
+                    {formatEmailDateTime(row.sentAt)}
+                </span>
+            ),
+        },
+        {
+            accessor: 'status',
+            title: 'Status',
+            render: (row: any) => {
+                const isInbox = String(row.folder || '').toLowerCase() === 'inbox' || String(row.status || '').toLowerCase() === 'received';
+                const label = row.status || (isInbox ? 'Received' : 'Sent');
+                return (
+                    <span
+                        className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                            isInbox
+                                ? 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]'
+                                : 'border-[#cce5d5] bg-[#eaf5ed] text-[#1b5e3a]'
+                        }`}
+                    >
+                        {label}
+                    </span>
+                );
+            },
+        },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
+            render: (row: any) => (
+                <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                    <button
+                        type="button"
+                        onClick={() => updateState({ previewEmail: row })}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>View</span>
+                    </button>
+                    {/* <button
+                        type="button"
+                        title="Open in Email Page"
+                        onClick={() =>
+                            router.push(
+                                row.contactId
+                                    ? { pathname: '/telecaller/email', query: { contactId: row.contactId } }
+                                    : '/telecaller/email'
+                            )
+                        }
+                        className="rounded-lg border border-[#cce5d5] bg-[#eaf5ed] p-1.5 text-[#1b5e3a] transition hover:bg-[#d8eedf]"
+                    >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                    </button> */}
+                </div>
+            ),
+        },
+    ];
+
+    const tableColumns = isWhatsappCard
+        ? whatsappTableColumns
+        : isEmailCard
+          ? emailTableColumns
+          : layoutColumns ?? defaultTableColumns;
+
+    const activeTableRecords = isWhatsappCard
+        ? state.whatsappList
+        : isEmailCard
+          ? state.emailList
+          : state.contactList;
+
+    const activeTableFilters = (
+        isCommCard
+            ? [
+                  state.tableSearch.trim() && {
+                      key: 'search',
+                      label: `Search: "${state.tableSearch.trim()}"`,
+                      clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+                  },
+              ]
+            : [
+                  state.tableSearch.trim() && {
+                      key: 'search',
+                      label: `Search: "${state.tableSearch.trim()}"`,
+                      clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+                  },
+                  state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
+                      key: 'city',
+                      label: `City: ${state.cityFilter?.label}`,
+                      clear: () => updateState({ cityFilter: ALL_CITIES_OPTION, tablePage: 1 }),
+                  },
+                  state.institutionFilter?.value !== ALL_INSTITUTIONS_OPTION.value && {
+                      key: 'institution',
+                      label: `Institution: ${state.institutionFilter?.label}`,
+                      clear: () => updateState({ institutionFilter: ALL_INSTITUTIONS_OPTION, tablePage: 1 }),
+                  },
+                  state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
+                      key: 'qualification',
+                      label: `Qualification: ${state.qualificationFilter?.label}`,
+                      clear: () => updateState({ qualificationFilter: ALL_QUALIFICATIONS_OPTION, tablePage: 1 }),
+                  },
+                  state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
+                      key: 'stage',
+                      label: `Stage: ${state.stageFilter?.label}`,
+                      clear: () => updateState({ stageFilter: ALL_STAGES_OPTION, tablePage: 1 }),
+                  },
+              ]
+    ).filter(Boolean) as { key: string; label: string; clear: () => void }[];
 
     return (
         <div className="main-page">
@@ -1470,7 +1909,6 @@ function TelecallerDashboard() {
                     },
                     {
                         id: 'whatsapp_sent',
-                        clickable: false,
                         title: 'Total WhatsApp Sent',
                         value: overview.whatsapp_sent,
                         subtitle: 'WhatsApp messages sent',
@@ -1479,7 +1917,6 @@ function TelecallerDashboard() {
                     },
                     {
                         id: 'email_sent',
-                        clickable: false,
                         title: 'Total Email Sent',
                         value: overview.email_sent,
                         subtitle: 'Emails sent to students',
@@ -1501,7 +1938,13 @@ function TelecallerDashboard() {
                                 type="text"
                                 value={state.tableSearch}
                                 onChange={(e) => updateState({ tableSearch: e.target.value, tablePage: 1 })}
-                                placeholder="Search student name, phone number, enquiry ID, city, or course..."
+                                placeholder={
+                                    isWhatsappCard
+                                        ? 'Search student name, phone number, or enquiry ID...'
+                                        : isEmailCard
+                                          ? 'Search student name, email address, or subject...'
+                                          : 'Search student name, phone number, enquiry ID, city, or course...'
+                                }
                                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-xs text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
                             />
                             {state.tableSearch && (
@@ -1515,6 +1958,7 @@ function TelecallerDashboard() {
                             )}
                         </div>
 
+                        {!isCommCard && (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
@@ -1587,6 +2031,7 @@ function TelecallerDashboard() {
                                 />
                             </div>
                         </div>
+                        )}
 
                         {activeTableFilters.length > 0 && (
                             <div className="contacts-filters__active">
@@ -1654,15 +2099,21 @@ function TelecallerDashboard() {
                             key={selectedStatCard}
                             className="contacts-data-table table-responsive"
                             minHeight={240}
-                            records={state.contactList}
+                            records={activeTableRecords}
                             columns={tableColumns}
                             fetching={state.tableLoading}
                             withBorder={false}
                             highlightOnHover
-                            noRecordsText="No contacts found"
+                            noRecordsText={
+                                isWhatsappCard
+                                    ? 'No WhatsApp chats found'
+                                    : isEmailCard
+                                      ? 'No emails found'
+                                      : 'No contacts found'
+                            }
                             sortStatus={state.tableSortStatus}
                             onSortStatusChange={(s) => updateState({ tableSortStatus: s, tablePage: 1 })}
-                            totalRecords={state.contactList.length}
+                            totalRecords={activeTableRecords.length}
                             recordsPerPage={state.tablePageSize}
                             page={null}
                             onPageChange={() => {}}
@@ -1678,9 +2129,19 @@ function TelecallerDashboard() {
                                     currentPages={state.tablePage}
                                     activeNumber={(page: number) => {
                                         updateState({ tablePage: page });
-                                        fetchTableForCard(selectedStatCard, page);
+                                        if (isWhatsappCard) {
+                                            const startIdx = (page - 1) * (state.tablePageSize || 10);
+                                            updateState({
+                                                whatsappList: state.whatsappAllList.slice(
+                                                    startIdx,
+                                                    startIdx + (state.tablePageSize || 10)
+                                                ),
+                                            });
+                                        } else {
+                                            fetchTableForCard(selectedStatCard, page);
+                                        }
                                     }}
-                                    infoLabel="contacts"
+                                    infoLabel={isWhatsappCard ? 'chats' : isEmailCard ? 'emails' : 'contacts'}
                                 />
                             </div>
                         )}
@@ -1748,6 +2209,109 @@ function TelecallerDashboard() {
                     }
                 }}
             />
+
+            <Modal
+                open={Boolean(state.previewEmail)}
+                close={() => updateState({ previewEmail: null })}
+                title={state.previewEmail?.subject || '(No Subject)'}
+                maxWidth="max-w-2xl"
+            >
+                {state.previewEmail && (
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs sm:grid-cols-2 dark:border-gray-800 dark:bg-[#121e32]">
+                            <div>
+                                <span className="font-semibold text-gray-500">Student: </span>
+                                <span className="font-semibold text-gray-900 dark:text-white">
+                                    {state.previewEmail.studentName || 'Unknown'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="font-semibold text-gray-500">Status: </span>
+                                <span className="font-semibold text-[#1b5e3a]">
+                                    {state.previewEmail.status || 'Sent'}
+                                </span>
+                            </div>
+                            <div className="truncate">
+                                <span className="font-semibold text-gray-500">From: </span>
+                                <span className="text-gray-800 dark:text-gray-200">
+                                    {state.previewEmail.fromEmail || '—'}
+                                </span>
+                            </div>
+                            <div className="truncate">
+                                <span className="font-semibold text-gray-500">To: </span>
+                                <span className="text-gray-800 dark:text-gray-200">
+                                    {state.previewEmail.toEmail || '—'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="font-semibold text-gray-500">Sent By: </span>
+                                <span className="text-gray-800 dark:text-gray-200">
+                                    {state.previewEmail.sentByName || state.previewEmail.fromEmail || '—'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="font-semibold text-gray-500">Date & Time: </span>
+                                <span className="font-mono text-gray-800 dark:text-gray-200">
+                                    {formatEmailDateTime(state.previewEmail.sentAt)}
+                                </span>
+                            </div>
+                        </div>
+
+                        {Array.isArray(state.previewEmail.threadMessages) &&
+                        state.previewEmail.threadMessages.length > 1 ? (
+                            <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+                                {state.previewEmail.threadMessages.map((msg: any, idx: number) => (
+                                    <div
+                                        key={msg?.id ?? idx}
+                                        className="rounded-lg border border-gray-200 bg-white p-3.5 text-sm dark:border-gray-700 dark:bg-[#0e1726]"
+                                    >
+                                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {msg?.sentByName || msg?.fromEmail || '—'}
+                                            </span>
+                                            <span className="font-mono">{formatEmailDateTime(msg?.sentAt)}</span>
+                                        </div>
+                                        <p className="whitespace-pre-line text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                                            {stripEmailHtml(msg?.body, msg?.isHtml) || '(Empty message body)'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="max-h-[420px] overflow-y-auto rounded-lg border border-gray-200 bg-white p-4 text-sm leading-relaxed text-gray-800 whitespace-pre-line dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200">
+                                {stripEmailHtml(state.previewEmail.body, state.previewEmail.isHtml) ||
+                                    '(Empty message body)'}
+                            </div>
+                        )}
+
+                        <div className="flex items-center justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => updateState({ previewEmail: null })}
+                                className="rounded-lg border border-gray-200 px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                Close
+                            </button>
+                            {/* <button
+                                type="button"
+                                onClick={() => {
+                                    const contactId = state.previewEmail?.contactId;
+                                    updateState({ previewEmail: null });
+                                    router.push(
+                                        contactId
+                                            ? { pathname: '/telecaller/email', query: { contactId } }
+                                            : '/telecaller/email'
+                                    );
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#39854a] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2f6e3d]"
+                            >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span>Open in Email Page</span>
+                            </button> */}
+                        </div>
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 }
