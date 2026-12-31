@@ -521,6 +521,7 @@ const contacts = {
         contactId: string | number,
         body?: {
             pagination?: boolean | string;
+            page_size?: number;
             counsellor_id?: string | number;
             team_filter_mode?: string;
             own?: boolean;
@@ -543,6 +544,9 @@ const contacts = {
             } 
             if (body?.pagination === undefined) {
                 url += `&pagination=false`;
+            }
+            if (body?.page_size) {
+                url += `&page_size=${encodeURIComponent(String(body.page_size))}`;
             }
             if (body?.counsellor_id !== undefined) {
                 url += `&counsellor_id=${encodeURIComponent(String(body.counsellor_id))}`;
@@ -594,6 +598,54 @@ const contacts = {
             let url = `counselling-appointments`;
             instance()
                 .post(url, data)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    call_entries: (params?: {
+        page?: number;
+        pageSize?: number;
+        search?: string;
+        date_preset?: string | null;
+        date_from?: string | null;
+        date_to?: string | null;
+        staff_id?: string | number | null;
+        team?: boolean | null;
+        staff_role?: string | null;
+    }) => {
+        let promise = new Promise((resolve, reject) => {
+            const query = new URLSearchParams();
+            if (params?.page) query.append('page', String(params.page));
+            if (params?.pageSize) query.append('pageSize', String(params.pageSize));
+            if (params?.search && String(params.search).trim()) {
+                query.append('search', String(params.search).trim());
+            }
+            if (params?.date_preset) query.append('date_preset', String(params.date_preset));
+            if (params?.date_from) query.append('date_from', String(params.date_from));
+            if (params?.date_to) query.append('date_to', String(params.date_to));
+            if (params?.staff_id != null && String(params.staff_id).trim() !== '') {
+                query.append('staff_id', String(params.staff_id));
+            }
+            if (params?.team !== undefined && params?.team !== null) {
+                query.append('team', String(params.team));
+            }
+            if (params?.staff_role && String(params.staff_role).trim() !== '') {
+                query.append('staff_role', String(params.staff_role).trim());
+            }
+            const qs = query.toString();
+            const url = qs ? `contact-call-entries?${qs}` : `contact-call-entries`;
+            instance()
+                .get(url)
                 .then((res) => {
                     resolve(res.data);
                 })

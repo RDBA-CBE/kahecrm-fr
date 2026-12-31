@@ -6104,19 +6104,19 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 >
                     {state.activeTab === 'calls' ? (
                         <div className="space-y-5">
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Call Attempts</div>
                                     <div className="mt-1 text-[20px] font-bold leading-tight text-gray-900 dark:text-white">
                                         {data.callsAttempted ?? 0}
                                     </div>
                                 </div>
-                                <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
+                                {/* <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Successful Calls</div>
                                     <div className="mt-1 text-[20px] font-bold leading-tight text-dgreen">
                                         {data.callsConnected ?? 0}
                                     </div>
-                                </div>
+                                </div> */}
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Last Call Status</div>
                                     <div className="mt-1.5 text-[15px] font-bold leading-tight text-dgreen">

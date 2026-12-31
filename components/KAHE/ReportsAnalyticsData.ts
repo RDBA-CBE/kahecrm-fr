@@ -20,7 +20,16 @@ export type ReportTabId =
     | 'institution'
     | 'whatsapp';
 
-export type ReportPeriodKey = 'today' | 'week' | 'month' | 'year' | 'custom';
+export type ReportPeriodKey =
+    | 'all'
+    | 'today'
+    | 'week'
+    | 'last_week'
+    | 'month'
+    | 'last_month'
+    | 'last_3_months'
+    | 'year'
+    | 'custom';
 
 export const REPORT_TABS: { id: ReportTabId; label: string }[] = [
     { id: 'pipeline', label: 'Admission Pipeline' },

@@ -8,7 +8,10 @@ const whatsapp = {
         page?: any,
         mode?: 'permitted' | 'unread' | string,
         date_preset?: 'all' | 'today' | 'this_week' | 'this_month' | 'this_year' | string,
-        search?: string
+        search?: string,
+        staff_id?: string | number | null,
+        team?: boolean | null,
+        staff_role?: string | null
     ) => {
         let promise = new Promise((resolve, reject) => {
             const params = new URLSearchParams();
@@ -17,6 +20,15 @@ const whatsapp = {
             params.append('pagination', 'false');
             if (date_preset) params.append('date_preset', String(date_preset));
             if (search && String(search).trim()) params.append('search', String(search).trim());
+            if (staff_id != null && String(staff_id).trim() !== '') {
+                params.append('staff_id', String(staff_id));
+            }
+            if (team !== undefined && team !== null) {
+                params.append('team', String(team));
+            }
+            if (staff_role && String(staff_role).trim() !== '') {
+                params.append('staff_role', String(staff_role).trim());
+            }
             const query = params.toString();
             let url = query ? `whatsapp/chats?${query}` : `whatsapp/chats`;
             instance()
@@ -52,6 +64,61 @@ const whatsapp = {
                 params.append('pagination', 'false');
             }
             let url = `whatsapp/messages?${params.toString()}`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    sent_message_list: (options?: {
+        direction?: 'outgoing' | 'incoming' | string;
+        delivery_status?: 'failed' | 'sent' | 'delivered' | 'read' | 'replied' | string;
+        date_preset?: string | null;
+        date_from?: string | null;
+        date_to?: string | null;
+        search?: string;
+        pagination?: boolean;
+        page?: number;
+        pageSize?: number;
+        staff_id?: string | number | null;
+        team?: boolean | null;
+        staff_role?: string | null;
+    }) => {
+        let promise = new Promise((resolve, reject) => {
+            const params = new URLSearchParams();
+            if (options?.direction) params.append('direction', String(options.direction));
+            if (options?.delivery_status) params.append('delivery_status', String(options.delivery_status));
+            if (options?.date_preset) params.append('date_preset', String(options.date_preset));
+            if (options?.date_from) params.append('date_from', String(options.date_from));
+            if (options?.date_to) params.append('date_to', String(options.date_to));
+            if (options?.search && String(options.search).trim()) {
+                params.append('search', String(options.search).trim());
+            }
+            if (options?.pagination !== undefined) {
+                params.append('pagination', String(options.pagination));
+            }
+            if (options?.page != null) params.append('page', String(options.page));
+            if (options?.pageSize != null) params.append('pageSize', String(options.pageSize));
+            if (options?.staff_id != null && String(options.staff_id).trim() !== '') {
+                params.append('staff_id', String(options.staff_id));
+            }
+            if (options?.team !== undefined && options?.team !== null) {
+                params.append('team', String(options.team));
+            }
+            if (options?.staff_role && String(options.staff_role).trim() !== '') {
+                params.append('staff_role', String(options.staff_role).trim());
+            }
+            const url = `whatsapp/messages?${params.toString()}`;
             instance()
                 .get(url)
                 .then((res) => {

@@ -4,6 +4,7 @@ import {
     ArrowLeft,
     ArrowLeftRight,
     Download,
+    ExternalLink,
     FileText,
     Image as ImageIcon,
     Info,
@@ -683,7 +684,7 @@ const derivePeriodFromDate = (iso?: string | number | null): Exclude<WhatsAppPer
 };
 
 const getSimpleDeliveryLabel = (status?: string | null, failureReason?: string | null) => {
-    const normalized = String(status || '').toLowerCase();
+    const normalized = String(status || '').trim().toLowerCase();
     const reason = String(failureReason || '').trim();
     const isFailed =
         Boolean(reason) ||
@@ -693,6 +694,7 @@ const getSimpleDeliveryLabel = (status?: string | null, failureReason?: string |
         normalized === 'rejected';
     if (isFailed) return 'Failed';
     if (!normalized) return '';
+    if (normalized === 'read') return 'Read';
     return 'Sent';
 };
 
@@ -701,31 +703,63 @@ const MEDIA_MESSAGE_TYPES = new Set(['image', 'video', 'audio', 'document', 'pdf
 const getAttachmentKind = (
     messageType?: string,
     mimeType?: string,
-    fileName?: string
+    fileName?: string,
+    headerType?: string,
+    fileUrl?: string
 ): WhatsAppAttachmentKind | undefined => {
     const type = String(messageType || '').toLowerCase();
+    const header = String(headerType || '').toLowerCase();
     const mime = String(mimeType || '').toLowerCase();
     const name = String(fileName || '').toLowerCase();
+    const cleanUrl = String(fileUrl || '').split(/[?#]/)[0].toLowerCase();
+    const ref = name || cleanUrl;
 
-    if (type.includes('image') || mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) {
+    if (
+        type.includes('image') ||
+        header.includes('image') ||
+        mime.startsWith('image/') ||
+        /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(ref) ||
+        /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(cleanUrl)
+    ) {
         return 'image';
     }
-    if (type.includes('video') || mime.startsWith('video/') || /\.(mp4|mov|avi|webm|mkv)$/i.test(name)) {
+    if (
+        type.includes('video') ||
+        header.includes('video') ||
+        mime.startsWith('video/') ||
+        /\.(mp4|mov|avi|webm|mkv)$/i.test(ref) ||
+        /\.(mp4|mov|avi|webm|mkv)$/i.test(cleanUrl)
+    ) {
         return 'video';
     }
-    if (type.includes('audio') || mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(name)) {
+    if (
+        type.includes('audio') ||
+        header.includes('audio') ||
+        mime.startsWith('audio/') ||
+        /\.(mp3|wav|ogg|m4a|aac)$/i.test(ref) ||
+        /\.(mp3|wav|ogg|m4a|aac)$/i.test(cleanUrl)
+    ) {
         return 'audio';
     }
-    if (type.includes('pdf') || mime.includes('pdf') || name.endsWith('.pdf')) {
+    if (
+        type.includes('pdf') ||
+        header.includes('pdf') ||
+        mime.includes('pdf') ||
+        ref.endsWith('.pdf') ||
+        cleanUrl.endsWith('.pdf')
+    ) {
         return 'pdf';
     }
     if (
         type.includes('document') ||
+        header.includes('document') ||
         type === 'file' ||
+        header === 'file' ||
         mime.includes('officedocument') ||
         mime.includes('msword') ||
         mime.includes('spreadsheet') ||
-        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(name)
+        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(ref) ||
+        /\.(docx?|xlsx?|pptx?|txt|csv|zip|rar)$/i.test(cleanUrl)
     ) {
         return 'document';
     }
@@ -755,6 +789,19 @@ const resolveAttachmentName = (item: any) =>
         (typeof item?.file === 'object' ? item?.file?.name : '') ||
         ''
     ).trim();
+
+const extractFileNameFromUrl = (url?: string) => {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    const withoutQueryOrHash = raw.split(/[?#]/)[0];
+    const segment = withoutQueryOrHash.split('/').filter(Boolean).pop() || '';
+    if (!segment) return '';
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return segment;
+    }
+};
 
 const downloadAttachmentFile = async (url: string, fileName: string) => {
     if (!url) return;
@@ -788,17 +835,23 @@ const mapWhatsAppApiMessage = (item: any): WhatsAppMessageItem => {
     const isOutgoing = senderType === 'staff' || senderType === 'system' || senderType === 'bot';
     const deliveryStatus = getSimpleDeliveryLabel(item?.deliveryStatus, item?.failureReason);
     const messageType = item?.messageType ? String(item.messageType) : undefined;
+    const headerType = String(item?.headerType || item?.header_type || '').trim().toLowerCase();
     const mimeType = String(item?.mimeType || item?.contentType || item?.mediaMimeType || '');
     const attachmentUrl = resolveAttachmentUrl(item);
-    const attachmentName = resolveAttachmentName(item);
+    const attachmentName = resolveAttachmentName(item) || extractFileNameFromUrl(attachmentUrl);
     const normalizedType = String(messageType || '').toLowerCase();
     const hasMediaPayload =
         Boolean(attachmentName) ||
         Boolean(attachmentUrl) ||
-        MEDIA_MESSAGE_TYPES.has(normalizedType);
+        MEDIA_MESSAGE_TYPES.has(normalizedType) ||
+        MEDIA_MESSAGE_TYPES.has(headerType);
     const attachmentKind = hasMediaPayload
-        ? getAttachmentKind(messageType, mimeType, attachmentName) ||
-        (normalizedType === 'document' ? 'document' : undefined)
+        ? getAttachmentKind(messageType, mimeType, attachmentName, headerType, attachmentUrl) ||
+        (normalizedType === 'document' || headerType === 'document'
+            ? 'document'
+            : attachmentUrl
+                ? 'file'
+                : undefined)
         : undefined;
 
     const rawTimestamp = item?.timestamp ?? item?.createdAt ?? item?.lastMessageTime ?? undefined;
@@ -1089,6 +1142,8 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     const scrolledListContactId = useRef<string | null>(null);
     const loadedMessagesContactIds = useRef<Set<string>>(new Set());
     const pendingScrollContactId = useRef<string | null>(null);
+    const pendingScrollToFailedRef = useRef<{ contactId: string; messageId?: string } | null>(null);
+    const failedHighlightTimerRef = useRef<number | null>(null);
     const messagesRequestId = useRef(0);
     const contactsRequestId = useRef(0);
     const silentContactsRequestId = useRef(0);
@@ -1111,7 +1166,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         templates: templatesProp || [],
         selectedId: initialSelectedId,
         searchQuery: '',
-        scopeTab: 'permitted' as 'permitted' | 'unread',
+        scopeTab: 'permitted' as 'all' | 'permitted' | 'unread' | 'failed',
         periodFilter: 'all' as WhatsAppPeriodFilter,
         showSnapshot: false,
         mobileShowThread: false,
@@ -1147,6 +1202,11 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         isLoadingTemplates: !skipTemplateFetch,
         permittedCount: permittedCountProp ?? 0,
         unreadTotal: 0,
+        failedMessages: [] as any[],
+        failedCount: 0,
+        isLoadingFailed: false,
+        selectedFailedId: '' as string,
+        highlightedFailedId: '' as string,
     });
 
     const conversations: WhatsAppConversation[] = state.conversations;
@@ -1179,7 +1239,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     const effectiveTemplateSearch = state.templateSearch.trim() ? debouncedTemplateSearch.trim() : '';
 
     const loadWhatsAppContacts = async (
-        mode: 'permitted' | 'unread' = 'permitted',
+        mode: 'all' | 'permitted' | 'unread' = 'permitted',
         datePreset: WhatsAppPeriodFilter = 'all',
         options?: { preserveSelection?: boolean; search?: string }
     ) => {
@@ -1267,9 +1327,144 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         }
     };
 
+    const loadFailedMessages = async (
+        datePreset: WhatsAppPeriodFilter = 'all',
+        search = ''
+    ) => {
+        if (skipContactFetch) return;
+
+        const requestId = ++contactsRequestId.current;
+        try {
+            setState({ isLoadingFailed: true, scopeTab: 'failed', periodFilter: datePreset });
+            const res: any = await Models.whatsapp.sent_message_list({
+                delivery_status: 'failed',
+                pagination: false,
+                date_preset: datePreset || 'all',
+                search: search.trim() || undefined,
+            });
+            if (requestId !== contactsRequestId.current) return;
+
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const rows = Array.isArray(rawList) ? rawList : [];
+            const meta = res?.meta || {};
+            setState({
+                failedMessages: rows,
+                failedCount: Number(meta.total ?? rows.length),
+                isLoadingFailed: false,
+                scopeTab: 'failed',
+                periodFilter: datePreset,
+            });
+        } catch (error) {
+            if (requestId !== contactsRequestId.current) return;
+            console.log('loadFailedMessages error:', error);
+            setState({
+                failedMessages: [],
+                failedCount: 0,
+                isLoadingFailed: false,
+            });
+        }
+    };
+
+    const scrollToFailedMessage = (preferredMessageId?: string) => {
+        const container = messagesBodyRef.current;
+        if (!container) return false;
+
+        let target: HTMLElement | null = null;
+        if (preferredMessageId) {
+            const nodes = container.querySelectorAll<HTMLElement>('[data-message-id]');
+            for (let i = 0; i < nodes.length; i++) {
+                if (nodes[i].getAttribute('data-message-id') === preferredMessageId) {
+                    target = nodes[i];
+                    break;
+                }
+            }
+        }
+        if (!target) {
+            const failedNodes = container.querySelectorAll<HTMLElement>('[data-message-failed="true"]');
+            if (failedNodes.length > 0) {
+                target = failedNodes[failedNodes.length - 1];
+            }
+        }
+        if (!target) return false;
+
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const targetId = target.getAttribute('data-message-id') || '';
+        if (targetId) {
+            setState({ highlightedFailedId: targetId });
+            if (failedHighlightTimerRef.current) {
+                window.clearTimeout(failedHighlightTimerRef.current);
+            }
+            failedHighlightTimerRef.current = window.setTimeout(() => {
+                setState({ highlightedFailedId: '' });
+            }, 2400);
+        }
+        return true;
+    };
+
+    const scheduleScrollToFailed = (preferredMessageId?: string) => {
+        window.requestAnimationFrame(() => {
+            scrollToFailedMessage(preferredMessageId);
+            window.setTimeout(() => scrollToFailedMessage(preferredMessageId), 120);
+        });
+    };
+
+    const handleSelectFailedMessage = (msg: any) => {
+        const contactId = msg?.contactId ? String(msg.contactId) : '';
+        const messageId = msg?.id != null ? String(msg.id) : undefined;
+        setState({ selectedFailedId: messageId || '' });
+        if (!contactId) return;
+
+        pendingScrollToFailedRef.current = { contactId, messageId };
+        skipNextAutoScrollRef.current = true;
+
+        const isAlreadyOpen = String(state.selectedId) === contactId;
+        const exists = conversationsRef.current.some((c) => String(c.id) === contactId);
+        if (exists) {
+            handleSelectConversation(contactId);
+            if (isAlreadyOpen) {
+                scheduleScrollToFailed(messageId);
+            }
+            return;
+        }
+
+        const displayName = String(msg?.studentName || msg?.waId || `Contact #${contactId}`);
+        const tempConv: WhatsAppConversation = {
+            id: contactId,
+            initials: getNameInitials(displayName),
+            studentName: displayName,
+            recordNumber: String(msg?.enquiryId || contactId),
+            mobile: String(msg?.waId || msg?.mobile || ''),
+            email: '',
+            city: '—',
+            institutionShort: '—',
+            course: '—',
+            stage: 'New',
+            owner: String(msg?.senderName || currentSenderName),
+            lastTime: String(msg?.displayTime || formatChatTime(msg?.timestamp) || ''),
+            period: derivePeriodFromDate(msg?.timestamp),
+            unreadCount: 0,
+            permitted: true,
+            messages: [],
+        };
+
+        setState({
+            conversations: [...conversationsRef.current, tempConv],
+            selectedId: contactId,
+            mobileShowThread: true,
+            showTemplatesPopover: false,
+        });
+        loadedMessagesContactIds.current.delete(contactId);
+        loadConversationMessages(contactId);
+    };
+
     useEffect(() => {
         if (skipContactFetch) return;
-        loadWhatsAppContacts(state.scopeTab, state.periodFilter, { search: String(debouncedSearch || '').trim() });
+        const search = String(debouncedSearch || '').trim();
+        if (state.scopeTab === 'failed') {
+            loadFailedMessages(state.periodFilter, search);
+            return;
+        }
+        loadWhatsAppContacts(state.scopeTab, state.periodFilter, { search });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [skipContactFetch, debouncedSearch]);
 
@@ -1698,6 +1893,9 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     useLayoutEffect(() => {
         if (!activeConversation?.id || state.isLoadingMessages) return;
         if (!activeMessageCount) return;
+        if (pendingScrollToFailedRef.current?.contactId === String(activeConversation.id)) {
+            return;
+        }
         if (skipNextAutoScrollRef.current) {
             skipNextAutoScrollRef.current = false;
             return;
@@ -1724,7 +1922,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
     };
 
     const refreshWhatsAppContactsSilent = async () => {
-        if (skipContactFetch) return;
+        if (skipContactFetch || state.scopeTab === 'failed') return;
 
         const requestId = ++silentContactsRequestId.current;
         const mode = state.scopeTab;
@@ -2144,7 +2342,14 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                     [targetId]: totalCount,
                 },
             });
-            scheduleScrollToBottom(targetId, 'auto');
+            if (pendingScrollToFailedRef.current?.contactId === targetId) {
+                const preferredMessageId = pendingScrollToFailedRef.current.messageId;
+                pendingScrollToFailedRef.current = null;
+                skipNextAutoScrollRef.current = true;
+                scheduleScrollToFailed(preferredMessageId);
+            } else {
+                scheduleScrollToBottom(targetId, 'auto');
+            }
         } catch (error) {
             if (requestId !== messagesRequestId.current) return;
             console.log('whatsapp.message_list error:', error);
@@ -2268,7 +2473,9 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
         // Always fetch full history from API; show cache only while loading
         if (hasCachedThread) {
             markConversationRead(targetId);
-            scheduleScrollToBottom(targetId, 'auto');
+            if (pendingScrollToFailedRef.current?.contactId !== targetId) {
+                scheduleScrollToBottom(targetId, 'auto');
+            }
         }
         loadConversationMessages(targetId, unreadCount);
     };
@@ -2689,39 +2896,60 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                 />
                             </div>
 
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="contacts-category-tabs">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (state.scopeTab === 'permitted') return;
-                                            loadWhatsAppContacts('permitted', state.periodFilter, {
-                                                search: String(debouncedSearch || '').trim(),
-                                            });
-                                        }}
-                                        className={`contacts-category-tab contacts-category-tab--compact ${state.scopeTab === 'permitted' ? 'is-active' : ''
-                                            }`}
-                                    >
-                                        <span>Permitted ({permittedCount})</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (state.scopeTab === 'unread') return;
-                                            loadWhatsAppContacts('unread', state.periodFilter, {
-                                                search: String(debouncedSearch || '').trim(),
-                                            });
-                                        }}
-                                        className={`contacts-category-tab contacts-category-tab--compact ${state.scopeTab === 'unread' ? 'is-active' : ''
-                                            }`}
-                                    >
-                                        <span>Unread ({state.unreadTotal})</span>
-                                    </button>
-                                </div>
-
-                                <span className="chat-sub-text whitespace-nowrap">
-                                    {scopeLabel}
-                                </span>
+                            <div className="contacts-category-tabs !flex w-full min-w-0 !flex-nowrap !overflow-x-auto whitespace-nowrap">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (state.scopeTab === 'all') return;
+                                        loadWhatsAppContacts('all', state.periodFilter, {
+                                            search: String(debouncedSearch || '').trim(),
+                                        });
+                                    }}
+                                    className={`contacts-category-tab contacts-category-tab--compact shrink-0 ${state.scopeTab === 'all' ? 'is-active' : ''
+                                        }`}
+                                >
+                                    <span>All</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (state.scopeTab === 'permitted') return;
+                                        loadWhatsAppContacts('permitted', state.periodFilter, {
+                                            search: String(debouncedSearch || '').trim(),
+                                        });
+                                    }}
+                                    className={`contacts-category-tab contacts-category-tab--compact shrink-0 ${state.scopeTab === 'permitted' ? 'is-active' : ''
+                                        }`}
+                                >
+                                    <span>Permitted ({permittedCount})</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (state.scopeTab === 'unread') return;
+                                        loadWhatsAppContacts('unread', state.periodFilter, {
+                                            search: String(debouncedSearch || '').trim(),
+                                        });
+                                    }}
+                                    className={`contacts-category-tab contacts-category-tab--compact shrink-0 ${state.scopeTab === 'unread' ? 'is-active' : ''
+                                        }`}
+                                >
+                                    <span>Unread ({state.unreadTotal})</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (state.scopeTab === 'failed') return;
+                                        loadFailedMessages(
+                                            state.periodFilter,
+                                            String(debouncedSearch || '').trim()
+                                        );
+                                    }}
+                                    className={`contacts-category-tab contacts-category-tab--compact shrink-0 ${state.scopeTab === 'failed' ? 'is-active' : ''
+                                        }`}
+                                >
+                                    <span>Failed{state.failedCount > 0 ? ` (${state.failedCount})` : ''}</span>
+                                </button>
                             </div>
 
                             <div className="split-chat-period-tabs" role="tablist" aria-label="Filter by date">
@@ -2733,9 +2961,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                         aria-selected={state.periodFilter === p.id}
                                         onClick={() => {
                                             if (state.periodFilter === p.id) return;
-                                            loadWhatsAppContacts(state.scopeTab, p.id, {
-                                                search: String(debouncedSearch || '').trim(),
-                                            });
+                                            const search = String(debouncedSearch || '').trim();
+                                            if (state.scopeTab === 'failed') {
+                                                loadFailedMessages(p.id, search);
+                                                return;
+                                            }
+                                            loadWhatsAppContacts(state.scopeTab, p.id, { search });
                                         }}
                                         className={`split-chat-period-tab ${state.periodFilter === p.id ? 'is-active' : ''
                                             }`}
@@ -2747,7 +2978,59 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                         </div>
 
                         <div ref={chatListRef} className="flex-1 overflow-y-auto">
-                            {state.isLoadingContacts ? (
+                            {state.scopeTab === 'failed' ? (
+                                state.isLoadingFailed ? (
+                                    <div className="p-6 text-center chat-meta">Loading failed messages...</div>
+                                ) : state.failedMessages.length === 0 ? (
+                                    <div className="p-6 text-center chat-meta">No failed messages found.</div>
+                                ) : (
+                                    state.failedMessages.map((msg: any) => {
+                                        const isSelected = String(state.selectedFailedId) === String(msg.id);
+                                        const title = String(
+                                            msg.studentName || msg.waId || (msg.contactId ? `Contact #${msg.contactId}` : 'Unknown')
+                                        );
+                                        const preview = String(msg.text || '')
+                                            .replace(/\s+/g, ' ')
+                                            .trim();
+                                        return (
+                                            <button
+                                                key={msg.id}
+                                                type="button"
+                                                onClick={() => handleSelectFailedMessage(msg)}
+                                                className={`split-chat-item ${isSelected ? 'is-active' : ''}`}
+                                            >
+                                                <span className="avatar-circle-green w-9 h-9 mt-0.5 !bg-red-50 !text-red-700">
+                                                    {getNameInitials(title)}
+                                                </span>
+
+                                                <div className="min-w-0 flex-1 space-y-1">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="truncate text-sm font-medium text-primary">
+                                                            {title}
+                                                        </span>
+                                                        <span className="chat-meta whitespace-nowrap shrink-0">
+                                                            {msg.displayTime || formatChatTime(msg.timestamp)}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="m-0 chat-sub-text truncate" title={msg.text || ''}>
+                                                            {preview || msg.templateName || '—'}
+                                                        </p>
+                                                        <span className="inline-flex shrink-0 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 border border-red-200">
+                                                            Failed
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="chat-meta truncate">
+                                                        {[msg.templateName, msg.senderName].filter(Boolean).join(' · ') || '—'}
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        );
+                                    })
+                                )
+                            ) : state.isLoadingContacts ? (
                                 <div className="p-6 text-center chat-meta">Loading contacts...</div>
                             ) : conversations.length === 0 ? (
                                 <div className="p-6 text-center chat-meta">
@@ -2896,8 +3179,12 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                 const isOutgoing = msg.direction === 'outgoing';
                                                 const statusLabel = msg.deliveryStatus || '';
                                                 const isFailed = statusLabel === 'Failed';
-                                                const hasAttachment = Boolean(
-                                                    msg.attachmentKind && (msg.attachmentUrl || msg.attachmentName)
+                                                const hasAttachment = Boolean(msg.attachmentUrl || msg.attachmentName);
+                                                const hasInlineMedia = Boolean(
+                                                    msg.attachmentUrl &&
+                                                    (msg.attachmentKind === 'image' ||
+                                                        msg.attachmentKind === 'video' ||
+                                                        msg.attachmentKind === 'audio')
                                                 );
                                                 const AttachmentIcon =
                                                     msg.attachmentKind === 'image'
@@ -2910,12 +3197,18 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                 return (
                                                     <div
                                                         key={msg.id}
+                                                        data-message-id={msg.id}
+                                                        data-message-failed={isFailed ? 'true' : undefined}
                                                         className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}
                                                     >
                                                         <div
                                                             className={`split-chat-bubble ${isOutgoing
                                                                 ? 'split-chat-bubble--outgoing'
                                                                 : 'split-chat-bubble--incoming'
+                                                                } ${state.highlightedFailedId &&
+                                                                    String(state.highlightedFailedId) === String(msg.id)
+                                                                    ? 'ring-2 ring-red-400 ring-offset-2 transition-shadow'
+                                                                    : ''
                                                                 }`}
                                                         >
                                                             {hasAttachment && (
@@ -2930,7 +3223,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                             <img
                                                                                 src={msg.attachmentUrl}
                                                                                 alt={msg.attachmentName || 'Image'}
-                                                                                className="max-h-56 w-full object-cover"
+                                                                                className="max-h-80 w-full object-contain"
                                                                             />
                                                                         </a>
                                                                     ) : null}
@@ -2939,7 +3232,7 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                         <video
                                                                             src={msg.attachmentUrl}
                                                                             controls
-                                                                            className="max-h-56 w-full rounded-md"
+                                                                            className="max-h-80 w-full object-contain rounded-md"
                                                                         />
                                                                     ) : null}
 
@@ -2951,28 +3244,66 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                         />
                                                                     ) : null}
 
-                                                                    <div className="split-chat-attachment">
-                                                                        <AttachmentIcon className="w-4 h-4 text-green shrink-0" />
-                                                                        <span className="truncate flex-1">
-                                                                            {msg.attachmentName || 'Attachment'}
-                                                                        </span>
-                                                                        {msg.attachmentUrl ? (
-                                                                            <button
-                                                                                type="button"
-                                                                                className="btn-icon-ghost shrink-0"
-                                                                                title="Download"
-                                                                                aria-label={`Download ${msg.attachmentName || 'attachment'}`}
-                                                                                onClick={() =>
-                                                                                    downloadAttachmentFile(
-                                                                                        msg.attachmentUrl || '',
-                                                                                        msg.attachmentName || 'download'
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                <Download className="w-3.5 h-3.5" />
-                                                                            </button>
-                                                                        ) : null}
-                                                                    </div>
+                                                                    {!hasInlineMedia && (
+                                                                        <div className="split-chat-attachment !mb-0 !flex-col !items-stretch !gap-1.5">
+                                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                                <AttachmentIcon className="w-4 h-4 text-green shrink-0" />
+                                                                                {msg.attachmentUrl ? (
+                                                                                    <a
+                                                                                        href={msg.attachmentUrl}
+                                                                                        target="_blank"
+                                                                                        rel="noopener noreferrer"
+                                                                                        className="truncate flex-1 hover:underline"
+                                                                                        title={msg.attachmentName || msg.attachmentUrl}
+                                                                                    >
+                                                                                        {msg.attachmentName || 'Attachment'}
+                                                                                    </a>
+                                                                                ) : (
+                                                                                    <span className="truncate flex-1">
+                                                                                        {msg.attachmentName || 'Attachment'}
+                                                                                    </span>
+                                                                                )}
+                                                                                {msg.attachmentUrl ? (
+                                                                                    <div className="flex items-center gap-1 shrink-0">
+                                                                                        <a
+                                                                                            href={msg.attachmentUrl}
+                                                                                            target="_blank"
+                                                                                            rel="noopener noreferrer"
+                                                                                            className="btn-icon-ghost shrink-0"
+                                                                                            title="Open in new tab"
+                                                                                            aria-label={`Open ${msg.attachmentName || 'attachment'} in new tab`}
+                                                                                        >
+                                                                                            <ExternalLink className="w-3.5 h-3.5" />
+                                                                                        </a>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            className="btn-icon-ghost shrink-0"
+                                                                                            title="Download"
+                                                                                            aria-label={`Download ${msg.attachmentName || 'attachment'}`}
+                                                                                            onClick={() =>
+                                                                                                downloadAttachmentFile(
+                                                                                                    msg.attachmentUrl || '',
+                                                                                                    msg.attachmentName || 'download'
+                                                                                                )
+                                                                                            }
+                                                                                        >
+                                                                                            <Download className="w-3.5 h-3.5" />
+                                                                                        </button>
+                                                                                    </div>
+                                                                                ) : null}
+                                                                            </div>
+                                                                            {msg.attachmentUrl ? (
+                                                                                <a
+                                                                                    href={msg.attachmentUrl}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    className="block break-all text-[11px] font-normal text-green hover:underline"
+                                                                                >
+                                                                                    {msg.attachmentUrl}
+                                                                                </a>
+                                                                            ) : null}
+                                                                        </div>
+                                                                    )}
                                                                 </div>
                                                             )}
 
@@ -2986,7 +3317,15 @@ const WhatsAppWorkspace: React.FC<WhatsAppWorkspaceProps> = ({
                                                                 {msg.senderName}
                                                                 {msg.timeLabel ? ` · ${msg.timeLabel}` : ''}
                                                                 {statusLabel ? (
-                                                                    <span className={isFailed ? ' text-red-500' : ''}>
+                                                                    <span
+                                                                        className={
+                                                                            isFailed
+                                                                                ? ' text-red-500'
+                                                                                : statusLabel === 'Read'
+                                                                                  ? ' font-medium text-sky-600 dark:text-sky-400'
+                                                                                  : ''
+                                                                        }
+                                                                    >
                                                                         {` · ${statusLabel}`}
                                                                     </span>
                                                                 ) : null}

@@ -1,257 +1,225 @@
-import React, { useMemo, useState } from 'react';
-import { PrivateRouter } from '@/utils/imports.utils';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import moment from 'moment';
-import DatePicker from 'react-datepicker';
-import { Calendar, Clock, HandHeart, MoreHorizontal, Phone, Plus, UserX, Users, X } from 'lucide-react';
+import { PrivateRouter, Validation } from '@/utils/imports.utils';
+import * as Yup from 'yup';
+import TelecallerOverviewStatCards from '@/components/KAHE/TelecallerOverviewStatCards';
+import TelecallerDashboardReports from '@/components/KAHE/TelecallerDashboardReports';
+import {
+    useTelecallerDashboardTableColumns,
+    type TelecallerDashboardTableLayout,
+} from '@/components/KAHE/TelecallerDashboardTableColumns';
 import AddStudentContactModal from '@/components/KAHE/AddStudentContactModal';
 import CallAndUpdateModal from '@/components/KAHE/CallAndUpdateModal';
 import ContactDetailSidebar, { ContactDetailData } from '@/components/KAHE/ContactDetailSidebar';
-import UpdateAdmissionStageModal from '@/components/KAHE/UpdateAdmissionStageModal';
-import TelecallerTeamActivity from '@/components/KAHE/TelecallerTeamActivity';
+import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/components/KAHE/AssignmentTableCells';
+import CustomSelect from '@/components/Select';
+import Pagination from '@/common_component/pagination';
+import Modal from '@/common_component/modal';
 import {
-    ChartTableToggle,
-    ComboActivityChart,
-    TelecallerDashboardCharts,
-} from '@/components/KAHE/DashboardCharts';
+    buildCallEntriesTableColumns,
+    buildWhatsappTableColumns,
+    fetchCallEntriesData,
+    fetchWhatsappChatsData,
+} from '@/components/KAHE/DashboardCommTables';
+import { navigateToContactChat } from '@/utils/contactCommunication.utils';
+import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import {
-    formatDisplayDate,
-    getFollowUpBadgeClass,
+    Calendar,
+    UserCheck,
+    UserPlus,
+    Plus,
+    X,
+    Users,
+    Search,
+    Phone,
+    PhoneCall,
+    Eye,
+    Loader2,
+    AlertCircle,
+    CalendarClock,
+    Clock,
+    CheckCircle2,
+    ClipboardList,
+    GraduationCap,
+    CalendarCheck,
+    MessageCircle,
+    Mail,
+    Paperclip,
+    ExternalLink,
+} from 'lucide-react';
+import Models from '@/imports/models.import';
+import moment from 'moment';
+import {
+    capitalizeFLetter,
+    Dropdown,
+    Failure,
+    getActiveAcademicYearId,
+    getActiveAcademicYearLabel,
     getStageBadgeClass,
-    useSetState,
+    Success,
 } from '@/utils/functions.utils';
+import { buildAcademicContactFields } from '@/utils/academicContact.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
+import useDebounce from '@/common_component/useDebounce';
+import DatePicker from 'react-datepicker';
 
-const PERIOD_OPTIONS = ['All', 'Today', 'This Week', 'This Month', 'This Year', 'Custom'] as const;
+type SelectOption = { value: string | number; label: string };
+type StatCardId =
+    | 'created_contacts'
+    | 'assigned'
+    | 'new_contacts'
+    | 'scheduled_followups'
+    | 'overdue_followups'
+    | 'due_today'
+    | 'upcoming_followups'
+    | 'completed_followups'
+    | 'counselling'
+    | 'counselling_appointments'
+    | 'admitted'
+    | 'total_calls'
+    | 'whatsapp_sent'
+    | 'email_sent';
+
+const ALL_CITIES_OPTION: SelectOption = { value: 'All Cities', label: 'All Cities / Districts' };
+const ALL_INSTITUTIONS_OPTION: SelectOption = { value: 'All Institutions', label: 'All Karpagam Institutions' };
+const ALL_QUALIFICATIONS_OPTION: SelectOption = {
+    value: 'All Qualifications',
+    label: 'All Qualifications (UG / PG / Diploma)',
+};
+const ALL_STAGES_OPTION: SelectOption = { value: 'All Stages', label: 'All Admission Stages' };
+
+const PERIOD_OPTIONS = [
+    'All',
+    'Today',
+    'This Week',
+    'Last Week',
+    'This Month',
+    'Last Month',
+    'Last 3 Months',
+    'This Year',
+    'Custom',
+] as const;
 type PeriodOption = (typeof PERIOD_OPTIONS)[number];
 
-const CURRENT_TELECALLER = 'Priya Nair';
-
-type DeskContact = {
-    id: string;
-    studentName: string;
-    recordNumber: string;
-    course: string;
-    institution: string;
-    mobile: string;
-    city: string;
-    assignedTime?: string;
-    assignedDate?: string;
-    status: string;
-    stage?: string;
-    followUpStatus?: 'Overdue' | 'Due Today' | 'Upcoming' | 'Completed';
-    nextAction?: string;
-    note?: string;
-    callbackAt?: string;
+const PERIOD_PRESET_MAP: Record<Exclude<PeriodOption, 'All'>, string> = {
+    Today: 'today',
+    'This Week': 'this_week',
+    'Last Week': 'last_week',
+    'This Month': 'this_month',
+    'Last Month': 'last_month',
+    'Last 3 Months': 'last_3_months',
+    'This Year': 'this_year',
+    Custom: 'custom',
 };
 
-const NEW_ASSIGNED_TODAY: DeskContact[] = [
-    {
-        id: 'n1',
-        studentName: 'Sabarish Narasimhan',
-        recordNumber: 'REC-2026-00122',
-        course: 'B.E. Computer Science & Engineering',
-        institution: 'KCE',
-        mobile: '94432 88519',
-        city: 'Tiruppur',
-        assignedTime: '09:40 AM',
-        status: 'Not Contacted',
-        stage: 'New',
-    },
-    {
-        id: 'n2',
-        studentName: 'Divya Lakshmi',
-        recordNumber: 'REC-2026-00131',
-        course: 'B.Sc Chemistry',
-        institution: 'KAHE',
-        mobile: '90011 22334',
-        city: 'Salem',
-        assignedTime: '10:15 AM',
-        status: 'Not Contacted',
-        stage: 'New',
-    },
-    {
-        id: 'n3',
-        studentName: 'Kumar Venkatesh',
-        recordNumber: 'REC-2026-00118',
-        course: 'MBA Finance & Analytics',
-        institution: 'KAHE',
-        mobile: '90037 64812',
-        city: 'Coimbatore',
-        assignedTime: '11:05 AM',
-        status: 'Contacted',
-        stage: 'Contacted',
-    },
-];
+const STAT_CARD_TITLES: Record<StatCardId, string> = {
+    created_contacts: 'Created Contacts',
+    assigned: 'Assigned Contacts',
+    new_contacts: 'New Contacts',
+    scheduled_followups: 'Follow-ups Scheduled',
+    overdue_followups: 'Overdue Follow-ups',
+    due_today: 'Due Today Follow-ups',
+    upcoming_followups: 'Upcoming Follow-ups',
+    completed_followups: 'Completed Follow-ups',
+    counselling: 'Counselling',
+    counselling_appointments: 'Counselling Appointments',
+    admitted: 'Admission Process',
+    total_calls: 'Total Calls',
+    whatsapp_sent: 'Total WhatsApp Sent',
+    email_sent: 'Total Email Sent',
+};
 
-const SCHEDULED_FOLLOWUPS: DeskContact[] = [
-    {
-        id: 'f1',
-        studentName: 'Rakshitha Mohan',
-        recordNumber: 'REC-2026-00113',
-        course: 'B.Tech. Information Technology',
-        institution: 'KCE',
-        mobile: '93601 77420',
-        city: 'Udumalpet',
-        status: 'Busy',
-        stage: 'Interested',
-        followUpStatus: 'Overdue',
-        nextAction: 'Overdue callback: confirm Pollachi campus visit slot',
-        assignedDate: '2026-12-07',
-    },
-    {
-        id: 'f2',
-        studentName: 'Vasanth Raj',
-        recordNumber: 'REC-2026-00119',
-        course: 'B.E. Computer Science & Engineering',
-        institution: 'KCE',
-        mobile: '98421 98831',
-        city: 'Tiruppur',
-        status: 'Callback',
-        stage: 'Contacted',
-        followUpStatus: 'Due Today',
-        nextAction: 'Share KCE CSE fee structure & hostel brochure',
-        assignedDate: moment().format('YYYY-MM-DD'),
-    },
-    {
-        id: 'f3',
-        studentName: 'Meenakshi Sundaram',
-        recordNumber: 'REC-2026-00125',
-        course: 'B.Pharm',
-        institution: 'KCP',
-        mobile: '97890 11223',
-        city: 'Erode',
-        status: 'Interested',
-        stage: 'Interested',
-        followUpStatus: 'Due Today',
-        nextAction: 'Confirm scholarship document checklist with parent',
-        assignedDate: moment().format('YYYY-MM-DD'),
-    },
-    {
-        id: 'f4',
-        studentName: 'Arjun Krishnan',
-        recordNumber: 'REC-2026-00128',
-        course: 'B.E. ECE',
-        institution: 'KIT',
-        mobile: '96291 55020',
-        city: 'Coimbatore',
-        status: 'No Answer',
-        stage: 'Contacted',
-        followUpStatus: 'Due Today',
-        nextAction: 'Retry alternate number after 6 PM',
-        assignedDate: moment().format('YYYY-MM-DD'),
-    },
-];
+const STAT_CARD_TABLE_LAYOUT: Partial<Record<StatCardId, TelecallerDashboardTableLayout>> = {
+    created_contacts: 'contacts',
+    new_contacts: 'contacts',
+    admitted: 'contacts',
+    assigned: 'assignment',
+    scheduled_followups: 'follow_ups',
+    overdue_followups: 'follow_ups',
+    due_today: 'follow_ups',
+    upcoming_followups: 'follow_ups',
+    completed_followups: 'follow_ups',
+    counselling: 'counselling',
+    counselling_appointments: 'appointments',
+};
 
-const UPCOMING_CALLBACKS: DeskContact[] = [
-    {
-        id: 'u1',
-        studentName: 'Harishankar Balasubramanian',
-        recordNumber: 'REC-2026-00101',
-        course: 'B.E. CSE',
-        institution: 'KCE',
-        mobile: '98421 98210',
-        city: 'Coimbatore',
-        stage: 'Counselling',
-        callbackAt: '2026-12-08 · 11:00 AM',
-        note: 'Campus counselling appointment today at 11:00 AM',
-        status: 'Counselling',
-    },
-    {
-        id: 'u2',
-        studentName: 'Nandhini Selvaraj',
-        recordNumber: 'REC-2026-00102',
-        course: 'Pharm.D',
-        institution: 'KCP',
-        mobile: '97894 22109',
-        city: 'Pollachi',
-        stage: 'Contacted',
-        callbackAt: '2026-12-08 · 04:00 PM',
-        note: 'Call back today after parent discussion on hostel',
-        status: 'Contacted',
-    },
-    {
-        id: 'u3',
-        studentName: 'Sneha Parameswaran',
-        recordNumber: 'REC-2026-00106',
-        course: 'MCA',
-        institution: 'KAHE',
-        mobile: '90012 33445',
-        city: 'Salem',
-        stage: 'Interested',
-        callbackAt: '2026-12-09 · 10:30 AM',
-        note: 'Share MCA syllabus & fee structure PDF',
-        status: 'Interested',
-    },
-    {
-        id: 'u4',
-        studentName: 'Praveen Kumar',
-        recordNumber: 'REC-2026-00103',
-        course: 'MBA Finance & Analytics',
-        institution: 'KAHE',
-        mobile: '90037 64001',
-        city: 'Tiruppur',
-        stage: 'Interested',
-        callbackAt: '2026-12-10 · 02:30 PM',
-        note: 'TANCET score review & specialization counselling',
-        status: 'Interested',
-    },
-];
+const STAT_CARD_TABLE_ICONS: Record<StatCardId, React.ReactNode> = {
+    created_contacts: <Users />,
+    assigned: <UserCheck />,
+    new_contacts: <UserPlus />,
+    scheduled_followups: <CalendarCheck />,
+    overdue_followups: <AlertCircle />,
+    due_today: <CalendarClock />,
+    upcoming_followups: <Clock />,
+    completed_followups: <CheckCircle2 />,
+    counselling: <ClipboardList />,
+    counselling_appointments: <Calendar />,
+    admitted: <GraduationCap />,
+    total_calls: <PhoneCall />,
+    whatsapp_sent: <MessageCircle />,
+    email_sent: <Mail />,
+};
 
-const EARLIER_ASSIGNED: DeskContact[] = [
-    {
-        id: 'e1',
-        studentName: 'Rakshitha Mohan',
-        recordNumber: 'REC-2026-00113',
-        course: 'B.Tech. Information Technology',
-        institution: 'KCE',
-        mobile: '93601 77420',
-        city: 'Udumalpet',
-        assignedDate: '2026-12-07',
-        stage: 'Interested',
-        status: 'Busy',
-        note: 'Overdue callback: confirm Pollachi campus visit slot',
-    },
-    {
-        id: 'e2',
-        studentName: 'Karthik Subramanian',
-        recordNumber: 'REC-2026-00088',
-        course: 'MBA Finance & Analytics',
-        institution: 'KAHE',
-        mobile: '98421 98211',
-        city: 'Coimbatore',
-        assignedDate: '2026-12-06',
-        stage: 'Interested',
-        status: 'Interested',
-        note: 'TANCET score review & MBA specialization counselling',
-    },
-    {
-        id: 'e3',
-        studentName: 'Anitha R.',
-        recordNumber: 'REC-2026-00141',
-        course: 'B.Com',
-        institution: 'KAHE',
-        mobile: '97890 01122',
-        city: 'Coimbatore',
-        assignedDate: '2026-12-05',
-        stage: 'Contacted',
-        status: 'Busy',
-        note: 'Parent requested weekend callback on fee slab',
-    },
-    {
-        id: 'e4',
-        studentName: 'Pavithra M.',
-        recordNumber: 'REC-2026-00152',
-        course: 'B.Tech AI',
-        institution: 'KIT',
-        mobile: '90033 44556',
-        city: 'Tiruppur',
-        assignedDate: '2026-12-05',
-        stage: 'Applied',
-        status: 'Applied',
-        note: 'Document checklist shared; await upload confirmation',
-    },
-];
+const WHATSAPP_SUPPORTED_PERIODS: Partial<Record<PeriodOption, string>> = {
+    All: 'all',
+    Today: 'today',
+    'This Week': 'this_week',
+    'This Month': 'this_month',
+    'This Year': 'this_year',
+};
+
+const cleanWhatsappPreview = (text?: string) =>
+    String(text || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const stripEmailHtml = (body?: string, isHtml?: boolean) => {
+    const raw = String(body || '').replace(/\r\n/g, '\n');
+    if (!raw.trim()) return '';
+    const looksHtml = isHtml === true || /<\/?(?:p|div|br|span|strong|em|b|i|u|ul|ol|li|a|table|tr|td|th|h[1-6])\b/i.test(raw);
+    if (!looksHtml) return raw.replace(/\n{3,}/g, '\n\n').trim();
+    return raw
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n[ \t]+/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+};
+
+const formatEmailDateTime = (iso?: string | null) => {
+    if (!iso) return '—';
+    const m = moment(iso);
+    return m.isValid() ? m.format('DD/MM/YYYY · hh:mm A') : String(iso);
+};
+
+const readCurrentUser = (): { id: string; name: string } => {
+    if (typeof window === 'undefined') return { id: '', name: 'Telecaller' };
+    try {
+        const raw = localStorage.getItem('crmUser');
+        if (!raw) return { id: '', name: 'Telecaller' };
+        const parsed = JSON.parse(raw);
+        const id = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? parsed?.staff_id ?? parsed?.staffId ?? '';
+        const name =
+            parsed?.name ||
+            [parsed?.first_name, parsed?.last_name].filter(Boolean).join(' ').trim() ||
+            parsed?.username ||
+            'Telecaller';
+        return {
+            id: id !== '' && id !== null && id !== undefined ? String(id) : '',
+            name: String(name || 'Telecaller'),
+        };
+    } catch {
+        return { id: '', name: 'Telecaller' };
+    }
+};
 
 const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | null } => {
     const today = moment().endOf('day');
@@ -259,222 +227,1510 @@ const getPeriodDates = (period: PeriodOption): { from: Date | null; to: Date | n
         case 'Today':
             return { from: moment().startOf('day').toDate(), to: today.toDate() };
         case 'This Week':
-            return { from: moment().startOf('week').toDate(), to: today.toDate() };
+            return { from: moment().startOf('week').toDate(), to: moment().endOf('week').toDate() };
+        case 'Last Week':
+            return {
+                from: moment().subtract(1, 'week').startOf('week').toDate(),
+                to: moment().subtract(1, 'week').endOf('week').toDate(),
+            };
         case 'This Month':
-            return { from: moment().startOf('month').toDate(), to: today.toDate() };
+            return { from: moment().startOf('month').toDate(), to: moment().endOf('month').toDate() };
+        case 'Last Month':
+            return {
+                from: moment().subtract(1, 'month').startOf('month').toDate(),
+                to: moment().subtract(1, 'month').endOf('month').toDate(),
+            };
+        case 'Last 3 Months':
+            return { from: moment().subtract(3, 'months').startOf('day').toDate(), to: today.toDate() };
         case 'This Year':
-            return { from: moment().startOf('year').toDate(), to: today.toDate() };
+            return { from: moment().startOf('year').toDate(), to: moment().endOf('year').toDate() };
+        case 'Custom':
+        case 'All':
         default:
             return { from: null, to: null };
     }
 };
 
-const formatRangeDate = (date: Date | null) =>
-    date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY';
+const formatRangeDate = (date: Date | null) => (date ? moment(date).format('DD/MM/YYYY') : 'DD/MM/YYYY');
 
 const RangeDateButton = React.forwardRef<
     HTMLButtonElement,
     { value?: string; onClick?: () => void; date?: Date | null }
 >(({ onClick, date }, ref) => (
-    <button type="button" ref={ref} onClick={onClick} className="btn-date">
+    <button
+        type="button"
+        ref={ref}
+        onClick={onClick}
+        className="inline-flex items-center gap-2 font-inter text-sm font-medium text-gray-900"
+    >
         <span>{formatRangeDate(date ?? null)}</span>
-        <Calendar />
+        <Calendar className="h-4 w-4 text-gray-700" />
     </button>
 ));
 RangeDateButton.displayName = 'RangeDateButton';
 
-const toSidebar = (row: DeskContact): ContactDetailData => ({
-    id: row.id,
-    studentName: row.studentName,
-    recordNumber: row.recordNumber,
-    statusBadge: row.stage || row.status,
-    mobile: row.mobile,
-    city: row.city,
-    institution: row.institution,
-    course: row.course,
-    owner: CURRENT_TELECALLER,
-    assignedOwner: CURRENT_TELECALLER,
-    followUpOwner: CURRENT_TELECALLER,
-    nextAction: row.nextAction || row.note,
-    academicYear: 'AY 2027–28',
-});
+const mapContactToSidebar = (contact: any | null): ContactDetailData | null => {
+    if (!contact) return null;
+    const cityStr =
+        typeof contact.city === 'object' && contact.city
+            ? contact.city?.city_name || contact.city?.name || ''
+            : contact.cityName || contact.city || '';
+    const countryStr =
+        typeof contact.country === 'object' && contact.country
+            ? contact.country?.name || contact.country?.country_name || ''
+            : contact.countryName ||
+              (typeof contact.country === 'string' && !/^\d+$/.test(contact.country) ? contact.country : '');
+    const stateStr =
+        typeof contact.state === 'object' && contact.state
+            ? contact.state?.name || contact.state?.state_name || ''
+            : contact.stateName ||
+              (typeof contact.state === 'string' && !/^\d+$/.test(contact.state) ? contact.state : '');
+    const districtStr =
+        typeof contact.district === 'object' && contact.district
+            ? contact.district?.name || contact.district?.district_name || ''
+            : contact.districtName ||
+              (typeof contact.district === 'string' && !/^\d+$/.test(contact.district) ? contact.district : '');
+
+    return {
+        id: contact.id,
+        studentName: contact.student_name || contact.studentName || 'Student',
+        recordNumber: contact.record_number || contact.enquiry_id || contact.enquiryId || '—',
+        statusBadge: String(contact.status || contact.admissionStage || 'New'),
+        academicYear: contact.academicYear || getActiveAcademicYearLabel() || undefined,
+        academicYearId: contact.academicYearId ?? getActiveAcademicYearId(),
+        leadSource: contact.lead_source || contact.enquirySource || undefined,
+        leadSourceId: contact.enquirySourceId ?? null,
+        owner: contact.assigned_to || contact.assignedToName || undefined,
+        assignedOwner: contact.assigned_to || contact.assignedToName || undefined,
+        assignedToId: contact.assignedToId ?? contact.assigned_to_id ?? null,
+        assignedToRole: contact.assigned_role || contact.assignedToRole || undefined,
+        assignedDate: contact.assignedDate || undefined,
+        callsAttempted: contact.callAttempts ?? contact.calls_count ?? 0,
+        callsConnected: contact.successfulContacts ?? contact.calls_connected ?? 0,
+        callsCompleted: contact.callsCompleted ?? 0,
+        callOutcome: contact.callOutcome || contact.outreach_status || undefined,
+        lastOutcome: contact.callOutcome || contact.outreach_status || undefined,
+        nextAction: contact.nextActionText || contact.next_action || undefined,
+        remarks: contact.remarks ?? contact.remark ?? null,
+        followUpStatus: contact.followUpStatus ?? contact.follow_up_status ?? null,
+        nextFollowUpDate: contact.nextFollowUpDate || contact.follow_up_date || null,
+        nextFollowUpTime: contact.nextFollowUpTime || null,
+        counsellingStatus: contact.counsellingStatus ?? contact.counselling_status ?? null,
+        counsellingRemark: contact.counsellingRemark ?? contact.counselling_remark ?? null,
+        referredByStaffName: contact.referredByStaffName ?? contact.referred_counsellor ?? null,
+        referralReason: contact.referralReason ?? null,
+        upcomingCounsellingAppointment: contact.upcomingCounsellingAppointment ?? null,
+        mobile: contact.phone_number || contact.mobile || undefined,
+        email: contact.email || undefined,
+        parentName: contact.parent_name || contact.parentName || undefined,
+        parentMobile:
+            contact.parent_phone && contact.parent_phone !== '-'
+                ? contact.parent_phone
+                : contact.parentMobile || undefined,
+        parentRelation: contact.parentRelation || undefined,
+        country: countryStr || undefined,
+        countryId: contact.countryId ?? null,
+        state: stateStr || undefined,
+        stateId: contact.stateId ?? null,
+        district: districtStr || undefined,
+        districtId: contact.districtId ?? null,
+        city: cityStr || undefined,
+        cityId: contact.cityId ?? null,
+        address: contact.address || contact.area || undefined,
+        qualification: contact.currentQualification || contact.qualification || undefined,
+        currentQualification: contact.currentQualification || contact.qualification || undefined,
+        qualificationId: contact.currentQualificationId ?? contact.qualificationId ?? null,
+        educationLevel: contact.educationLevel || undefined,
+        institution: contact.interestedInstitution || contact.institution || undefined,
+        institutionId: contact.interestedInstitutionId ?? contact.institutionId ?? null,
+        course: contact.interestedCourse || contact.target_course || undefined,
+        courseId: contact.interestedCourseId ?? contact.courseId ?? null,
+        specialization: contact.interestedSpecialization || contact.specialization || undefined,
+        school: contact.schoolOrCollege || contact.school || undefined,
+        board: contact.boardOrUniversity || contact.board || undefined,
+        stream: contact.streamOrDegree || contact.stream || undefined,
+        marks10th: contact.tenthPercentage || contact.marks10th || undefined,
+        twelfthPercentage: contact.twelfthPercentage || undefined,
+        cutoffScore: contact.cutoffScore || undefined,
+        hostel: contact.hostelRequired ?? contact.hostel,
+        transport: contact.transportRequired ?? contact.transport,
+        scholarship: contact.scholarshipInterest ?? contact.scholarship,
+        applicationNo: contact.applicationNumber || contact.applicationNo || undefined,
+    };
+};
 
 function TelecallerDashboard() {
     const router = useRouter();
-    const [datePeriod, setDatePeriod] = useState<PeriodOption>('All');
-    const [telecallerView, setTelecallerView] = useState<'chart' | 'table'>('chart');
-    const [state, setState] = useSetState({
-        from_date: null as Date | null,
-        to_date: null as Date | null,
+    const [selectedStatCard, setSelectedStatCard] = useState<StatCardId | null>(null);
+    const [datePeriod, setDatePeriod] = useState<PeriodOption>('This Month');
+
+    const [state, setState] = useState(() => {
+        const initialDates = getPeriodDates('This Month');
+        return {
+        // Logged-in Telecaller User (used for staff_id filter)
+        userReady: false,
+        currentUserId: '',
+        currentUserName: 'Telecaller',
+
+        // Dashboard API State
+        dashboardLoading: false,
+        dashboardResponse: null as any,
+
+        // Top Dashboard Date Filters
+        from_date: initialDates.from as Date | null,
+        to_date: initialDates.to as Date | null,
+
+        // Modals & Drawers
         isOpenAddContact: false,
         isOpenCallUpdate: false,
         isOpenViewDetails: false,
-        isOpenUpdateStage: false,
-        openRowMenuId: null as string | null,
-        actionRow: null as DeskContact | null,
+        actionContact: null as any,
+
+        // Stat Card Table Data State
+        tableLoading: false,
+        contactList: [] as any[],
+        whatsappAllList: [] as any[],
+        whatsappList: [] as any[],
+        emailList: [] as any[],
+        callEntryList: [] as any[],
+        previewEmail: null as any,
+        tableTotalRecords: 0,
+        tablePage: 1,
+        tablePageSize: 10,
+        tableSortStatus: { columnAccessor: 'enquiry_id', direction: 'desc' } as DataTableSortStatus,
+
+        // Stat Card Table Filter State
+        tableSearch: '',
+        cityFilter: ALL_CITIES_OPTION as SelectOption,
+        institutionFilter: ALL_INSTITUTIONS_OPTION as SelectOption,
+        qualificationFilter: ALL_QUALIFICATIONS_OPTION as SelectOption,
+        stageFilter: ALL_STAGES_OPTION as SelectOption,
+
+        // Master Dropdowns for Table Filters
+        cityOptions: [ALL_CITIES_OPTION] as SelectOption[],
+        cityPage: 1,
+        cityHasNext: null as string | null,
+        cityLoading: false,
+
+        institutionOptions: [ALL_INSTITUTIONS_OPTION] as SelectOption[],
+        institutionPage: 1,
+        institutionHasNext: null as string | null,
+        institutionLoading: false,
+
+        qualificationOptions: [ALL_QUALIFICATIONS_OPTION] as SelectOption[],
+        qualificationPage: 1,
+        qualificationHasNext: null as string | null,
+        qualificationLoading: false,
+
+        stageOptions: [ALL_STAGES_OPTION] as SelectOption[],
+        stagePage: 1,
+        stageHasNext: null as string | null,
+        stageLoading: false,
+        };
     });
 
-    const stats = useMemo(
-        () => [
-            {
-                id: 'contacts',
-                title: 'My Contacts',
-                value: 13,
-                subtitle: `Assigned to ${CURRENT_TELECALLER}`,
-                icon: <Users className="h-8 w-8" strokeWidth={1.5} />,
-            },
-            {
-                id: 'new',
-                title: 'New / Not Contacted',
-                value: 2,
-                subtitle: 'Awaiting first outreach call',
-                icon: <UserX className="h-8 w-8" strokeWidth={1.5} />,
-            },
-            {
-                id: 'followups',
-                title: 'Follow-ups Due',
-                value: 4,
-                subtitle: 'Due today & overdue callbacks',
-                icon: <Clock className="h-8 w-8" strokeWidth={1.5} />,
-            },
-            {
-                id: 'interested',
-                title: 'Interested Students',
-                value: 8,
-                subtitle: 'Interested or referred to counselling',
-                icon: <HandHeart className="h-8 w-8" strokeWidth={1.5} />,
-            },
-        ],
-        []
+    const updateState = (newState: Partial<typeof state>) => {
+        setState((prevState) => ({
+            ...prevState,
+            ...newState,
+        }));
+    };
+
+    const debouncedTableSearch = useDebounce(state.tableSearch, 500);
+    const prevDashboardDeps = useRef<string | null>(null);
+    const prevTableDeps = useRef<string | null>(null);
+
+    // =========================================================================
+    // 1. MASTER FILTER DROPDOWN API FUNCTIONS
+    // =========================================================================
+
+    const loadCityList = async () => {
+        try {
+            updateState({ cityLoading: true });
+            const res: any = await Models.masters.city_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                cityOptions: [ALL_CITIES_OPTION, ...(Dropdown(list, 'name') || [])],
+                cityPage: 1,
+                cityHasNext: res?.meta?.next ?? null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            updateState({ cityLoading: false });
+            console.log('loadCityList error:', error);
+        }
+    };
+
+    const loadMoreCityList = async () => {
+        if (!state.cityHasNext || state.cityLoading) return;
+        try {
+            updateState({ cityLoading: true });
+            const nextPage = (state.cityPage || 1) + 1;
+            const res: any = await Models.masters.city_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                cityOptions: [...state.cityOptions, ...(Dropdown(list, 'name') || [])],
+                cityPage: nextPage,
+                cityHasNext: res?.meta?.next ?? null,
+                cityLoading: false,
+            });
+        } catch (error) {
+            updateState({ cityLoading: false });
+            console.log('loadMoreCityList error:', error);
+        }
+    };
+
+    const loadInstitutionList = async () => {
+        try {
+            updateState({ institutionLoading: true });
+            const res: any = await Models.masters.institute_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                institutionOptions: [ALL_INSTITUTIONS_OPTION, ...(Dropdown(list, 'name') || [])],
+                institutionPage: 1,
+                institutionHasNext: res?.meta?.next ?? null,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            updateState({ institutionLoading: false });
+            console.log('loadInstitutionList error:', error);
+        }
+    };
+
+    const loadMoreInstitutionList = async () => {
+        if (!state.institutionHasNext || state.institutionLoading) return;
+        try {
+            updateState({ institutionLoading: true });
+            const nextPage = (state.institutionPage || 1) + 1;
+            const res: any = await Models.masters.institute_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                institutionOptions: [...state.institutionOptions, ...(Dropdown(list, 'name') || [])],
+                institutionPage: nextPage,
+                institutionHasNext: res?.meta?.next ?? null,
+                institutionLoading: false,
+            });
+        } catch (error) {
+            updateState({ institutionLoading: false });
+            console.log('loadMoreInstitutionList error:', error);
+        }
+    };
+
+    const loadQualificationList = async () => {
+        try {
+            updateState({ qualificationLoading: true });
+            const res: any = await Models.masters.qualification_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                qualificationOptions: [ALL_QUALIFICATIONS_OPTION, ...(Dropdown(list, 'name') || [])],
+                qualificationPage: 1,
+                qualificationHasNext: res?.meta?.next ?? null,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            updateState({ qualificationLoading: false });
+            console.log('loadQualificationList error:', error);
+        }
+    };
+
+    const loadMoreQualificationList = async () => {
+        if (!state.qualificationHasNext || state.qualificationLoading) return;
+        try {
+            updateState({ qualificationLoading: true });
+            const nextPage = (state.qualificationPage || 1) + 1;
+            const res: any = await Models.masters.qualification_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                qualificationOptions: [...state.qualificationOptions, ...(Dropdown(list, 'name') || [])],
+                qualificationPage: nextPage,
+                qualificationHasNext: res?.meta?.next ?? null,
+                qualificationLoading: false,
+            });
+        } catch (error) {
+            updateState({ qualificationLoading: false });
+            console.log('loadMoreQualificationList error:', error);
+        }
+    };
+
+    const loadStageList = async () => {
+        try {
+            updateState({ stageLoading: true });
+            const res: any = await Models.masters.stage_list(1);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                stageOptions: [ALL_STAGES_OPTION, ...(Dropdown(list, 'name') || [])],
+                stagePage: 1,
+                stageHasNext: res?.meta?.next ?? null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            updateState({ stageLoading: false });
+            console.log('loadStageList error:', error);
+        }
+    };
+
+    const loadMoreStageList = async () => {
+        if (!state.stageHasNext || state.stageLoading) return;
+        try {
+            updateState({ stageLoading: true });
+            const nextPage = (state.stagePage || 1) + 1;
+            const res: any = await Models.masters.stage_list(nextPage);
+            const list = res?.data ?? res?.results ?? [];
+            updateState({
+                stageOptions: [...state.stageOptions, ...(Dropdown(list, 'name') || [])],
+                stagePage: nextPage,
+                stageHasNext: res?.meta?.next ?? null,
+                stageLoading: false,
+            });
+        } catch (error) {
+            updateState({ stageLoading: false });
+            console.log('loadMoreStageList error:', error);
+        }
+    };
+
+    // =========================================================================
+    // 2. DASHBOARD API BODY BUILDER & FETCH (Always filtered by staff_id)
+    // =========================================================================
+
+    const dashboardBodyData = () => {
+        const body: Record<string, any> = {};
+
+        if (datePeriod && datePeriod !== 'All') {
+            body.date_preset = PERIOD_PRESET_MAP[datePeriod];
+            if (datePeriod === 'Custom') {
+                if (state.from_date) body.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                if (state.to_date) body.date_to = moment(state.to_date).format('YYYY-MM-DD');
+            }
+        }
+
+        if (state.currentUserId) {
+            body.staff_id = state.currentUserId;
+        }
+
+        return body;
+    };
+
+    const getDashboardData = async () => {
+        try {
+            updateState({ dashboardLoading: true });
+            const body = dashboardBodyData();
+            const res: any = await Models.report.dashboard(body);
+            const payload = res?.data ?? res ?? null;
+            updateState({
+                dashboardResponse: payload,
+                dashboardLoading: false,
+            });
+        } catch (error) {
+            updateState({ dashboardLoading: false });
+            console.log('getDashboardData error:', error);
+        }
+    };
+
+    // =========================================================================
+    // 3. CONTACTS BASE FILTER BODY & ROW MAPPER (Scoped with own: true)
+    // =========================================================================
+
+    const scheduledDateRange = (fromKey: string, toKey: string) => {
+        const range: Record<string, string> = {};
+        if (datePeriod && datePeriod !== 'All') {
+            if (state.from_date) range[fromKey] = moment(state.from_date).format('YYYY-MM-DD');
+            if (state.to_date) range[toKey] = moment(state.to_date).format('YYYY-MM-DD');
+        }
+        return range;
+    };
+
+    const baseContactBodyData = (dateFilter: 'default' | 'follow_up' = 'default') => {
+        const body: Record<string, any> = {
+            page_size: state.tablePageSize || 10,
+            pagination: true,
+            own: true,
+        };
+
+        if (dateFilter === 'follow_up') {
+            Object.assign(body, scheduledDateRange('from_follow_up_scheduled_date', 'to_follow_up_scheduled_date'));
+        } else if (datePeriod && datePeriod !== 'All') {
+            body.date_preset = PERIOD_PRESET_MAP[datePeriod];
+            if (datePeriod === 'Custom') {
+                if (state.from_date) body.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                if (state.to_date) body.date_to = moment(state.to_date).format('YYYY-MM-DD');
+            }
+        }
+
+        if (debouncedTableSearch?.trim()) {
+            body.search = debouncedTableSearch.trim();
+        }
+
+        if (state.cityFilter?.value && String(state.cityFilter.value) !== ALL_CITIES_OPTION.value) {
+            body.city_id = state.cityFilter.value;
+        }
+
+        if (
+            state.institutionFilter?.value &&
+            String(state.institutionFilter.value) !== ALL_INSTITUTIONS_OPTION.value
+        ) {
+            body.institution = state.institutionFilter.value;
+        }
+
+        if (
+            state.qualificationFilter?.value &&
+            String(state.qualificationFilter.value) !== ALL_QUALIFICATIONS_OPTION.value
+        ) {
+            const q = String(state.qualificationFilter.label || state.qualificationFilter.value).toLowerCase();
+            if (q.includes('ug')) body.qualification_level = 'UG';
+            else if (q.includes('pg')) body.qualification_level = 'PG';
+            else if (q.includes('diploma')) body.qualification_level = 'Diploma';
+            else body.qualification_level = state.qualificationFilter.value;
+        }
+
+        if (state.stageFilter?.value && String(state.stageFilter.value) !== ALL_STAGES_OPTION.value) {
+            body.stage_id = state.stageFilter.value;
+        }
+
+        if (state.tableSortStatus?.columnAccessor && state.tableSortStatus?.direction) {
+            body.sort_field = state.tableSortStatus.columnAccessor;
+            body.sort_dir = state.tableSortStatus.direction;
+        }
+
+        return body;
+    };
+
+    const mapContactTableData = (res: any) => {
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        const data = (Array.isArray(rawList) ? rawList : []).map((item: any) => {
+            const assignee = resolveAssigneeDisplay(item);
+            const apiAssignedName = String(item?.assignedToName || '').trim();
+            const assignedName = assignee.name || apiAssignedName;
+            const assignedToId = item?.assignedToId ?? item?.assigned_to?.id ?? item?.assignedTo?.id ?? null;
+
+            return {
+                ...item,
+                allData: item,
+                id: item?.id,
+                student_name: capitalizeFLetter(item?.studentName || item?.student_name) || '',
+                badge: item?.siblings_count && Number(item?.siblings_count) > 0 ? 'Sibling' : item?.badge || '',
+                enquiry_id:
+                    item?.enquiryId ||
+                    item?.enquiry_id ||
+                    (item?.id ? `KRP-2026-${String(item?.id).padStart(5, '0')}` : '—'),
+                record_number:
+                    item?.enquiryId ||
+                    item?.record_number ||
+                    item?.record_no ||
+                    item?.enquiry_id ||
+                    (item?.id
+                        ? `KRP-2026-${String(item?.id).replace(/\D/g, '').padStart(5, '0') || '00000'}`
+                        : '—'),
+                qualification:
+                    capitalizeFLetter(item?.currentQualification) ||
+                    capitalizeFLetter(item?.educationLevel) ||
+                    capitalizeFLetter(item?.education_qualification?.qualification) ||
+                    capitalizeFLetter(item?.qualification) ||
+                    '—',
+                phone_number: item?.mobile || item?.phone_number || '',
+                parent_phone: item?.parentMobile || item?.secondary_phone_number || item?.parent_phone || '-',
+                parent_name: capitalizeFLetter(item?.parentName || item?.parent_name) || '',
+                city: capitalizeFLetter(item?.city?.city_name || item?.city) || '—',
+                area:
+                    capitalizeFLetter(item?.address || item?.preferred_location || item?.location || item?.area) || '',
+                target_course:
+                    capitalizeFLetter(item?.interestedCourse) ||
+                    capitalizeFLetter(item?.target_course) ||
+                    capitalizeFLetter(item?.course_specialization?.name) ||
+                    '—',
+                institution:
+                    item?.interestedInstitution ||
+                    capitalizeFLetter(item?.preferred_institution?.name) ||
+                    capitalizeFLetter(item?.institution) ||
+                    '—',
+                lead_source:
+                    item?.enquirySource ||
+                    capitalizeFLetter(item?.lead_source_category?.name) ||
+                    capitalizeFLetter(item?.lead_source?.source) ||
+                    capitalizeFLetter(item?.lead_source) ||
+                    '—',
+                outreach_status: item?.callOutcome || item?.outreach_status || '',
+                assigned_to: assignedName || (assignedToId != null ? apiAssignedName || 'Assigned' : 'Unassigned'),
+                assignedToName: apiAssignedName || assignedName,
+                assignedToId,
+                assigned_role: assignee.role || item?.assignedToRole || item?.assigned_role || '',
+                assigned_by: capitalizeFLetter(item?.assignedByName || item?.createdByName || ''),
+                assigned_by_role: item?.assignedByRole || item?.assignerRole || '',
+                assigned_to_id: assignedToId,
+                status:
+                    item?.admissionStage ||
+                    capitalizeFLetter(item?.status?.status) ||
+                    capitalizeFLetter(item?.status) ||
+                    'New',
+                follow_up_status: item?.followUpStatus || item?.follow_up_status || null,
+                follow_up_date: item?.nextFollowUpDate || item?.follow_up_date || item?.next_followup || '',
+                calls_count: item?.callAttempts ?? item?.callsCompleted ?? 0,
+                calls_connected: item?.successfulContacts ?? 0,
+                next_action: item?.nextActionText || '',
+                remark: capitalizeFLetter(item?.remark) || '',
+            };
+        });
+
+        const meta = res?.meta || {};
+        updateState({
+            contactList: data,
+            tableTotalRecords: meta.total ?? data.length,
+            tablePage: meta.page ?? 1,
+        });
+    };
+
+    // =========================================================================
+    // 4. TABLE DATA FETCHERS FOR EACH STAT CARD
+    // =========================================================================
+
+    const fetchContactsTable = async (
+        page = 1,
+        extras: Record<string, any> = {},
+        dateFilter: 'default' | 'follow_up' = 'default'
+    ) => {
+        try {
+            updateState({ tableLoading: true });
+            const body = { ...baseContactBodyData(dateFilter), ...extras };
+            const res: any = await Models.contacts.list(page, body);
+            mapContactTableData(res);
+            updateState({ tableLoading: false });
+        } catch (error) {
+            updateState({ tableLoading: false, contactList: [], tableTotalRecords: 0 });
+            console.log('fetchContactsTable error:', error);
+        }
+    };
+
+    const fetchWhatsappChatsTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const result = await fetchWhatsappChatsData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId: state.currentUserId || null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
+            updateState({
+                whatsappAllList: result.allRows,
+                whatsappList: result.pageRows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                whatsappAllList: [],
+                whatsappList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchWhatsappChatsTable error:', error);
+        }
+    };
+
+    const fetchEmailTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const supportedPreset = WHATSAPP_SUPPORTED_PERIODS[datePeriod];
+            const datePreset = supportedPreset || 'custom';
+            const dateFrom =
+                datePreset === 'custom' && state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null;
+            const dateTo =
+                datePreset === 'custom' && state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null;
+            const pageSize = state.tablePageSize || 10;
+            const res: any = await Models.email.email_list(
+                'sent',
+                page,
+                pageSize,
+                debouncedTableSearch?.trim() || '',
+                datePreset,
+                dateFrom,
+                dateTo,
+                null,
+                state.currentUserId || null
+            );
+            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+            const rows = Array.isArray(rawList) ? rawList : [];
+            const meta = res?.meta || {};
+            updateState({
+                emailList: rows,
+                tableTotalRecords: Number(meta.total ?? rows.length),
+                tablePage: Number(meta.page ?? page),
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                emailList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchEmailTable error:', error);
+        }
+    };
+
+    const mapAppointmentTableData = (res: any, page: number) => {
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        const data = (Array.isArray(rawList) ? rawList : []).map((item: any) => {
+            const contact = item?.contact || {};
+            const appointmentDate = item?.date || '';
+            const dateLabel =
+                appointmentDate && moment(appointmentDate).isValid()
+                    ? moment(appointmentDate).format('YYYY-MM-DD')
+                    : '';
+            const contactId = item?.contactId ?? contact?.id ?? null;
+            const recordNumber = contact?.enquiryId || '';
+            const studentName = capitalizeFLetter(contact?.studentName) || '';
+            const course = capitalizeFLetter(contact?.interestedCourse) || '';
+            const city = capitalizeFLetter(contact?.city?.city_name || contact?.city?.name || contact?.city) || '';
+
+            return {
+                id: String(item?.id ?? ''),
+                contact_id: contactId,
+                counsellor_id: item?.counsellorId ?? null,
+                record_number: recordNumber,
+                student_name: studentName,
+                date_label: dateLabel,
+                time: item?.time || '',
+                course,
+                referred_by_staff_name: contact?.referredByStaffName || '',
+                status: String(item?.status || ''),
+                contact: {
+                    ...contact,
+                    id: contactId,
+                    student_name: studentName,
+                    enquiry_id: recordNumber,
+                    record_number: recordNumber,
+                    phone_number: String(contact?.mobile || ''),
+                    email: String(contact?.email || ''),
+                    city,
+                    institution: contact?.interestedInstitution || '',
+                    target_course: course,
+                    status: contact?.admissionStage || 'Counselling',
+                    assigned_to: item?.counsellorName || contact?.assignedToName || '',
+                    outreach_status: contact?.callOutcome || '',
+                    calls_count: Number(contact?.callAttempts ?? 0),
+                    follow_up_date: item?.followUpDate || dateLabel,
+                    nextFollowUpTime: item?.followUpTime || item?.time || null,
+                    counsellingStatus: contact?.counsellingStatus || item?.status || null,
+                    next_action: item?.notes || '',
+                },
+            };
+        });
+
+        const meta = res?.meta || {};
+        const pageSize = state.tablePageSize || 10;
+        const isUnpaginated = data.length > pageSize;
+        updateState({
+            contactList: isUnpaginated ? data.slice((page - 1) * pageSize, page * pageSize) : data,
+            tableTotalRecords: meta.total ?? res?.count ?? data.length,
+            tablePage: isUnpaginated ? page : meta.page ?? page,
+        });
+    };
+
+    const getCounsellingAppointmentsTableData = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const body: Record<string, any> = {
+                page_size: state.tablePageSize || 10,
+                pagination: true,
+                own: true,
+                ...scheduledDateRange('from_appointment_scheduled_date', 'to_appointment_scheduled_date'),
+            };
+
+            if (debouncedTableSearch?.trim()) {
+                body.search = debouncedTableSearch.trim();
+            }
+
+            if (
+                state.institutionFilter?.value &&
+                String(state.institutionFilter.value) !== ALL_INSTITUTIONS_OPTION.value
+            ) {
+                body.institution = state.institutionFilter.value;
+            }
+
+            const res: any = await Models.contacts.counselling_appointments_list('', body, page);
+            mapAppointmentTableData(res, page);
+            updateState({ tableLoading: false });
+        } catch (error) {
+            updateState({ tableLoading: false, contactList: [], tableTotalRecords: 0 });
+            console.log('getCounsellingAppointmentsTableData error:', error);
+        }
+    };
+
+    const fetchCallEntriesTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const result = await fetchCallEntriesData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId: state.currentUserId || null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
+            updateState({
+                callEntryList: result.rows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                callEntryList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchCallEntriesTable error:', error);
+        }
+    };
+
+    const fetchTableForCard = (cardId: StatCardId, page = 1) => {
+        switch (cardId) {
+            case 'created_contacts':
+                return fetchContactsTable(page, { team_filter_mode: 'created' });
+            case 'assigned':
+                return fetchContactsTable(page, 
+                    { 
+                    quick_tab: 'assigned',
+                    team_filter_mode:'assigned',
+                    }
+                );
+            case 'new_contacts':
+                return fetchContactsTable(page, { quick_tab: 'new' });
+            case 'overdue_followups':
+                return fetchContactsTable(page, { followup_tab: 'overdue',team_filter_mode:'all' }, 'follow_up');
+            case 'due_today':
+                return fetchContactsTable(page, { followup_tab: 'due_today', team_filter_mode:'all' }, 'follow_up');
+            case 'upcoming_followups':
+                return fetchContactsTable(
+                    page,
+                    {
+                        followup_tab: 'upcoming',
+                        team_filter_mode: 'all',
+                        ...(datePeriod === 'Last 3 Months'
+                            ? { to_follow_up_scheduled_date: moment().endOf('month').format('YYYY-MM-DD') }
+                            : {}),
+                    },
+                    'follow_up'
+                );
+            case 'completed_followups':
+                return fetchContactsTable(page, { followup_tab: 'completed', team_filter_mode:'all' }, 'follow_up');
+            case 'scheduled_followups':
+                return fetchContactsTable(page, { followup_tab: 'all', team_filter_mode:'all'  }, 'follow_up');
+            case 'counselling':
+                return fetchContactsTable(page, { quick_tab: 'counselling', team_filter_mode:'all' });
+            case 'counselling_appointments':
+                return getCounsellingAppointmentsTableData(page);
+            case 'admitted':
+                return fetchContactsTable(page, { stage: 'Admitted', team_filter_mode:'all' });
+            case 'total_calls':
+                return fetchCallEntriesTable(page);
+            case 'whatsapp_sent':
+                return fetchWhatsappChatsTable(page);
+            case 'email_sent':
+                return fetchEmailTable(page);
+        }
+    };
+
+    const handleStatCardClick = (cardId: StatCardId) => {
+        setSelectedStatCard(cardId);
+        const switchesAppointmentLayout =
+            (cardId === 'counselling_appointments') !== (selectedStatCard === 'counselling_appointments');
+        updateState(
+            switchesAppointmentLayout
+                ? { tablePage: 1, contactList: [], tableTotalRecords: 0 }
+                : { tablePage: 1 }
+        );
+        fetchTableForCard(cardId, 1);
+    };
+
+    const buildContactPayload = (payload: Record<string, any>) => {
+        const track = payload.academicTrack ? String(payload.academicTrack) : '';
+        let educationLevel: string | null = payload.educationLevel || null;
+        if (!educationLevel && track) {
+            if (track.includes('PG')) educationLevel = 'PG';
+            else if (track.includes('Diploma')) educationLevel = 'Diploma';
+            else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+        }
+
+        return {
+            academicYearId: payload.academicYearId ?? getActiveAcademicYearId(),
+            academicYear: payload.academicYear || getActiveAcademicYearLabel() || null,
+            studentName: payload.studentName?.trim() || '',
+            mobile: payload.mobile?.trim() || '',
+            email: payload.email?.trim() || '',
+            parentName: payload.parentName?.trim() || '',
+            parentRelation: payload.relation?.value ?? null,
+            parentMobile: payload.parentMobile?.trim() || '',
+            city: payload.city?.value ?? null,
+            educationLevel,
+            ...buildAcademicContactFields({
+                academicTrack: track,
+                resultPending: payload.resultPending,
+                qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
+                schoolOrCollege: payload.schoolName,
+                boardOrUniversity: payload.board,
+                streamOrDegree: payload.stream,
+                majorGroupId: payload.majorGroup?.value ?? payload.majorGroupId ?? null,
+                tenthPercentage: payload.tenthMarks,
+                twelfthPercentage: payload.twelfthMarks,
+                passingYear: payload.passingYear,
+                cutoffScore: payload.cutoffScore,
+                degreeMarks: payload.degreeMarks,
+                entranceScore: payload.entranceScore,
+                admissionEntryType: payload.admissionEntryType,
+            }),
+            schoolTypeId: payload.schoolType?.value ?? payload.schoolTypeId ?? null,
+            interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
+            interestedCourse: payload.course?.value ?? null,
+            interestedSpecialization: payload.specialization?.value ?? null,
+            enquirySource: payload.leadSource?.value ?? null,
+            refSourceType: payload.reference?.value ?? null,
+            assignedToId:
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
+            whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
+        };
+    };
+
+    const formatFileSizeLabel = (bytes: number) => {
+        if (!bytes || bytes < 1024) return `${Math.max(1, bytes || 0)} B`;
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    };
+
+    const handleCreateContact = async (payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
+
+            const res: any = await Models.contacts.create(body);
+            const contactId = res?.data?.id ?? res?.id;
+
+            if (contactId && payload.documentFile instanceof File) {
+                const file: File = payload.documentFile;
+                const documentBody = {
+                    contactId,
+                    docType:
+                        typeof payload.documentType === 'object'
+                            ? payload.documentType?.label || ''
+                            : payload.documentType || '',
+                    fileName: file.name,
+                    storagePath: `/uploads/${file.name}`,
+                    fileSizeLabel: formatFileSizeLabel(file.size),
+                    mimeType: file.type || 'application/octet-stream',
+                    notes: payload.notes?.trim() || '',
+                };
+
+                await Models.contacts.upload_document(documentBody);
+            }
+
+            Success('Contact created successfully');
+            updateState({ isOpenAddContact: false });
+            getDashboardData();
+            if (selectedStatCard) {
+                fetchTableForCard(selectedStatCard, 1);
+            }
+        } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
+                throw error;
+            }
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            }
+            throw error;
+        }
+    };
+
+    const handleViewContact = async (contact: any) => {
+        updateState({
+            actionContact: contact,
+            isOpenViewDetails: true,
+        });
+        if (!contact?.id) return;
+        try {
+            const res: any = await Models.contacts.details(contact.id);
+            const d = res?.data;
+            if (!d) return;
+            const detailedContact: any = {
+                ...d,
+                id: d.id,
+                student_name: d.studentName || '',
+                enquiry_id: d.enquiryId || '',
+                record_number: d.enquiryId || '',
+                phone_number: d.mobile || '',
+                parent_name: d.parentName || '',
+                parent_phone: d.parentMobile || '',
+                qualification: d.currentQualification || d.educationLevel || '',
+                target_course: d.interestedCourse || '',
+                institution: d.interestedInstitution || '',
+                lead_source: d.enquirySource || '',
+                status: d.admissionStage || '',
+                assigned_to: d.assignedToName || d.assignedByName || '',
+                assigned_role: d.assignedToRole || d.assigned_role || '',
+                follow_up_status: d.followUpStatus ?? null,
+                follow_up_date: d.nextFollowUpDate || d.next_follow_up_date || '',
+            };
+            updateState({ actionContact: detailedContact });
+        } catch (error) {
+            console.log('handleViewContact error:', error);
+        }
+    };
+
+    // =========================================================================
+    // 5. EFFECTS
+    // =========================================================================
+
+    // Mount: read logged-in user and load master dropdowns
+    useEffect(() => {
+        const user = readCurrentUser();
+        updateState({
+            currentUserId: user.id,
+            currentUserName: user.name,
+            userReady: true,
+        });
+        loadCityList();
+        loadInstitutionList();
+        loadQualificationList();
+        loadStageList();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Dashboard filter dependencies (wait for userReady so staff_id is always sent)
+    const dashboardDeps = useMemo(
+        () => ({
+            userReady: state.userReady,
+            staff_id: state.currentUserId,
+            datePeriod,
+            from_date: state.from_date ? moment(state.from_date).format('YYYY-MM-DD') : null,
+            to_date: state.to_date ? moment(state.to_date).format('YYYY-MM-DD') : null,
+        }),
+        [state.userReady, state.currentUserId, datePeriod, state.from_date, state.to_date]
     );
+
+    useEffect(() => {
+        if (!state.userReady) return;
+        const serialized = JSON.stringify(dashboardDeps);
+        if (prevDashboardDeps.current !== serialized) {
+            prevDashboardDeps.current = serialized;
+            getDashboardData();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [dashboardDeps]);
+
+    // Table filter dependencies (only re-fetch when a stat card table is open)
+    const tableFilterDeps = useMemo(
+        () => ({
+            ...dashboardDeps,
+            search: debouncedTableSearch,
+            city: state.cityFilter?.value ?? ALL_CITIES_OPTION.value,
+            institution: state.institutionFilter?.value ?? ALL_INSTITUTIONS_OPTION.value,
+            qualification: state.qualificationFilter?.value ?? ALL_QUALIFICATIONS_OPTION.value,
+            stage: state.stageFilter?.value ?? ALL_STAGES_OPTION.value,
+            sortStatus: state.tableSortStatus,
+        }),
+        [
+            dashboardDeps,
+            debouncedTableSearch,
+            state.cityFilter,
+            state.institutionFilter,
+            state.qualificationFilter,
+            state.stageFilter,
+            state.tableSortStatus,
+        ]
+    );
+
+    useEffect(() => {
+        const serialized = JSON.stringify(tableFilterDeps);
+        if (!state.userReady || !selectedStatCard) {
+            prevTableDeps.current = serialized;
+            return;
+        }
+        if (prevTableDeps.current !== serialized) {
+            prevTableDeps.current = serialized;
+            fetchTableForCard(selectedStatCard, 1);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tableFilterDeps]);
+
+    // =========================================================================
+    // 6. DERIVE UI DATA FROM /dashboard RESPONSE
+    // =========================================================================
+
+    const hasActiveFilters = datePeriod !== 'All';
+
+    const overview = useMemo(() => {
+        const apiData = state.dashboardResponse || {};
+        const summary = apiData?.summary || {};
+        const metric = (key: string) => Number(summary?.[key] ?? apiData?.[key] ?? 0);
+        const teamTotals = apiData?.teamSnapshot?.totals || {};
+        const summaryOrTeamMetric = (key: string) => Number(summary?.[key] ?? apiData?.[key] ?? teamTotals?.[key] ?? 0);
+        const counsellingCount = metric('counselling');
+
+        return {
+            created_contacts: metric('createdContacts'),
+            assigned: metric('assignedContacts'),
+            new_contacts: metric('newContacts'),
+            overdue_followups: metric('overdueFollowUps'),
+            due_today: metric('dueTodayFollowUps'),
+            upcoming_followups: metric('upcomingFollowUps'),
+            completed_followups: metric('completedFollowUps'),
+            counselling: counsellingCount,
+            counsellingActive: Number(summary?.counsellingActive ?? apiData?.counsellingActive ?? counsellingCount),
+            counselling_appointments: Number(
+                summary?.scheduledAppointments ??
+                    apiData?.scheduledAppointments ??
+                    apiData?.counsellingReport?.totalScheduledAppointments ??
+                    apiData?.counsellingReport?.scheduledAppointments ??
+                    teamTotals?.scheduledAppointments ??
+                    0
+            ),
+            admitted: metric('admittedCount'),
+            total_calls: metric('callEntries'),
+            scheduled_followups: summaryOrTeamMetric('followUpsScheduled'),
+            whatsapp_sent: summaryOrTeamMetric('totalWhatsappSent'),
+            email_sent: summaryOrTeamMetric('totalEmailSent'),
+        };
+    }, [state.dashboardResponse]);
+
+    // =========================================================================
+    // 7. FILTER HANDLERS
+    // =========================================================================
 
     const handlePeriodChange = (period: PeriodOption) => {
         setDatePeriod(period);
         if (period === 'Custom') {
             const today = moment().startOf('day').toDate();
-            setState({
+            updateState({
                 from_date: state.from_date || today,
                 to_date: state.to_date || today,
+                tablePage: 1,
             });
             return;
         }
         const { from, to } = getPeriodDates(period);
-        setState({ from_date: from, to_date: to });
+        updateState({ from_date: from, to_date: to, tablePage: 1 });
     };
 
-    const clearCustomDates = () => {
+    const clearPeriodFilter = () => {
         setDatePeriod('All');
-        setState({ from_date: null, to_date: null });
+        updateState({ from_date: null, to_date: null, tablePage: 1 });
     };
 
-    const openCall = (row: DeskContact) =>
-        setState({ actionRow: row, isOpenCallUpdate: true, openRowMenuId: null });
-    const openDetails = (row: DeskContact) =>
-        setState({ actionRow: row, isOpenViewDetails: true, openRowMenuId: null });
-    const openStage = (row: DeskContact) =>
-        setState({ actionRow: row, isOpenUpdateStage: true, openRowMenuId: null });
+    const clearTableFilters = () => {
+        updateState({
+            tableSearch: '',
+            cityFilter: ALL_CITIES_OPTION,
+            institutionFilter: ALL_INSTITUTIONS_OPTION,
+            qualificationFilter: ALL_QUALIFICATIONS_OPTION,
+            stageFilter: ALL_STAGES_OPTION,
+            tablePage: 1,
+        });
+    };
 
-    const RowActions = ({ row }: { row: DeskContact }) => {
-        const menuOpen = state.openRowMenuId === row.id;
-        return (
-            <div className="relative flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
-                <button type="button" className="btn-sm-green" onClick={() => openCall(row)}>
-                    <Phone className="h-3.5 w-3.5" />
-                    <span>Call &amp; Update</span>
-                </button>
-                <button type="button" className="btn-sm-outline" onClick={() => openDetails(row)}>
-                    <span>View Details</span>
-                </button>
-                <div className="relative">
+    // =========================================================================
+    // 8. STAT CARD TABLE COLUMNS
+    // =========================================================================
+
+    const { columns: layoutColumns, rowActionsMenu } = useTelecallerDashboardTableColumns({
+        layout: selectedStatCard ? STAT_CARD_TABLE_LAYOUT[selectedStatCard] ?? null : null,
+        rows: state.contactList,
+        onView: handleViewContact,
+        onChanged: () => {
+            getDashboardData();
+            if (selectedStatCard) fetchTableForCard(selectedStatCard, state.tablePage || 1);
+        },
+    });
+
+    const defaultTableColumns: DataTableColumn<any>[] = [
+        {
+            accessor: 'student_name',
+            title: 'Student Name',
+            sortable: true,
+            render: (row: any) => (
+                <div className="flex flex-col">
+                    <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-gray-900 dark:text-white">{row.student_name || '—'}</span>
+                        {row.badge && (
+                            <span className="rounded-full bg-[#dcfce7] px-2 py-0.5 text-[10px] font-bold text-[#16a34a]">
+                                {row.badge}
+                            </span>
+                        )}
+                    </div>
+                    <span className="mt-0.5 text-xs text-secondary">
+                        {row.enquiry_id} · {row.qualification}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'phone_number',
+            title: 'Mobile & Parent',
+            render: (row: any) => (
+                <div className="flex min-w-[8.5rem] flex-col whitespace-nowrap">
+                    <span className="font-semibold text-gray-900 dark:text-white">{row.phone_number || '—'}</span>
+                    {/* <span className="mt-0.5 text-xs text-secondary">P: {row.parent_phone || '-'}</span> */}
+                </div>
+            ),
+        },
+        {
+            accessor: 'city',
+            title: 'City',
+            sortable: true,
+            render: (row: any) => {
+                const cityStr =
+                    typeof row.city === 'object' && row.city
+                        ? row.city.city_name || row.city.name
+                        : row.city;
+                return <span className="font-medium text-gray-900 dark:text-white">{cityStr || '—'}</span>;
+            },
+        },
+        {
+            accessor: 'lead_source',
+            title: 'Lead Source',
+            render: (row: any) => <span className="lead-source-badge">{row.lead_source || '—'}</span>,
+        },
+        {
+            accessor: 'target_course',
+            title: 'Interested Course',
+            sortable: true,
+            render: (row: any) => (
+                <div className="flex max-w-[210px] flex-col">
+                    <span className="truncate font-semibold text-gray-900 dark:text-white" title={row.target_course}>
+                        {row.target_course || '—'}
+                    </span>
+                    <span className="mt-0.5 truncate text-xs text-gray-400">{row.institution || '—'}</span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'assigned_to',
+            title: 'Assigned To',
+            sortable: true,
+            render: (row: any) => <AssignedToCell row={row} />,
+        },
+        {
+            accessor: 'assigned_by',
+            title: 'Assigned By',
+            render: (row: any) => <AssignedByCell row={row} />,
+        },
+        {
+            accessor: 'status',
+            title: 'Stage',
+            sortable: true,
+            render: (row: any) => {
+                const statusStr =
+                    typeof row.status === 'object' && row.status
+                        ? row.status.status || row.status.name || 'New'
+                        : row.status || 'New';
+                const cls = getStageBadgeClass(String(statusStr));
+                return (
+                    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${cls}`}>
+                        {statusStr}
+                    </span>
+                );
+            },
+        },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            titleClassName: '!text-center',
+            render: (row: any) => (
+                <div className="flex items-center justify-end gap-2">
                     <button
                         type="button"
-                        className="btn-icon"
-                        aria-label="More actions"
-                        onClick={() => setState({ openRowMenuId: menuOpen ? null : row.id })}
+                        onClick={() => updateState({ actionContact: row, isOpenCallUpdate: true })}
+                        title="Call Student"
+                        className="rounded-lg border border-gray-200 p-1.5 text-[#39854a] transition hover:bg-green-50 dark:border-gray-700 dark:hover:bg-gray-800"
                     >
-                        <MoreHorizontal className="h-4 w-4" />
+                        <Phone className="h-3.5 w-3.5" />
                     </button>
-                    {menuOpen && (
-                        <>
-                            <button
-                                type="button"
-                                className="fixed inset-0 z-30 cursor-default"
-                                aria-label="Close row menu"
-                                onClick={() => setState({ openRowMenuId: null })}
-                            />
-                            <div className="absolute right-0 top-[calc(100%+0.35rem)] z-40 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                                <button
-                                    type="button"
-                                    className="btn-menu-item"
-                                    onClick={() => openStage(row)}
-                                >
-                                    <span>Update Stage</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    className="btn-menu-item"
-                                    onClick={() => openDetails(row)}
-                                >
-                                    <span>Open Profile</span>
-                                </button>
-                            </div>
-                        </>
-                    )}
+                    <button
+                        type="button"
+                        onClick={() => handleViewContact(row)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>View</span>
+                    </button>
                 </div>
-            </div>
-        );
-    };
+            ),
+        },
+    ];
+
+    const isWhatsappCard = selectedStatCard === 'whatsapp_sent';
+    const isEmailCard = selectedStatCard === 'email_sent';
+    const isCallsCard = selectedStatCard === 'total_calls';
+    const isCommCard = isWhatsappCard || isEmailCard || isCallsCard;
+    const isAppointmentsTable = selectedStatCard === 'counselling_appointments';
+
+    const whatsappTableColumns = buildWhatsappTableColumns({
+        router,
+        chatPath: '/telecaller/chat',
+        onViewContact: handleViewContact,
+    });
+
+    const emailTableColumns: DataTableColumn<any>[] = [
+        {
+            accessor: 'studentName',
+            title: 'Student',
+            render: (row: any) => (
+                <button
+                    type="button"
+                    disabled={!row.contactId}
+                    onClick={() => {
+                        if (row.contactId) {
+                            handleViewContact({ id: row.contactId, student_name: row.studentName });
+                        }
+                    }}
+                    className={`text-left text-sm font-semibold text-gray-900 dark:text-white ${
+                        row.contactId ? 'hover:text-[#39854a]' : 'cursor-default'
+                    }`}
+                >
+                    {row.studentName || 'Unknown'}
+                </button>
+            ),
+        },
+        {
+            accessor: 'toEmail',
+            title: 'To Email',
+            render: (row: any) => (
+                <span className="block max-w-[210px] truncate text-sm text-gray-600 dark:text-gray-300" title={row.toEmail || ''}>
+                    {row.toEmail || '—'}
+                </span>
+            ),
+        },
+        {
+            accessor: 'subject',
+            title: 'Subject',
+            render: (row: any) => {
+                const subject = String(row.subject || '(No Subject)').trim();
+                const snippet = stripEmailHtml(row.body, row.isHtml).replace(/\s+/g, ' ').trim();
+                return (
+                    <div className="flex max-w-[280px] flex-col">
+                        <span className="truncate text-sm font-semibold text-gray-900 dark:text-white" title={subject}>
+                            {subject}
+                        </span>
+                        <span className="mt-0.5 truncate text-xs text-secondary" title={snippet}>
+                            {snippet || '—'}
+                        </span>
+                    </div>
+                );
+            },
+        },
+        {
+            accessor: 'sentByName',
+            title: 'Sent By',
+            render: (row: any) => (
+                <span className="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                    {row.sentByName || row.fromEmail || '—'}
+                </span>
+            ),
+        },
+        {
+            accessor: 'sentAt',
+            title: 'Sent At',
+            render: (row: any) => (
+                <span className="whitespace-nowrap font-mono text-xs text-gray-600 dark:text-gray-300">
+                    {formatEmailDateTime(row.sentAt)}
+                </span>
+            ),
+        },
+        {
+            accessor: 'status',
+            title: 'Status',
+            render: (row: any) => {
+                const isInbox = String(row.folder || '').toLowerCase() === 'inbox' || String(row.status || '').toLowerCase() === 'received';
+                const label = row.status || (isInbox ? 'Received' : 'Sent');
+                return (
+                    <span
+                        className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                            isInbox
+                                ? 'border-[#f3d9a4] bg-[#fef7e6] text-[#b45309]'
+                                : 'border-[#cce5d5] bg-[#eaf5ed] text-[#1b5e3a]'
+                        }`}
+                    >
+                        {label}
+                    </span>
+                );
+            },
+        },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
+            render: (row: any) => (
+                <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                    <button
+                        type="button"
+                        onClick={() => updateState({ previewEmail: row })}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>View</span>
+                    </button>
+                    {/* <button
+                        type="button"
+                        title="Open in Email Page"
+                        onClick={() =>
+                            router.push(
+                                row.contactId
+                                    ? { pathname: '/telecaller/email', query: { contactId: row.contactId } }
+                                    : '/telecaller/email'
+                            )
+                        }
+                        className="rounded-lg border border-[#cce5d5] bg-[#eaf5ed] p-1.5 text-[#1b5e3a] transition hover:bg-[#d8eedf]"
+                    >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                    </button> */}
+                </div>
+            ),
+        },
+    ];
+
+    const callEntriesTableColumns = buildCallEntriesTableColumns({
+        onViewContact: handleViewContact,
+    });
+
+    const tableColumns = isWhatsappCard
+        ? whatsappTableColumns
+        : isEmailCard
+          ? emailTableColumns
+          : isCallsCard
+            ? callEntriesTableColumns
+            : layoutColumns ?? defaultTableColumns;
+
+    const activeTableRecords = isWhatsappCard
+        ? state.whatsappList
+        : isEmailCard
+          ? state.emailList
+          : isCallsCard
+            ? state.callEntryList
+            : state.contactList;
+
+    const activeTableFilters = (
+        isCommCard
+            ? [
+                  state.tableSearch.trim() && {
+                      key: 'search',
+                      label: `Search: "${state.tableSearch.trim()}"`,
+                      clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+                  },
+              ]
+            : [
+                  state.tableSearch.trim() && {
+                      key: 'search',
+                      label: `Search: "${state.tableSearch.trim()}"`,
+                      clear: () => updateState({ tableSearch: '', tablePage: 1 }),
+                  },
+                  !isAppointmentsTable && state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
+                      key: 'city',
+                      label: `City: ${state.cityFilter?.label}`,
+                      clear: () => updateState({ cityFilter: ALL_CITIES_OPTION, tablePage: 1 }),
+                  },
+                  state.institutionFilter?.value !== ALL_INSTITUTIONS_OPTION.value && {
+                      key: 'institution',
+                      label: `Institution: ${state.institutionFilter?.label}`,
+                      clear: () => updateState({ institutionFilter: ALL_INSTITUTIONS_OPTION, tablePage: 1 }),
+                  },
+                  !isAppointmentsTable && state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
+                      key: 'qualification',
+                      label: `Qualification: ${state.qualificationFilter?.label}`,
+                      clear: () => updateState({ qualificationFilter: ALL_QUALIFICATIONS_OPTION, tablePage: 1 }),
+                  },
+                  !isAppointmentsTable && state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
+                      key: 'stage',
+                      label: `Stage: ${state.stageFilter?.label}`,
+                      clear: () => updateState({ stageFilter: ALL_STAGES_OPTION, tablePage: 1 }),
+                  },
+              ]
+    ).filter(Boolean) as { key: string; label: string; clear: () => void }[];
 
     return (
-        <div className="main-page space-y-5">
+        <div className="main-page">
             <Head>
-
-                <title>Dashboard - Telecaller Desk</title>
+                <title>Telecaller Dashboard - KAHE CRM</title>
             </Head>
 
-            <div className="space-y-3">
+            {rowActionsMenu}
+
+            {/* PAGE HEADER */}
+            <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                         <img
                             src="/assets/images/tele-dash.png"
                             alt="Telecaller Dashboard"
-                            className="h-20 w-20 shrink-0 rounded-2xl object-contain"
+                            className="h-20 w-20 rounded-2xl"
                         />
                         <div>
-                            <h1 className="page-title">Telecaller Dashboard</h1>
+                            <div className="flex items-center gap-2">
+                                <h1 className="page-title">Telecaller Dashboard</h1>
+                                {state.dashboardLoading && (
+                                    <Loader2 className="h-4 w-4 animate-spin text-[#39854a]" />
+                                )}
+                            </div>
                             <p className="page-subtitle">
-                                {CURRENT_TELECALLER} · My Desk · AY 2027–28
+                                {state.currentUserName} · My Desk · {getActiveAcademicYearLabel() || 'AY 2027–28'}
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-3">
                         <button
                             type="button"
-                            className="btn-action-solid shrink-0 whitespace-nowrap"
-                            onClick={() => router.push('/telecaller/contacts?add=contact')}
+                            onClick={() => updateState({ isOpenAddContact: true })}
+                            className="btn-action-solid"
                         >
                             <Plus />
                             <span>Add Contact</span>
                         </button>
                         <button
                             type="button"
-                            className="btn-action-outline shrink-0 whitespace-nowrap"
-                            onClick={() => router.push('/telecaller/follow_ups')}
+                            onClick={() => router.push('/telecaller/contacts')}
+                            className="btn-action-outline"
                         >
+                            <Users />
+                            <span>My Contacts</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => router.push('/telecaller/follow_ups')}
+                            className="btn-action-outline"
+                        >
+                            <CalendarCheck />
                             <span>Follow-ups</span>
                         </button>
                     </div>
                 </div>
 
+                {/* Period filter (no role / user dropdown on single telecaller dashboard) */}
                 <div className="flex flex-wrap items-center gap-3">
-                    <div className="contacts-category-tabs">
+                    <div className="contacts-category-tabs !p-1.5">
                         {PERIOD_OPTIONS.map((period) => (
                             <button
                                 key={period}
                                 type="button"
                                 onClick={() => handlePeriodChange(period)}
-                                className={`contacts-category-tab whitespace-nowrap ${datePeriod === period ? 'is-active' : ''}`}
+                                className={`contacts-category-tab whitespace-nowrap !px-2.5 !text-[13px] ${
+                                    datePeriod === period ? 'is-active' : ''
+                                }`}
                             >
                                 {period === 'Custom' && <Calendar />}
                                 <span>{period}</span>
@@ -482,522 +1738,610 @@ function TelecallerDashboard() {
                         ))}
                     </div>
                 </div>
-            </div>
 
-            {datePeriod === 'Custom' && (
-                <div className="contacts-custom-range">
-                    <DatePicker
-                        selected={state.from_date}
-                        onChange={(date: Date | null) =>
-                            setState({
-                                from_date: date,
-                                to_date:
-                                    state.to_date && date && moment(state.to_date).isBefore(date)
-                                        ? date
-                                        : state.to_date,
-                            })
-                        }
-                        selectsStart
-                        startDate={state.from_date}
-                        endDate={state.to_date}
-                        dateFormat="dd/MM/yyyy"
-                        customInput={<RangeDateButton date={state.from_date} />}
-                        wrapperClassName="!w-auto"
-                        shouldCloseOnSelect
-                        portalId="root-portal"
-                        popperClassName="z-[9999]"
-                    />
-                    <span className="contacts-custom-range__sep">to</span>
-                    <DatePicker
-                        selected={state.to_date}
-                        onChange={(date: Date | null) => setState({ to_date: date })}
-                        selectsEnd
-                        startDate={state.from_date}
-                        endDate={state.to_date}
-                        minDate={state.from_date || undefined}
-                        dateFormat="dd/MM/yyyy"
-                        customInput={<RangeDateButton date={state.to_date} />}
-                        wrapperClassName="!w-auto"
-                        shouldCloseOnSelect
-                        portalId="root-portal"
-                        popperClassName="z-[9999]"
-                    />
-                    <button
-                        type="button"
-                        onClick={clearCustomDates}
-                        className="btn-icon-ghost"
-                        aria-label="Clear custom dates"
-                    >
-                        <X className="h-4 w-4" />
-                    </button>
-                </div>
-            )}
-
-            {datePeriod !== 'All' && (
-                <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
-                    <div className="contacts-filters__active !border-t-0 !pt-0">
-                        <span className="contacts-filters__active-label">Active filters:</span>
-                        <span className="filter-chip">
-                            {datePeriod === 'Custom'
-                                ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'
-                                } – ${state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'}`
-                                : `Period: ${datePeriod}`}
-                            <button type="button" onClick={clearCustomDates}>
-                                <X className="h-3 w-3" />
-                            </button>
-                        </span>
-                        <button type="button" className="contacts-filters__clear" onClick={clearCustomDates}>
-                            Clear all
+                {/* Custom date range */}
+                {datePeriod === 'Custom' && (
+                    <div className="inline-flex items-center gap-3 self-start rounded-xl border border-gray-200 bg-white px-4 py-2.5 shadow-sm">
+                        <DatePicker
+                            selected={state.from_date}
+                            onChange={(date: Date | null) =>
+                                updateState({
+                                    from_date: date,
+                                    to_date:
+                                        state.to_date && date && moment(state.to_date).isBefore(date)
+                                            ? date
+                                            : state.to_date,
+                                    tablePage: 1,
+                                })
+                            }
+                            selectsStart
+                            startDate={state.from_date}
+                            endDate={state.to_date}
+                            dateFormat="dd/MM/yyyy"
+                            customInput={<RangeDateButton date={state.from_date} />}
+                            wrapperClassName="!w-auto"
+                            shouldCloseOnSelect
+                            portalId="root-portal"
+                            popperClassName="z-[9999]"
+                        />
+                        <span className="font-inter text-sm font-medium text-gray-400">to</span>
+                        <DatePicker
+                            selected={state.to_date}
+                            onChange={(date: Date | null) => updateState({ to_date: date, tablePage: 1 })}
+                            selectsEnd
+                            startDate={state.from_date}
+                            endDate={state.to_date}
+                            minDate={state.from_date || undefined}
+                            dateFormat="dd/MM/yyyy"
+                            customInput={<RangeDateButton date={state.to_date} />}
+                            wrapperClassName="!w-auto"
+                            shouldCloseOnSelect
+                            portalId="root-portal"
+                            popperClassName="z-[9999]"
+                        />
+                        <button
+                            type="button"
+                            onClick={clearPeriodFilter}
+                            className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
+                            aria-label="Clear custom dates"
+                        >
+                            <X className="h-4 w-4" />
                         </button>
                     </div>
-                </div>
-            )}
+                )}
 
-            <div className="stat-grid">
-                {stats.map((card) => (
-                    <div key={card.id} className="stat-card rounded-2xl">
-                        <div className="flex  gap-4">
-
-                            <div className="min-w-0 flex-1">
-                                <span className="stat-card-title is-muted">{card.title}</span>
-                                <div className="stat-card-value is-compact mt-1">{card.value}</div>
-                                <p className="stat-card-subtitle m-0 mt-1">{card.subtitle}</p>
-                            </div>
-
-                            <div className="flex h-14 w-14 shrink-0  justify-center text-[#39854a] [&>svg]:h-8 [&>svg]:w-8">
-                                {card.icon}
-                            </div>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            <TelecallerDashboardCharts
-                myContacts={13}
-                notContacted={2}
-                followUpsDue={4}
-                interested={8}
-                institutionCounts={[
-                    ...NEW_ASSIGNED_TODAY,
-                    ...SCHEDULED_FOLLOWUPS,
-                    ...UPCOMING_CALLBACKS,
-                    ...EARLIER_ASSIGNED,
-                ].reduce<Record<string, number>>((acc, item) => {
-                    acc[item.institution] = (acc[item.institution] || 0) + 1;
-                    return acc;
-                }, {})}
-                followUpBreakdown={{
-                    overdue: SCHEDULED_FOLLOWUPS.filter((f) => f.followUpStatus === 'Overdue').length,
-                    dueToday: SCHEDULED_FOLLOWUPS.filter((f) => f.followUpStatus === 'Due Today').length,
-                    scheduled: UPCOMING_CALLBACKS.length,
-                }}
-            />
-
-            {/* My Call Activity */}
-            {telecallerView === 'chart' ? (
-                <ComboActivityChart
-                    title="My Call Activity"
-                    subtitle={`${CURRENT_TELECALLER} · Monthly outreach volume, conversions, and overdue follow-ups`}
-                    categories={['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}
-                    xAxisTitle="Month"
-                    yAxisTitle="Contacts / Calls"
-                    rightSlot={
-                        <div className="flex shrink-0 items-center gap-3">
-                            <ChartTableToggle
-                                viewMode={telecallerView}
-                                onChange={setTelecallerView}
-                            />
+                {hasActiveFilters && (
+                    <div className="contacts-filters" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="contacts-filters__active !border-t-0 !pt-0">
+                            <span className="contacts-filters__active-label">Active filters:</span>
+                            <span className="filter-chip">
+                                {datePeriod === 'Custom'
+                                    ? `Custom: ${state.from_date ? moment(state.from_date).format('DD/MM/YYYY') : '…'} – ${
+                                          state.to_date ? moment(state.to_date).format('DD/MM/YYYY') : '…'
+                                      }`
+                                    : `Period: ${datePeriod}`}
+                                <button type="button" onClick={clearPeriodFilter}>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
                             <button
                                 type="button"
-                                onClick={() => router.push('/telecaller/contacts')}
-                                className="shrink-0 text-[13px] font-medium text-dgreen transition hover:text-[#1a5234]"
+                                className="contacts-filters__clear"
+                                onClick={clearPeriodFilter}
                             >
-                                View Contacts
+                                Clear all
                             </button>
                         </div>
-                    }
-                    series={[
-                        { name: 'Assigned Contacts', type: 'line', data: [2, 3, 2, 3, 2, 1], color: '#39854a' },
-                        { name: 'Calls Completed', type: 'line', data: [4, 5, 4, 5, 4, 2], color: '#1b5e3a' },
-                        { name: 'Interested / Applied', type: 'line', data: [2, 2, 1, 2, 2, 1], color: '#0ea5e9' },
-                        { name: 'Overdue Follow-ups', type: 'line', data: [0, 0, 1, 0, 0, 0], color: '#dc2626' },
-                    ]}
-                />
-            ) : (
-                <TelecallerTeamActivity
-                    title="My Call Activity"
-                    description={`${CURRENT_TELECALLER} · Monthly workload, outreach volume, and follow-up discipline`}
-                    actionText="View Contacts"
-                    actionUrl="/telecaller/contacts"
-                    nameColumnLabel="Month"
-                    headerRight={
-                        <ChartTableToggle
-                            viewMode={telecallerView}
-                            onChange={setTelecallerView}
+                    </div>
+                )}
+            </div>
+
+            {/* ============================================================== */}
+            {/* CONTACTS OVERVIEW STAT CARDS (Click to load card-specific API) */}
+            {/* ============================================================== */}
+            <TelecallerOverviewStatCards
+                title="Contacts Overview"
+                className="rounded-2xl"
+                cols={6}
+                selectedCard={selectedStatCard}
+                onCardClick={(card) => {
+                    const cardId = String(card.id) as StatCardId;
+                    handleStatCardClick(cardId);
+                }}
+                cards={[
+                    {
+                        id: 'created_contacts',
+                        title: 'Created Contacts',
+                        value: overview.created_contacts,
+                        subtitle: `Created by ${state.currentUserName}`,
+                        icon: <Users className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'assigned',
+                        title: 'Assigned Contacts',
+                        value: overview.assigned,
+                        subtitle: `Assigned to ${state.currentUserName}`,
+                        icon: <UserCheck className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'new_contacts',
+                        title: 'New Contacts',
+                        value: overview.new_contacts,
+                        subtitle: `New / awaiting first call (${state.currentUserName})`,
+                        valueClassName: 'text-dgreen',
+                        icon: <UserPlus className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'scheduled_followups',
+                        title: 'Follow-ups Scheduled',
+                        value: overview.scheduled_followups,
+                        subtitle: 'Scheduled follow-up callbacks',
+                        icon: <CalendarCheck className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'total_calls',
+                        title: 'Total Calls',
+                        value: overview.total_calls,
+                        subtitle: 'Total call entries logged',
+                        valueClassName: 'text-dgreen',
+                        icon: <PhoneCall className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'overdue_followups',
+                        title: 'Overdue Follow-ups',
+                        value: overview.overdue_followups,
+                        subtitle: 'Missed scheduled callbacks',
+                        valueClassName: 'text-[#B91C1C]',
+                        icon: <AlertCircle className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'due_today',
+                        title: 'Due Today',
+                        value: overview.due_today,
+                        subtitle: 'Scheduled for today',
+                        valueClassName: 'text-[#92400E]',
+                        icon: <CalendarClock className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'upcoming_followups',
+                        title: 'Upcoming Follow-ups',
+                        value: overview.upcoming_followups,
+                        subtitle: 'Future scheduled callbacks',
+                        icon: <Clock className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'completed_followups',
+                        title: 'Completed Follow-ups',
+                        value: overview.completed_followups,
+                        subtitle: 'Follow-ups marked completed',
+                        valueClassName: 'text-dgreen',
+                        icon: <CheckCircle2 className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'counselling',
+                        title: 'Counselling',
+                        value: overview.counselling,
+                        subtitle: `${overview.counsellingActive} active case${overview.counsellingActive === 1 ? '' : 's'}`,
+                        valueClassName: 'text-[#92400E]',
+                        icon: <ClipboardList className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    // {
+                    //     id: 'counselling_appointments',
+                    //     title: 'Counselling Appointments',
+                    //     value: overview.counselling_appointments,
+                    //     subtitle: 'Scheduled counselling sessions',
+                    //     icon: <Calendar className="h-8 w-8" strokeWidth={1.5} />,
+                    // },
+                    {
+                        id: 'admitted',
+                        title: 'Admission Process',
+                        value: overview.admitted,
+                        subtitle: 'Completed admissions',
+                        valueClassName: 'text-dgreen',
+                        icon: <GraduationCap className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                  
+                    {
+                        id: 'whatsapp_sent',
+                        title: 'Total WhatsApp Sent',
+                        value: overview.whatsapp_sent,
+                        subtitle: 'WhatsApp messages sent',
+                        valueClassName: 'text-dgreen',
+                        icon: <MessageCircle className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
+                        id: 'email_sent',
+                        title: 'Total Email Sent',
+                        value: overview.email_sent,
+                        subtitle: 'Emails sent to students',
+                        icon: <Mail className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                ]}
+            />
+
+            {/* ============================================================== */}
+            {/* LIVE CONTACTS TABLE (Shown when any stat card is clicked)      */}
+            {/* ============================================================== */}
+            {selectedStatCard && (
+                <div className="space-y-4 transition-all duration-300">
+                    {/* Table Search & Filter Bar */}
+                    <div className="overview-panel space-y-4">
+                        <div className="relative flex items-center">
+                            <Search className="absolute left-4 h-4 w-4 text-gray-400" />
+                            <input
+                                type="text"
+                                value={state.tableSearch}
+                                onChange={(e) => updateState({ tableSearch: e.target.value, tablePage: 1 })}
+                                placeholder={
+                                    isWhatsappCard
+                                        ? 'Search student name, phone number, or enquiry ID...'
+                                        : isEmailCard
+                                          ? 'Search student name, email address, or subject...'
+                                          : isCallsCard
+                                            ? 'Search student name, phone number, enquiry ID, or caller...'
+                                            : 'Search student name, phone number, enquiry ID, city, or course...'
+                                }
+                                className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-xs text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
+                            />
+                            {state.tableSearch && (
+                                <button
+                                    type="button"
+                                    onClick={() => updateState({ tableSearch: '', tablePage: 1 })}
+                                    className="absolute right-3 text-gray-400 hover:text-gray-600"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            )}
+                        </div>
+
+                        {!isCommCard && (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className={isAppointmentsTable ? 'hidden' : undefined}>
+                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    CITY / AREA
+                                </label>
+                                <CustomSelect
+                                    options={state.cityOptions}
+                                    value={state.cityFilter}
+                                    placeholder="All Cities / Districts"
+                                    isClearable={false}
+                                    isSearchable
+                                    loadMore={loadMoreCityList}
+                                    onChange={(opt) =>
+                                        updateState({ cityFilter: opt ?? ALL_CITIES_OPTION, tablePage: 1 })
+                                    }
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    INSTITUTION / COLLEGE
+                                </label>
+                                <CustomSelect
+                                    options={state.institutionOptions}
+                                    value={state.institutionFilter}
+                                    placeholder="All Karpagam Institutions"
+                                    isClearable={false}
+                                    isSearchable
+                                    loadMore={loadMoreInstitutionList}
+                                    onChange={(opt) =>
+                                        updateState({
+                                            institutionFilter: opt ?? ALL_INSTITUTIONS_OPTION,
+                                            tablePage: 1,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <div className={isAppointmentsTable ? 'hidden' : undefined}>
+                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    QUALIFICATION
+                                </label>
+                                <CustomSelect
+                                    options={state.qualificationOptions}
+                                    value={state.qualificationFilter}
+                                    placeholder="All Qualifications"
+                                    isClearable={false}
+                                    isSearchable
+                                    loadMore={loadMoreQualificationList}
+                                    onChange={(opt) =>
+                                        updateState({
+                                            qualificationFilter: opt ?? ALL_QUALIFICATIONS_OPTION,
+                                            tablePage: 1,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <div className={isAppointmentsTable ? 'hidden' : undefined}>
+                                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    ADMISSION STAGE
+                                </label>
+                                <CustomSelect
+                                    options={state.stageOptions}
+                                    value={state.stageFilter}
+                                    placeholder="All Admission Stages"
+                                    isClearable={false}
+                                    isSearchable
+                                    loadMore={loadMoreStageList}
+                                    onChange={(opt) =>
+                                        updateState({ stageFilter: opt ?? ALL_STAGES_OPTION, tablePage: 1 })
+                                    }
+                                />
+                            </div>
+                        </div>
+                        )}
+
+                        {activeTableFilters.length > 0 && (
+                            <div className="contacts-filters__active">
+                                <span className="contacts-filters__active-label">Table filters:</span>
+                                {activeTableFilters.map((f) => (
+                                    <span key={f.key} className="filter-chip">
+                                        {f.label}
+                                        <button type="button" onClick={f.clear}>
+                                            <X className="h-3 w-3" />
+                                        </button>
+                                    </span>
+                                ))}
+                                <button
+                                    type="button"
+                                    onClick={clearTableFilters}
+                                    className="contacts-filters__clear"
+                                >
+                                    Clear all
+                                </button>
+                            </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2 text-xs dark:border-gray-800">
+                            <div className="flex items-center gap-2">
+                                <span className="font-semibold text-gray-500">Filtered By:</span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 text-xs font-bold text-[#39854a]">
+                                    {STAT_CARD_TITLES[selectedStatCard]} · {state.tableTotalRecords} Records
+                                </span>
+                                {selectedStatCard !== 'created_contacts' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleStatCardClick('created_contacts')}
+                                        className="text-xs text-gray-400 underline hover:text-gray-700 dark:hover:text-gray-200"
+                                    >
+                                        Show Created Contacts
+                                    </button>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedStatCard(null)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                            >
+                                <X className="h-3.5 w-3.5 text-red-500" />
+                                <span>Close Table</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* DataTable */}
+                    <div className="overview-panel overflow-hidden !p-0">
+                        <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf5ed] text-[#1b5e3a] dark:bg-[#14532d]/40 dark:text-[#86efac] [&>svg]:h-5 [&>svg]:w-5">
+                                {STAT_CARD_TABLE_ICONS[selectedStatCard]}
+                            </span>
+                            <div className="min-w-0">
+                                <h2 className="section-title !text-[16px]">{STAT_CARD_TITLES[selectedStatCard]}</h2>
+                                <p className="mt-1 text-[12.5px] text-gray-500 dark:text-gray-400">
+                                    {state.tableTotalRecords.toLocaleString()}{' '}
+                                    {state.tableTotalRecords === 1 ? 'Record' : 'Records'}
+                                </p>
+                            </div>
+                        </div>
+                        <DataTable
+                            key={selectedStatCard}
+                            className="contacts-data-table table-responsive"
+                            minHeight={240}
+                            records={activeTableRecords}
+                            columns={tableColumns}
+                            fetching={state.tableLoading}
+                            withBorder={false}
+                            highlightOnHover
+                            noRecordsText={
+                                isWhatsappCard
+                                    ? 'No WhatsApp chats found'
+                                    : isEmailCard
+                                      ? 'No emails found'
+                                      : isCallsCard
+                                        ? 'No call entries found'
+                                        : isAppointmentsTable
+                                          ? 'No appointments found'
+                                          : 'No contacts found'
+                            }
+                            sortStatus={state.tableSortStatus}
+                            onSortStatusChange={(s) => updateState({ tableSortStatus: s, tablePage: 1 })}
+                            totalRecords={activeTableRecords.length}
+                            recordsPerPage={state.tablePageSize}
+                            page={null}
+                            onPageChange={() => {}}
+                            styles={{ pagination: { display: 'none' } }}
+                            paginationText={() => ''}
                         />
-                    }
-                    columns={[
-                        { key: 'assigned', label: 'Assigned Contacts', align: 'center' },
-                        { key: 'callsCompleted', label: 'Calls Completed', align: 'center' },
-                        { key: 'interested', label: 'Interested / Applied', align: 'center' },
-                        { key: 'overdue', label: 'Overdue Follow-ups', align: 'center' },
-                    ]}
-                    members={[
-                        {
-                            id: 'jul',
-                            name: 'Jul 2026',
-                            role: CURRENT_TELECALLER,
-                            metrics: {
-                                assigned: 2,
-                                callsCompleted: 4,
-                                interested: { value: 2, className: 'text-dgreen' },
-                                overdue: { value: 0, className: 'text-gray-400' },
-                            },
-                        },
-                        {
-                            id: 'aug',
-                            name: 'Aug 2026',
-                            role: CURRENT_TELECALLER,
-                            metrics: {
-                                assigned: 3,
-                                callsCompleted: 5,
-                                interested: { value: 2, className: 'text-dgreen' },
-                                overdue: { value: 0, className: 'text-gray-400' },
-                            },
-                        },
-                        {
-                            id: 'sep',
-                            name: 'Sep 2026',
-                            role: CURRENT_TELECALLER,
-                            metrics: {
-                                assigned: 2,
-                                callsCompleted: 4,
-                                interested: { value: 1, className: 'text-dgreen' },
-                                overdue: { value: 1, className: 'text-[#B91C1C]' },
-                            },
-                        },
-                        {
-                            id: 'oct',
-                            name: 'Oct 2026',
-                            role: CURRENT_TELECALLER,
-                            metrics: {
-                                assigned: 3,
-                                callsCompleted: 5,
-                                interested: { value: 2, className: 'text-dgreen' },
-                                overdue: { value: 0, className: 'text-gray-400' },
-                            },
-                        },
-                        {
-                            id: 'nov',
-                            name: 'Nov 2026',
-                            role: CURRENT_TELECALLER,
-                            metrics: {
-                                assigned: 2,
-                                callsCompleted: 4,
-                                interested: { value: 2, className: 'text-dgreen' },
-                                overdue: { value: 0, className: 'text-gray-400' },
-                            },
-                        },
-                        {
-                            id: 'dec',
-                            name: 'Dec 2026',
-                            role: CURRENT_TELECALLER,
-                            metrics: {
-                                assigned: 1,
-                                callsCompleted: 2,
-                                interested: { value: 1, className: 'text-dgreen' },
-                                overdue: { value: 0, className: 'text-gray-400' },
-                            },
-                        },
-                    ]}
-                />
+
+                        {state.tableTotalRecords > 0 && (
+                            <div className="contacts-data-table-footer border-t border-gray-100 p-4 dark:border-gray-800">
+                                <Pagination
+                                    totalPage={state.tableTotalRecords}
+                                    pageSize={state.tablePageSize}
+                                    currentPages={state.tablePage}
+                                    activeNumber={(page: number) => {
+                                        updateState({ tablePage: page });
+                                        if (isWhatsappCard && state.whatsappAllList.length > (state.tablePageSize || 10)) {
+                                            const startIdx = (page - 1) * (state.tablePageSize || 10);
+                                            updateState({
+                                                whatsappList: state.whatsappAllList.slice(
+                                                    startIdx,
+                                                    startIdx + (state.tablePageSize || 10)
+                                                ),
+                                            });
+                                        } else {
+                                            fetchTableForCard(selectedStatCard, page);
+                                        }
+                                    }}
+                                    infoLabel={
+                                        isWhatsappCard
+                                            ? 'chats'
+                                            : isEmailCard
+                                              ? 'emails'
+                                              : isCallsCard
+                                                ? 'calls'
+                                                : isAppointmentsTable
+                                                  ? 'appointments'
+                                                  : 'contacts'
+                                    }
+                                />
+                            </div>
+                        )}
+                    </div>
+                </div>
             )}
 
-            {/* New Contacts Assigned Today */}
-            <div className="overview-panel ">
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 className="section-title m-0">New Contacts Assigned Today</h2>
-                        <p className="page-subtitle !mt-1">
-                            <span className="font-semibold text-primary">3 Assigned Today</span>
-                            <span className="detail-meta-sep">·</span>
-                            <span className="font-semibold text-secondary">2 Not Yet Contacted</span>
-                            <span className="detail-meta-sep">·</span>
-                            <span className="font-semibold text-green">1 Contacted</span>
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        className="detail-action-link"
-                        onClick={() => router.push('/telecaller/contacts')}
-                    >
-                        View All
-                    </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[720px] border-collapse">
-                        <thead>
-                            <tr className="border-b border-gray-100 text-left">
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Student</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Mobile</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">City</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Assigned Time</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Status</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-center font-semibold">
-                                    Actions
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {NEW_ASSIGNED_TODAY.map((row) => (
-                                <tr key={row.id} className="border-b border-gray-50 align-top">
-                                    <td className="px-2 py-3">
-                                        <div className="flex flex-col">
-                                            <span className="body-text font-bold text-primary">
-                                                {row.studentName}
-                                            </span>
-                                            <span className="body-sub-text text-secondary">
-                                                {row.recordNumber} · {row.institution} · {row.course}
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td className="body-text px-2 py-3 text-primary">{row.mobile}</td>
-                                    <td className="body-text px-2 py-3 text-primary">{row.city}</td>
-                                    <td className="body-text px-2 py-3 text-primary">{row.assignedTime}</td>
-                                    <td className="px-2 py-3">
-                                        <span
-                                            className={`${getStageBadgeClass(row.status)} inline-flex rounded-md px-2.5 !py-0.5 !text-[11px] font-semibold`}
-                                        >
-                                            {row.status}
-                                        </span>
-                                    </td>
-                                    <td className="px-2 py-3">
-                                        <RowActions row={row} />
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            {/* Scheduled Follow-ups */}
-            <div className="overview-panel">
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 className="section-title m-0">Scheduled Follow-ups</h2>
-                        <p className="page-subtitle !mt-1">Due today and overdue callbacks on your desk</p>
-                    </div>
-                    <button
-                        type="button"
-                        className="detail-action-link"
-                        onClick={() => router.push('/telecaller/follow_ups')}
-                    >
-                        View All Follow-ups
-                    </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] border-collapse">
-                        <thead>
-                            <tr className="border-b border-gray-100 text-left">
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Student</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">
-                                    Interested Course
-                                </th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">
-                                    Follow-up Status
-                                </th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 font-semibold">Next Action</th>
-                                <th className="detail-field-label !mt-0 px-2 py-2.5 text-center font-semibold">
-                                    Actions
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {SCHEDULED_FOLLOWUPS.map((row) => (
-                                <tr key={row.id} className="border-b border-gray-50 align-top">
-                                    <td className="px-2 py-3">
-                                        <div className="flex flex-col">
-                                            <span className="body-text font-bold text-primary">
-                                                {row.studentName}
-                                            </span>
-                                            <span className="body-sub-text text-secondary">{row.recordNumber}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-2 py-3">
-                                        <div className="flex flex-col">
-                                            <span className="body-text font-semibold text-primary">
-                                                {row.institution}
-                                            </span>
-                                            <span className="body-sub-text text-secondary">{row.course}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-2 py-3">
-                                        <span
-                                            className={`${getFollowUpBadgeClass(row.followUpStatus || '')} inline-flex rounded-md px-2.5 !py-0.5 !text-[11px] font-semibold`}
-                                        >
-                                            {row.followUpStatus}
-                                        </span>
-                                    </td>
-                                    <td className="body-sub-text max-w-[240px] px-2 py-3 text-secondary">
-                                        {row.nextAction}
-                                    </td>
-                                    <td className="px-2 py-3">
-                                        <RowActions row={row} />
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            {/* Bottom two columns */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="overview-panel !p-0 overflow-hidden">
-                    <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
-                        <h2 className="section-title m-0">Upcoming Callbacks</h2>
-                        <span className="body-sub-text shrink-0 text-muted">
-                            {UPCOMING_CALLBACKS.length} scheduled
-                        </span>
-                    </div>
-                    <div className="divide-y divide-gray-100">
-                        {UPCOMING_CALLBACKS.map((row) => (
-                            <div
-                                key={row.id}
-                                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                            >
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="body-text font-bold text-primary">
-                                            {row.studentName}
-                                        </span>
-                                        <span
-                                            className={`${getStageBadgeClass(row.stage || '')} inline-flex rounded-md px-2.5 !py-0.5 !text-[11px] font-semibold`}
-                                        >
-                                            {row.stage}
-                                        </span>
-                                    </div>
-                                    <p className="body-sub-text m-0 mt-1 text-secondary">
-                                        {formatDisplayDate(row.callbackAt)}
-                                        <span className="detail-meta-sep">·</span>
-                                        {row.note}
-                                    </p>
-                                </div>
-                                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                    <button
-                                        type="button"
-                                        className="btn-sm-green"
-                                        onClick={() => openCall(row)}
-                                    >
-                                        <Phone className="h-3.5 w-3.5" />
-                                        <span>Call &amp; Update</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="btn-sm-outline"
-                                        onClick={() => openDetails(row)}
-                                    >
-                                        <span>View Details</span>
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="overview-panel !p-0 overflow-hidden">
-                    <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
-                        <h2 className="section-title m-0">Earlier Assigned Contacts</h2>
-                        <span className="body-sub-text shrink-0 text-muted">Active ongoing pipeline</span>
-                    </div>
-                    <div className="divide-y divide-gray-100">
-                        {EARLIER_ASSIGNED.map((row) => (
-                            <div
-                                key={row.id}
-                                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                            >
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                        <span className="body-text font-bold text-primary">
-                                            {row.studentName}
-                                        </span>
-                                        <span className="body-sub-text text-secondary">
-                                            Assigned {formatDisplayDate(row.assignedDate)}
-                                        </span>
-                                    </div>
-                                    <p className="body-sub-text m-0 mt-1 truncate text-secondary">
-                                        {row.institution}
-                                        <span className="detail-meta-sep">·</span>
-                                        {row.course}
-                                        {row.note ? (
-                                            <>
-                                                <span className="detail-meta-sep">·</span>
-                                                {row.note}
-                                            </>
-                                        ) : null}
-                                    </p>
-                                </div>
-                                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                    <button
-                                        type="button"
-                                        className="btn-sm-green"
-                                        onClick={() => openCall(row)}
-                                    >
-                                        <Phone className="h-3.5 w-3.5" />
-                                        <span>Call &amp; Update</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="btn-sm-outline"
-                                        onClick={() => openDetails(row)}
-                                    >
-                                        <span>View Details</span>
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
+            <TelecallerDashboardReports
+                data={state.dashboardResponse}
+                telecallerName={state.currentUserName}
+                fromDate={state.from_date}
+                toDate={state.to_date}
+                onViewContact={handleViewContact}
+                activityQuery={dashboardBodyData()}
+            />
 
             <AddStudentContactModal
                 open={state.isOpenAddContact}
-                onClose={() => setState({ isOpenAddContact: false })}
+                onClose={() => updateState({ isOpenAddContact: false })}
                 mode="telecaller"
+                onSave={handleCreateContact}
             />
 
             <CallAndUpdateModal
                 open={state.isOpenCallUpdate}
-                onClose={() => setState({ isOpenCallUpdate: false, actionRow: null })}
-                studentName={state.actionRow?.studentName}
-                recordNumber={state.actionRow?.recordNumber}
-                mobile={state.actionRow?.mobile}
-                statusBadge={state.actionRow?.stage || state.actionRow?.status || 'New'}
-                institutionShort={state.actionRow?.institution || 'KAHE'}
-                course={state.actionRow?.course}
-                city={state.actionRow?.city}
+                onClose={() => updateState({ isOpenCallUpdate: false })}
+                contactId={state.actionContact?.id}
+                studentName={state.actionContact?.student_name}
+                recordNumber={state.actionContact?.record_number || state.actionContact?.enquiry_id}
+                mobile={state.actionContact?.phone_number}
+                qualification={state.actionContact?.qualification || state.actionContact?.currentQualification}
+                qualificationId={
+                    state.actionContact?.currentQualificationId ?? state.actionContact?.qualificationId ?? null
+                }
+                statusBadge={String(state.actionContact?.status || 'New')}
+                institutionShort={state.actionContact?.institution || 'KAHE'}
+                course={state.actionContact?.target_course}
+                city={
+                    typeof state.actionContact?.city === 'object'
+                        ? state.actionContact?.city?.city_name
+                        : state.actionContact?.city
+                }
+                onContactUpdated={() => {
+                    getDashboardData();
+                    if (selectedStatCard) {
+                        fetchTableForCard(selectedStatCard, state.tablePage || 1);
+                    }
+                }}
             />
 
             <ContactDetailSidebar
                 open={state.isOpenViewDetails}
-                onClose={() => setState({ isOpenViewDetails: false, actionRow: null })}
-                contact={state.actionRow ? toSidebar(state.actionRow) : null}
+                onClose={() => updateState({ isOpenViewDetails: false })}
+                contact={mapContactToSidebar(state.actionContact)}
                 mode="telecaller"
+                onEditContact={() => {
+                    const id = state.actionContact?.id || state.actionContact?.enquiry_id;
+                    if (id) router.push(`/contacts/edit_contact/${id}`);
+                }}
+                onContactUpdated={async (contactId) => {
+                    await handleViewContact({ id: contactId });
+                    getDashboardData();
+                    if (selectedStatCard) {
+                        fetchTableForCard(selectedStatCard, state.tablePage || 1);
+                    }
+                }}
             />
 
-            <UpdateAdmissionStageModal
-                open={state.isOpenUpdateStage}
-                onClose={() => setState({ isOpenUpdateStage: false, actionRow: null })}
-                contactId={state.actionRow?.id}
-                studentName={state.actionRow?.studentName}
-                recordNumber={state.actionRow?.recordNumber}
-                institutionShort={state.actionRow?.institution || 'KAHE'}
-                currentStage={state.actionRow?.stage || state.actionRow?.status || 'New'}
-                mode="telecaller"
-            />
+            <Modal
+                open={Boolean(state.previewEmail)}
+                close={() => updateState({ previewEmail: null })}
+                title={state.previewEmail?.subject || '(No Subject)'}
+                maxWidth="max-w-2xl"
+            >
+                {state.previewEmail && (
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs sm:grid-cols-2 dark:border-gray-800 dark:bg-[#121e32]">
+                            <div>
+                                <span className="font-semibold text-gray-500">Student: </span>
+                                <span className="font-semibold text-gray-900 dark:text-white">
+                                    {state.previewEmail.studentName || 'Unknown'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="font-semibold text-gray-500">Status: </span>
+                                <span className="font-semibold text-[#1b5e3a]">
+                                    {state.previewEmail.status || 'Sent'}
+                                </span>
+                            </div>
+                            <div className="truncate">
+                                <span className="font-semibold text-gray-500">From: </span>
+                                <span className="text-gray-800 dark:text-gray-200">
+                                    {state.previewEmail.fromEmail || '—'}
+                                </span>
+                            </div>
+                            <div className="truncate">
+                                <span className="font-semibold text-gray-500">To: </span>
+                                <span className="text-gray-800 dark:text-gray-200">
+                                    {state.previewEmail.toEmail || '—'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="font-semibold text-gray-500">Sent By: </span>
+                                <span className="text-gray-800 dark:text-gray-200">
+                                    {state.previewEmail.sentByName || state.previewEmail.fromEmail || '—'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="font-semibold text-gray-500">Date & Time: </span>
+                                <span className="font-mono text-gray-800 dark:text-gray-200">
+                                    {formatEmailDateTime(state.previewEmail.sentAt)}
+                                </span>
+                            </div>
+                        </div>
+
+                        {Array.isArray(state.previewEmail.threadMessages) &&
+                        state.previewEmail.threadMessages.length > 1 ? (
+                            <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+                                {state.previewEmail.threadMessages.map((msg: any, idx: number) => (
+                                    <div
+                                        key={msg?.id ?? idx}
+                                        className="rounded-lg border border-gray-200 bg-white p-3.5 text-sm dark:border-gray-700 dark:bg-[#0e1726]"
+                                    >
+                                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {msg?.sentByName || msg?.fromEmail || '—'}
+                                            </span>
+                                            <span className="font-mono">{formatEmailDateTime(msg?.sentAt)}</span>
+                                        </div>
+                                        <p className="whitespace-pre-line text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                                            {stripEmailHtml(msg?.body, msg?.isHtml) || '(Empty message body)'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="max-h-[420px] overflow-y-auto rounded-lg border border-gray-200 bg-white p-4 text-sm leading-relaxed text-gray-800 whitespace-pre-line dark:border-gray-700 dark:bg-[#0e1726] dark:text-gray-200">
+                                {stripEmailHtml(state.previewEmail.body, state.previewEmail.isHtml) ||
+                                    '(Empty message body)'}
+                            </div>
+                        )}
+
+                        <div className="flex items-center justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => updateState({ previewEmail: null })}
+                                className="rounded-lg border border-gray-200 px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                Close
+                            </button>
+                            {/* <button
+                                type="button"
+                                onClick={() => {
+                                    const contactId = state.previewEmail?.contactId;
+                                    updateState({ previewEmail: null });
+                                    router.push(
+                                        contactId
+                                            ? { pathname: '/telecaller/email', query: { contactId } }
+                                            : '/telecaller/email'
+                                    );
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#39854a] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2f6e3d]"
+                            >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span>Open in Email Page</span>
+                            </button> */}
+                        </div>
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 }

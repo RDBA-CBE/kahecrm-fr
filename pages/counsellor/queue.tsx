@@ -436,6 +436,33 @@ const CounsellorQueuePage = () => {
         return range;
     };
 
+    const getContactDateFilterPayload = () => {
+        const payload: {
+            date_preset?: string;
+            date_from?: string;
+            date_to?: string;
+        } = {};
+        if (state.datePeriod && state.datePeriod !== 'All') {
+            const periodMap: Record<Exclude<PeriodOption, 'All'>, string> = {
+                Today: 'today',
+                'This Week': 'this_week',
+                'This Month': 'this_month',
+                'This Year': 'this_year',
+                Custom: 'custom',
+            };
+            payload.date_preset = periodMap[state.datePeriod];
+            if (state.datePeriod === 'Custom') {
+                if (state.from_date) {
+                    payload.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                }
+                if (state.to_date) {
+                    payload.date_to = moment(state.to_date).format('YYYY-MM-DD');
+                }
+            }
+        }
+        return payload;
+    };
+
     const applyStageFilters = (payload: Record<string, any>) => {
         if (state.stageFilter?.value && state.stageFilter.value !== 'All Stages') {
             payload.admission_stage_id = state.stageFilter.value;
@@ -527,7 +554,7 @@ const CounsellorQueuePage = () => {
         try {
             const payload: any = {
                 quick_tab: 'counselling',
-                ...getAppointmentDateRangePayload(),
+                ...getContactDateFilterPayload(),
             };
             applyStageFilters(payload);
             applyInstitutionFilter(payload, casesInstitution);
@@ -699,7 +726,7 @@ const CounsellorQueuePage = () => {
                 const params: any = {
                     pagination: false,
                     counselling_status: COUNSELLING_STATUS_BY_TAB[state.counsellingTab],
-                    ...getAppointmentDateRangePayload(),
+                    ...getContactDateFilterPayload(),
                 };
                 applyStageFilters(params);
                 applyInstitutionFilter(params, casesInstitution);
@@ -1492,7 +1519,7 @@ const CounsellorQueuePage = () => {
                 {(
                     [
                         { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
-                        { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
+                        { key: 'appointments', label: 'Scheduled Appointments', count: filteredAppointments.length },
                     ] as const
                 ).map((tab) => (
                     <button

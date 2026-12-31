@@ -6,6 +6,23 @@ export const loginValidation = Yup.object().shape({
     password: Yup.string().required('Password is required'),
 });
 
+export const accountDeleteValidation = Yup.object().shape({
+    email: Yup.string().trim().required('Email is required').email('Enter a valid email address'),
+    phone: Yup.string()
+        .trim()
+        .required('Phone number is required')
+        .test('valid-phone', 'Enter a valid 10-digit phone number', (value) => {
+            const digits = String(value || '').replace(/\D/g, '');
+            const local = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
+            return /^[6-9]\d{9}$/.test(local);
+        }),
+    reason: Yup.string()
+        .trim()
+        .required('Reason is required')
+        .min(10, 'Reason must be at least 10 characters')
+        .max(500, 'Reason must be 500 characters or less'),
+});
+
 export const createLeadValidation = Yup.object().shape({
     name: Yup.string().required('Lead Name is required'),
     // lead_owner: Yup.string().required('Lead Manager is required'),
@@ -524,13 +541,8 @@ export const crmUserValidation = Yup.object().shape({
     fullName: Yup.string().trim().required('Please enter staff full name'),
     mobileNumber: Yup.string()
         .trim()
-        .transform((value) => (value === '' ? null : value))
-        .nullable()
-        .test('valid-mobile', 'Please enter a valid 10-digit mobile number', (val) => {
-            if (!val) return true;
-            const clean = val.replace(/[^0-9]/g, '');
-            return clean.length >= 10;
-        }),
+        .required('Please enter mobile number')
+        .matches(/^\d{10}$/, 'Please enter a valid 10-digit mobile number'),
     institutionalEmail: Yup.string()
         .trim()
         .required('Please enter institutional email')

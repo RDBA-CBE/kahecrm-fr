@@ -531,6 +531,33 @@ const CounsellorQueuePage = () => {
         return range;
     };
 
+    const getContactDateFilterPayload = () => {
+        const payload: {
+            date_preset?: string;
+            date_from?: string;
+            date_to?: string;
+        } = {};
+        if (state.datePeriod && state.datePeriod !== 'All') {
+            const periodMap: Record<Exclude<PeriodOption, 'All'>, string> = {
+                Today: 'today',
+                'This Week': 'this_week',
+                'This Month': 'this_month',
+                'This Year': 'this_year',
+                Custom: 'custom',
+            };
+            payload.date_preset = periodMap[state.datePeriod];
+            if (state.datePeriod === 'Custom') {
+                if (state.from_date) {
+                    payload.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                }
+                if (state.to_date) {
+                    payload.date_to = moment(state.to_date).format('YYYY-MM-DD');
+                }
+            }
+        }
+        return payload;
+    };
+
     const selectedCounsellorId =
         state.dataScope === 'team' &&
         state.telecallerFilter?.value &&
@@ -569,7 +596,7 @@ const CounsellorQueuePage = () => {
         try {
             const body: any = {
                 quick_tab: 'counselling',
-                ...getAppointmentDateRangePayload(),
+                ...getContactDateFilterPayload(),
             };
             applyCasesScopeFilters(body);
             const res: any = await Models.contacts.counts(body);
@@ -701,7 +728,7 @@ const CounsellorQueuePage = () => {
                 const params: any = {
                     pagination: false,
                     counselling_status: COUNSELLING_STATUS_BY_TAB[state.counsellingTab],
-                    ...getAppointmentDateRangePayload(),
+                    ...getContactDateFilterPayload(),
                 };
                 applyCasesScopeFilters(params);
                 const res: any = await Models.contacts.list(1, params);
@@ -1472,7 +1499,7 @@ const CounsellorQueuePage = () => {
                     {(
                         [
                             { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
-                            { key: 'appointments', label: 'Upcoming Appointments', count: filteredAppointments.length },
+                            { key: 'appointments', label: 'Scheduled Appointments', count: filteredAppointments.length },
                         ] as const
                     ).map((tab) => (
                         <button

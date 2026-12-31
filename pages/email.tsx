@@ -2252,7 +2252,7 @@ const EmailPage = () => {
             title: 'Student',
             width: 180,
             render: (row: InboxEmail) => (
-                <button type="button" onClick={() => openProfileByRef(row.student_id, row.from_email, row.student_name)} className="flex max-w-full items-center gap-2 text-left">
+                <button type="button" onClick={(e) => { e.stopPropagation(); openProfileByRef(row.student_id, row.from_email, row.student_name); }} className="flex max-w-full items-center gap-2 text-left">
                     {row.state === 'Unread' && <span className="bg-green h-2 w-2 shrink-0 rounded-full" />}
                     <span className={`hover:text-dgreen truncate text-[14px] text-primary dark:text-white ${row.state === 'Unread' ? 'font-semibold' : 'font-normal'}`}>{row.student_name}</span>
                 </button>
@@ -2336,7 +2336,10 @@ const EmailPage = () => {
             render: (row: SentEmail) => (
                 <button
                     type="button"
-                    onClick={() => openProfileByRef(row.student_id, row.to_email, row.student_name)}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openProfileByRef(row.student_id, row.to_email, row.student_name);
+                    }}
                     className="hover:text-dgreen block max-w-full truncate text-left text-[14px] font-semibold text-primary dark:text-white"
                     title={row.student_name}
                 >
@@ -2438,7 +2441,10 @@ const EmailPage = () => {
             render: (row: DraftEmail) => (
                 <button
                     type="button"
-                    onClick={() => openProfileByRef(row.student_id, row.to_email, row.student_name)}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openProfileByRef(row.student_id, row.to_email, row.student_name);
+                    }}
                     className="hover:text-dgreen block max-w-full truncate text-left text-[14px] font-semibold text-primary dark:text-white"
                     title={row.student_name}
                 >
@@ -2532,7 +2538,10 @@ const EmailPage = () => {
             render: (row: (typeof historyItems)[number]) => (
                 <button
                     type="button"
-                    onClick={() => openProfileByRef(row.student_id, row.email, row.student_name)}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openProfileByRef(row.student_id, row.email, row.student_name);
+                    }}
                     className="hover:text-dgreen text-left text-[14px] font-semibold text-primary dark:text-white"
                 >
                     {row.student_name}

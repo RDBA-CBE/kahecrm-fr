@@ -25,7 +25,10 @@ const email = {
         datePreset?: EmailDatePreset | string | null,
         dateFrom?: string | null,
         dateTo?: string | null,
-        contactId?: string | number | null
+        contactId?: string | number | null,
+        staffId?: string | number | null,
+        team?: boolean | null,
+        staffRole?: string | null
     ) => {
         let promise = new Promise((resolve, reject) => {
             const params = new URLSearchParams();
@@ -34,6 +37,9 @@ const email = {
             if (pageSize) params.append('pageSize', String(pageSize));
             if (search && String(search).trim()) params.append('search', String(search).trim());
             if (contactId != null && contactId !== '') params.append('contact_id', String(contactId));
+            if (staffId != null && String(staffId).trim() !== '') params.append('staff_id', String(staffId));
+            if (team !== undefined && team !== null) params.append('team', String(team));
+            if (staffRole && String(staffRole).trim() !== '') params.append('staff_role', String(staffRole).trim());
             appendDateFilters(params, datePreset, dateFrom, dateTo);
             const query = params.toString();
             const url = query ? `emails?${query}` : `emails`;
