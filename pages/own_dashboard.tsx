@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PrivateRouter } from '@/utils/imports.utils';
+import { PrivateRouter, Validation } from '@/utils/imports.utils';
+import * as Yup from 'yup';
 import { useRouter } from 'next/router';
 import OverviewStatCards from '@/components/KAHE/OverviewStatCards';
 import OwnDashboardReports from '@/components/KAHE/OwnDashboardReports';
@@ -50,10 +51,14 @@ import moment from 'moment';
 import {
     capitalizeFLetter,
     Dropdown,
+    Failure,
     getActiveAcademicYearId,
     getActiveAcademicYearLabel,
     getStageBadgeClass,
+    Success,
 } from '@/utils/functions.utils';
+import { buildAcademicContactFields } from '@/utils/academicContact.utils';
+import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
 import useDebounce from '@/common_component/useDebounce';
 import DatePicker from 'react-datepicker';
 
@@ -1258,6 +1263,121 @@ function DashboardCustomTabs() {
         fetchTableForCard(cardId, 1);
     };
 
+    // ── Create Contact (refer all_contacts.tsx) ──────────────────────────────
+    const buildContactPayload = (payload: Record<string, any>) => {
+        const track = payload.academicTrack ? String(payload.academicTrack) : '';
+        let educationLevel: string | null = payload.educationLevel || null;
+        if (!educationLevel && track) {
+            if (track.includes('PG')) educationLevel = 'PG';
+            else if (track.includes('Diploma')) educationLevel = 'Diploma';
+            else if (track.includes('UG') || track.includes('12th')) educationLevel = 'UG';
+        }
+
+        return {
+            academicYearId: payload.academicYearId ?? getActiveAcademicYearId(),
+            academicYear: payload.academicYear || getActiveAcademicYearLabel() || null,
+            studentName: payload.studentName?.trim() || '',
+            mobile: payload.mobile?.trim() || '',
+            email: payload.email?.trim() || '',
+            parentName: payload.parentName?.trim() || '',
+            parentRelation: payload.relation?.value ?? null,
+            parentMobile: payload.parentMobile?.trim() || '',
+            country: payload.country?.value ?? null,
+            state: payload.state?.value ?? null,
+            district: payload.district?.value ?? null,
+            countryId: payload.country?.value ?? null,
+            stateId: payload.state?.value ?? null,
+            districtId: payload.district?.value ?? null,
+            city: payload.city?.value ?? null,
+            educationLevel,
+            ...buildAcademicContactFields({
+                academicTrack: track,
+                resultPending: payload.resultPending,
+                qualification: payload.qualifyingBoard,
+                includeEmptyQualification: Boolean(payload.includeEmptyQualification),
+                schoolOrCollege: payload.schoolName,
+                boardOrUniversity: payload.board,
+                streamOrDegree: payload.stream,
+                majorGroupId: payload.majorGroup?.value ?? payload.majorGroupId ?? null,
+                tenthPercentage: payload.tenthMarks,
+                twelfthPercentage: payload.twelfthMarks,
+                passingYear: payload.passingYear,
+                cutoffScore: payload.cutoffScore,
+                degreeMarks: payload.degreeMarks,
+                entranceScore: payload.entranceScore,
+                admissionEntryType: payload.admissionEntryType,
+            }),
+            schoolTypeId: payload.schoolType?.value ?? payload.schoolTypeId ?? null,
+            interestedInstitution: payload.institution?.value ?? null,
+            interestedStreamId: payload.interestStream?.value ?? null,
+            degreeLevelId: payload.degreeLevel?.value ?? null,
+            interestedCourse: payload.course?.value ?? null,
+            interestedSpecialization: payload.specialization?.value ?? null,
+            enquirySource: payload.leadSource?.value ?? null,
+            refSourceType: payload.reference?.value ?? null,
+            assignedToId:
+                payload.assignment === 'telecaller'
+                    ? payload.telecaller?.value ?? null
+                    : payload.assignment === 'counsellor'
+                      ? payload.counsellor?.value ?? null
+                      : null,
+            whatsappOptIn: payload.whatsappOptIn ?? true,
+            ...(payload.approveSibling ? { approveSibling: true } : {}),
+        };
+    };
+
+    const formatFileSizeLabel = (bytes: number) => {
+        if (!bytes || bytes < 1024) return `${Math.max(1, bytes || 0)} B`;
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    };
+
+    const handleCreateContact = async (payload: Record<string, any>) => {
+        try {
+            const body = buildContactPayload(payload);
+
+            await Validation.createStudentContactValidation.validate(body, { abortEarly: false });
+
+            const res: any = await Models.contacts.create(body);
+            const contactId = res?.data?.id ?? res?.id;
+
+            if (contactId && payload.documentFile instanceof File) {
+                const file: File = payload.documentFile;
+                const documentBody = {
+                    contactId,
+                    docType:
+                        typeof payload.documentType === 'object'
+                            ? payload.documentType?.label || ''
+                            : payload.documentType || '',
+                    fileName: file.name,
+                    storagePath: `/uploads/${file.name}`,
+                    fileSizeLabel: formatFileSizeLabel(file.size),
+                    mimeType: file.type || 'application/octet-stream',
+                    notes: payload.notes?.trim() || '',
+                };
+
+                await Models.contacts.upload_document(documentBody);
+            }
+
+            Success('Contact created successfully');
+            updateState({ isOpenAddContact: false });
+            router.push('/contacts/all_contacts?scope=own');
+        } catch (error: any) {
+            if (error instanceof Yup.ValidationError) {
+                const validationErrors: Record<string, string> = {};
+                error.inner.forEach((err) => {
+                    if (err.path) validationErrors[err.path] = err.message;
+                });
+                Failure(Object.values(validationErrors)[0] || 'Please enter all required fields');
+                throw error;
+            }
+            if (!isSiblingConflictError(error)) {
+                Failure(typeof error === 'string' ? error : error?.message || 'Failed to create contact');
+            }
+            throw error;
+        }
+    };
+
     // ── View Contact Details (refer all_contacts.tsx) ────────────────────────
     const handleViewContact = async (contact: any) => {
         updateState({
@@ -1769,7 +1889,7 @@ function DashboardCustomTabs() {
                     </div>
 
                     {/* Role + User filters */}
-                    <div className="flex flex-wrap items-center gap-3 xl:ml-auto">
+                    <div className="flex flex-wrap items-center gap-3 ">
                         <div className="w-52">
                             <CustomSelect
                                 options={ROLE_OPTIONS}
@@ -2287,6 +2407,7 @@ function DashboardCustomTabs() {
                 open={state.isOpenAddContact}
                 onClose={() => updateState({ isOpenAddContact: false })}
                 mode="admin"
+                onSave={handleCreateContact}
             />
 
             <CallAndUpdateModal
