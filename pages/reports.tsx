@@ -31,7 +31,16 @@ import {
 } from '@/utils/functions.utils';
 import Models from '@/imports/models.import';
 
-type PeriodFilterKey = 'all' | 'today' | 'week' | 'month' | 'year' | 'custom';
+type PeriodFilterKey =
+    | 'all'
+    | 'today'
+    | 'week'
+    | 'last_week'
+    | 'month'
+    | 'last_month'
+    | 'last_3_months'
+    | 'year'
+    | 'custom';
 type SelectOption = { value: string | number; label: string };
 
 const toOpt = (label: string, value?: string | number): SelectOption => ({
@@ -86,7 +95,10 @@ const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = 
     { id: 'all', label: 'All' },
     { id: 'today', label: 'Today', preset: 'today' },
     { id: 'week', label: 'This Week', preset: 'this_week' },
+    { id: 'last_week', label: 'Last Week', preset: 'last_week' },
     { id: 'month', label: 'This Month', preset: 'this_month' },
+    { id: 'last_month', label: 'Last Month', preset: 'last_month' },
+    { id: 'last_3_months', label: 'Last 3 Months', preset: 'last_3_months' },
     { id: 'year', label: 'This Year', preset: 'this_year' },
 ];
 
@@ -780,7 +792,10 @@ const ReportsPage = () => {
         all: 'All Time',
         today: `Today (${moment().format('DD/MM/YYYY')})`,
         week: 'This Week',
+        last_week: 'Last Week',
         month: `This Month (${moment().format('MMM YYYY')})`,
+        last_month: `Last Month (${moment().subtract(1, 'month').format('MMM YYYY')})`,
+        last_3_months: 'Last 3 Months',
         year: `This Year (${moment().format('YYYY')})`,
         custom: 'Custom Range',
     };
@@ -793,8 +808,17 @@ const ReportsPage = () => {
         if (state.period === 'week') {
             return `${moment().startOf('week').format('DD/MM/YYYY')} – ${moment().endOf('week').format('DD/MM/YYYY')}`;
         }
+        if (state.period === 'last_week') {
+            return `${moment().subtract(1, 'week').startOf('week').format('DD/MM/YYYY')} – ${moment().subtract(1, 'week').endOf('week').format('DD/MM/YYYY')}`;
+        }
         if (state.period === 'month') {
             return `${moment().startOf('month').format('DD/MM/YYYY')} – ${moment().endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'last_month') {
+            return `${moment().subtract(1, 'month').startOf('month').format('DD/MM/YYYY')} – ${moment().subtract(1, 'month').endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'last_3_months') {
+            return `${moment().subtract(3, 'months').startOf('day').format('DD/MM/YYYY')} – ${moment().endOf('day').format('DD/MM/YYYY')}`;
         }
         if (state.period === 'year') {
             return `${moment().startOf('year').format('DD/MM/YYYY')} – ${moment().endOf('year').format('DD/MM/YYYY')}`;

@@ -16,6 +16,12 @@ import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/compon
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import Modal from '@/common_component/modal';
+import {
+    buildCallEntriesTableColumns,
+    buildWhatsappTableColumns,
+    fetchCallEntriesData,
+    fetchWhatsappChatsData,
+} from '@/components/KAHE/DashboardCommTables';
 import { navigateToContactChat } from '@/utils/contactCommunication.utils';
 import { DataTable, type DataTableColumn, type DataTableSortStatus } from 'mantine-datatable';
 import {
@@ -27,6 +33,7 @@ import {
     Users,
     Search,
     Phone,
+    PhoneCall,
     Eye,
     Loader2,
     AlertCircle,
@@ -68,7 +75,9 @@ type StatCardId =
     | 'upcoming_followups'
     | 'completed_followups'
     | 'counselling'
+    | 'counselling_appointments'
     | 'admitted'
+    | 'total_calls'
     | 'whatsapp_sent'
     | 'email_sent';
 
@@ -114,7 +123,9 @@ const STAT_CARD_TITLES: Record<StatCardId, string> = {
     upcoming_followups: 'Upcoming Follow-ups',
     completed_followups: 'Completed Follow-ups',
     counselling: 'Counselling',
+    counselling_appointments: 'Counselling Appointments',
     admitted: 'Admission Process',
+    total_calls: 'Total Calls',
     whatsapp_sent: 'Total WhatsApp Sent',
     email_sent: 'Total Email Sent',
 };
@@ -130,6 +141,7 @@ const STAT_CARD_TABLE_LAYOUT: Partial<Record<StatCardId, TelecallerDashboardTabl
     upcoming_followups: 'follow_ups',
     completed_followups: 'follow_ups',
     counselling: 'counselling',
+    counselling_appointments: 'appointments',
 };
 
 const STAT_CARD_TABLE_ICONS: Record<StatCardId, React.ReactNode> = {
@@ -142,7 +154,9 @@ const STAT_CARD_TABLE_ICONS: Record<StatCardId, React.ReactNode> = {
     upcoming_followups: <Clock />,
     completed_followups: <CheckCircle2 />,
     counselling: <ClipboardList />,
+    counselling_appointments: <Calendar />,
     admitted: <GraduationCap />,
+    total_calls: <PhoneCall />,
     whatsapp_sent: <MessageCircle />,
     email_sent: <Mail />,
 };
@@ -378,6 +392,7 @@ function TelecallerDashboard() {
         whatsappAllList: [] as any[],
         whatsappList: [] as any[],
         emailList: [] as any[],
+        callEntryList: [] as any[],
         previewEmail: null as any,
         tableTotalRecords: 0,
         tablePage: 1,
@@ -787,44 +802,20 @@ function TelecallerDashboard() {
     const fetchWhatsappChatsTable = async (page = 1) => {
         try {
             updateState({ tableLoading: true });
-            const supportedPreset = WHATSAPP_SUPPORTED_PERIODS[datePeriod];
-            const apiPreset = supportedPreset || 'all';
-            const search = debouncedTableSearch?.trim() || '';
-            const res: any = await Models.whatsapp.whatsapp_contact_list(
-                1,
-                'permitted',
-                apiPreset,
-                search,
-                state.currentUserId || null
-            );
-            const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-            let rows = Array.isArray(rawList) ? rawList : [];
-
-            // For periods not directly supported as a date_preset by whatsapp/chats, filter client-side
-            if (!supportedPreset && datePeriod !== 'All' && (state.from_date || state.to_date)) {
-                const start = state.from_date ? moment(state.from_date).startOf('day') : null;
-                const end = state.to_date ? moment(state.to_date).endOf('day') : null;
-                rows = rows.filter((item: any) => {
-                    const ts = item?.lastMessageTime ?? item?.updatedAt ?? item?.createdAt;
-                    if (!ts) return false;
-                    const m = moment(ts);
-                    if (!m.isValid()) return false;
-                    if (start && m.isBefore(start)) return false;
-                    if (end && m.isAfter(end)) return false;
-                    return true;
-                });
-            }
-
-            const pageSize = state.tablePageSize || 10;
-            const total = rows.length;
-            const safePage = Math.max(1, Math.min(page, Math.max(1, Math.ceil(total / pageSize))));
-            const startIdx = (safePage - 1) * pageSize;
-
+            const result = await fetchWhatsappChatsData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId: state.currentUserId || null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
             updateState({
-                whatsappAllList: rows,
-                whatsappList: rows.slice(startIdx, startIdx + pageSize),
-                tableTotalRecords: total,
-                tablePage: safePage,
+                whatsappAllList: result.allRows,
+                whatsappList: result.pageRows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
                 tableLoading: false,
             });
         } catch (error) {
@@ -878,6 +869,123 @@ function TelecallerDashboard() {
         }
     };
 
+    const mapAppointmentTableData = (res: any, page: number) => {
+        const rawList = res?.data || res?.results || (Array.isArray(res) ? res : []);
+        const data = (Array.isArray(rawList) ? rawList : []).map((item: any) => {
+            const contact = item?.contact || {};
+            const appointmentDate = item?.date || '';
+            const dateLabel =
+                appointmentDate && moment(appointmentDate).isValid()
+                    ? moment(appointmentDate).format('YYYY-MM-DD')
+                    : '';
+            const contactId = item?.contactId ?? contact?.id ?? null;
+            const recordNumber = contact?.enquiryId || '';
+            const studentName = capitalizeFLetter(contact?.studentName) || '';
+            const course = capitalizeFLetter(contact?.interestedCourse) || '';
+            const city = capitalizeFLetter(contact?.city?.city_name || contact?.city?.name || contact?.city) || '';
+
+            return {
+                id: String(item?.id ?? ''),
+                contact_id: contactId,
+                counsellor_id: item?.counsellorId ?? null,
+                record_number: recordNumber,
+                student_name: studentName,
+                date_label: dateLabel,
+                time: item?.time || '',
+                course,
+                referred_by_staff_name: contact?.referredByStaffName || '',
+                status: String(item?.status || ''),
+                contact: {
+                    ...contact,
+                    id: contactId,
+                    student_name: studentName,
+                    enquiry_id: recordNumber,
+                    record_number: recordNumber,
+                    phone_number: String(contact?.mobile || ''),
+                    email: String(contact?.email || ''),
+                    city,
+                    institution: contact?.interestedInstitution || '',
+                    target_course: course,
+                    status: contact?.admissionStage || 'Counselling',
+                    assigned_to: item?.counsellorName || contact?.assignedToName || '',
+                    outreach_status: contact?.callOutcome || '',
+                    calls_count: Number(contact?.callAttempts ?? 0),
+                    follow_up_date: item?.followUpDate || dateLabel,
+                    nextFollowUpTime: item?.followUpTime || item?.time || null,
+                    counsellingStatus: contact?.counsellingStatus || item?.status || null,
+                    next_action: item?.notes || '',
+                },
+            };
+        });
+
+        const meta = res?.meta || {};
+        const pageSize = state.tablePageSize || 10;
+        const isUnpaginated = data.length > pageSize;
+        updateState({
+            contactList: isUnpaginated ? data.slice((page - 1) * pageSize, page * pageSize) : data,
+            tableTotalRecords: meta.total ?? res?.count ?? data.length,
+            tablePage: isUnpaginated ? page : meta.page ?? page,
+        });
+    };
+
+    const getCounsellingAppointmentsTableData = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const body: Record<string, any> = {
+                page_size: state.tablePageSize || 10,
+                pagination: true,
+                own: true,
+                ...scheduledDateRange('from_appointment_scheduled_date', 'to_appointment_scheduled_date'),
+            };
+
+            if (debouncedTableSearch?.trim()) {
+                body.search = debouncedTableSearch.trim();
+            }
+
+            if (
+                state.institutionFilter?.value &&
+                String(state.institutionFilter.value) !== ALL_INSTITUTIONS_OPTION.value
+            ) {
+                body.institution = state.institutionFilter.value;
+            }
+
+            const res: any = await Models.contacts.counselling_appointments_list('', body, page);
+            mapAppointmentTableData(res, page);
+            updateState({ tableLoading: false });
+        } catch (error) {
+            updateState({ tableLoading: false, contactList: [], tableTotalRecords: 0 });
+            console.log('getCounsellingAppointmentsTableData error:', error);
+        }
+    };
+
+    const fetchCallEntriesTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const result = await fetchCallEntriesData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId: state.currentUserId || null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
+            updateState({
+                callEntryList: result.rows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                callEntryList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchCallEntriesTable error:', error);
+        }
+    };
+
     const fetchTableForCard = (cardId: StatCardId, page = 1) => {
         switch (cardId) {
             case 'created_contacts':
@@ -913,8 +1021,12 @@ function TelecallerDashboard() {
                 return fetchContactsTable(page, { followup_tab: 'all', team_filter_mode:'all'  }, 'follow_up');
             case 'counselling':
                 return fetchContactsTable(page, { quick_tab: 'counselling', team_filter_mode:'all' });
+            case 'counselling_appointments':
+                return getCounsellingAppointmentsTableData(page);
             case 'admitted':
                 return fetchContactsTable(page, { stage: 'Admitted', team_filter_mode:'all' });
+            case 'total_calls':
+                return fetchCallEntriesTable(page);
             case 'whatsapp_sent':
                 return fetchWhatsappChatsTable(page);
             case 'email_sent':
@@ -924,7 +1036,13 @@ function TelecallerDashboard() {
 
     const handleStatCardClick = (cardId: StatCardId) => {
         setSelectedStatCard(cardId);
-        updateState({ tablePage: 1 });
+        const switchesAppointmentLayout =
+            (cardId === 'counselling_appointments') !== (selectedStatCard === 'counselling_appointments');
+        updateState(
+            switchesAppointmentLayout
+                ? { tablePage: 1, contactList: [], tableTotalRecords: 0 }
+                : { tablePage: 1 }
+        );
         fetchTableForCard(cardId, 1);
     };
 
@@ -1174,7 +1292,16 @@ function TelecallerDashboard() {
             completed_followups: metric('completedFollowUps'),
             counselling: counsellingCount,
             counsellingActive: Number(summary?.counsellingActive ?? apiData?.counsellingActive ?? counsellingCount),
+            counselling_appointments: Number(
+                summary?.scheduledAppointments ??
+                    apiData?.scheduledAppointments ??
+                    apiData?.counsellingReport?.totalScheduledAppointments ??
+                    apiData?.counsellingReport?.scheduledAppointments ??
+                    teamTotals?.scheduledAppointments ??
+                    0
+            ),
             admitted: metric('admittedCount'),
+            total_calls: metric('callEntries'),
             scheduled_followups: summaryOrTeamMetric('followUpsScheduled'),
             whatsapp_sent: summaryOrTeamMetric('totalWhatsappSent'),
             email_sent: summaryOrTeamMetric('totalEmailSent'),
@@ -1245,7 +1372,7 @@ function TelecallerDashboard() {
                             </span>
                         )}
                     </div>
-                    <span className="mt-0.5 text-xs text-gray-400">
+                    <span className="mt-0.5 text-xs text-secondary">
                         {row.enquiry_id} · {row.qualification}
                     </span>
                 </div>
@@ -1257,7 +1384,7 @@ function TelecallerDashboard() {
             render: (row: any) => (
                 <div className="flex min-w-[8.5rem] flex-col whitespace-nowrap">
                     <span className="font-semibold text-gray-900 dark:text-white">{row.phone_number || '—'}</span>
-                    <span className="mt-0.5 text-xs text-gray-400">P: {row.parent_phone || '-'}</span>
+                    {/* <span className="mt-0.5 text-xs text-secondary">P: {row.parent_phone || '-'}</span> */}
                 </div>
             ),
         },
@@ -1348,152 +1475,15 @@ function TelecallerDashboard() {
 
     const isWhatsappCard = selectedStatCard === 'whatsapp_sent';
     const isEmailCard = selectedStatCard === 'email_sent';
-    const isCommCard = isWhatsappCard || isEmailCard;
+    const isCallsCard = selectedStatCard === 'total_calls';
+    const isCommCard = isWhatsappCard || isEmailCard || isCallsCard;
+    const isAppointmentsTable = selectedStatCard === 'counselling_appointments';
 
-    const whatsappTableColumns: DataTableColumn<any>[] = [
-        {
-            accessor: 'studentName',
-            title: 'Student Name',
-            render: (row: any) => (
-                <button
-                    type="button"
-                    onClick={() => handleViewContact(row)}
-                    className="flex flex-col text-left"
-                >
-                    <span className="font-semibold text-gray-900 hover:text-[#39854a] dark:text-white">
-                        {row.studentName || 'Unknown'}
-                    </span>
-                    <span className="mt-0.5 text-xs text-gray-400">
-                        {[row.enquiryId || (row.id ? `ID: ${row.id}` : ''), row.currentQualification || row.educationLevel]
-                            .filter(Boolean)
-                            .join(' · ') || '—'}
-                    </span>
-                </button>
-            ),
-        },
-        {
-            accessor: 'mobile',
-            title: 'Mobile',
-            render: (row: any) => (
-                <span className="whitespace-nowrap font-semibold text-gray-900 dark:text-white">
-                    {row.mobile || row.mobileNormalized || '—'}
-                </span>
-            ),
-        },
-        {
-            accessor: 'lastMessage',
-            title: 'Last Message',
-            render: (row: any) => {
-                const preview = cleanWhatsappPreview(row.lastMessage);
-                const isOutgoing = String(row.lastMessageDirection || '').toLowerCase() === 'outgoing';
-                return (
-                    <div className="flex max-w-[300px] flex-col gap-1">
-                        <div className="flex items-center gap-1.5">
-                            {row.lastMessageDirection && (
-                                <span
-                                    className={`inline-flex shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                                        isOutgoing
-                                            ? 'bg-[#eaf5ed] text-[#1b5e3a] dark:bg-[#14532d]/40 dark:text-[#86efac]'
-                                            : 'bg-[#fef7e6] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300'
-                                    }`}
-                                >
-                                    {isOutgoing ? 'Sent' : 'Received'}
-                                </span>
-                            )}
-                            {row.lastMessageAttachment && (
-                                <span
-                                    className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#39854a]"
-                                    title={String(row.lastMessageAttachment)}
-                                >
-                                    <Paperclip className="h-3 w-3" />
-                                </span>
-                            )}
-                        </div>
-                        <span
-                            className="truncate text-xs text-gray-700 dark:text-gray-300"
-                            title={row.lastMessage || ''}
-                        >
-                            {preview || (row.lastMessageAttachment ? String(row.lastMessageAttachment) : '—')}
-                        </span>
-                    </div>
-                );
-            },
-        },
-        {
-            accessor: 'lastMessageSenderName',
-            title: 'Sent By',
-            render: (row: any) => (
-                <span className="whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                    {row.lastMessageSenderName || row.assignedToName || '—'}
-                </span>
-            ),
-        },
-        {
-            accessor: 'lastMessageTime',
-            title: 'Last Activity',
-            render: (row: any) => (
-                <span className="whitespace-nowrap font-mono text-xs text-gray-600 dark:text-gray-300">
-                    {row.lastMessageDisplay ||
-                        (row.lastMessageTime ? moment(row.lastMessageTime).format('DD MMM, hh:mm A') : '—')}
-                </span>
-            ),
-        },
-        {
-            accessor: 'admissionStage',
-            title: 'Stage',
-            render: (row: any) => {
-                const statusStr = row.admissionStage || 'New';
-                return (
-                    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${getStageBadgeClass(String(statusStr))}`}>
-                        {statusStr}
-                    </span>
-                );
-            },
-        },
-        // {
-        //     accessor: 'unreadCount',
-        //     title: 'Unread',
-        //     textAlignment: 'center' as const,
-        //     render: (row: any) => {
-        //         const count = Number(row.unreadCount ?? 0);
-        //         return count > 0 ? (
-        //             <span className="inline-flex min-w-[1.5rem] items-center justify-center rounded-full bg-[#39854a] px-2 py-0.5 text-xs font-bold text-white">
-        //                 {count}
-        //             </span>
-        //         ) : (
-        //             <span className="text-xs text-gray-400">0</span>
-        //         );
-        //     },
-        // },
-        {
-            accessor: 'actions',
-            title: 'Actions',
-            titleClassName: '!text-center',
-            textAlignment: 'center' as const,
-            render: (row: any) => (
-                <div className="flex items-center justify-center gap-2 whitespace-nowrap">
-                    <button
-                        type="button"
-                        onClick={() =>
-                            navigateToContactChat(router, '/telecaller/chat', row, row.mobile || row.mobileNormalized)
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-1 text-xs font-semibold text-[#1b5e3a] transition hover:bg-[#d8eedf]"
-                    >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Chat</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleViewContact(row)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                    >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>View</span>
-                    </button>
-                </div>
-            ),
-        },
-    ];
+    const whatsappTableColumns = buildWhatsappTableColumns({
+        router,
+        chatPath: '/telecaller/chat',
+        onViewContact: handleViewContact,
+    });
 
     const emailTableColumns: DataTableColumn<any>[] = [
         {
@@ -1614,17 +1604,25 @@ function TelecallerDashboard() {
         },
     ];
 
+    const callEntriesTableColumns = buildCallEntriesTableColumns({
+        onViewContact: handleViewContact,
+    });
+
     const tableColumns = isWhatsappCard
         ? whatsappTableColumns
         : isEmailCard
           ? emailTableColumns
-          : layoutColumns ?? defaultTableColumns;
+          : isCallsCard
+            ? callEntriesTableColumns
+            : layoutColumns ?? defaultTableColumns;
 
     const activeTableRecords = isWhatsappCard
         ? state.whatsappList
         : isEmailCard
           ? state.emailList
-          : state.contactList;
+          : isCallsCard
+            ? state.callEntryList
+            : state.contactList;
 
     const activeTableFilters = (
         isCommCard
@@ -1641,7 +1639,7 @@ function TelecallerDashboard() {
                       label: `Search: "${state.tableSearch.trim()}"`,
                       clear: () => updateState({ tableSearch: '', tablePage: 1 }),
                   },
-                  state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
+                  !isAppointmentsTable && state.cityFilter?.value !== ALL_CITIES_OPTION.value && {
                       key: 'city',
                       label: `City: ${state.cityFilter?.label}`,
                       clear: () => updateState({ cityFilter: ALL_CITIES_OPTION, tablePage: 1 }),
@@ -1651,12 +1649,12 @@ function TelecallerDashboard() {
                       label: `Institution: ${state.institutionFilter?.label}`,
                       clear: () => updateState({ institutionFilter: ALL_INSTITUTIONS_OPTION, tablePage: 1 }),
                   },
-                  state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
+                  !isAppointmentsTable && state.qualificationFilter?.value !== ALL_QUALIFICATIONS_OPTION.value && {
                       key: 'qualification',
                       label: `Qualification: ${state.qualificationFilter?.label}`,
                       clear: () => updateState({ qualificationFilter: ALL_QUALIFICATIONS_OPTION, tablePage: 1 }),
                   },
-                  state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
+                  !isAppointmentsTable && state.stageFilter?.value !== ALL_STAGES_OPTION.value && {
                       key: 'stage',
                       label: `Stage: ${state.stageFilter?.label}`,
                       clear: () => updateState({ stageFilter: ALL_STAGES_OPTION, tablePage: 1 }),
@@ -1861,6 +1859,14 @@ function TelecallerDashboard() {
                         icon: <CalendarCheck className="h-8 w-8" strokeWidth={1.5} />,
                     },
                     {
+                        id: 'total_calls',
+                        title: 'Total Calls',
+                        value: overview.total_calls,
+                        subtitle: 'Total call entries logged',
+                        valueClassName: 'text-dgreen',
+                        icon: <PhoneCall className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
                         id: 'overdue_followups',
                         title: 'Overdue Follow-ups',
                         value: overview.overdue_followups,
@@ -1899,6 +1905,13 @@ function TelecallerDashboard() {
                         valueClassName: 'text-[#92400E]',
                         icon: <ClipboardList className="h-8 w-8" strokeWidth={1.5} />,
                     },
+                    // {
+                    //     id: 'counselling_appointments',
+                    //     title: 'Counselling Appointments',
+                    //     value: overview.counselling_appointments,
+                    //     subtitle: 'Scheduled counselling sessions',
+                    //     icon: <Calendar className="h-8 w-8" strokeWidth={1.5} />,
+                    // },
                     {
                         id: 'admitted',
                         title: 'Admission Process',
@@ -1907,6 +1920,7 @@ function TelecallerDashboard() {
                         valueClassName: 'text-dgreen',
                         icon: <GraduationCap className="h-8 w-8" strokeWidth={1.5} />,
                     },
+                  
                     {
                         id: 'whatsapp_sent',
                         title: 'Total WhatsApp Sent',
@@ -1943,7 +1957,9 @@ function TelecallerDashboard() {
                                         ? 'Search student name, phone number, or enquiry ID...'
                                         : isEmailCard
                                           ? 'Search student name, email address, or subject...'
-                                          : 'Search student name, phone number, enquiry ID, city, or course...'
+                                          : isCallsCard
+                                            ? 'Search student name, phone number, enquiry ID, or caller...'
+                                            : 'Search student name, phone number, enquiry ID, city, or course...'
                                 }
                                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-xs text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
                             />
@@ -1960,7 +1976,7 @@ function TelecallerDashboard() {
 
                         {!isCommCard && (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div>
+                            <div className={isAppointmentsTable ? 'hidden' : undefined}>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                                     CITY / AREA
                                 </label>
@@ -1995,7 +2011,7 @@ function TelecallerDashboard() {
                                     }
                                 />
                             </div>
-                            <div>
+                            <div className={isAppointmentsTable ? 'hidden' : undefined}>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                                     QUALIFICATION
                                 </label>
@@ -2014,7 +2030,7 @@ function TelecallerDashboard() {
                                     }
                                 />
                             </div>
-                            <div>
+                            <div className={isAppointmentsTable ? 'hidden' : undefined}>
                                 <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                                     ADMISSION STAGE
                                 </label>
@@ -2109,7 +2125,11 @@ function TelecallerDashboard() {
                                     ? 'No WhatsApp chats found'
                                     : isEmailCard
                                       ? 'No emails found'
-                                      : 'No contacts found'
+                                      : isCallsCard
+                                        ? 'No call entries found'
+                                        : isAppointmentsTable
+                                          ? 'No appointments found'
+                                          : 'No contacts found'
                             }
                             sortStatus={state.tableSortStatus}
                             onSortStatusChange={(s) => updateState({ tableSortStatus: s, tablePage: 1 })}
@@ -2129,7 +2149,7 @@ function TelecallerDashboard() {
                                     currentPages={state.tablePage}
                                     activeNumber={(page: number) => {
                                         updateState({ tablePage: page });
-                                        if (isWhatsappCard) {
+                                        if (isWhatsappCard && state.whatsappAllList.length > (state.tablePageSize || 10)) {
                                             const startIdx = (page - 1) * (state.tablePageSize || 10);
                                             updateState({
                                                 whatsappList: state.whatsappAllList.slice(
@@ -2141,7 +2161,17 @@ function TelecallerDashboard() {
                                             fetchTableForCard(selectedStatCard, page);
                                         }
                                     }}
-                                    infoLabel={isWhatsappCard ? 'chats' : isEmailCard ? 'emails' : 'contacts'}
+                                    infoLabel={
+                                        isWhatsappCard
+                                            ? 'chats'
+                                            : isEmailCard
+                                              ? 'emails'
+                                              : isCallsCard
+                                                ? 'calls'
+                                                : isAppointmentsTable
+                                                  ? 'appointments'
+                                                  : 'contacts'
+                                    }
                                 />
                             </div>
                         )}

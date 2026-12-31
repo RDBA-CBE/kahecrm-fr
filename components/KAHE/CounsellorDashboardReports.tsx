@@ -449,8 +449,8 @@ const COUNSELLOR_SNAPSHOT_COLUMNS: SnapshotColumn[] = [
         icon: <ClipboardList />,
     },
     {
-        field: 'callsMade',
-        totalField: 'counsellorCallsMade',
+        field: 'callEntries',
+        totalField: 'counsellorCallEntries',
         label: 'Calls',
         title: 'Calls made',
         color: '#0f5684',
@@ -1196,7 +1196,7 @@ const CounsellorMonthlyReport: React.FC<{
     title: string;
     report: any[];
     primary: { field: string; label: string; color: string };
-    secondary: { field: string; label: string; color: string };
+    secondary?: { field: string; label: string; color: string };
     mixed?: boolean;
     counsellorName?: string | null;
     fromDate?: Date | null;
@@ -1224,18 +1224,20 @@ const CounsellorMonthlyReport: React.FC<{
                 key: `${m.key}-${idx}`,
                 label: m.label,
                 primary: periodValue(m.period, primary.field),
-                secondary: periodValue(m.period, secondary.field),
+                secondary: secondary ? periodValue(m.period, secondary.field) : 0,
             })),
-        [periods, primary.field, secondary.field]
+        [periods, primary.field, secondary]
     );
 
     const categories = useMemo(() => rows.map((r) => r.label), [rows]);
     const series = useMemo(
         () => [
             { name: primary.label, data: rows.map((r) => r.primary), color: primary.color },
-            { name: secondary.label, data: rows.map((r) => r.secondary), color: secondary.color },
+            ...(secondary
+                ? [{ name: secondary.label, data: rows.map((r) => r.secondary), color: secondary.color }]
+                : []),
         ],
-        [rows, primary.label, primary.color, secondary.label, secondary.color]
+        [rows, primary.label, primary.color, secondary]
     );
 
     const member = periods.reduce<any>((found, m) => found || m.users[0], null);
@@ -1250,7 +1252,11 @@ const CounsellorMonthlyReport: React.FC<{
         <ToggleSection
             icon={icon}
             title={title}
-            subtitle={`${primary.label} and ${secondary.label} by ${periodLabel.toLowerCase()} for ${displayName}`}
+            subtitle={
+                secondary
+                    ? `${primary.label} and ${secondary.label} by ${periodLabel.toLowerCase()} for ${displayName}`
+                    : `${primary.label} by ${periodLabel.toLowerCase()} for ${displayName}`
+            }
             extra={
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-[12.5px] font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
@@ -1271,7 +1277,7 @@ const CounsellorMonthlyReport: React.FC<{
             chart={
                 <div className="overflow-x-auto overflow-y-hidden">
                     <div className="pb-2" style={{ minWidth: rows.length * 56 }}>
-                        {mixed ? (
+                        {mixed && series[1] ? (
                             <MixedChart
                                 categories={categories}
                                 bar={series[0]}
@@ -1315,15 +1321,19 @@ const CounsellorMonthlyReport: React.FC<{
                             render: (r) => <Count value={r.primary} />,
                             footer: sum(rows.map((r) => r.primary)).toLocaleString(),
                         },
-                        {
-                            key: 'secondary',
-                            title: secondary.label,
-                            align: 'right',
-                            render: (r) => (
-                                <Count value={r.secondary} className="text-[#1b5e3a] dark:text-[#86efac]" />
-                            ),
-                            footer: sum(rows.map((r) => r.secondary)).toLocaleString(),
-                        },
+                        ...(secondary
+                            ? [
+                                  {
+                                      key: 'secondary',
+                                      title: secondary.label,
+                                      align: 'right' as const,
+                                      render: (r: PeriodRow) => (
+                                          <Count value={r.secondary} className="text-[#1b5e3a] dark:text-[#86efac]" />
+                                      ),
+                                      footer: sum(rows.map((r) => r.secondary)).toLocaleString(),
+                                  },
+                              ]
+                            : []),
                     ]}
                 />
             }
@@ -1474,7 +1484,6 @@ const CounsellorDashboardReports: React.FC<{
                     fromDate={fromDate}
                     toDate={toDate}
                     primary={{ field: 'callsMade', label: 'Calls Made', color: '#246b45' }}
-                    secondary={{ field: 'answeredCalls', label: 'Answered Calls', color: '#6cc282' }}
                 />
                 <CounsellorMonthlyReport
                     icon={<GraduationCap />}

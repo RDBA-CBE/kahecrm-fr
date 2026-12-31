@@ -5,7 +5,7 @@ import type { DataTableColumn } from 'mantine-datatable';
 import { Eye, MessageCircle, Paperclip } from 'lucide-react';
 import Models from '@/imports/models.import';
 import Modal from '@/common_component/modal';
-import { getStageBadgeClass } from '@/utils/functions.utils';
+import { capitalizeFLetter, getStageBadgeClass } from '@/utils/functions.utils';
 import { navigateToContactChat } from '@/utils/contactCommunication.utils';
 
 const WHATSAPP_SUPPORTED_PERIODS: Record<string, string> = {
@@ -72,32 +72,33 @@ export async function fetchWhatsappChatsData({
     pageSize = 10,
 }: FetchCommTableParams) {
     const supportedPreset = WHATSAPP_SUPPORTED_PERIODS[datePeriod];
-    const apiPreset = supportedPreset || 'all';
-    const res: any = await Models.whatsapp.whatsapp_contact_list(
-        1,
-        'permitted',
-        apiPreset,
-        search.trim(),
-        staffId || null,
+    const datePreset = supportedPreset || 'custom';
+    const dateFrom = datePreset === 'custom' && fromDate ? moment(fromDate).format('YYYY-MM-DD') : null;
+    const dateTo = datePreset === 'custom' && toDate ? moment(toDate).format('YYYY-MM-DD') : null;
+    const res: any = await Models.whatsapp.sent_message_list({
+        direction: 'outgoing',
+        date_preset: datePreset,
+        date_from: dateFrom,
+        date_to: dateTo,
+        search: search.trim(),
+        page,
+        pageSize,
+        staff_id: staffId || null,
         team,
-        staffRole || null
-    );
+        staff_role: staffRole || null,
+    });
     const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
-    let rows = Array.isArray(rawList) ? rawList : [];
+    const rows = Array.isArray(rawList) ? rawList : [];
+    const meta = res?.meta;
+    const hasServerPagination = meta?.total != null && rows.length <= pageSize;
 
-    // For periods not directly supported as a date_preset by whatsapp/chats, filter client-side
-    if (!supportedPreset && datePeriod !== 'All' && (fromDate || toDate)) {
-        const start = fromDate ? moment(fromDate).startOf('day') : null;
-        const end = toDate ? moment(toDate).endOf('day') : null;
-        rows = rows.filter((item: any) => {
-            const ts = item?.lastMessageTime ?? item?.updatedAt ?? item?.createdAt;
-            if (!ts) return false;
-            const m = moment(ts);
-            if (!m.isValid()) return false;
-            if (start && m.isBefore(start)) return false;
-            if (end && m.isAfter(end)) return false;
-            return true;
-        });
+    if (hasServerPagination) {
+        return {
+            allRows: rows,
+            pageRows: rows,
+            total: Number(meta.total),
+            page: Number(meta.page ?? page),
+        };
     }
 
     const total = rows.length;
@@ -150,97 +151,129 @@ export async function fetchEmailSentData({
     };
 }
 
-export function buildWhatsappTableColumns({
-    router,
-    chatPath,
+export async function fetchCallEntriesData({
+    datePeriod,
+    fromDate,
+    toDate,
+    search = '',
+    staffId = null,
+    team = null,
+    staffRole = null,
+    page = 1,
+    pageSize = 10,
+}: FetchCommTableParams) {
+    const supportedPreset = WHATSAPP_SUPPORTED_PERIODS[datePeriod];
+    const datePreset = supportedPreset || 'custom';
+    const dateFrom = datePreset === 'custom' && fromDate ? moment(fromDate).format('YYYY-MM-DD') : null;
+    const dateTo = datePreset === 'custom' && toDate ? moment(toDate).format('YYYY-MM-DD') : null;
+    const res: any = await Models.contacts.call_entries({
+        page,
+        pageSize,
+        search: search.trim(),
+        date_preset: datePreset,
+        date_from: dateFrom,
+        date_to: dateTo,
+        staff_id: staffId || null,
+        team,
+        staff_role: staffRole || null,
+    });
+    const rawList = res?.data ?? res?.results ?? (Array.isArray(res) ? res : []);
+    const rows = Array.isArray(rawList) ? rawList : [];
+    const meta = res?.meta || {};
+    return {
+        rows,
+        total: Number(meta.total ?? rows.length),
+        page: Number(meta.page ?? page),
+    };
+}
+
+export function buildCallEntriesTableColumns({
     onViewContact,
 }: {
-    router: NextRouter;
-    chatPath: string;
     onViewContact: (contact: any) => void;
 }): DataTableColumn<any>[] {
     return [
         {
             accessor: 'studentName',
             title: 'Student Name',
-            render: (row: any) => (
-                <button type="button" onClick={() => onViewContact(row)} className="flex flex-col text-left">
-                    <span className="font-semibold text-gray-900 hover:text-[#39854a] dark:text-white">
-                        {row.studentName || 'Unknown'}
-                    </span>
-                    <span className="mt-0.5 text-xs text-gray-400">
-                        {[
-                            row.enquiryId || (row.id ? `ID: ${row.id}` : ''),
-                            row.currentQualification || row.educationLevel,
-                        ]
-                            .filter(Boolean)
-                            .join(' · ') || '—'}
-                    </span>
-                </button>
-            ),
+            render: (row: any) => {
+                const contactRef = { ...row, id: row.contactId ?? row.id };
+                return (
+                    <button type="button" onClick={() => onViewContact(contactRef)} className="flex flex-col text-left">
+                        <span className="font-semibold text-primary hover:text-[#39854a] dark:text-white">
+                            {row.studentName || 'Unknown'}
+                        </span>
+                        <span className="mt-0.5 text-xs text-secondary">
+                            {[row.enquiryId, row.currentQualification || row.educationLevel].filter(Boolean).join(' · ') ||
+                                '—'}
+                        </span>
+                    </button>
+                );
+            },
         },
         {
             accessor: 'mobile',
             title: 'Mobile',
             render: (row: any) => (
-                <span className="whitespace-nowrap font-semibold text-gray-900 dark:text-white">
+                <span className="whitespace-nowrap font-semibold text-primary dark:text-white">
                     {row.mobile || row.mobileNormalized || '—'}
                 </span>
             ),
         },
         {
-            accessor: 'lastMessage',
-            title: 'Last Message',
-            render: (row: any) => {
-                const preview = cleanWhatsappPreview(row.lastMessage);
-                const isOutgoing = String(row.lastMessageDirection || '').toLowerCase() === 'outgoing';
-                return (
-                    <div className="flex max-w-[300px] flex-col gap-1">
-                        <div className="flex items-center gap-1.5">
-                            {row.lastMessageDirection && (
-                                <span
-                                    className={`inline-flex shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                                        isOutgoing
-                                            ? 'bg-[#eaf5ed] text-[#1b5e3a] dark:bg-[#14532d]/40 dark:text-[#86efac]'
-                                            : 'bg-[#fef7e6] text-[#b45309] dark:bg-amber-950/40 dark:text-amber-300'
-                                    }`}
-                                >
-                                    {isOutgoing ? 'Sent' : 'Received'}
-                                </span>
-                            )}
-                            {row.lastMessageAttachment && (
-                                <span
-                                    className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#39854a]"
-                                    title={String(row.lastMessageAttachment)}
-                                >
-                                    <Paperclip className="h-3 w-3" />
-                                </span>
-                            )}
-                        </div>
-                        <span className="truncate text-xs text-gray-700 dark:text-gray-300" title={row.lastMessage || ''}>
-                            {preview || (row.lastMessageAttachment ? String(row.lastMessageAttachment) : '—')}
-                        </span>
-                    </div>
-                );
-            },
+            accessor: 'callerName',
+            title: 'Caller',
+            render: (row: any) => (
+                <div className="flex flex-col">
+                    <span className="whitespace-nowrap text-sm font-medium text-primary dark:text-white">
+                        {row.callerName || '—'}
+                    </span>
+                    {row.callerRole && (
+                        <span className="mt-0.5 text-xs text-secondary">{capitalizeFLetter(row.callerRole)}</span>
+                    )}
+                </div>
+            ),
         },
         {
-            accessor: 'lastMessageSenderName',
-            title: 'Sent By',
+            accessor: 'lastCallAt',
+            title: 'Last Call',
             render: (row: any) => (
-                <span className="whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                    {row.lastMessageSenderName || row.assignedToName || '—'}
+                <div className="flex flex-col">
+                    <span className="whitespace-nowrap font-mono text-xs text-gray-700 dark:text-gray-300">
+                        {row.lastCallDisplayTime ||
+                            (row.lastCallAt
+                                ? moment(row.lastCallAt).format('DD MMM YYYY, hh:mm A')
+                                : row.callDate || '—')}
+                    </span>
+                    <span className="mt-0.5 text-xs text-secondary">
+                        Calls today: {Number(row.callsCountToday ?? 0)}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            accessor: 'callOutcome',
+            title: 'Outcome',
+            render: (row: any) => (
+                <span className="whitespace-nowrap text-sm font-semibold text-primary dark:text-white">
+                    {row.callOutcome || row.stageStatus || '—'}
                 </span>
             ),
         },
         {
-            accessor: 'lastMessageTime',
-            title: 'Last Activity',
+            accessor: 'lastAction',
+            title: 'Last Action',
             render: (row: any) => (
-                <span className="whitespace-nowrap font-mono text-xs text-gray-600 dark:text-gray-300">
-                    {row.lastMessageDisplay ||
-                        (row.lastMessageTime ? moment(row.lastMessageTime).format('DD MMM, hh:mm A') : '—')}
-                </span>
+                <div className="flex max-w-[260px] flex-col">
+                    <span className="truncate text-sm text-gray-700 dark:text-gray-300" title={row.lastAction || ''}>
+                        {row.lastAction || '—'}
+                    </span>
+                    {row.lastCallRemarks && (
+                        <span className="mt-0.5 truncate text-xs text-secondary" title={row.lastCallRemarks}>
+                            {row.lastCallRemarks}
+                        </span>
+                    )}
+                </div>
             ),
         },
         {
@@ -268,17 +301,7 @@ export function buildWhatsappTableColumns({
                 <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                     <button
                         type="button"
-                        onClick={() =>
-                            navigateToContactChat(router, chatPath, row, row.mobile || row.mobileNormalized)
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-1 text-xs font-semibold text-[#1b5e3a] transition hover:bg-[#d8eedf]"
-                    >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Chat</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onViewContact(row)}
+                        onClick={() => onViewContact({ ...row, id: row.contactId ?? row.id })}
                         className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                     >
                         <Eye className="h-3.5 w-3.5" />
@@ -286,6 +309,202 @@ export function buildWhatsappTableColumns({
                     </button>
                 </div>
             ),
+        },
+    ];
+}
+
+const getDeliveryStatusClass = (status?: string) => {
+    const s = String(status || '').toLowerCase();
+    if (['replied', 'read', 'delivered'].includes(s)) {
+        return 'border-[#cce5d5] bg-[#eaf5ed] text-[#1b5e3a] dark:border-[#2c4a39] dark:bg-[#14532d]/40 dark:text-[#86efac]';
+    }
+    if (['failed', 'error', 'undelivered'].includes(s)) {
+        return 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-300';
+    }
+    return 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/40 dark:bg-blue-950/40 dark:text-blue-300';
+};
+
+export function buildWhatsappTableColumns({
+    router,
+    chatPath,
+    onViewContact,
+}: {
+    router: NextRouter;
+    chatPath: string;
+    onViewContact: (contact: any) => void;
+}): DataTableColumn<any>[] {
+    return [
+        {
+            accessor: 'studentName',
+            title: 'Student Name',
+            render: (row: any) => {
+                const contactRef = {
+                    ...row,
+                    id: row.contactId ?? row.id,
+                    mobile: row.waId || row.mobile || '',
+                };
+                return (
+                    <button
+                        type="button"
+                        disabled={!row.contactId}
+                        onClick={() => row.contactId && onViewContact(contactRef)}
+                        className={`text-left text-sm font-semibold text-primary dark:text-white ${
+                            row.contactId ? 'hover:text-[#39854a]' : 'cursor-default'
+                        }`}
+                    >
+                        {row.studentName || '—'}
+                    </button>
+                );
+            },
+        },
+        {
+            accessor: 'waId',
+            title: 'Recipient',
+            render: (row: any) => {
+                const contactRef = {
+                    ...row,
+                    id: row.contactId ?? row.id,
+                    mobile: row.waId || row.mobile || '',
+                };
+                return (
+                    <button
+                        type="button"
+                        disabled={!row.contactId}
+                        onClick={() => row.contactId && onViewContact(contactRef)}
+                        className="flex flex-col text-left"
+                    >
+                        <span
+                            className={`whitespace-nowrap font-semibold text-primary dark:text-white ${
+                                row.contactId ? 'hover:text-[#39854a]' : 'cursor-default'
+                            }`}
+                        >
+                            {row.waId || row.mobile || '—'}
+                        </span>
+                        {/* {row.contactId && (
+                            <span className="mt-0.5 text-xs text-secondary">Contact #{row.contactId}</span>
+                        )} */}
+                    </button>
+                );
+            },
+        },
+        {
+            accessor: 'text',
+            title: 'Message',
+            render: (row: any) => {
+                const preview = cleanWhatsappPreview(row.text);
+                const hasMedia = row.attachmentType && String(row.attachmentType).toLowerCase() !== 'text';
+                return (
+                    <div className="flex max-w-[340px] flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                            {row.messageType && (
+                                <span className="inline-flex shrink-0 rounded bg-[#eaf5ed] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1b5e3a] dark:bg-[#14532d]/40 dark:text-[#86efac]">
+                                    {row.messageType}
+                                </span>
+                            )}
+                            {hasMedia && (
+                                <span
+                                    className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#39854a]"
+                                    title={String(row.attachmentType)}
+                                >
+                                    <Paperclip className="h-3 w-3" />
+                                    <span>{capitalizeFLetter(row.attachmentType)}</span>
+                                </span>
+                            )}
+                        </div>
+                        <span className="truncate text-xs text-gray-700 dark:text-gray-300" title={row.text || ''}>
+                            {preview || '—'}
+                        </span>
+                    </div>
+                );
+            },
+        },
+        {
+            accessor: 'templateName',
+            title: 'Template',
+            render: (row: any) => (
+                <span
+                    className="block max-w-[210px] truncate text-xs font-medium text-gray-700 dark:text-gray-300"
+                    title={row.templateName || ''}
+                >
+                    {row.templateName || '—'}
+                </span>
+            ),
+        },
+        {
+            accessor: 'senderName',
+            title: 'Sent By',
+            render: (row: any) => (
+                <div className="flex flex-col">
+                    <span className="whitespace-nowrap text-sm font-medium text-primary dark:text-white">
+                        {row.senderName || '—'}
+                    </span>
+                    {(row.isBot || row.senderType) && (
+                        <span className="mt-0.5 text-xs text-secondary">
+                            {row.isBot ? 'Bot' : capitalizeFLetter(row.senderType)}
+                        </span>
+                    )}
+                </div>
+            ),
+        },
+        {
+            accessor: 'timestamp',
+            title: 'Sent At',
+            render: (row: any) => (
+                <span className="whitespace-nowrap font-mono text-xs text-gray-600 dark:text-gray-300">
+                    {row.displayTime || (row.timestamp ? moment(row.timestamp).format('DD MMM, hh:mm A') : '—')}
+                </span>
+            ),
+        },
+        {
+            accessor: 'deliveryStatus',
+            title: 'Status',
+            render: (row: any) => {
+                const status = String(row.deliveryStatus || 'Sent');
+                return (
+                    <span
+                        className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold ${getDeliveryStatusClass(
+                            status
+                        )}`}
+                    >
+                        {capitalizeFLetter(status)}
+                    </span>
+                );
+            },
+        },
+        {
+            accessor: 'actions',
+            title: 'Actions',
+            titleClassName: '!text-center',
+            textAlignment: 'center' as const,
+            render: (row: any) => {
+                const contactRef = {
+                    ...row,
+                    id: row.contactId ?? row.id,
+                    mobile: row.waId || row.mobile || '',
+                };
+                return (
+                    <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                        <button
+                            type="button"
+                            onClick={() => navigateToContactChat(router, chatPath, contactRef, row.waId || row.mobile)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-1 text-xs font-semibold text-[#1b5e3a] transition hover:bg-[#d8eedf]"
+                        >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>Chat</span>
+                        </button>
+                        {row.contactId && (
+                            <button
+                                type="button"
+                                onClick={() => onViewContact(contactRef)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>View</span>
+                            </button>
+                        )}
+                    </div>
+                );
+            },
         },
     ];
 }
@@ -312,7 +531,7 @@ export function buildEmailTableColumns({
                             onViewContact({ id: row.contactId, student_name: row.studentName });
                         }
                     }}
-                    className={`text-left text-sm font-semibold text-gray-900 dark:text-white ${
+                    className={`text-left text-sm font-semibold text-primary dark:text-white ${
                         row.contactId ? 'hover:text-[#39854a]' : 'cursor-default'
                     }`}
                 >
@@ -340,7 +559,7 @@ export function buildEmailTableColumns({
                 const snippet = stripEmailHtml(row.body, row.isHtml).replace(/\s+/g, ' ').trim();
                 return (
                     <div className="flex max-w-[280px] flex-col">
-                        <span className="truncate text-sm font-semibold text-gray-900 dark:text-white" title={subject}>
+                        <span className="truncate text-sm font-semibold text-primary dark:text-white" title={subject}>
                             {subject}
                         </span>
                         <span className="mt-0.5 truncate text-xs text-secondary" title={snippet}>
@@ -422,7 +641,7 @@ export const DashboardEmailPreviewModal: React.FC<{
                 <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs sm:grid-cols-2 dark:border-gray-800 dark:bg-[#121e32]">
                     <div>
                         <span className="font-semibold text-gray-500">Student: </span>
-                        <span className="font-semibold text-gray-900 dark:text-white">
+                        <span className="font-semibold text-primary dark:text-white">
                             {email.studentName || 'Unknown'}
                         </span>
                     </div>
@@ -469,7 +688,7 @@ export const DashboardEmailPreviewModal: React.FC<{
                                 className="rounded-lg border border-gray-200 bg-white p-3.5 text-sm dark:border-gray-700 dark:bg-[#0e1726]"
                             >
                                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
-                                    <span className="font-semibold text-gray-900 dark:text-white">
+                                    <span className="font-semibold text-primary dark:text-white">
                                         {msg?.sentByName || msg?.fromEmail || '—'}
                                     </span>
                                     <span className="font-mono">{formatEmailDateTime(msg?.sentAt)}</span>

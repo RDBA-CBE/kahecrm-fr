@@ -340,7 +340,7 @@ const TEAM_COLUMNS: Record<TeamRole, TeamColumn[]> = {
     telecaller: [
         { field: 'createdContacts', totalField: 'telecallerCreatedContacts', label: 'Created', title: 'Created contacts', color: '#0f766e', icon: <UserPlus /> },
         { field: 'assignedContacts', totalField: 'telecallerAssignedContacts', label: 'Assigned', title: 'Assigned contacts', color: '#246b45', icon: <UserCheck /> },
-        { field: 'callsMade', totalField: 'telecallerCallsMade', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
+        { field: 'callEntries', totalField: 'telecallerCallEntries', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
         { field: 'followUpsScheduled', totalField: 'telecallerFollowUpsScheduled', label: 'Follow-ups', title: 'Follow-ups scheduled', color: '#db6810', icon: <CalendarClock /> },
         { field: 'followUpsCompleted', totalField: 'telecallerFollowUpsCompleted', label: 'Follow-ups Done', title: 'Follow-ups completed', color: '#0f766e', icon: <CheckCircle2 /> },
         { field: 'followUpsOverdue', totalField: 'telecallerFollowUpsOverdue', label: 'Overdue', title: 'Overdue follow-ups', color: '#dc2626', icon: <AlertCircle /> },
@@ -365,7 +365,7 @@ const TEAM_COLUMNS: Record<TeamRole, TeamColumn[]> = {
             color: '#408f65',
             icon: <ClipboardList />,
         },
-        { field: 'callsMade', totalField: 'counsellorCallsMade', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
+        { field: 'callEntries', totalField: 'counsellorCallEntries', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
         { field: 'scheduledSessions', totalField: 'counsellorScheduledSessions', label: 'Appointments', title: 'Scheduled sessions', color: '#0f766e', icon: <CalendarCheck /> },
         { field: 'pendingCounselling', totalField: 'counsellorPendingCases', label: 'Pending', title: 'Pending counselling', color: '#db6810', icon: <Hourglass /> },
         { field: 'completedCounselling', totalField: 'counsellorCompletedCases', label: 'Counselling Done', title: 'Completed counselling', color: '#408f65', icon: <Award /> },
@@ -986,7 +986,7 @@ const UserWiseMonthlyReport: React.FC<{
     subtitle: string;
     report: any[];
     primary: { field: string; label: string; color: string };
-    secondary: { field: string; label: string; color: string };
+    secondary?: { field: string; label: string; color: string };
     mixed?: boolean;
     filteredUser?: string | null;
     fromDate?: Date | null;
@@ -1015,7 +1015,7 @@ const UserWiseMonthlyReport: React.FC<{
                 name: m.label,
                 role: '',
                 primary: periodValue(m.period, primary.field),
-                secondary: periodValue(m.period, secondary.field),
+                secondary: secondary ? periodValue(m.period, secondary.field) : 0,
             }));
         }
         const byUser: Record<string, UserRow> = {};
@@ -1024,21 +1024,23 @@ const UserWiseMonthlyReport: React.FC<{
                 const key = String(u?.staffId ?? u?.name);
                 if (!byUser[key]) byUser[key] = { key, name: String(u?.name || 'User'), role: String(u?.role || ''), primary: 0, secondary: 0 };
                 byUser[key].primary += num(u?.[primary.field]);
-                byUser[key].secondary += num(u?.[secondary.field]);
+                if (secondary) byUser[key].secondary += num(u?.[secondary.field]);
             })
         );
         return Object.keys(byUser)
             .map((k) => byUser[k])
             .sort((a, b) => b.primary - a.primary);
-    }, [months, primary.field, secondary.field, byPeriod]);
+    }, [months, primary.field, secondary, byPeriod]);
 
     const categories = useMemo(() => rows.map((r) => r.name), [rows]);
     const series = useMemo(
         () => [
             { name: primary.label, data: rows.map((r) => r.primary), color: primary.color },
-            { name: secondary.label, data: rows.map((r) => r.secondary), color: secondary.color },
+            ...(secondary
+                ? [{ name: secondary.label, data: rows.map((r) => r.secondary), color: secondary.color }]
+                : []),
         ],
-        [rows, primary.label, primary.color, secondary.label, secondary.color]
+        [rows, primary.label, primary.color, secondary]
     );
 
     const horizontal = !byPeriod && rows.length > 8;
@@ -1076,14 +1078,20 @@ const UserWiseMonthlyReport: React.FC<{
         <ToggleSection
             icon={icon}
             title={title}
-            subtitle={byPeriod ? `${primary.label} and ${secondary.label} by ${periodLabel.toLowerCase()} for ${memberName}` : subtitle}
+            subtitle={
+                byPeriod
+                    ? secondary
+                        ? `${primary.label} and ${secondary.label} by ${periodLabel.toLowerCase()} for ${memberName}`
+                        : `${primary.label} by ${periodLabel.toLowerCase()} for ${memberName}`
+                    : subtitle
+            }
             extra={actions}
             empty={rows.length === 0}
             emptyText="No user data available for this period"
             chart={
                 <div className={byPeriod ? 'overflow-x-auto overflow-y-hidden' : ''}>
                     <div className={byPeriod ? 'pb-2' : ''} style={byPeriod ? { minWidth: rows.length * 56 } : undefined}>
-                        {mixed ? (
+                        {mixed && series[1] ? (
                             <MixedChart categories={categories} bar={series[0]} line={series[1]} timeline={byPeriod} categoryTitle={byPeriod ? periodLabel : 'User'} valueTitle={valueTitle} />
                         ) : (
                             <BarChart
@@ -1108,13 +1116,17 @@ const UserWiseMonthlyReport: React.FC<{
                             ? { key: 'user', title: periodLabel, render: (r) => <span className="whitespace-nowrap font-medium text-gray-900 dark:text-white">{r.name}</span>, footer: 'Total' }
                             : { key: 'user', title: 'User', render: (r) => <UserCell name={r.name} role={r.role} />, footer: 'Total' },
                         { key: 'primary', title: primary.label, align: 'right', render: (r) => <Count value={r.primary} />, footer: sum(rows.map((r) => r.primary)).toLocaleString() },
-                        {
-                            key: 'secondary',
-                            title: secondary.label,
-                            align: 'right',
-                            render: (r) => <Count value={r.secondary} className="text-[#1b5e3a] dark:text-[#86efac]" />,
-                            footer: sum(rows.map((r) => r.secondary)).toLocaleString(),
-                        },
+                        ...(secondary
+                            ? [
+                                  {
+                                      key: 'secondary',
+                                      title: secondary.label,
+                                      align: 'right' as const,
+                                      render: (r: UserRow) => <Count value={r.secondary} className="text-[#1b5e3a] dark:text-[#86efac]" />,
+                                      footer: sum(rows.map((r) => r.secondary)).toLocaleString(),
+                                  },
+                              ]
+                            : []),
                     ]}
                 />
             }
@@ -1208,14 +1220,13 @@ const OwnDashboardReports: React.FC<{
                 <UserWiseMonthlyReport
                     icon={<PhoneCall />}
                     title="User-wise Monthly Calling Report"
-                    subtitle="Calls made and answered by each team member"
+                    subtitle="Calls made by each team member"
                     report={monthlyCalling}
                     valueTitle="Number of Calls"
                     filteredUser={filteredUser}
                     fromDate={fromDate}
                     toDate={toDate}
                     primary={{ field: 'callsMade', label: 'Calls Made', color: '#246b45' }}
-                    secondary={{ field: 'answeredCalls', label: 'Answered Calls', color: '#6cc282' }}
                 />
                 <UserWiseMonthlyReport
                     icon={<GraduationCap />}

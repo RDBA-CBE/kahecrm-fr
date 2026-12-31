@@ -38,10 +38,14 @@ const MY_REPORT_TABS: { id: MyReportTab; label: string }[] = [
     { id: 'enquiry', label: 'Enquiry Progress' },
 ];
 
-const PERIOD_PILLS: { id: ReportPeriodKey; label: string; preset: string }[] = [
+const PERIOD_PILLS: { id: ReportPeriodKey; label: string; preset?: string }[] = [
+    { id: 'all', label: 'All' },
     { id: 'today', label: 'Today', preset: 'today' },
     { id: 'week', label: 'This Week', preset: 'this_week' },
+    { id: 'last_week', label: 'Last Week', preset: 'last_week' },
     { id: 'month', label: 'This Month', preset: 'this_month' },
+    { id: 'last_month', label: 'Last Month', preset: 'last_month' },
+    { id: 'last_3_months', label: 'Last 3 Months', preset: 'last_3_months' },
     { id: 'year', label: 'This Year', preset: 'this_year' },
 ];
 
@@ -185,13 +189,15 @@ const ReportsPage = () => {
             body.staff_id = state.currentUserId;
         }
 
-        if (state.period === 'custom') {
-            body.date_preset = 'custom';
-            if (state.customFrom) body.date_from = moment(state.customFrom).format('YYYY-MM-DD');
-            if (state.customTo) body.date_to = moment(state.customTo).format('YYYY-MM-DD');
-        } else {
-            const pill = PERIOD_PILLS.find((p) => p.id === state.period);
-            if (pill?.preset) body.date_preset = pill.preset;
+        if (state.period && state.period !== 'all') {
+            if (state.period === 'custom') {
+                body.date_preset = 'custom';
+                if (state.customFrom) body.date_from = moment(state.customFrom).format('YYYY-MM-DD');
+                if (state.customTo) body.date_to = moment(state.customTo).format('YYYY-MM-DD');
+            } else {
+                const pill = PERIOD_PILLS.find((p) => p.id === state.period);
+                if (pill?.preset) body.date_preset = pill.preset;
+            }
         }
 
         // Academic year filter is hidden on this page.
@@ -289,15 +295,20 @@ const ReportsPage = () => {
     const telecallerRow = telecallerBreakdown[0] || {};
 
     const periodLabelMap: Record<ReportPeriodKey, string> = {
+        all: 'All Time',
         today: `Today (${moment().format('DD/MM/YYYY')})`,
         week: 'This Week',
+        last_week: 'Last Week',
         month: `This Month (${moment().format('MMM YYYY')})`,
+        last_month: `Last Month (${moment().subtract(1, 'month').format('MMM YYYY')})`,
+        last_3_months: 'Last 3 Months',
         year: `This Year (${moment().format('YYYY')})`,
         custom: 'Custom Range',
     };
-    const periodLabel = periodLabelMap[state.period];
+    const periodLabel = periodLabelMap[state.period] || 'All Time';
 
     const rangeLabel = useMemo(() => {
+        if (state.period === 'all') return 'Complete Dataset';
         if (state.period === 'today') {
             const d = moment().format('DD/MM/YYYY');
             return `${d} – ${d}`;
@@ -305,8 +316,17 @@ const ReportsPage = () => {
         if (state.period === 'week') {
             return `${moment().startOf('week').format('DD/MM/YYYY')} – ${moment().endOf('week').format('DD/MM/YYYY')}`;
         }
+        if (state.period === 'last_week') {
+            return `${moment().subtract(1, 'week').startOf('week').format('DD/MM/YYYY')} – ${moment().subtract(1, 'week').endOf('week').format('DD/MM/YYYY')}`;
+        }
         if (state.period === 'month') {
             return `${moment().startOf('month').format('DD/MM/YYYY')} – ${moment().endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'last_month') {
+            return `${moment().subtract(1, 'month').startOf('month').format('DD/MM/YYYY')} – ${moment().subtract(1, 'month').endOf('month').format('DD/MM/YYYY')}`;
+        }
+        if (state.period === 'last_3_months') {
+            return `${moment().subtract(3, 'months').startOf('day').format('DD/MM/YYYY')} – ${moment().endOf('day').format('DD/MM/YYYY')}`;
         }
         if (state.period === 'year') {
             return `${moment().startOf('year').format('DD/MM/YYYY')} – ${moment().endOf('year').format('DD/MM/YYYY')}`;
@@ -408,20 +428,31 @@ const ReportsPage = () => {
         return map;
     }, [admissionPipeline.conversionFunnel]);
 
-    const interestedCount = Number(funnelByStage.Interested ?? 0);
+    const interestedCount = Number(admissionPipeline.interestedCount ?? funnelByStage.Interested ?? 0);
 
     const enquiryFunnelItems: HorizontalBarItem[] = useMemo(() => {
-        return asArray(admissionPipeline.conversionFunnel).map((item: any, idx: number) => ({
-            id: String(item.stage).toLowerCase(),
-            label: String(item.label),
-            value: Number(item.count),
-            pct: Number(item.percentOfTotal),
-            stepLabel: idx > 0 ? `step ${Number(item.stepConversionPercent)}%` : undefined,
-            color:
-                FUNNEL_STAGE_COLORS[String(item.stage).toLowerCase()] ||
-                CHART_PALETTE[idx % CHART_PALETTE.length],
-        }));
-    }, [admissionPipeline.conversionFunnel]);
+        const total = Number(admissionPipeline.totalEnquiries ?? 0);
+        return asArray(admissionPipeline.conversionFunnel).map((item: any, idx: number) => {
+            const stageKey = String(item.stage).toLowerCase();
+            const isInterested = stageKey === 'interested';
+            const value =
+                isInterested && admissionPipeline.interestedCount !== undefined
+                    ? Number(admissionPipeline.interestedCount ?? 0)
+                    : Number(item.count);
+            const pct =
+                isInterested && admissionPipeline.interestedCount !== undefined && total > 0
+                    ? Math.round((value / total) * 100)
+                    : Number(item.percentOfTotal);
+            return {
+                id: stageKey,
+                label: String(item.label),
+                value,
+                pct,
+                stepLabel: idx > 0 ? `step ${Number(item.stepConversionPercent)}%` : undefined,
+                color: FUNNEL_STAGE_COLORS[stageKey] || CHART_PALETTE[idx % CHART_PALETTE.length],
+            };
+        });
+    }, [admissionPipeline.conversionFunnel, admissionPipeline.interestedCount, admissionPipeline.totalEnquiries]);
 
     const institutionSlices: DonutSliceItem[] = useMemo(() => {
         const total = Number(admissionPipeline.totalEnquiries ?? 0);

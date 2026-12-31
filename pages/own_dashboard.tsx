@@ -11,9 +11,11 @@ import { AssignedByCell, AssignedToCell, resolveAssigneeDisplay } from '@/compon
 import CustomSelect from '@/components/Select';
 import Pagination from '@/common_component/pagination';
 import {
+    buildCallEntriesTableColumns,
     buildEmailTableColumns,
     buildWhatsappTableColumns,
     DashboardEmailPreviewModal,
+    fetchCallEntriesData,
     fetchEmailSentData,
     fetchWhatsappChatsData,
 } from '@/components/KAHE/DashboardCommTables';
@@ -29,6 +31,7 @@ import {
     UserX,
     Search,
     Phone,
+    PhoneCall,
     Eye,
     Pencil,
     Loader2,
@@ -68,6 +71,7 @@ type StatCardId =
     | 'counselling'
     | 'counselling_appointments'
     | 'admitted'
+    | 'total_calls'
     | 'whatsapp_sent'
     | 'email_sent';
 
@@ -111,6 +115,7 @@ const STAT_CARD_TITLES: Record<StatCardId, string> = {
     counselling: 'Counselling',
     counselling_appointments: 'Counselling Appointments',
     admitted: 'Admission Process',
+    total_calls: 'Total Calls',
     whatsapp_sent: 'Total WhatsApp Sent',
     email_sent: 'Total Email Sent',
 };
@@ -143,6 +148,7 @@ const STAT_CARD_TABLE_ICONS: Record<StatCardId, React.ReactNode> = {
     counselling: <ClipboardList />,
     counselling_appointments: <Calendar />,
     admitted: <GraduationCap />,
+    total_calls: <PhoneCall />,
     whatsapp_sent: <MessageCircle />,
     email_sent: <Mail />,
 };
@@ -313,6 +319,7 @@ function DashboardCustomTabs() {
         whatsappAllList: [] as any[],
         whatsappList: [] as any[],
         emailList: [] as any[],
+        callEntryList: [] as any[],
         previewEmail: null as any,
         tableTotalRecords: 0,
         tablePage: 1,
@@ -1173,6 +1180,41 @@ function DashboardCustomTabs() {
         }
     };
 
+    const fetchCallEntriesTable = async (page = 1) => {
+        try {
+            updateState({ tableLoading: true });
+            const hasRole = Boolean(state.roleFilter?.value && String(state.roleFilter.value) !== 'all');
+            const staffId =
+                state.userFilter?.value && String(state.userFilter.value) !== 'all'
+                    ? state.userFilter.value
+                    : null;
+            const result = await fetchCallEntriesData({
+                datePeriod,
+                fromDate: state.from_date,
+                toDate: state.to_date,
+                search: debouncedTableSearch || '',
+                staffId,
+                team: hasRole ? true : null,
+                staffRole: hasRole ? String(state.roleFilter.value) : null,
+                page,
+                pageSize: state.tablePageSize || 10,
+            });
+            updateState({
+                callEntryList: result.rows,
+                tableTotalRecords: result.total,
+                tablePage: result.page,
+                tableLoading: false,
+            });
+        } catch (error) {
+            updateState({
+                tableLoading: false,
+                callEntryList: [],
+                tableTotalRecords: 0,
+            });
+            console.log('fetchCallEntriesTable error:', error);
+        }
+    };
+
     const fetchTableForCard = (cardId: StatCardId, page = 1) => {
         switch (cardId) {
             case 'total_contacts':
@@ -1199,6 +1241,8 @@ function DashboardCustomTabs() {
                 return getAdmittedContactsTableData(page);
             case 'scheduled_followups':
                 return getScheduledFollowUpsTableData(page);
+            case 'total_calls':
+                return fetchCallEntriesTable(page);
             case 'whatsapp_sent':
                 return fetchWhatsappChatsTable(page);
             case 'email_sent':
@@ -1364,6 +1408,7 @@ function DashboardCustomTabs() {
                     0
             ),
             admitted: metric('admittedCount'),
+            total_calls: metric('callEntries'),
             scheduled_followups: summaryOrTeamMetric('followUpsScheduled'),
             whatsapp_sent: summaryOrTeamMetric('totalWhatsappSent'),
             email_sent: summaryOrTeamMetric('totalEmailSent'),
@@ -1583,7 +1628,8 @@ function DashboardCustomTabs() {
 
     const isWhatsappCard = selectedStatCard === 'whatsapp_sent';
     const isEmailCard = selectedStatCard === 'email_sent';
-    const isCommCard = isWhatsappCard || isEmailCard;
+    const isCallsCard = selectedStatCard === 'total_calls';
+    const isCommCard = isWhatsappCard || isEmailCard || isCallsCard;
     const isAppointmentsTable = selectedStatCard === 'counselling_appointments';
 
     const whatsappTableColumns = buildWhatsappTableColumns({
@@ -1599,17 +1645,25 @@ function DashboardCustomTabs() {
         onPreviewEmail: (email) => updateState({ previewEmail: email }),
     });
 
+    const callEntriesTableColumns = buildCallEntriesTableColumns({
+        onViewContact: handleViewContact,
+    });
+
     const tableColumns = isWhatsappCard
         ? whatsappTableColumns
         : isEmailCard
           ? emailTableColumns
-          : layoutColumns ?? defaultTableColumns;
+          : isCallsCard
+            ? callEntriesTableColumns
+            : layoutColumns ?? defaultTableColumns;
 
     const activeTableRecords = isWhatsappCard
         ? state.whatsappList
         : isEmailCard
           ? state.emailList
-          : state.contactList;
+          : isCallsCard
+            ? state.callEntryList
+            : state.contactList;
 
     const activeTableFilters = (
         isCommCard
@@ -1894,6 +1948,14 @@ function DashboardCustomTabs() {
                         icon: <UserPlus className="h-8 w-8" strokeWidth={1.5} />,
                     },
                     {
+                        id: 'total_calls',
+                        title: 'Total Calls',
+                        value: overview.total_calls,
+                        subtitle: 'Total call entries logged',
+                        valueClassName: 'text-dgreen',
+                        icon: <PhoneCall className="h-8 w-8" strokeWidth={1.5} />,
+                    },
+                    {
                         id: 'scheduled_followups',
                         title: 'Follow-ups Scheduled',
                         value: overview.scheduled_followups,
@@ -1954,6 +2016,7 @@ function DashboardCustomTabs() {
                         valueClassName: 'text-dgreen',
                         icon: <GraduationCap className="h-8 w-8" strokeWidth={1.5} />,
                     },
+                    
                     {
                         id: 'whatsapp_sent',
                         title: 'Total WhatsApp Sent',
@@ -1990,7 +2053,9 @@ function DashboardCustomTabs() {
                                         ? 'Search student name, phone number, or enquiry ID...'
                                         : isEmailCard
                                           ? 'Search student name, email address, or subject...'
-                                          : 'Search student name, phone number, enquiry ID, city, or course...'
+                                          : isCallsCard
+                                            ? 'Search student name, phone number, enquiry ID, or caller...'
+                                            : 'Search student name, phone number, enquiry ID, city, or course...'
                                 }
                                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-xs text-gray-800 placeholder-gray-400 shadow-sm transition focus:border-[#39854a] focus:outline-none focus:ring-1 focus:ring-[#39854a] dark:border-gray-800 dark:bg-[#121e32] dark:text-white dark:placeholder-gray-500 sm:text-sm"
                             />
@@ -2155,9 +2220,11 @@ function DashboardCustomTabs() {
                                     ? 'No WhatsApp chats found'
                                     : isEmailCard
                                       ? 'No emails found'
-                                      : isAppointmentsTable
-                                        ? 'No appointments found'
-                                        : 'No contacts found'
+                                      : isCallsCard
+                                        ? 'No call entries found'
+                                        : isAppointmentsTable
+                                          ? 'No appointments found'
+                                          : 'No contacts found'
                             }
                             sortStatus={state.tableSortStatus}
                             onSortStatusChange={(s) => updateState({ tableSortStatus: s, tablePage: 1 })}
@@ -2177,7 +2244,7 @@ function DashboardCustomTabs() {
                                     currentPages={state.tablePage}
                                     activeNumber={(page: number) => {
                                         updateState({ tablePage: page });
-                                        if (isWhatsappCard) {
+                                        if (isWhatsappCard && state.whatsappAllList.length > (state.tablePageSize || 10)) {
                                             const startIdx = (page - 1) * (state.tablePageSize || 10);
                                             updateState({
                                                 whatsappList: state.whatsappAllList.slice(
@@ -2194,9 +2261,11 @@ function DashboardCustomTabs() {
                                             ? 'chats'
                                             : isEmailCard
                                               ? 'emails'
-                                              : isAppointmentsTable
-                                                ? 'appointments'
-                                                : 'contacts'
+                                              : isCallsCard
+                                                ? 'calls'
+                                                : isAppointmentsTable
+                                                  ? 'appointments'
+                                                  : 'contacts'
                                     }
                                 />
                             </div>
