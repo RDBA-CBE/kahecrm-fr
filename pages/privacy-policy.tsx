@@ -198,6 +198,13 @@ const PrivacyPolicyPage = () => {
                                     Staff users seeking account updates, password resets, or role adjustments may contact
                                     their Institutional CRM Administrator.
                                 </p>
+                                <p>
+                                    To request account deletion, submit your email, phone number, and reason on the{' '}
+                                    <Link href="/account-delete" className="font-medium text-[#246b45] hover:underline dark:text-emerald-400">
+                                        Delete Account
+                                    </Link>{' '}
+                                    page. After the request is submitted, an admin will review it and update you.
+                                </p>
                             </div>
                         </div>
 
@@ -243,6 +250,12 @@ const PrivacyPolicyPage = () => {
                                     className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
                                 >
                                     Terms &amp; Conditions
+                                </Link>
+                                <Link
+                                    href="/account-delete"
+                                    className="font-medium text-[#246b45] hover:underline dark:text-emerald-400"
+                                >
+                                    Delete Account
                                 </Link>
                                 <Link
                                     href="/auth/signin"
