@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { PrivateRouter } from '@/utils/imports.utils';
 import Head from 'next/head';
@@ -350,7 +350,9 @@ const CounsellorQueuePage = () => {
         recordsPerPage: 10,
         loading: false,
         items: [] as QueueItem[],
+        itemsTotal: 0,
         appointments: [] as AppointmentItem[],
+        appointmentsTotal: 0,
         appointmentsLoading: false,
         appointmentPage: 1,
         appointmentRecordsPerPage: 10,
@@ -386,6 +388,9 @@ const CounsellorQueuePage = () => {
     /** Search/institution only hit the API for the active tab. */
     const appointmentSearch =
         state.activeViewTab === 'appointments' ? String(debouncedSearch || '').trim() : '';
+    const appointmentsLoadedOnceRef = useRef(false);
+    const casesLoadedOnceRef = useRef(false);
+    const countsLoadedOnceRef = useRef(false);
     const appointmentInstitution =
         state.activeViewTab === 'appointments' ? state.institutionFilter : null;
     const casesSearch =
@@ -403,6 +408,7 @@ const CounsellorQueuePage = () => {
     }, [state.counsellorName, state.items]);
     const filteredAppointments = useMemo(() => {
         let rows = [...state.appointments];
+        if (state.activeViewTab !== 'appointments') return rows;
         rows = rows.filter((appointment) => {
             const date = moment(appointment.date_label, 'YYYY-MM-DD', true);
             if (!date.isValid()) return false;
@@ -415,9 +421,12 @@ const CounsellorQueuePage = () => {
             return true;
         });
         return rows;
-    }, [state.appointments, state.from_date, state.to_date]);
+    }, [state.appointments, state.activeViewTab, state.from_date, state.to_date]);
 
     const paginatedAppointments = useMemo(() => {
+        if (filteredAppointments.length <= state.appointmentRecordsPerPage) {
+            return filteredAppointments;
+        }
         const start = (state.appointmentPage - 1) * state.appointmentRecordsPerPage;
         return filteredAppointments.slice(start, start + state.appointmentRecordsPerPage);
     }, [filteredAppointments, state.appointmentPage, state.appointmentRecordsPerPage]);
@@ -438,10 +447,13 @@ const CounsellorQueuePage = () => {
 
     const getContactDateFilterPayload = () => {
         const payload: {
+            date_field?: string;
             date_preset?: string;
-            date_from?: string;
-            date_to?: string;
-        } = {};
+            from_allocation_date?: string;
+            to_allocation_date?: string;
+        } = {
+            date_field: 'allocation_date',
+        };
         if (state.datePeriod && state.datePeriod !== 'All') {
             const periodMap: Record<Exclude<PeriodOption, 'All'>, string> = {
                 Today: 'today',
@@ -453,10 +465,10 @@ const CounsellorQueuePage = () => {
             payload.date_preset = periodMap[state.datePeriod];
             if (state.datePeriod === 'Custom') {
                 if (state.from_date) {
-                    payload.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                    payload.from_allocation_date = moment(state.from_date).format('YYYY-MM-DD');
                 }
                 if (state.to_date) {
-                    payload.date_to = moment(state.to_date).format('YYYY-MM-DD');
+                    payload.to_allocation_date = moment(state.to_date).format('YYYY-MM-DD');
                 }
             }
         }
@@ -629,6 +641,8 @@ const CounsellorQueuePage = () => {
     }, []);
 
     useEffect(() => {
+        if (countsLoadedOnceRef.current && state.activeViewTab !== 'cases') return;
+        countsLoadedOnceRef.current = true;
         getCounsellingCounts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
@@ -641,11 +655,14 @@ const CounsellorQueuePage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
+        state.activeViewTab,
     ]);
 
 
     // Load logged-in counsellor's appointments; search/institution only on Appointments tab.
     useEffect(() => {
+        if (appointmentsLoadedOnceRef.current && state.activeViewTab !== 'appointments') return;
+        appointmentsLoadedOnceRef.current = true;
         let cancelled = false;
         const loadAppointments = async () => {
             setState({ appointmentsLoading: true });
@@ -654,6 +671,7 @@ const CounsellorQueuePage = () => {
                 const counsellorId = loggedInUser.id;
                 const body: {
                     pagination: boolean;
+                    page_size: number;
                     own: boolean;
                     // team_filter_mode: string;
                     counsellor_id?: string | number;
@@ -662,7 +680,8 @@ const CounsellorQueuePage = () => {
                     from_appointment_scheduled_date?: string;
                     to_appointment_scheduled_date?: string;
                 } = {
-                    pagination: false,
+                    pagination: true,
+                    page_size: state.appointmentRecordsPerPage || 10,
                     own: true,
                     // team_filter_mode: state.recordType.toLowerCase(),
                     ...getAppointmentDateRangePayload(),
@@ -674,7 +693,11 @@ const CounsellorQueuePage = () => {
                     body.search = appointmentSearch;
                 }
                 applyInstitutionFilter(body, appointmentInstitution);
-                const res: any = await Models.contacts.counselling_appointments_list('', body, 1);
+                const res: any = await Models.contacts.counselling_appointments_list(
+                    '',
+                    body,
+                    state.appointmentPage || 1
+                );
                 if (cancelled) return;
                 const raw = res?.data || res?.results || (Array.isArray(res) ? res : []);
                 const appointments = (Array.isArray(raw) ? raw : [])
@@ -693,7 +716,11 @@ const CounsellorQueuePage = () => {
                         }
                         return true;
                     });
-                setState({ appointments });
+                const meta = res?.meta || {};
+                setState({
+                    appointments,
+                    appointmentsTotal: Number(meta.total ?? res?.count ?? appointments.length),
+                });
             } catch (error) {
                 console.log('counselling_appointments_list error:', error);
             } finally {
@@ -712,11 +739,16 @@ const CounsellorQueuePage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
+        state.appointmentPage,
+        state.appointmentRecordsPerPage,
+        state.activeViewTab,
     ]);
 
     // Load counselling cases; search/institution only on Cases tab → contacts API.
     useEffect(() => {
         if (!state.counsellingStageLoaded) return;
+        if (casesLoadedOnceRef.current && state.activeViewTab !== 'cases') return;
+        casesLoadedOnceRef.current = true;
         let cancelled = false;
         const getContactList = async () => {
             const loggedInUser = getLoggedInUser();
@@ -724,7 +756,8 @@ const CounsellorQueuePage = () => {
             setState({ loading: true });
             try {
                 const params: any = {
-                    pagination: false,
+                    pagination: true,
+                    page_size: state.recordsPerPage || 10,
                     counselling_status: COUNSELLING_STATUS_BY_TAB[state.counsellingTab],
                     ...getContactDateFilterPayload(),
                 };
@@ -748,14 +781,18 @@ const CounsellorQueuePage = () => {
                         params.counsellor_id = counsellorId;
                     }
                 }
-                const res: any = await Models.contacts.list(1, params);
+                const res: any = await Models.contacts.list(state.currentPage || 1, params);
                 if (cancelled) return;
                 const raw = res?.data || res?.results || (Array.isArray(res) ? res : []);
                 const contacts = Array.isArray(raw) ? raw : [];
                 const items = contacts
                     .map(mapContactToQueueItem)
                     .filter((item: QueueItem | null): item is QueueItem => item !== null);
-                setState({ items });
+                const meta = res?.meta || {};
+                setState({
+                    items,
+                    itemsTotal: Number(meta.total ?? res?.count ?? items.length),
+                });
             } catch (error) {
                 console.log('getContactList error:', error);
             } finally {
@@ -778,6 +815,9 @@ const CounsellorQueuePage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
+        state.currentPage,
+        state.recordsPerPage,
+        state.activeViewTab,
     ]);
 
     // Counts for counselling tabs — from API
@@ -813,8 +853,11 @@ const CounsellorQueuePage = () => {
         state.to_date,
     ]);
 
-    const totalFiltered = filtered.length;
+    const totalFiltered = state.itemsTotal || filtered.length;
     const paginated = useMemo(() => {
+        if (filtered.length <= state.recordsPerPage) {
+            return filtered;
+        }
         const start = (state.currentPage - 1) * state.recordsPerPage;
         return filtered.slice(start, start + state.recordsPerPage);
     }, [filtered, state.currentPage, state.recordsPerPage]);
@@ -1519,7 +1562,11 @@ const CounsellorQueuePage = () => {
                 {(
                     [
                         { key: 'cases', label: 'Counselling Cases', count: counts.allCases },
-                        { key: 'appointments', label: 'Scheduled Appointments', count: filteredAppointments.length },
+                        {
+                            key: 'appointments',
+                            label: 'Scheduled Appointments',
+                            count: state.appointmentsTotal || filteredAppointments.length,
+                        },
                     ] as const
                 ).map((tab) => (
                     <button
@@ -1834,7 +1881,7 @@ const CounsellorQueuePage = () => {
 
                     <div className="contacts-data-table-footer">
                         <Pagination
-                            totalPage={filteredAppointments.length}
+                            totalPage={state.appointmentsTotal || filteredAppointments.length}
                             pageSize={state.appointmentRecordsPerPage}
                             currentPages={state.appointmentPage}
                             activeNumber={(page: number) => setState({ appointmentPage: page })}

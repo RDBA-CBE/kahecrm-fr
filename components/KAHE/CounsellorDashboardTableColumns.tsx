@@ -501,6 +501,20 @@ export const useCounsellorDashboardTableColumns = ({
                           return <span className="body-text font-medium text-primary">{referredBy || '—'}</span>;
                       },
                   } as DataTableColumn<any>,
+                  {
+                      accessor: 'allocation_date',
+                      title: 'Allocation Date',
+                      render: (row: any) => {
+                          const item = rawOf(row);
+                          const rawDate = item.allocationDate || item.allocation_date || '';
+                          const formatted = rawDate ? formatDisplayDate(rawDate) : '';
+                          return (
+                              <span className="body-text whitespace-nowrap font-mono font-medium text-primary">
+                                  {formatted || '—'}
+                              </span>
+                          );
+                      },
+                  } as DataTableColumn<any>,
               ]
             : []),
         stageColumn('current_stage'),

@@ -19,6 +19,7 @@ import {
     ReportHorizontalBars,
 } from '@/components/KAHE/ReportCharts';
 import { REPORT_TABS, ReportTabId } from '@/components/KAHE/ReportsAnalyticsData';
+import MonthlyCallingReportChart from '@/components/KAHE/MonthlyCallingReportChart';
 import {
     capitalizeFLetter,
 
@@ -87,8 +88,8 @@ const TAB_FILTER_CONFIG: Record<ReportTabId, TabFilterVisibility> = {
     telecaller: { institution: true, city: false, course: false, stage: true, source: false, staff: true },
     counsellor: { institution: true, city: false, course: false, stage: true, source: false, staff: true },
     followup: { institution: true, city: false, course: false, stage: true, source: false, staff: true },
-    institution: { institution: true, city: true, course: true, stage: true, source: false, staff: false },
-    whatsapp: { institution: true, city: true, course: true, stage: true, source: false, staff: false },
+    institution: { institution: true, city: true, course: true, stage: true, source: false, staff: true },
+    whatsapp: { institution: true, city: true, course: true, stage: true, source: false, staff: true },
 };
 
 const PERIOD_PILLS: { id: PeriodFilterKey; label: string; preset?: string }[] = [
@@ -347,14 +348,8 @@ const ReportsPage = () => {
     const prevEffectiveStaffKeyRef = useRef<string | null>(null);
 
     const activeFilterConfig = TAB_FILTER_CONFIG[state.activeTab] || TAB_FILTER_CONFIG.pipeline;
-    const isRoleFixedTab = state.activeTab === 'telecaller' || state.activeTab === 'counsellor';
-    const effectiveStaffRole: StaffRoleValue =
-        state.activeTab === 'telecaller'
-            ? 'telecaller'
-            : state.activeTab === 'counsellor'
-                ? 'counsellor'
-                : ((state.staffRole?.value as StaffRoleValue) || 'all');
-    const showRoleDropdown = activeFilterConfig.staff && !isRoleFixedTab;
+    const effectiveStaffRole: StaffRoleValue = (state.staffRole?.value as StaffRoleValue) || 'all';
+    const showRoleDropdown = activeFilterConfig.staff;
     const isStaffDropdownDisabled = !activeFilterConfig.staff;
 
     const filterDeps = useMemo(
@@ -485,26 +480,14 @@ const ReportsPage = () => {
     }, []);
 
     useEffect(() => {
-        const key = `${state.activeTab}:${effectiveStaffRole}`;
+        const key = String(effectiveStaffRole);
         if (prevEffectiveStaffKeyRef.current === key) return;
         prevEffectiveStaffKeyRef.current = key;
-
-        if (!activeFilterConfig.staff) {
-            staffRequestId.current += 1;
-            setState({
-                staff: ALL_STAFF_OPT,
-                staffOptions: [ALL_STAFF_OPT],
-                staffPage: 1,
-                staffHasNext: null,
-                staffLoading: false,
-            });
-            return;
-        }
 
         setState({ staff: getAllStaffOption(effectiveStaffRole) });
         loadStaffList(effectiveStaffRole);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.activeTab, effectiveStaffRole, activeFilterConfig.staff]);
+    }, [effectiveStaffRole]);
 
     const loadAcademicYearList = async () => {
         try {
@@ -954,7 +937,9 @@ const ReportsPage = () => {
     // 3. TAB 3: TELECALLER PERFORMANCE (from report.telecallerPerformance)
     // =========================================================================
     const telecallerPerformance = report.telecallerPerformance || {};
-    const totalCallAttempts = Number(telecallerPerformance.totalCallAttempts ?? 0);
+    const totalCallAttempts = Number(
+        report.contactCounts
+    );
     const successfulContacts = Number(telecallerPerformance.successfulContacts ?? 0);
     const telecallerConnectRate = Number(telecallerPerformance.connectRatePercent ?? 0);
     const counsellingReferrals = Number(telecallerPerformance.counsellingReferrals ?? 0);
@@ -969,13 +954,55 @@ const ReportsPage = () => {
             telecaller: String(t.name),
             role: capitalizeFLetter(t.role),
             assignedEnquiries: Number(t.assignedEnquiries),
-            callAttempts: Number(t.callAttempts),
+            callAttempts: Number(t.contactCounts ?? t.callAttempts ?? 0),
             successfulContacts: Number(t.successfulContacts),
             uniqueStudents: Number(t.uniqueStudents),
             connectRate: `${Number(t.connectRatePercent)}%`,
             counsellingReferrals: Number(t.counsellingReferrals),
         }));
     }, [telecallerPerformance.telecallerBreakdown]);
+
+    const monthlyCallingReport = useMemo(
+        () =>
+            Array.isArray(report.monthlyCallingReport)
+                ? report.monthlyCallingReport
+                : Array.isArray(telecallerPerformance.monthlyCallingReport)
+                  ? telecallerPerformance.monthlyCallingReport
+                  : [],
+        [report.monthlyCallingReport, telecallerPerformance.monthlyCallingReport]
+    );
+
+    const reportDateBounds = useMemo(() => {
+        if (state.period === 'today') return { from: moment().startOf('day').toDate(), to: moment().endOf('day').toDate() };
+        if (state.period === 'week') return { from: moment().startOf('week').toDate(), to: moment().endOf('week').toDate() };
+        if (state.period === 'last_week') {
+            return {
+                from: moment().subtract(1, 'week').startOf('week').toDate(),
+                to: moment().subtract(1, 'week').endOf('week').toDate(),
+            };
+        }
+        if (state.period === 'month') return { from: moment().startOf('month').toDate(), to: moment().endOf('month').toDate() };
+        if (state.period === 'last_month') {
+            return {
+                from: moment().subtract(1, 'month').startOf('month').toDate(),
+                to: moment().subtract(1, 'month').endOf('month').toDate(),
+            };
+        }
+        if (state.period === 'last_3_months') {
+            return { from: moment().subtract(3, 'months').startOf('day').toDate(), to: moment().endOf('day').toDate() };
+        }
+        if (state.period === 'year') return { from: moment().startOf('year').toDate(), to: moment().endOf('year').toDate() };
+        if (state.period === 'custom') {
+            return {
+                from: state.customFrom ? moment(state.customFrom).toDate() : null,
+                to: state.customTo ? moment(state.customTo).toDate() : null,
+            };
+        }
+        return { from: null, to: null };
+    }, [state.period, state.customFrom, state.customTo]);
+
+    const filteredStaffName =
+        state.staff?.value && state.staff.value !== ALL_STAFF_OPT.value ? String(state.staff.label) : null;
 
     const telecallerCallGroups: GroupedBarGroup[] = useMemo(
         () =>
@@ -1010,6 +1037,7 @@ const ReportsPage = () => {
     const counsellorActivity = report.counsellorActivity || {};
     const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
     const counsellorStudentsContacted = Number(counsellorActivity.studentsContacted ?? 0);
+    const counsellorUniqueStudents = Number(counsellorActivity.uniqueStudents ?? 0);
     const counsellorConnectRate = Number(counsellorActivity.connectRatePercent ?? 0);
     const counsellorPendingFollowUps = Number(counsellorActivity.pendingFollowUps ?? 0);
     const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
@@ -1535,7 +1563,7 @@ const ReportsPage = () => {
         },
         {
             accessor: 'dueScheduled',
-            title: 'Due / Scheduled',
+            title: 'Scheduled',
             textAlignment: 'right',
             render: (row) => <span className="body-text text-primary">{row.dueScheduled}</span>,
         },
@@ -2012,9 +2040,7 @@ const ReportsPage = () => {
                                     stage: ALL_STAGES_OPT,
                                     source: ALL_SOURCES_OPT,
                                     staffRole: ALL_ROLES_OPT,
-                                    staff: isRoleFixedTab
-                                        ? getAllStaffOption(effectiveStaffRole)
-                                        : ALL_STAFF_OPT,
+                                    staff: ALL_STAFF_OPT,
                                 });
                                 loadCourseList(null);
                             }}
@@ -2218,11 +2244,6 @@ const ReportsPage = () => {
                             </p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Successful Contacts</span>
-                            <div className="stat-card-value is-compact is-success">{successfulContacts}</div>
-                            <p className="stat-card-subtitle m-0">Two-way student/parent conversations</p>
-                        </div>
-                        <div className="stat-card">
                             <span className="stat-card-title is-muted">Connect Rate</span>
                             <div className="stat-card-value is-compact">{telecallerConnectRate}%</div>
                             <p className="stat-card-subtitle m-0">Successful contacts / dial attempts</p>
@@ -2235,14 +2256,15 @@ const ReportsPage = () => {
                     </div>
 
                     <div className="grid grid-cols-1 gap-4">
-                        <ReportGroupedBarChart
-                            title="Call Attempts vs Successful Contacts by Staff"
-                            subtitle="Separate tracking of dial attempts and meaningful conversations"
-                            series={[
-                                { key: 'attempts', label: 'Call Attempts', color: '#246b45' },
-                                { key: 'connected', label: 'Successful Contacts', color: '#6cc282' },
-                            ]}
-                            groups={telecallerCallGroups}
+                        <MonthlyCallingReportChart
+                            title="Monthly Calling Report"
+                            subtitle="Calls made by period / team member"
+                            report={monthlyCallingReport}
+                            valueTitle="Number of Calls"
+                            userName={filteredStaffName}
+                            fromDate={reportDateBounds.from}
+                            toDate={reportDateBounds.to}
+                            groupByUser={!filteredStaffName}
                         />
 
                         <ReportCurvedLineChart
@@ -2282,11 +2304,11 @@ const ReportsPage = () => {
                             <p className="stat-card-subtitle m-0">Logged call attempts by counsellors</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Students Contacted</span>
+                            <span className="stat-card-title is-muted">Unique Students Called</span>
                             <div className="stat-card-value is-compact is-success">
-                                {counsellorStudentsContacted}
+                                {counsellorUniqueStudents}
                             </div>
-                            <p className="stat-card-subtitle m-0">{counsellorConnectRate}% connect rate</p>
+                            <p className="stat-card-subtitle m-0">Distinct enquiries reached</p>
                         </div>
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Pending Follow-ups</span>
@@ -2379,7 +2401,7 @@ const ReportsPage = () => {
                             <p className="stat-card-subtitle m-0">{completionRatePercent}% completion rate</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Due / Scheduled</span>
+                            <span className="stat-card-title is-muted">Scheduled</span>
                             <div className="stat-card-value is-compact">{dueAndScheduledFollowUps}</div>
                             <p className="stat-card-subtitle m-0">Active upcoming callbacks</p>
                         </div>

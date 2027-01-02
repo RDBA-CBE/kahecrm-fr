@@ -62,7 +62,7 @@ import { isSiblingConflictError } from '@/utils/siblingConflict.utils';
 import useDebounce from '@/common_component/useDebounce';
 import DatePicker from 'react-datepicker';
 
-type SelectOption = { value: string | number; label: string };
+type SelectOption = { value: string | number; label: string; role?: string };
 type StatCardId =
     | 'total_contacts'
     | 'assigned'
@@ -384,18 +384,16 @@ function DashboardCustomTabs() {
             updateState({ userLoading: true });
             const res: any = await Models.user.userList(1, { role: apiRole });
             const list = res?.data ?? res?.results ?? [];
-            const mapped = Dropdown(
-                (Array.isArray(list) ? list : []).map((u: any) => ({
-                    ...u,
-                    name:
-                        u?.name ||
-                        [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
-                        u?.username ||
-                        `Staff #${u?.id}`,
-                })),
-                'name'
-            );
-            const opts: SelectOption[] = [ALL_USERS_OPTION, ...(mapped || [])];
+            const mapped: SelectOption[] = (Array.isArray(list) ? list : []).map((u: any) => ({
+                value: u?.id,
+                label:
+                    u?.name ||
+                    [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
+                    u?.username ||
+                    `Staff #${u?.id}`,
+                role: String(u?.role ?? u?.staff_role ?? u?.user_role ?? '').toLowerCase(),
+            }));
+            const opts: SelectOption[] = [ALL_USERS_OPTION, ...mapped];
             setState((prev) => {
                 const stillValid = opts.some((o) => String(o.value) === String(prev.userFilter?.value));
                 return {
@@ -424,19 +422,17 @@ function DashboardCustomTabs() {
             const nextPage = (state.userPage || 1) + 1;
             const res: any = await Models.user.userList(nextPage, { role: apiRole });
             const list = res?.data ?? res?.results ?? [];
-            const mapped = Dropdown(
-                (Array.isArray(list) ? list : []).map((u: any) => ({
-                    ...u,
-                    name:
-                        u?.name ||
-                        [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
-                        u?.username ||
-                        `Staff #${u?.id}`,
-                })),
-                'name'
-            );
+            const mapped: SelectOption[] = (Array.isArray(list) ? list : []).map((u: any) => ({
+                value: u?.id,
+                label:
+                    u?.name ||
+                    [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
+                    u?.username ||
+                    `Staff #${u?.id}`,
+                role: String(u?.role ?? u?.staff_role ?? u?.user_role ?? '').toLowerCase(),
+            }));
             updateState({
-                userOptions: [...state.userOptions, ...(mapped || [])],
+                userOptions: [...state.userOptions, ...mapped],
                 userPage: nextPage,
                 userHasNext: res?.meta?.next ?? null,
                 userLoading: false,
@@ -649,7 +645,7 @@ function DashboardCustomTabs() {
         return range;
     };
 
-    const baseContactBodyData = (dateFilter: 'default' | 'follow_up' = 'default') => {
+    const baseContactBodyData = (dateFilter: 'default' | 'follow_up' | 'allocation' = 'default') => {
         const body: Record<string, any> = {
             page_size: state.tablePageSize || 10,
             pagination: true,
@@ -663,6 +659,15 @@ function DashboardCustomTabs() {
 
         if (dateFilter === 'follow_up') {
             Object.assign(body, scheduledDateRange('from_follow_up_scheduled_date', 'to_follow_up_scheduled_date'));
+        } else if (dateFilter === 'allocation') {
+            body.date_field = 'allocation_date';
+            if (datePeriod && datePeriod !== 'All') {
+                body.date_preset = PERIOD_PRESET_MAP[datePeriod];
+                if (datePeriod === 'Custom') {
+                    if (state.from_date) body.from_allocation_date = moment(state.from_date).format('YYYY-MM-DD');
+                    if (state.to_date) body.to_allocation_date = moment(state.to_date).format('YYYY-MM-DD');
+                }
+            }
         } else if (datePeriod && datePeriod !== 'All') {
             body.date_preset = PERIOD_PRESET_MAP[datePeriod];
             if (datePeriod === 'Custom') {
@@ -961,10 +966,25 @@ function DashboardCustomTabs() {
         }
     };
 
+    const isSelectedUserCounsellor = () => {
+        if (!state.userFilter?.value || String(state.userFilter.value) === 'all') return false;
+        const selectedRole = String(state.roleFilter?.value ?? 'all').toLowerCase();
+        if (selectedRole.includes('counsellor') || selectedRole.includes('counselor')) return true;
+        const matched = state.userOptions.find(
+            (o) => String(o.value) === String(state.userFilter?.value)
+        );
+        const userRole = String(matched?.role ?? state.userFilter?.role ?? '').toLowerCase();
+        return userRole.includes('counsellor') || userRole.includes('counselor');
+    };
+
     // Card 9: Counselling Active
     const counsellingContactsBodyData = () => {
-        const body = baseContactBodyData();
+        const body = baseContactBodyData('allocation');
         body.quick_tab = 'counselling';
+        if (isSelectedUserCounsellor()) {
+            body.counsellor_id = state.userFilter.value;
+            delete body.staff_id;
+        }
         return body;
     };
 
@@ -989,7 +1009,7 @@ function DashboardCustomTabs() {
             ...scheduledDateRange('from_appointment_scheduled_date', 'to_appointment_scheduled_date'),
         };
 
-        if (state.userFilter?.value && String(state.userFilter.value) !== 'all') {
+        if (isSelectedUserCounsellor()) {
             body.counsellor_id = state.userFilter.value;
         }
 
@@ -1507,7 +1527,14 @@ function DashboardCustomTabs() {
         const metric = (key: string) => Number(summary?.[key] ?? apiData?.[key] ?? 0);
         const teamTotals = apiData?.teamSnapshot?.totals || {};
         const summaryOrTeamMetric = (key: string) => Number(summary?.[key] ?? apiData?.[key] ?? teamTotals?.[key] ?? 0);
-        const counsellingCount = metric('counselling');
+        const counsellingCount = Number(
+            summary?.allocatedContacts ??
+                apiData?.allocatedContacts ??
+                teamTotals?.allocatedContacts ??
+                summary?.counsellingAllocatedContacts ??
+                apiData?.counsellingAllocatedContacts ??
+                metric('counselling')
+        );
 
         return {
             total_contacts: Number(summary?.totalContacts ?? summary?.allContacts ?? apiData?.totalContacts ?? apiData?.allContacts ?? 0),
@@ -1528,7 +1555,7 @@ function DashboardCustomTabs() {
                     0
             ),
             admitted: metric('admittedCount'),
-            total_calls: metric('callEntries'),
+            total_calls: metric('contactCounts'),
             scheduled_followups: summaryOrTeamMetric('followUpsScheduled'),
             whatsapp_sent: summaryOrTeamMetric('totalWhatsappSent'),
             email_sent: summaryOrTeamMetric('totalEmailSent'),
@@ -1910,7 +1937,7 @@ function DashboardCustomTabs() {
                                 onChange={(opt) =>
                                     updateState({
                                         userFilter: opt
-                                            ? { value: opt.value, label: opt.label }
+                                            ? { value: opt.value, label: opt.label, role: (opt as SelectOption).role }
                                             : ALL_USERS_OPTION,
                                         tablePage: 1,
                                     })

@@ -192,20 +192,28 @@ export function buildCallEntriesTableColumns({
 }: {
     onViewContact: (contact: any) => void;
 }): DataTableColumn<any>[] {
+    const getContactRef = (row: any) => ({
+        ...(row.contact || row),
+        id: row.contactId ?? row.contact?.id ?? row.id,
+        studentName: row.studentName || row.contact?.studentName || '',
+        enquiryId: row.enquiryId || row.contact?.enquiryId || '',
+    });
+
     return [
         {
             accessor: 'studentName',
-            title: 'Student Name',
+            title: 'Contact',
             render: (row: any) => {
-                const contactRef = { ...row, id: row.contactId ?? row.id };
+                const contactRef = getContactRef(row);
+                const enquiryId = row.enquiryId || row.contact?.enquiryId || '';
+                const qualification = row.contact?.currentQualification || row.contact?.educationLevel || '';
                 return (
                     <button type="button" onClick={() => onViewContact(contactRef)} className="flex flex-col text-left">
                         <span className="font-semibold text-primary hover:text-[#39854a] dark:text-white">
-                            {row.studentName || 'Unknown'}
+                            {row.studentName || row.contact?.studentName || 'Unknown'}
                         </span>
                         <span className="mt-0.5 text-xs text-secondary">
-                            {[row.enquiryId, row.currentQualification || row.educationLevel].filter(Boolean).join(' · ') ||
-                                '—'}
+                            {[enquiryId, qualification].filter(Boolean).join(' · ') || '—'}
                         </span>
                     </button>
                 );
@@ -216,71 +224,43 @@ export function buildCallEntriesTableColumns({
             title: 'Mobile',
             render: (row: any) => (
                 <span className="whitespace-nowrap font-semibold text-primary dark:text-white">
-                    {row.mobile || row.mobileNormalized || '—'}
+                    {row.contact?.mobile || row.contact?.mobileNormalized || '—'}
                 </span>
             ),
         },
         {
-            accessor: 'callerName',
-            title: 'Caller',
+            accessor: 'count',
+            title: 'Call Count',
+            textAlignment: 'center' as const,
             render: (row: any) => (
-                <div className="flex flex-col">
-                    <span className="whitespace-nowrap text-sm font-medium text-primary dark:text-white">
-                        {row.callerName || '—'}
-                    </span>
-                    {row.callerRole && (
-                        <span className="mt-0.5 text-xs text-secondary">{capitalizeFLetter(row.callerRole)}</span>
-                    )}
-                </div>
-            ),
-        },
-        {
-            accessor: 'lastCallAt',
-            title: 'Last Call',
-            render: (row: any) => (
-                <div className="flex flex-col">
-                    <span className="whitespace-nowrap font-mono text-xs text-gray-700 dark:text-gray-300">
-                        {row.lastCallDisplayTime ||
-                            (row.lastCallAt
-                                ? moment(row.lastCallAt).format('DD MMM YYYY, hh:mm A')
-                                : row.callDate || '—')}
-                    </span>
-                    <span className="mt-0.5 text-xs text-secondary">
-                        Calls today: {Number(row.callsCountToday ?? 0)}
-                    </span>
-                </div>
-            ),
-        },
-        {
-            accessor: 'callOutcome',
-            title: 'Outcome',
-            render: (row: any) => (
-                <span className="whitespace-nowrap text-sm font-semibold text-primary dark:text-white">
-                    {row.callOutcome || row.stageStatus || '—'}
+                <span className="inline-flex min-w-[2rem] items-center justify-center rounded-full border border-[#cce5d5] bg-[#eaf5ed] px-2.5 py-0.5 text-xs font-bold text-[#1b5e3a] dark:border-[#2c4a39] dark:bg-[#14532d]/40 dark:text-[#86efac]">
+                    {Number(row.count ?? 0)}
                 </span>
             ),
         },
         {
-            accessor: 'lastAction',
-            title: 'Last Action',
+            accessor: 'updatedAt',
+            title: 'Last Call Date',
             render: (row: any) => (
-                <div className="flex max-w-[260px] flex-col">
-                    <span className="truncate text-sm text-gray-700 dark:text-gray-300" title={row.lastAction || ''}>
-                        {row.lastAction || '—'}
-                    </span>
-                    {row.lastCallRemarks && (
-                        <span className="mt-0.5 truncate text-xs text-secondary" title={row.lastCallRemarks}>
-                            {row.lastCallRemarks}
-                        </span>
-                    )}
-                </div>
+                <span className="whitespace-nowrap font-mono text-xs text-gray-700 dark:text-gray-300">
+                    {row.updatedAt ? moment(row.updatedAt).format('DD MMM YYYY, hh:mm A') : '—'}
+                </span>
+            ),
+        },
+        {
+            accessor: 'lastStaffName',
+            title: 'Last Call By',
+            render: (row: any) => (
+                <span className="whitespace-nowrap text-sm font-medium text-primary dark:text-white">
+                    {row.lastStaffName || '—'}
+                </span>
             ),
         },
         {
             accessor: 'admissionStage',
             title: 'Stage',
             render: (row: any) => {
-                const statusStr = row.admissionStage || 'New';
+                const statusStr = row.contact?.admissionStage || 'New';
                 return (
                     <span
                         className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${getStageBadgeClass(
@@ -301,7 +281,7 @@ export function buildCallEntriesTableColumns({
                 <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                     <button
                         type="button"
-                        onClick={() => onViewContact({ ...row, id: row.contactId ?? row.id })}
+                        onClick={() => onViewContact(getContactRef(row))}
                         className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                     >
                         <Eye className="h-3.5 w-3.5" />

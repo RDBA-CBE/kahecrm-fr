@@ -611,7 +611,7 @@ function CounsellorDashboard() {
         return range;
     };
 
-    const baseContactBodyData = (dateFilter: 'default' | 'follow_up' = 'default') => {
+    const baseContactBodyData = (dateFilter: 'default' | 'follow_up' | 'allocation' = 'default') => {
         const body: Record<string, any> = {
             page_size: state.tablePageSize || 10,
             pagination: true,
@@ -620,6 +620,15 @@ function CounsellorDashboard() {
 
         if (dateFilter === 'follow_up') {
             Object.assign(body, scheduledDateRange('from_follow_up_scheduled_date', 'to_follow_up_scheduled_date'));
+        } else if (dateFilter === 'allocation') {
+            body.date_field = 'allocation_date';
+            if (datePeriod && datePeriod !== 'All') {
+                body.date_preset = PERIOD_PRESET_MAP[datePeriod];
+                if (datePeriod === 'Custom') {
+                    if (state.from_date) body.from_allocation_date = moment(state.from_date).format('YYYY-MM-DD');
+                    if (state.to_date) body.to_allocation_date = moment(state.to_date).format('YYYY-MM-DD');
+                }
+            }
         } else if (datePeriod && datePeriod !== 'All') {
             body.date_preset = PERIOD_PRESET_MAP[datePeriod];
             if (datePeriod === 'Custom') {
@@ -812,7 +821,7 @@ function CounsellorDashboard() {
     const fetchContactsTable = async (
         page = 1,
         extras: Record<string, any> = {},
-        dateFilter: 'default' | 'follow_up' = 'default'
+        dateFilter: 'default' | 'follow_up' | 'allocation' = 'default'
     ) => {
         try {
             updateState({ tableLoading: true });
@@ -956,12 +965,16 @@ function CounsellorDashboard() {
                     team_filter_mode: 'assigned',
                 });
             case 'counselling_allocated':
-                return fetchContactsTable(page, {
-                    own: undefined,
-                    team: true,
-                    quick_tab: 'counselling',
-                    ...(state.currentUserId ? { counsellor_id: state.currentUserId } : {}),
-                });
+                return fetchContactsTable(
+                    page,
+                    {
+                        own: undefined,
+                        team: true,
+                        quick_tab: 'counselling',
+                        ...(state.currentUserId ? { counsellor_id: state.currentUserId } : {}),
+                    },
+                    'allocation'
+                );
             case 'new_contacts':
                 return fetchContactsTable(page, { quick_tab: 'new' });
             case 'overdue_followups':
@@ -1267,7 +1280,10 @@ function CounsellorDashboard() {
             created_contacts: metric('createdContacts'),
             assigned: metric('assignedContacts'),
             counselling_allocated: Number(
-                summary?.counsellingAllocatedContacts ??
+                summary?.allocatedContacts ??
+                    apiData?.allocatedContacts ??
+                    counsellorSnapshot?.allocatedContacts ??
+                    summary?.counsellingAllocatedContacts ??
                     apiData?.counsellingAllocatedContacts ??
                     counsellorSnapshot?.counsellingAllocatedContacts ??
                     0
@@ -1289,7 +1305,7 @@ function CounsellorDashboard() {
                     0
             ),
             admitted: metric('admittedCount'),
-            total_calls: metric('callEntries'),
+            total_calls: metric('contactCounts'),
             scheduled_followups: summaryOrTeamMetric('followUpsScheduled'),
             whatsapp_sent: summaryOrTeamMetric('totalWhatsappSent'),
             email_sent: summaryOrTeamMetric('totalEmailSent'),

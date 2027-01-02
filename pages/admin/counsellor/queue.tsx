@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { PrivateRouter } from '@/utils/imports.utils';
 import ReactDOM from 'react-dom';
 import Head from 'next/head';
@@ -423,6 +423,7 @@ const CounsellorQueuePage = () => {
     );
     const filteredAppointments = useMemo(() => {
         let rows = [...state.appointments];
+        if (state.activeViewTab !== 'appointments') return rows;
         const q = debouncedSearch.trim().toLowerCase();
         if (q) {
             rows = rows.filter(
@@ -462,6 +463,7 @@ const CounsellorQueuePage = () => {
         return rows;
     }, [
         state.appointments,
+        state.activeViewTab,
         debouncedSearch,
         state.institutionFilter,
         state.appointmentCounsellorFilter,
@@ -533,10 +535,13 @@ const CounsellorQueuePage = () => {
 
     const getContactDateFilterPayload = () => {
         const payload: {
+            date_field?: string;
             date_preset?: string;
-            date_from?: string;
-            date_to?: string;
-        } = {};
+            from_allocation_date?: string;
+            to_allocation_date?: string;
+        } = {
+            date_field: 'allocation_date',
+        };
         if (state.datePeriod && state.datePeriod !== 'All') {
             const periodMap: Record<Exclude<PeriodOption, 'All'>, string> = {
                 Today: 'today',
@@ -548,10 +553,10 @@ const CounsellorQueuePage = () => {
             payload.date_preset = periodMap[state.datePeriod];
             if (state.datePeriod === 'Custom') {
                 if (state.from_date) {
-                    payload.date_from = moment(state.from_date).format('YYYY-MM-DD');
+                    payload.from_allocation_date = moment(state.from_date).format('YYYY-MM-DD');
                 }
                 if (state.to_date) {
-                    payload.date_to = moment(state.to_date).format('YYYY-MM-DD');
+                    payload.to_allocation_date = moment(state.to_date).format('YYYY-MM-DD');
                 }
             }
         }
@@ -644,7 +649,11 @@ const CounsellorQueuePage = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    const countsLoadedOnceRef = useRef(false);
+
     useEffect(() => {
+        if (countsLoadedOnceRef.current && state.activeViewTab !== 'cases') return;
+        countsLoadedOnceRef.current = true;
         getCounsellingCounts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
@@ -656,11 +665,17 @@ const CounsellorQueuePage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
+        state.activeViewTab,
     ]);
 
 
     // Load appointments; the default date filter limits the view to the next five days.
+    const appointmentsLoadedOnceRef = useRef(false);
+    const casesLoadedOnceRef = useRef(false);
+
     useEffect(() => {
+        if (appointmentsLoadedOnceRef.current && state.activeViewTab !== 'appointments') return;
+        appointmentsLoadedOnceRef.current = true;
         let cancelled = false;
         const loadAppointments = async () => {
             setState({ appointmentsLoading: true });
@@ -716,11 +731,14 @@ const CounsellorQueuePage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
+        state.activeViewTab,
     ]);
 
     // Load counselling cases using the same contacts list API as the contacts page.
     useEffect(() => {
         if (!state.counsellingStageLoaded) return;
+        if (casesLoadedOnceRef.current && state.activeViewTab !== 'cases') return;
+        casesLoadedOnceRef.current = true;
         let cancelled = false;
         const getContactList = async () => {
             setState({ loading: true });
@@ -760,6 +778,7 @@ const CounsellorQueuePage = () => {
         state.datePeriod,
         state.from_date,
         state.to_date,
+        state.activeViewTab,
     ]);
 
     // Counts for counselling tabs — from API

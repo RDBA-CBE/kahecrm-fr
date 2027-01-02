@@ -2180,6 +2180,13 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
     /** Assignment is admin-login only — ignore forgotten mode defaults on staff pages. */
     const [canAssignStaff, setCanAssignStaff] = useState(false);
     const [fetchedDetail, setFetchedDetail] = useState<{ id: string; detail: any } | null>(null);
+    const [callCountDetail, setCallCountDetail] = useState<{
+        id: string;
+        count: number;
+        staffName: string;
+        staffRole: string;
+    } | null>(null);
+    const callCountRequestRef = useRef(0);
     const [detailRefreshKey, setDetailRefreshKey] = useState(0);
     const contactDetailId = contact?.id;
     const detailForContact =
@@ -2625,6 +2632,52 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
             cancelled = true;
         };
     }, [open, contactDetailId, detailRefreshKey, contactSignature]);
+
+    const loadContactCallCount = async (targetId?: string | number | null) => {
+        const requestId = ++callCountRequestRef.current;
+        if (targetId == null || targetId === '') {
+            setCallCountDetail(null);
+            return;
+        }
+        const requestedId = String(targetId);
+        try {
+            const res: any = await Models.contacts.contact_count_detail(targetId);
+            if (requestId !== callCountRequestRef.current) return;
+            const detail = res?.data ?? res;
+            if (!detail || typeof detail !== 'object') {
+                setCallCountDetail(null);
+                return;
+            }
+            setCallCountDetail({
+                id: requestedId,
+                count: Number(detail.count ?? 0),
+                staffName: String(detail.staffName ?? '').trim(),
+                staffRole: String(detail.staffRole ?? '').trim(),
+            });
+        } catch (error) {
+            if (requestId !== callCountRequestRef.current) return;
+            console.log('contact_count_detail error:', error);
+            setCallCountDetail(null);
+        }
+    };
+
+    useEffect(() => {
+        if (!open) {
+            setCallCountDetail(null);
+            return;
+        }
+        const targetId = contactDetailId ?? data.id;
+        loadContactCallCount(targetId);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, contactDetailId, data.id, detailRefreshKey]);
+
+    useEffect(() => {
+        if (!open || state.activeTab !== 'calls') return;
+        const targetId = contactDetailId ?? data.id;
+        if (targetId == null || targetId === '') return;
+        loadContactCallCount(targetId);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, state.activeTab, contactDetailId, data.id]);
 
     useEffect(() => {
         if (!open || !detailForContact) return;
@@ -4934,6 +4987,7 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
         setDetailRefreshKey((key) => key + 1);
         loadStageHistory(contactId);
         loadCallSessions(contactId);
+        loadContactCallCount(contactId);
         loadStudentActivities(contactId);
         loadCounsellingHistories(contactId);
         loadCounsellingAppointments(contactId);
@@ -6108,8 +6162,24 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                                 <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Call Attempts</div>
                                     <div className="mt-1 text-[20px] font-bold leading-tight text-gray-900 dark:text-white">
-                                        {data.callsAttempted ?? 0}
+                                        {callCountDetail &&
+                                        String(callCountDetail.id) === String(contactDetailId ?? data.id ?? '')
+                                            ? callCountDetail.count
+                                            : 0}
                                     </div>
+                                    {callCountDetail &&
+                                        String(callCountDetail.id) === String(contactDetailId ?? data.id ?? '') &&
+                                        callCountDetail.staffName && (
+                                            <div className="mt-1 text-[11.5px] font-medium text-secondary">
+                                                Last call by :{' '}
+                                                <span className="font-semibold text-primary dark:text-white">
+                                                    {callCountDetail.staffName}
+                                                </span>
+                                                {callCountDetail.staffRole
+                                                    ? ` (${capitalizeFLetter(callCountDetail.staffRole)})`
+                                                    : ''}
+                                            </div>
+                                        )}
                                 </div>
                                 {/* <div className="detail-strip rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
                                     <div className="detail-field-label">Successful Calls</div>
@@ -9002,7 +9072,11 @@ const ContactDetailSidebar: React.FC<ContactDetailSidebarProps> = ({
                 batch={data.batch && data.batch !== '-' ? data.batch : undefined}
                 resultPendingProp={data.resultPending}
                 city={data.city && data.city !== '-' ? data.city : undefined}
-                callsAttempted={data.callsAttempted}
+                callsAttempted={
+                    callCountDetail && String(callCountDetail.id) === String(contactDetailId ?? data.id ?? '')
+                        ? callCountDetail.count
+                        : 0
+                }
                 callsConnected={data.callsConnected}
                 scheduledAt={
                     data.nextFollowUpDate ? formatDisplayDate(data.nextFollowUpDate) : undefined

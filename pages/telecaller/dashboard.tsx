@@ -1301,7 +1301,7 @@ function TelecallerDashboard() {
                     0
             ),
             admitted: metric('admittedCount'),
-            total_calls: metric('callEntries'),
+            total_calls: metric('contactCounts'),
             scheduled_followups: summaryOrTeamMetric('followUpsScheduled'),
             whatsapp_sent: summaryOrTeamMetric('totalWhatsappSent'),
             email_sent: summaryOrTeamMetric('totalEmailSent'),
