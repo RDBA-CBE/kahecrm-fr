@@ -449,8 +449,8 @@ const COUNSELLOR_SNAPSHOT_COLUMNS: SnapshotColumn[] = [
         icon: <ClipboardList />,
     },
     {
-        field: 'callEntries',
-        totalField: 'counsellorCallEntries',
+        field: 'contactCounts',
+        totalField: 'counsellorContactCounts',
         label: 'Calls',
         title: 'Calls made',
         color: '#0f5684',

@@ -95,6 +95,9 @@ const contacts = {
             if (body?.whatsapp_eligible) {
                 url += `&whatsapp_eligible=${encodeURIComponent(body.whatsapp_eligible)}`;
             }
+            if (body?.date_field) {
+                url += `&date_field=${encodeURIComponent(body.date_field)}`;
+            }
             if (body?.date_preset) {
                 url += `&date_preset=${encodeURIComponent(body.date_preset)}`;
             }
@@ -103,6 +106,12 @@ const contacts = {
             }
             if (body?.date_to) {
                 url += `&date_to=${encodeURIComponent(body.date_to)}`;
+            }
+            if (body?.from_allocation_date) {
+                url += `&from_allocation_date=${encodeURIComponent(body.from_allocation_date)}`;
+            }
+            if (body?.to_allocation_date) {
+                url += `&to_allocation_date=${encodeURIComponent(body.to_allocation_date)}`;
             }
             if (body?.from_appointment_scheduled_date) {
                 url += `&from_appointment_scheduled_date=${encodeURIComponent(body.from_appointment_scheduled_date)}`;
@@ -181,9 +190,16 @@ const contacts = {
             if (body?.stage_status_id) params.push(`stage_status_id=${encodeURIComponent(body.stage_status_id)}`);
             if (body?.source) params.push(`source=${encodeURIComponent(body.source)}`);
             if (body?.whatsapp_eligible) params.push(`whatsapp_eligible=${encodeURIComponent(body.whatsapp_eligible)}`);
+            if (body?.date_field) params.push(`date_field=${encodeURIComponent(body.date_field)}`);
             if (body?.date_preset) params.push(`date_preset=${encodeURIComponent(body.date_preset)}`);
             if (body?.date_from) params.push(`date_from=${encodeURIComponent(body.date_from)}`);
             if (body?.date_to) params.push(`date_to=${encodeURIComponent(body.date_to)}`);
+            if (body?.from_allocation_date) {
+                params.push(`from_allocation_date=${encodeURIComponent(body.from_allocation_date)}`);
+            }
+            if (body?.to_allocation_date) {
+                params.push(`to_allocation_date=${encodeURIComponent(body.to_allocation_date)}`);
+            }
             if (body?.from_appointment_scheduled_date) {
                 params.push(
                     `from_appointment_scheduled_date=${encodeURIComponent(body.from_appointment_scheduled_date)}`
@@ -643,7 +659,26 @@ const contacts = {
                 query.append('staff_role', String(params.staff_role).trim());
             }
             const qs = query.toString();
-            const url = qs ? `contact-call-entries?${qs}` : `contact-call-entries`;
+            const url = qs ? `contact-counts?sort_dir=desc&${qs}` : `contact-counts?sort_dir=desc`;
+            instance()
+                .get(url)
+                .then((res) => {
+                    resolve(res.data);
+                })
+                .catch((error) => {
+                    if (error.response) {
+                        reject(error.response.data?.error || error.response.data?.message || error.response.data);
+                    } else {
+                        reject(error);
+                    }
+                });
+        });
+        return promise;
+    },
+
+    contact_count_detail: (contactId: string | number) => {
+        let promise = new Promise((resolve, reject) => {
+            const url = `contact-counts/${encodeURIComponent(String(contactId))}`;
             instance()
                 .get(url)
                 .then((res) => {

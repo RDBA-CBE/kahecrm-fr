@@ -441,8 +441,8 @@ const TELECALLER_SNAPSHOT_COLUMNS: SnapshotColumn[] = [
         icon: <UserCheck />,
     },
     {
-        field: 'callEntries',
-        totalField: 'telecallerCallEntries',
+        field: 'contactCounts',
+        totalField: 'telecallerContactCounts',
         label: 'Calls',
         title: 'Calls made',
         color: '#0f5684',

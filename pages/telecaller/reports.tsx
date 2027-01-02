@@ -19,6 +19,7 @@ import {
     ReportHorizontalBars,
 } from '@/components/KAHE/ReportCharts';
 import { REPORT_ACADEMIC_YEARS, ReportPeriodKey } from '@/components/KAHE/ReportsAnalyticsData';
+import MonthlyCallingReportChart from '@/components/KAHE/MonthlyCallingReportChart';
 import {
     capitalizeFLetter,
     formatDisplayDate,
@@ -345,7 +346,9 @@ const ReportsPage = () => {
     const scopeLabel = String(telecallerRow.name ?? state.scopeLabel ?? '');
 
     // Calling Activity
-    const callAttempts = Number(telecallerPerformance.totalCallAttempts ?? 0);
+    const callAttempts = Number(
+        report.contactCounts
+    );
     const successfulContacts = Number(telecallerPerformance.successfulContacts ?? 0);
     const connectRate = Number(telecallerPerformance.connectRatePercent ?? 0);
     const uniqueStudents = Number(telecallerRow.uniqueStudents ?? 0);
@@ -359,6 +362,40 @@ const ReportsPage = () => {
             remarks: String(item.remarks ?? '—'),
         }));
     }, [telecallerPerformance.callLog]);
+
+    const monthlyCallingReport = useMemo(
+        () => asArray(report.monthlyCallingReport ?? telecallerPerformance.monthlyCallingReport),
+        [report.monthlyCallingReport, telecallerPerformance.monthlyCallingReport]
+    );
+
+    const reportDateBounds = useMemo(() => {
+        if (state.period === 'today') return { from: moment().startOf('day').toDate(), to: moment().endOf('day').toDate() };
+        if (state.period === 'week') return { from: moment().startOf('week').toDate(), to: moment().endOf('week').toDate() };
+        if (state.period === 'last_week') {
+            return {
+                from: moment().subtract(1, 'week').startOf('week').toDate(),
+                to: moment().subtract(1, 'week').endOf('week').toDate(),
+            };
+        }
+        if (state.period === 'month') return { from: moment().startOf('month').toDate(), to: moment().endOf('month').toDate() };
+        if (state.period === 'last_month') {
+            return {
+                from: moment().subtract(1, 'month').startOf('month').toDate(),
+                to: moment().subtract(1, 'month').endOf('month').toDate(),
+            };
+        }
+        if (state.period === 'last_3_months') {
+            return { from: moment().subtract(3, 'months').startOf('day').toDate(), to: moment().endOf('day').toDate() };
+        }
+        if (state.period === 'year') return { from: moment().startOf('year').toDate(), to: moment().endOf('year').toDate() };
+        if (state.period === 'custom') {
+            return {
+                from: state.customFrom ? moment(state.customFrom).toDate() : null,
+                to: state.customTo ? moment(state.customTo).toDate() : null,
+            };
+        }
+        return { from: null, to: null };
+    }, [state.period, state.customFrom, state.customTo]);
 
     const callGroups: GroupedBarGroup[] = useMemo(
         () => [
@@ -718,11 +755,6 @@ const ReportsPage = () => {
                             <p className="stat-card-subtitle m-0">All dial attempts logged</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Successful Contacts</span>
-                            <div className="stat-card-value is-compact">{successfulContacts}</div>
-                            <p className="stat-card-subtitle m-0">Connected conversations</p>
-                        </div>
-                        <div className="stat-card">
                             <span className="stat-card-title is-muted">Connect Rate</span>
                             <div className="stat-card-value is-compact">{connectRate}%</div>
                             <p className="stat-card-subtitle m-0">Connected / attempts</p>
@@ -735,14 +767,14 @@ const ReportsPage = () => {
                     </div>
 
                     <div className="grid grid-cols-1 gap-4">
-                        <ReportGroupedBarChart
-                            title="My Call Attempts vs Successful Contacts"
-                            subtitle="Dial volume for your desk"
-                            groups={callGroups}
-                            series={[
-                                { key: 'attempts', label: 'Attempts', color: '#246b45' },
-                                { key: 'connected', label: 'Successful', color: '#6cc282' },
-                            ]}
+                        <MonthlyCallingReportChart
+                            title="Monthly Calling Report"
+                            report={monthlyCallingReport}
+                            valueTitle="Number of Calls"
+                            userName={scopeLabel || 'Telecaller'}
+                            roleBadge="telecaller"
+                            fromDate={reportDateBounds.from}
+                            toDate={reportDateBounds.to}
                         />
                         <ReportCurvedLineChart
                             title="My Call Status Breakdown"
@@ -821,7 +853,7 @@ const ReportsPage = () => {
                             <div className="stat-card-value is-compact is-success">{completedFollowUps}</div>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Due / Scheduled</span>
+                            <span className="stat-card-title is-muted">Scheduled</span>
                             <div className="stat-card-value is-compact">{dueAndScheduledFollowUps}</div>
                         </div>
                         <div className="stat-card">

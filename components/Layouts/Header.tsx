@@ -350,8 +350,8 @@ const Header = () => {
                             <>
                                 <Bell className="h-4 w-4" />
                                 {unreadCount > 0 && (
-                                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-plain-green text-[10px] font-black text-white shadow-xs">
-                                        {unreadCount}
+                                    <span className="absolute -top-1.5 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center whitespace-nowrap rounded-full bg-plain-green px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-white dark:ring-[#0e1726]">
+                                        {unreadCount > 99 ? '99+' : unreadCount}
                                     </span>
                                 )}
                             </>

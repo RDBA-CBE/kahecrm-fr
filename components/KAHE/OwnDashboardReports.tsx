@@ -340,7 +340,7 @@ const TEAM_COLUMNS: Record<TeamRole, TeamColumn[]> = {
     telecaller: [
         { field: 'createdContacts', totalField: 'telecallerCreatedContacts', label: 'Created', title: 'Created contacts', color: '#0f766e', icon: <UserPlus /> },
         { field: 'assignedContacts', totalField: 'telecallerAssignedContacts', label: 'Assigned', title: 'Assigned contacts', color: '#246b45', icon: <UserCheck /> },
-        { field: 'callEntries', totalField: 'telecallerCallEntries', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
+        { field: 'contactCounts', totalField: 'telecallerContactCounts', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
         { field: 'followUpsScheduled', totalField: 'telecallerFollowUpsScheduled', label: 'Follow-ups', title: 'Follow-ups scheduled', color: '#db6810', icon: <CalendarClock /> },
         { field: 'followUpsCompleted', totalField: 'telecallerFollowUpsCompleted', label: 'Follow-ups Done', title: 'Follow-ups completed', color: '#0f766e', icon: <CheckCircle2 /> },
         { field: 'followUpsOverdue', totalField: 'telecallerFollowUpsOverdue', label: 'Overdue', title: 'Overdue follow-ups', color: '#dc2626', icon: <AlertCircle /> },
@@ -365,7 +365,7 @@ const TEAM_COLUMNS: Record<TeamRole, TeamColumn[]> = {
             color: '#408f65',
             icon: <ClipboardList />,
         },
-        { field: 'callEntries', totalField: 'counsellorCallEntries', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
+        { field: 'contactCounts', totalField: 'counsellorContactCounts', label: 'Calls', title: 'Calls made', color: '#0f5684', icon: <PhoneCall /> },
         { field: 'scheduledSessions', totalField: 'counsellorScheduledSessions', label: 'Appointments', title: 'Scheduled sessions', color: '#0f766e', icon: <CalendarCheck /> },
         { field: 'pendingCounselling', totalField: 'counsellorPendingCases', label: 'Pending', title: 'Pending counselling', color: '#db6810', icon: <Hourglass /> },
         { field: 'completedCounselling', totalField: 'counsellorCompletedCases', label: 'Counselling Done', title: 'Completed counselling', color: '#408f65', icon: <Award /> },

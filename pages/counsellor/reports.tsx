@@ -27,6 +27,7 @@ import {
     useSetState,
 } from '@/utils/functions.utils';
 import Models from '@/imports/models.import';
+import MonthlyCallingReportChart from '@/components/KAHE/MonthlyCallingReportChart';
 
 // =============================================================================
 // TYPES & CONSTANTS — Counsellor My Reports (Analytics - Report)
@@ -682,7 +683,48 @@ const CounsellorAnalyticsReportPage = () => {
     // Tab 1: Counselling Activity
     const myCounsellingCases = Number(counsellorRow.assignedCases ?? 0);
     const counsellingCompleted = Number(counsellorActivity.counsellingCompleted ?? 0);
-    const counsellorCallsMade = Number(counsellorActivity.counsellorCallsMade ?? 0);
+    const monthlyCallingReport = useMemo(
+        () =>
+            Array.isArray(report.monthlyCallingReport)
+                ? report.monthlyCallingReport
+                : Array.isArray(counsellorActivity.monthlyCallingReport)
+                  ? counsellorActivity.monthlyCallingReport
+                  : [],
+        [report.monthlyCallingReport, counsellorActivity.monthlyCallingReport]
+    );
+
+    const reportDateBounds = useMemo(() => {
+        if (state.period === 'today') return { from: moment().startOf('day').toDate(), to: moment().endOf('day').toDate() };
+        if (state.period === 'week') return { from: moment().startOf('week').toDate(), to: moment().endOf('week').toDate() };
+        if (state.period === 'last_week') {
+            return {
+                from: moment().subtract(1, 'week').startOf('week').toDate(),
+                to: moment().subtract(1, 'week').endOf('week').toDate(),
+            };
+        }
+        if (state.period === 'month') return { from: moment().startOf('month').toDate(), to: moment().endOf('month').toDate() };
+        if (state.period === 'last_month') {
+            return {
+                from: moment().subtract(1, 'month').startOf('month').toDate(),
+                to: moment().subtract(1, 'month').endOf('month').toDate(),
+            };
+        }
+        if (state.period === 'last_3_months') {
+            return { from: moment().subtract(3, 'months').startOf('day').toDate(), to: moment().endOf('day').toDate() };
+        }
+        if (state.period === 'year') return { from: moment().startOf('year').toDate(), to: moment().endOf('year').toDate() };
+        if (state.period === 'custom') {
+            return {
+                from: state.customFrom ? moment(state.customFrom).toDate() : null,
+                to: state.customTo ? moment(state.customTo).toDate() : null,
+            };
+        }
+        return { from: null, to: null };
+    }, [state.period, state.customFrom, state.customTo]);
+
+    const counsellorCallsMade = Number(
+        report.contactCounts
+    );
     const counsellorPendingFollowUps = Number(counsellorActivity.pendingFollowUps ?? 0);
 
     const enquirySourcesSlices: DonutSliceItem[] = useMemo(() => {
@@ -728,6 +770,7 @@ const CounsellorAnalyticsReportPage = () => {
 
     // Tab 2: Calling Activity
     const counsellorStudentsContacted = Number(counsellorActivity.studentsContacted ?? 0);
+    const counsellorUniqueStudents = Number(counsellorActivity.uniqueStudents ?? 0);
     const counsellorConnectRate = Number(counsellorActivity.connectRatePercent ?? 0);
 
     const counsellorCallGroups: GroupedBarGroup[] = useMemo(
@@ -1045,7 +1088,7 @@ const CounsellorAnalyticsReportPage = () => {
         },
         {
             accessor: 'dueScheduled',
-            title: 'Due / Scheduled',
+            title: 'Scheduled',
             textAlignment: 'right',
             render: (row) => <span className="body-sub-text text-primary">{row.dueScheduled}</span>,
         },
@@ -1419,22 +1462,22 @@ const CounsellorAnalyticsReportPage = () => {
                 <div className="space-y-5">
                     <div className="stat-grid">
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Counsellor Calls Made</span>
+                            <span className="stat-card-title is-muted">My Calls Attempts</span>
                             <div className="stat-card-value is-compact">{counsellorCallsMade}</div>
-                            <p className="stat-card-subtitle m-0">Logged call attempts</p>
+                            <p className="stat-card-subtitle m-0">All dial attempts logged</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Students Contacted</span>
+                            <span className="stat-card-title is-muted">Unique Students Called</span>
                             <div className="stat-card-value is-compact is-success">
-                                {counsellorStudentsContacted}
+                                {counsellorUniqueStudents}
                             </div>
-                            <p className="stat-card-subtitle m-0">Unique students reached</p>
+                            <p className="stat-card-subtitle m-0">Distinct enquiries reached</p>
                         </div>
-                        <div className="stat-card">
+                        {/* <div className="stat-card">
                             <span className="stat-card-title is-muted">Connect Rate</span>
                             <div className="stat-card-value is-compact">{counsellorConnectRate}%</div>
                             <p className="stat-card-subtitle m-0">Successful contact ratio</p>
-                        </div>
+                        </div> */}
                         <div className="stat-card">
                             <span className="stat-card-title is-muted">Pending Follow-ups</span>
                             <div className="stat-card-value is-compact">{counsellorPendingFollowUps}</div>
@@ -1443,14 +1486,14 @@ const CounsellorAnalyticsReportPage = () => {
                     </div>
 
                     <div className="grid grid-cols-1 gap-4">
-                        <ReportGroupedBarChart
-                            title="Calls Made vs Students Contacted"
-                            subtitle="Counsellor calling outreach in selected period"
-                            series={[
-                                { key: 'callsMade', label: 'Calls Made', color: '#246b45' },
-                                { key: 'studentsContacted', label: 'Students Contacted', color: '#6cc282' },
-                            ]}
-                            groups={counsellorCallGroups}
+                        <MonthlyCallingReportChart
+                            title="Monthly Calling Report"
+                            report={monthlyCallingReport}
+                            valueTitle="Number of Calls"
+                            userName={scopeLabel || 'Counsellor'}
+                            roleBadge="counsellor"
+                            fromDate={reportDateBounds.from}
+                            toDate={reportDateBounds.to}
                         />
                         <ReportCurvedLineChart
                             title="My Call Status Distribution"
@@ -1571,7 +1614,7 @@ const CounsellorAnalyticsReportPage = () => {
                             <p className="stat-card-subtitle m-0">{completionRatePercent}% completion rate</p>
                         </div>
                         <div className="stat-card">
-                            <span className="stat-card-title is-muted">Due / Scheduled</span>
+                            <span className="stat-card-title is-muted">Scheduled</span>
                             <div className="stat-card-value is-compact">{dueAndScheduledFollowUps}</div>
                             <p className="stat-card-subtitle m-0">{dueTodayFollowUps} due today</p>
                         </div>
